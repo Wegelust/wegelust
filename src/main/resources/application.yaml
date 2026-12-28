@@ -35,7 +35,15 @@ radtour:
     zoom: 6
   brouter:
     url: http://localhost:17777
+    # Simultaneous route calculations, at most 4. 0 uses the number of CPU cores.
+    parallelism: 0
   overpass:
     url: https://overpass-api.de/api/interpreter
     # The start and end of a route are not sent to the Overpass server, they may reveal the home address.
     privacy-trim-meters: 1000
+  suggestions:
+    # Round trips are calculated until the time is up, so a faster computer compares more of them.
+    time-budget: 20s
+    max-candidates: 150
+    # Additional time to search supplies for the best round trips, only if that is asked for.
+    supply-budget: 30s

@@ -13,7 +13,7 @@ function storedView() {
 	}
 }
 
-/** Creates the map with empty layers for the heatmap, the route and gaps in the supply. */
+/** Creates the map with empty layers for the heatmap, suggestions, the route and gaps in the supply. */
 export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
 	const map = new maplibregl.Map({
 		container,
@@ -28,7 +28,7 @@ export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
 	});
 
 	const ready = new Promise((resolve) => map.once("style.load", resolve)).then(() => {
-		for (const source of ["heatmap", "route", "gaps"]) {
+		for (const source of ["heatmap", "suggestions", "route", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -46,6 +46,20 @@ export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
 					token("--color-heat-4"),
 				],
 				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, ["+", 3, ["get", "level"]]],
+			},
+		});
+		const highlighted = ["get", "highlighted"];
+		map.addLayer({
+			id: "suggestions-outline", type: "line", source: "suggestions",
+			layout: { ...layout, "line-sort-key": ["to-number", highlighted] },
+			paint: { "line-color": "#ffffff", "line-width": ["case", highlighted, 8, 5] },
+		});
+		map.addLayer({
+			id: "suggestions", type: "line", source: "suggestions",
+			layout: { ...layout, "line-sort-key": ["to-number", highlighted] },
+			paint: {
+				"line-color": ["case", highlighted, token("--color-route"), token("--color-suggestion")],
+				"line-width": ["case", highlighted, 4, 3],
 			},
 		});
 		map.addLayer({
@@ -67,6 +81,8 @@ export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
 	return {
 		map,
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
+			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
 		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
 		setHeatmap: (data) => setData("heatmap", data ?? collection([])),
 		fit(coordinates) {

@@ -26,3 +26,4 @@ export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
 export const loadHeatmap = () => request("/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
+export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);

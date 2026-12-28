@@ -16,11 +16,11 @@ class RouteServiceTest {
 	private static final Waypoint C = new Waypoint(8.1, 49.1, null);
 
 	private final RouteService service = new RouteService((from, to, _) ->
-		new RoutingProvider.Leg(List.of(from, to), 10));
+		new RoutingProvider.Leg(List.of(from, to), 10), 4);
 
 	@AfterEach
 	void shutdown() {
-		service.shutdown();
+		service.close();
 	}
 
 	@Test
@@ -51,9 +51,9 @@ class RouteServiceTest {
 	void passesOnRoutingErrors() {
 		RouteService failing = new RouteService((_, _, _) -> {
 			throw RoutingException.noRoute("Kein Weg");
-		});
+		}, 4);
 		assertThatThrownBy(() -> failing.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET))
 			.isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
-		failing.shutdown();
+		failing.close();
 	}
 }

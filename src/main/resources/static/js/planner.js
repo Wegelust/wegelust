@@ -5,6 +5,7 @@ import { setupHeatmap } from "./heatmap.js";
 import { cumulativeDistances } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createMap } from "./route-map.js";
+import { createSuggestions } from "./suggestions.js";
 
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
@@ -44,6 +45,20 @@ const mode = () => settings.elements.mode.value;
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
 
+const suggesting = () => mode() === "SUGGESTIONS";
+const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion) => {
+	settings.elements.mode.value = "ROUND_TRIP";
+	waypoints = suggestion.waypoints;
+	modeChanged().then(() => route && routeMap.fit(route.coordinates));
+});
+
+/** Either the suggestions or the current route are visible. */
+function modeChanged() {
+	suggestions.setActive(suggesting(), waypoints[0]);
+	$("#signpost").hidden = suggesting();
+	return waypointsChanged();
+}
+
 function showProfileChoice() {
 	settings.querySelectorAll("[data-bike]").forEach((choice) => {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
@@ -79,6 +94,10 @@ function waypointName(index) {
 
 function renderWaypoints() {
 	markers.forEach((marker) => marker.remove());
+	markers = [];
+	if (suggesting()) {
+		return;
+	}
 	markers = waypoints.map((waypoint, index) => {
 		const pin = document.createElement("div");
 		pin.className = "marker";
@@ -152,7 +171,7 @@ async function waypointsChanged() {
 	showError("");
 	showSaveStatus("");
 	exportLink.hidden = true;
-	if (waypoints.length < 2) {
+	if (waypoints.length < 2 || suggesting()) {
 		delete figures.dataset.loading;
 		showRoute(null);
 		renderWaypoints();
@@ -199,9 +218,14 @@ function showExport() {
 	exportLink.hidden = false;
 }
 
-settings.addEventListener("change", () => {
+settings.addEventListener("change", (event) => {
 	showProfileChoice();
-	waypointsChanged();
+	if (event.target.name === "mode") {
+		modeChanged();
+	} else {
+		suggestions.clear();
+		waypointsChanged();
+	}
 });
 settings.addEventListener("submit", (event) => event.preventDefault());
 
@@ -255,7 +279,14 @@ if (imported) {
 	} else {
 		// browsers may restore the previous choice when the page is reloaded
 		showProfileChoice();
-		renderWaypoints();
+		modeChanged();
 	}
-	routeMap.map.on("click", (event) => addWaypoint(event.lngLat.wrap()));
+	routeMap.map.on("click", (event) => {
+		const position = event.lngLat.wrap();
+		if (suggesting()) {
+			suggestions.setStart(position);
+		} else {
+			addWaypoint(position);
+		}
+	});
 }

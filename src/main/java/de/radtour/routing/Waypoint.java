@@ -13,7 +13,7 @@ public record Waypoint(
 	@Nullable @Size(max = 200) String label
 ) {
 
-	Coordinate toCoordinate() {
+	public Coordinate toCoordinate() {
 		return new Coordinate(lon, lat);
 	}
 }

@@ -1,27 +1,37 @@
 package de.radtour.routing;
 
+import de.radtour.RadtourProperties;
 import de.radtour.geo.Coordinate;
 import de.radtour.geo.Geo;
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 
 @Service
 public class RouteService {
 
 	private final RoutingProvider provider;
 
-	// BRouter is started with four threads
-	private final ExecutorService executor = Executors.newFixedThreadPool(4);
+	/** Shared by all calculations, so that BRouter never receives more requests than it can handle. */
+	private final ExecutorService executor;
 
-	RouteService(RoutingProvider provider) {
+	@Autowired
+	RouteService(RoutingProvider provider, RadtourProperties properties) {
+		this(provider, properties.brouter().effectiveParallelism());
+	}
+
+	public RouteService(RoutingProvider provider, int parallelism) {
 		this.provider = provider;
+		this.executor = Executors.newFixedThreadPool(parallelism);
 	}
 
 	/**
@@ -40,19 +50,11 @@ public class RouteService {
 			stops.add(stops.getFirst());
 		}
 
-		List<CompletableFuture<RoutingProvider.Leg>> futures = new ArrayList<>();
-		for (int i = 1; i < stops.size(); i++) {
-			Coordinate from = stops.get(i - 1);
-			Coordinate to = stops.get(i);
-			futures.add(CompletableFuture.supplyAsync(() -> provider.route(from, to, profile), executor));
-		}
-
 		List<Coordinate> coordinates = new ArrayList<>();
 		List<Double> waypointDistances = new ArrayList<>(List.of(0.0));
 		double distance = 0;
 		double ascent = 0;
-		for (CompletableFuture<RoutingProvider.Leg> future : futures) {
-			RoutingProvider.Leg leg = join(future);
+		for (RoutingProvider.Leg leg : calculateLegs(stops, profile, () -> false)) {
 			List<Coordinate> points = leg.coordinates();
 			if (!coordinates.isEmpty()) {
 				distance += Geo.distance(coordinates.getLast(), points.getFirst());
@@ -68,6 +70,27 @@ public class RouteService {
 		return new Route(coordinates, distance, ascent, waypointDistances);
 	}
 
+	/**
+	 * Routes from each stop to the next one.
+	 *
+	 * @param cancelled legs that have not been started when this becomes true are skipped with a
+	 *                  {@link CancellationException}
+	 */
+	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled) {
+		List<CompletableFuture<RoutingProvider.Leg>> futures = new ArrayList<>();
+		for (int i = 1; i < stops.size(); i++) {
+			Coordinate from = stops.get(i - 1);
+			Coordinate to = stops.get(i);
+			futures.add(CompletableFuture.supplyAsync(() -> {
+				if (cancelled.getAsBoolean()) {
+					throw new CancellationException();
+				}
+				return provider.route(from, to, profile);
+			}, executor));
+		}
+		return futures.stream().map(RouteService::join).toList();
+	}
+
 	private static RoutingProvider.Leg join(CompletableFuture<RoutingProvider.Leg> future) {
 		try {
 			return future.join();
@@ -80,7 +103,7 @@ public class RouteService {
 	}
 
 	@PreDestroy
-	void shutdown() {
+	public void close() {
 		executor.shutdownNow();
 	}
 }

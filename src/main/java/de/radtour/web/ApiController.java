@@ -9,6 +9,8 @@ import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
 import de.radtour.routing.Waypoint;
+import de.radtour.suggestion.Criteria;
+import de.radtour.suggestion.SuggestionService;
 import de.radtour.tour.Tour;
 import de.radtour.tour.TourRepository;
 import jakarta.validation.Valid;
@@ -40,12 +42,15 @@ class ApiController {
 	private final TourRepository tours;
 	private final HeatmapService heatmap;
 	private final PoiService pois;
+	private final SuggestionService suggestions;
 
-	ApiController(RouteService routes, TourRepository tours, HeatmapService heatmap, PoiService pois) {
+	ApiController(RouteService routes, TourRepository tours, HeatmapService heatmap, PoiService pois,
+				  SuggestionService suggestions) {
 		this.routes = routes;
 		this.tours = tours;
 		this.heatmap = heatmap;
 		this.pois = pois;
+		this.suggestions = suggestions;
 	}
 
 	@PostMapping("/routes")
@@ -100,6 +105,24 @@ class ApiController {
 		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
 	}
 
+	@PostMapping("/suggestions")
+	SuggestionResponse suggestions(@Valid @RequestBody SuggestionRequest request) {
+		SupplyRequest supply = request.supply();
+		SuggestionService.Result result = suggestions.suggest(new Criteria(
+			request.start().toCoordinate(), request.profile(),
+			new Criteria.Target(request.distanceMeters(), request.distanceToleranceMeters()),
+			request.ascentMeters() == null ? null
+				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
+			request.ways(),
+			supply == null ? null : new Criteria.Supply(supply.types(), supply.maxDistanceMeters(),
+				supply.maxGapMeters(), supply.halfway())));
+		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
+			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
+				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
+				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
+			.toList());
+	}
+
 	private Tour find(long id) {
 		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
@@ -127,6 +150,29 @@ class ApiController {
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<double[]> coordinates, double distanceMeters, double ascentMeters) {
+	}
+
+	/** @param ascentMeters null if any ascent is fine */
+	record SuggestionRequest(@NotNull @Valid Waypoint start, @NotNull BikeProfile profile,
+							 @Min(5_000) @Max(300_000) int distanceMeters,
+							 @Min(500) @Max(100_000) int distanceToleranceMeters,
+							 @Nullable @Min(0) @Max(10_000) Integer ascentMeters,
+							 @Min(10) @Max(5_000) int ascentToleranceMeters,
+							 @NotNull Criteria.Ways ways, @Nullable @Valid SupplyRequest supply) {
+	}
+
+	/** @param maxGapMeters null if the distance between supplies does not matter */
+	record SupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
+						 @Nullable @Min(1000) @Max(300_000) Integer maxGapMeters, boolean halfway) {
+	}
+
+	/** @param calculated number of round trips the suggestions were chosen from */
+	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions) {
+	}
+
+	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
+						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
+						  SuggestionService.@Nullable SupplyResult supply) {
 	}
 
 	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,

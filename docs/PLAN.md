@@ -4,7 +4,7 @@ Stand: 2026-12-28. Grundlage ist die [README](../README.md).
 
 ## Umfang der ersten Lieferung
 
-Phasen 0 bis 4. Die Phasen 5 bis 7 folgen später, ihre Anforderungen werden vorher gemeinsam geklärt.
+Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen später, ihre Anforderungen werden vorher gemeinsam geklärt.
 
 ## Entscheidungen
 
@@ -19,6 +19,7 @@ Phasen 0 bis 4. Die Phasen 5 bis 7 folgen später, ihre Anforderungen werden vor
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. |
 | Import | Nur GPX-Upload, mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
+| Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
 | Technik | Java 25 LTS, Spring Boot 4.2, Maven Wrapper, Flyway, Testcontainers | UI auf Deutsch, Code auf Englisch. |
 
 ## Phasen
@@ -56,12 +57,24 @@ Phasen 0 bis 4. Die Phasen 5 bis 7 folgen später, ihre Anforderungen werden vor
 - [x] POI als Wegpunkt zur Route hinzufügen
 - [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)
 
+### Phase 5: Auf gut Glück
+
+- [x] Rundkurse ab einem Startpunkt vorschlagen, nach Länge und optional Höhenmetern mit Spielraum
+- [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
+- [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
+- [x] Verpflegung regelmäßig oder etwa zur Hälfte, geprüft nur für die besten 6 Runden
+- [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
+- [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
+- [x] Vorschlag auswählen und als Rundkurs verfeinern
+
 ### Später
 
-- Phase 5: "Auf gut Glück". Kandidaten erzeugen, routen und nach Distanz, Höhenmetern, POIs und Heatmap bewerten.
+- Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
 - Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
 - Phase 7: Bikepacking mit Etappen und Übernachtungen.
 
 ## Datenschutz
 
 Overpass-Anfragen enthalten den Routenverlauf und gehen an einen fremden Server. Der Anfang und das Ende der Route werden deshalb bei der Abfrage ausgelassen (Länge konfigurierbar).
+
+„Auf gut Glück“ fragt mit eingeschalteter Verpflegung bis zu 6 Runden mit demselben Startpunkt ab. Aus mehreren Runden zusammen lässt sich die Umgebung des Startpunkts eher erraten als aus einer einzelnen.

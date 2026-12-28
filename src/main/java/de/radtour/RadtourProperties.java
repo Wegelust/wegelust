@@ -3,16 +3,34 @@ package de.radtour;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.net.URI;
+import java.time.Duration;
 
 @ConfigurationProperties("radtour")
-public record RadtourProperties(Map map, Brouter brouter, Overpass overpass) {
+public record RadtourProperties(Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
 
 	public record Map(URI styleUrl, double longitude, double latitude, double zoom) {
 	}
 
-	public record Brouter(URI url) {
+	/** @param parallelism number of simultaneous requests, 0 to derive it from the number of CPU cores */
+	public record Brouter(URI url, int parallelism) {
+
+		/** BRouter is started with four threads and terminates older requests if there are more. */
+		private static final int MAX_PARALLELISM = 4;
+
+		public int effectiveParallelism() {
+			int wanted = parallelism > 0 ? parallelism : Runtime.getRuntime().availableProcessors();
+			return Math.clamp(wanted, 1, MAX_PARALLELISM);
+		}
 	}
 
 	public record Overpass(URI url, double privacyTrimMeters) {
+	}
+
+	/**
+	 * @param timeBudget    round trips that are not calculated by then are not considered
+	 * @param maxCandidates upper limit of calculated round trips, for computers that are faster than necessary
+	 * @param supplyBudget  additional time to look for supplies along the best round trips
+	 */
+	public record Suggestions(Duration timeBudget, int maxCandidates, Duration supplyBudget) {
 	}
 }

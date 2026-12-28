@@ -40,7 +40,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
+@SpringBootTest(properties = "radtour.suggestions.max-candidates=20")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class WebIntegrationTest {
@@ -48,6 +48,11 @@ class WebIntegrationTest {
 	private static final String TOUR = """
 		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}]}""";
+
+	private static final String SUGGESTION_REQUEST = """
+		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
+		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
+		 "supply": {"types": ["BAKERY"], "maxDistanceMeters": 500, "maxGapMeters": 20000, "halfway": true}}""";
 
 	private static final String GPX = """
 		<gpx><trk><name>Runde</name><trkseg>
@@ -166,6 +171,33 @@ class WebIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.gaps", hasSize(2)));
+	}
+
+	@Test
+	void suggestsRoundTrips() throws Exception {
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.suggestions[0].waypoints", hasSize(4)))
+			.andExpect(jsonPath("$.suggestions[0].waypoints[0].lon").value(8.4))
+			.andExpect(jsonPath("$.suggestions[0].supply.halfway").value(false))
+			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(false));
+	}
+
+	@Test
+	void explainsWhyThereIsNoSuggestion() throws Exception {
+		doThrow(RoutingException.unavailable("BRouter ist nicht erreichbar.", null)).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.detail").value("BRouter ist nicht erreichbar."));
+	}
+
+	@Test
+	void rejectsInvalidSuggestionRequest() throws Exception {
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+			.content(SUGGESTION_REQUEST.formatted(1))).andExpect(status().isBadRequest());
 	}
 
 	@Test

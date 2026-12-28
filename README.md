@@ -42,6 +42,7 @@ Weitere Kriterien zum detaillierten Planen:
   - manuell festgelegter Startpunkt und Wegpunkte routet zurück zum Startpunkt
   - erweiterbar mit manuell gesetzten Wegpunkten
 - Auf gut Glück
+  - Startpunkt und Kriterien angeben, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
 
@@ -80,5 +81,16 @@ docker compose up -d
 ```
 
 Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
+
+#### Rechenzeit für „Auf gut Glück“
+
+Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.
+
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `RADTOUR_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden |
+| `RADTOUR_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
+| `RADTOUR_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
+| `RADTOUR_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
 
 Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
