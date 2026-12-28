@@ -1,4 +1,5 @@
 import { loadHeatmap } from "./api.js";
+import { setupMapPopover } from "./map-popover.js";
 
 const STORAGE_KEY = "radtour.heatmap";
 const ALL = "ALL";
@@ -26,7 +27,7 @@ export function setupHeatmap(routeMap) {
 		const current = ++updates;
 		const chosen = choice();
 		localStorage.setItem(STORAGE_KEY, chosen);
-		button.classList.toggle("heatmap-button--on", chosen !== "");
+		button.classList.toggle("map-control__button--on", chosen !== "");
 		note.hidden = true;
 		if (!chosen) {
 			routeMap.setHeatmap(null);
@@ -62,29 +63,7 @@ export function setupHeatmap(routeMap) {
 		option.checked = true;
 	}
 	options.addEventListener("change", () => update());
-	popover.addEventListener("toggle", ({ newState }) => {
-		if (newState === "open") {
-			options.querySelector("input:checked").focus();
-		}
-	});
-	// closes only the popover, not the tour or place behind it as well
-	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && popover.matches(":popover-open")) {
-			event.preventDefault();
-			popover.hidePopover();
-		}
-	}, true);
-	// a click on the map that closes the popover does nothing else, such as adding a waypoint
-	let closing = false;
-	document.addEventListener("pointerdown", ({ target }) => {
-		closing = popover.matches(":popover-open") && Boolean(target.closest("#map"));
-	}, true);
-	document.addEventListener("click", (event) => {
-		if (closing && event.target.closest("#map")) {
-			event.stopPropagation();
-		}
-		closing = false;
-	}, true);
+	setupMapPopover(popover);
 	update();
 
 	return () => {

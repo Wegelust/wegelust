@@ -276,7 +276,7 @@ a.switch__option {
 	/* room for what is between the navigation and the panel */
 	--panel-offset: 0rem;
 	--profile-height: 9rem;
-	/* of the closed box for the map and of the buttons next to it */
+	/* of the box for the map and of the buttons next to it */
 	--map-control-height: 5.75rem;
 
 	height: 100dvh;
@@ -1216,71 +1216,100 @@ a.switch__option {
 	height: 1.125rem;
 }
 
-/* map-controls: the boxes next to the zoom buttons */
-.map-controls {
+/* map-control: the box next to the zoom buttons, as high as they are */
+.map-control {
 	position: absolute;
 	top: var(--space-3);
 	right: 3.5rem;
 	display: flex;
-	align-items: flex-start;
-	gap: var(--space-2);
-	/* the map stays usable below the shorter box */
-	pointer-events: none;
-}
-
-/* map-control */
-.map-control {
-	/* the same whether the layers are open or not */
-	min-width: 11.5rem;
-	min-height: var(--map-control-height);
+	flex-direction: column;
+	/* room for the number of layers, so that the box keeps its size */
+	width: 15rem;
+	height: var(--map-control-height);
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
-	pointer-events: auto;
+	anchor-name: --map-control;
 }
 
-/* heatmap-button: opens the choice of the rides on the map */
-.heatmap-button {
+.map-control .switch {
+	padding: var(--space-2) var(--space-3);
+}
+
+.map-control__buttons {
 	display: grid;
-	place-items: center;
-	width: 2.25rem;
-	height: 2.25rem;
+	flex: 1;
+	grid-template-columns: 1fr 1fr;
+	min-height: 0;
+	border-top: 1px solid var(--color-line);
+}
+
+.map-control__button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1);
 	padding: 0;
 	border: 0;
-	border-radius: var(--radius-sign);
-	background: var(--color-surface);
-	box-shadow: var(--shadow-floating);
-	color: var(--color-text);
+	background: none;
+	color: inherit;
+	font: inherit;
+	white-space: nowrap;
 	cursor: pointer;
-	pointer-events: auto;
 }
 
-.heatmap-button:hover {
+/* the background on hover and the focus ring follow the corners of the box */
+.map-control__button:first-child {
+	border-bottom-left-radius: var(--radius-sign);
+}
+
+.map-control__button:last-child {
+	border-left: 1px solid var(--color-line);
+	border-bottom-right-radius: var(--radius-sign);
+}
+
+.map-control__button:hover {
 	background: var(--color-ground);
 }
 
-/* the color of the rides on the map */
-.heatmap-button--on, .heatmap-button--on:hover {
-	background: var(--color-heat-4);
-	color: var(--color-surface);
+.map-control__count {
+	color: var(--color-text-muted);
 }
 
-.heatmap-button svg {
-	width: 1.25rem;
-	height: 1.25rem;
+.map-control__count:empty {
+	display: none;
+}
+
+.map-control__chevron, .map-control__flame {
+	flex: none;
+	width: 1rem;
+	height: 1rem;
 	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.75;
+	stroke: var(--color-text-muted);
+	stroke-width: 1.5;
+	stroke-linecap: round;
 	stroke-linejoin: round;
 }
 
-/* heatmap-choice: a popover below its button, their right edges line up */
-.heatmap-choice {
-	position-area: bottom span-left;
-	position-try-fallbacks: flip-inline;
+.map-control__flame {
+	width: 1.125rem;
+	height: 1.125rem;
+	stroke: currentColor;
+	stroke-width: 1.75;
+}
+
+/* the color of the rides on the map */
+.map-control__button--on .map-control__flame {
+	fill: var(--color-heat-4);
+	stroke: var(--color-heat-4);
+}
+
+/* map-popover: a choice below the box for the map, as wide as that */
+.map-popover {
+	position-anchor: --map-control;
+	position-area: bottom;
 	inset: auto;
-	/* a note wraps instead of widening the box */
-	width: 11.5rem;
+	width: anchor-size(width);
 	margin: var(--space-2) 0;
 	padding: var(--space-2) var(--space-3);
 	border: 0;
@@ -1288,54 +1317,25 @@ a.switch__option {
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
 	color: inherit;
-	pointer-events: auto;
 }
 
-.heatmap-choice .map-control__options {
+.map-popover__options {
 	display: grid;
 	gap: var(--space-1);
 }
 
-.heatmap-choice__title {
+.map-popover__title {
 	margin-bottom: var(--space-1);
 	font-weight: 600;
 }
 
-.heatmap-choice .map-control__note {
+.map-popover__note {
 	margin-top: var(--space-2);
-}
-
-.map-control .switch {
-	padding: var(--space-2) var(--space-3);
-}
-
-/* The map is a choice, the layers can be combined. */
-.map-control__layers {
-	border-top: 1px solid var(--color-line);
-}
-
-.map-control__layers > summary {
-	padding: var(--space-2) var(--space-3);
-}
-
-.map-control__layers > .map-control__options {
-	display: grid;
-	gap: var(--space-1);
-	margin-top: 0;
-	padding: 0 var(--space-3) var(--space-2);
-}
-
-.map-control__count {
-	color: var(--color-text-muted);
-}
-
-.map-control__note {
-	max-width: 16rem;
 	font-size: var(--font-size-s);
 }
 
 /* belongs to the layer above and starts below its name */
-.map-control__note--layer {
+.map-popover__note--layer {
 	margin-top: calc(-1 * var(--space-1));
 	padding-left: 1.3125rem;
 	color: var(--color-text-muted);
@@ -1539,8 +1539,7 @@ a.switch__option {
 		border-radius: 0;
 	}
 
-	.map-controls {
-		flex-direction: column;
+	.map-control {
 		top: calc(2 * var(--gap) + var(--nav-height));
 		right: auto;
 		left: var(--gap);
