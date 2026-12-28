@@ -29,7 +29,7 @@ export function setupBaseMap(routeMap) {
 		routeMap.setBaseMap(value, Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked])));
 	}
 
-	const stored = options.find(({ value }) => value === localStorage.getItem(BASE_MAP_KEY));
+	const stored = options.find(({ value, disabled }) => !disabled && value === localStorage.getItem(BASE_MAP_KEY));
 	if (stored) {
 		stored.checked = true;
 	}

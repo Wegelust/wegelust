@@ -36,6 +36,8 @@ radtour:
   time-zone: Europe/Berlin
   map:
     style-url: https://tiles.openfreemap.org/styles/liberty
+    # Esri does not clearly allow to use its satellite images without an API key, so they have to be switched on.
+    satellite-enabled: false
     # Raster tiles that can be chosen instead of the default style.
     satellite-url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
     # Transparent tiles with nothing but signposted cycle routes, drawn on top of the chosen map.

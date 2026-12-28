@@ -10,8 +10,12 @@ import java.time.ZoneId;
 @ConfigurationProperties("radtour")
 public record RadtourProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
 
-	/** The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs. */
-	public record Map(URI styleUrl, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,
+	/**
+	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
+	 *
+	 * @param satelliteEnabled whether the satellite image can be chosen
+	 */
+	public record Map(URI styleUrl, boolean satelliteEnabled, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,
 					  double longitude, double latitude, double zoom) {
 	}
 

@@ -349,7 +349,7 @@
 		<legend class="visually-hidden">Karte</legend>
 		<div class="switch__options">
 			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
-			<label class="switch__option"><input type="radio" name="base-map" value="satellite"><span>Satellit</span></label>
+			<label class="switch__option" th:title="${map.satelliteEnabled ? null : 'In der Konfiguration ausgeschaltet'}"><input type="radio" name="base-map" value="satellite" th:disabled="${!map.satelliteEnabled}"><span>Satellit</span></label>
 		</div>
 	</fieldset>
 	<div class="map-control__buttons">

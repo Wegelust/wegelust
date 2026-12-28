@@ -119,6 +119,12 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void satelliteImageIsVisibleButDisabledByDefault() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("value=\"satellite\" disabled=\"disabled\"")));
+	}
+
+	@Test
 	void showsToursOnTheSamePageAsThePlanner() throws Exception {
 		mvc.perform(get("/touren")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"tours\"")))

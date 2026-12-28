@@ -267,6 +267,20 @@
 	color: var(--color-sign-dark);
 }
 
+.switch__option:has(input:disabled) {
+	cursor: default;
+}
+
+/* the option itself has the tooltip, some browsers swallow the events of a disabled input */
+.switch__option input:disabled {
+	pointer-events: none;
+}
+
+.switch__option input:disabled + span {
+	color: var(--color-text-muted);
+	opacity: 0.5;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	.switch__option span {
 		transition: color 0.18s;

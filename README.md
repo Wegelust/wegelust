@@ -84,6 +84,10 @@ Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mi
 
 Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `RADTOUR_TIME_ZONE` (Standard: `Europe/Berlin`).
 
+#### Satellitenbilder
+
+Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `RADTOUR_MAP_SATELLITE_ENABLED=true` schaltet sie ein. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
+
 #### Rechenzeit für „Auf gut Glück“
 
 Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.
