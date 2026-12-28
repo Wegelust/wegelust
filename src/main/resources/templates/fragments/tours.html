@@ -114,6 +114,12 @@
 		</dl>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
+	<section class="group" aria-labelledby="tour-pois-title" th:unless="${#lists.isEmpty(tour.pois)}">
+		<h3 class="group__title" id="tour-pois-title" th:text="${(tour.mode.name() == 'IMPORTED' ? 'Orte' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></h3>
+		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen Ort.</p>
+		<!--/* filled by the script, which also shows them on the map */-->
+		<ul class="pois__list" id="tour-pois"></ul>
+	</section>
 	<section th:replace="~{:: climbs}"></section>
 	<section class="group" aria-labelledby="rides-title">
 		<h3 class="group__title" id="rides-title" th:text="${#lists.isEmpty(rides) ? 'Fahrten' : 'Fahrten (' + #lists.size(rides) + ')'}"></h3>

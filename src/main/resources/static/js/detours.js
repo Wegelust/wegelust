@@ -1,4 +1,6 @@
 import { formatAscent, formatKilometers, formatMeters } from "./format.js";
+import { project } from "./line.js";
+import { insertionIndex, stopsAround } from "./stops.js";
 
 /**
  * The parts of the line that are not drawn yet, in either direction. They are added to `drawn`.
@@ -39,6 +41,17 @@ function describeDetour(way, replaced) {
 		formatDifference(meters, Math.abs(meters) < 1000 ? formatMeters : formatKilometers),
 		formatDifference(ascent, formatAscent),
 	].join(", ");
+}
+
+/** What `show` needs for each remembered place of a tour, if only that was added to its route. */
+export function detoursOf(tour, route) {
+	const request = (waypoints) => ({ waypoints, mode: "A_TO_B", profile: tour.profile });
+	return tour.pois.map(({ id, lon, lat }) => {
+		const index = insertionIndex(tour, route, project([lon, lat], route).distanceFromStart);
+		const waypoints = tour.waypoints.toSpliced(index, 0, { lon, lat, label: null });
+		const [before, place, after] = stopsAround({ ...tour, waypoints }, index);
+		return { id, position: [lon, lat], way: request([before, place, after]), replaced: request([before, after]) };
+	});
 }
 
 /**

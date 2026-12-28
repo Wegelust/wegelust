@@ -150,7 +150,9 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("data-path=\"/touren/1\"")))
 			.andExpect(content().string(containsString("22,2 km")));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-view=\"tours\"")))
-			.andExpect(content().string(containsString("/touren/1/bearbeiten")));
+			.andExpect(content().string(containsString("/touren/1/bearbeiten")))
+			.andExpect(content().string(containsString("Vorgemerkt (1)")))
+			.andExpect(content().string(containsString("id=\"tour-pois\"")));
 		mvc.perform(get("/touren/1/bearbeiten")).andExpect(content().string(containsString("data-view=\"planner\"")));
 
 		mvc.perform(get("/api/tours/lines"))

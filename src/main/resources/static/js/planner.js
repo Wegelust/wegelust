@@ -1,8 +1,8 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
-import { createDetours } from "./detours.js";
+import { createDetours, detoursOf } from "./detours.js";
 import { createElevationProfile } from "./elevation-profile.js";
-import { formatAscent, formatDuration, formatKilometers } from "./format.js";
+import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
@@ -16,6 +16,7 @@ import { createRoutePreview } from "./route-preview.js";
 import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
+import { insertionIndex, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -49,6 +50,8 @@ let markers = [];
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
+/** Looks for the detours of the saved tour that is looked at. */
+let tourDetours = null;
 /** What the preview shows while a waypoint is held, otherwise null. */
 let held = null;
 /** What has been saved of the edited tour, to recognize changes. */
@@ -82,7 +85,7 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 	onHover: (distanceFromStart) => profile.show(distanceFromStart),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
 	onDrag(position, distanceFromStart) {
-		const index = insertionIndex(distanceFromStart);
+		const index = insertionIndex(stops(), route, distanceFromStart);
 		showPreview({
 			waypoints: waypoints.toSpliced(index, 0, unnamedWaypoint(position)), index, replacedLegs: [index - 1],
 		});
@@ -101,6 +104,8 @@ const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints, pois });
+/** What tells between which waypoints a new one belongs. */
+const stops = () => ({ waypoints, mode: mode() });
 const editorState = () => JSON.stringify(editedTour(enteredName()));
 const enteredName = () => saveForm.elements.name.value.trim();
 /** Each kind of bike has its own choice of profiles. */
@@ -349,7 +354,7 @@ function showImport(file) {
 	previewingImport = Boolean(file);
 	drawRoute(file);
 	drawSlopes();
-	poiSearch.setImported(file?.pois ?? [], route);
+	poiSearch.setReadOnly(file?.pois ?? [], route, $("#import-places-list"));
 	if (file) {
 		markClimbs();
 		routeMap.fit(route.coordinates, { animate: true });
@@ -381,23 +386,15 @@ function showDuration() {
 
 /** Only the legs before and after the held waypoint are calculated, the others stay as they are. */
 function showPreview(moved) {
-	const { waypoints: stops, index, replacedLegs } = moved;
-	if (stops.length < 2) {
+	const { waypoints: changed, index, replacedLegs } = moved;
+	if (changed.length < 2) {
 		return;
 	}
 	if (!held) {
 		fadeLegs(replacedLegs);
 	}
 	held = moved;
-	preview.show(stopsAround(stops, index));
-}
-
-/** The waypoint with those before and after it. */
-function stopsAround(stops, index) {
-	const roundTrip = mode() === "ROUND_TRIP";
-	const before = stops[index - 1] ?? (roundTrip ? stops.at(-1) : null);
-	const after = stops[index + 1] ?? (roundTrip ? stops[0] : null);
-	return [before, stops[index], after].filter(Boolean);
+	preview.show(stopsAround({ waypoints: changed, mode: mode() }, index));
 }
 
 function fadeLegs(legs) {
@@ -425,15 +422,43 @@ function showDetours() {
 	if ("loading" in panel.dataset) {
 		return;
 	}
-	const request = (stops) => ({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() });
-	detours.show(route?.coordinates ?? [], !route?.waypointDistances || suggesting() ? [] : pois.map((poi) => {
-		const index = poiIndex(poi);
-		const stops = waypoints.toSpliced(index, 0, { lon: poi.lon, lat: poi.lat, label: null });
-		const [before, place, after] = stopsAround(stops, index);
-		return {
-			id: poi.id, position: [poi.lon, poi.lat], way: request([before, place, after]), replaced: request([before, after]),
-		};
-	}));
+	detours.show(route?.coordinates ?? [], !route?.waypointDistances || suggesting() ? []
+		: detoursOf({ ...stops(), profile: bikeProfile(), pois }, route));
+}
+
+/** Shows the remembered places of a saved tour like while planning, but they can not be changed. Null removes them. */
+async function showTourPois(tour) {
+	tourDetours?.abort();
+	const current = new AbortController();
+	tourDetours = current;
+	const places = tour?.pois ?? [];
+	detours.show([], []);
+	poiSearch.setReadOnly(places, route, $("#tour-pois"));
+	if (places.length === 0) {
+		return;
+	}
+	const shown = route;
+	try {
+		// an imported route has no waypoints, so there is no way to calculate it with another one
+		if (tour.mode !== "IMPORTED") {
+			// the saved route does not tell where its waypoints are
+			const { waypoints: saved, mode: savedMode, profile: savedProfile } = tour;
+			const calculated = await calculateRoute({ waypoints: saved, mode: savedMode, profile: savedProfile }, current.signal);
+			if (!current.signal.aborted) {
+				const distances = cumulativeDistances(calculated.coordinates);
+				detours.show(shown.coordinates, detoursOf(tour, { ...calculated, distances }));
+			}
+			return;
+		}
+	} catch {
+		// how far away they are is known anyway
+	}
+	if (!current.signal.aborted) {
+		poiSearch.setDetours(new Map(places.map(({ id, lon, lat }) => {
+			const meters = project([lon, lat], shown).distance;
+			return [id, `${meters < 1000 ? formatMeters(meters) : formatKilometers(meters)} entfernt`];
+		})));
+	}
 }
 
 /** The next waypoint may already be held when the route arrives. */
@@ -574,28 +599,21 @@ function editableRoute() {
 	return editable && route?.waypointDistances ? route : null;
 }
 
-/** Between the two waypoints that are before and after this distance on the route. */
-function insertionIndex(distanceFromStart) {
-	const next = route.waypointDistances.findIndex((distance) => distance > distanceFromStart);
-	const end = mode() === "A_TO_B" ? waypoints.length - 1 : waypoints.length;
-	return next === -1 ? end : Math.max(next, 1);
-}
-
 function insertWaypoint(waypoint, distanceFromStart) {
-	waypoints.splice(insertionIndex(distanceFromStart), 0, waypoint);
+	waypoints.splice(insertionIndex(stops(), route, distanceFromStart), 0, waypoint);
 	waypointsChanged();
 }
 
 /** Between the two waypoints where a straight way through the position is the shortest detour. */
 function insertionIndexWithoutRoute(position) {
-	const stops = waypoints.map(({ lon, lat }) => [lon, lat]);
-	if (mode() === "ROUND_TRIP" && stops.length > 1) {
-		stops.push(stops[0]);
+	const places = waypoints.map(({ lon, lat }) => [lon, lat]);
+	if (mode() === "ROUND_TRIP" && places.length > 1) {
+		places.push(places[0]);
 	}
-	let index = stops.length;
+	let index = places.length;
 	let shortest = Infinity;
-	for (let i = 1; i < stops.length; i++) {
-		const [before, after] = [stops[i - 1], stops[i]];
+	for (let i = 1; i < places.length; i++) {
+		const [before, after] = [places[i - 1], places[i]];
 		const detour = distance(before, position) + distance(position, after) - distance(before, after);
 		if (detour < shortest) {
 			shortest = detour;
@@ -612,7 +630,7 @@ const canChangePois = () => views.plannerVisible() && !saving && !panel.inert;
 function poiIndex({ lon, lat }) {
 	const current = editableRoute();
 	return current
-		? insertionIndex(project([lon, lat], current).distanceFromStart)
+		? insertionIndex(stops(), current, project([lon, lat], current).distanceFromStart)
 		: insertionIndexWithoutRoute([lon, lat]);
 }
 
@@ -801,6 +819,7 @@ const views = setupViews({
 		detail.show(null);
 		drawRoute(tour);
 		detail.show(route);
+		showTourPois(tour);
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 		}

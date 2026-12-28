@@ -68,14 +68,14 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 	}));
 	const rememberedSection = document.querySelector("#remembered");
 	const rememberedList = document.querySelector("#remembered-list");
-	const importedSection = document.querySelector("#import-places");
-	const importedList = document.querySelector("#import-places-list");
 
 	let route = null;
 	let remembered = [];
-	/** The places of a file that is previewed. They can only be looked at. */
-	let imported = [];
-	/** How much longer and hillier the route would be with a remembered place, by its id. */
+	/** The places of a saved tour or a file that is previewed. They can only be looked at. */
+	let readOnly = [];
+	/** Contains the items of the read-only places. */
+	let readOnlyList = null;
+	/** How much longer and hillier the route would be with a remembered place, or how far away it is, by its id. */
 	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
 	const markers = new Map();
@@ -103,12 +103,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			classList.toggle("marker--selected", isSelected(id));
 		});
 		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children,
-			...importedList.children]) {
+			...(readOnlyList?.children ?? [])]) {
 			const { id } = item.dataset;
 			item.classList.toggle("is-highlighted", id === hovered);
 			item.classList.toggle("is-selected", isSelected(id));
 		}
-		const find = (id) => remembered.find((poi) => poi.id === id);
+		const find = (id) => [...remembered, ...readOnly].find((poi) => poi.id === id);
 		const latest = find(hovered) ?? find(opened?.id) ?? null;
 		if (latest !== emphasized) {
 			emphasized = latest;
@@ -157,7 +157,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
 			content.append(link);
 		}
-		const rememberButton = imported.includes(poi) ? null : addActions(content, poi);
+		const rememberButton = readOnly.includes(poi) ? null : addActions(content, poi);
 
 		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
 		opened = { id: poi.id, popup, rememberButton };
@@ -250,7 +250,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 
 	/** Has to be called whenever the found or remembered places change, or the route. */
 	function showPlaces() {
-		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered, ...imported].map((poi) => [poi.id, poi]));
+		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered, ...readOnly].map((poi) => [poi.id, poi]));
 		markers.forEach((marker, id) => {
 			if (!places.has(id)) {
 				marker.remove();
@@ -278,8 +278,10 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		}
 		rememberedList.replaceChildren(...located.map(createRememberedItem));
 		rememberedSection.hidden = remembered.length === 0;
-		importedList.replaceChildren(...imported.map((poi) => createItem(poi, undefined, poi.distanceFromStart)));
-		importedSection.hidden = imported.length === 0;
+		if (readOnlyList) {
+			readOnlyList.replaceChildren(...readOnly.map((poi) => createItem(poi, detours.get(poi.id), poi.distanceFromStart)));
+			readOnlyList.closest("section").hidden = readOnly.length === 0;
+		}
 		showRememberButton();
 		showEmphasis();
 	}
@@ -395,22 +397,23 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			closePopup();
 			return selected;
 		},
-		/** Receives how much longer and hillier the route would be with each remembered place, as far as that is known. */
+		/** Receives how much longer and hillier the route would be with each place, or how far away it is, as far as that is known. */
 		setDetours(descriptions) {
 			detours = descriptions;
 			// the items stay, because one of them may be hovered or focused
-			for (const item of rememberedList.children) {
-				const poi = remembered.find(({ id }) => id === item.dataset.id);
+			for (const item of [...rememberedList.children, ...(readOnlyList?.children ?? [])]) {
+				const poi = [...remembered, ...readOnly].find(({ id }) => id === item.dataset.id);
 				item.querySelector(".pois__detail").textContent = detailOf(poi, detours.get(poi.id));
 			}
 		},
-		/** Shows the places of a file along its route. An empty list removes them. */
-		setImported(pois, importedRoute) {
+		/** Shows the places of a saved tour or a file along its route, with their items in the list. No places remove them. */
+		setReadOnly(pois, theirRoute, list) {
 			// the ids are only unique within a file
-			imported = [];
+			readOnly = [];
 			showPlaces();
-			imported = pois
-				.map((poi) => ({ ...poi, distanceFromStart: project([poi.lon, poi.lat], importedRoute).distanceFromStart }))
+			readOnlyList = list;
+			readOnly = pois
+				.map((poi) => ({ ...poi, distanceFromStart: project([poi.lon, poi.lat], theirRoute).distanceFromStart }))
 				.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 			showPlaces();
 		},

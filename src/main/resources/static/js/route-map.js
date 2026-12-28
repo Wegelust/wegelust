@@ -559,7 +559,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 			map.setPaintProperty("heatmap", "line-opacity", dimmed ? 0.35 : 1);
 		}),
-		setRouteColor: (color) => ready.then(() => map.setPaintProperty("route", "line-color", slopeColor(color))),
+		/** The detours belong to the route, so they have the same color. */
+		setRouteColor: (color) => ready.then(() => {
+			map.setPaintProperty("route", "line-color", slopeColor(color));
+			map.setPaintProperty("detours", "line-color", color);
+		}),
 		setHighlight: (coordinates, color) => setData("highlight",
 			collection(coordinates ? [{ ...line(coordinates), properties: { color } }] : [])),
 		/** Emphasizes parts of the route, independent of a highlighted tour. */
