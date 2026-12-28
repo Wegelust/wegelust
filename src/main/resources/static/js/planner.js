@@ -9,6 +9,7 @@ import { REMOVE_ICON } from "./icons.js";
 import { cumulativeDistances, distance, indexAt, project } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
+import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
 import { createRoutePreview } from "./route-preview.js";
 import { blendSlopes } from "./slopes.js";
@@ -59,10 +60,14 @@ const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
 let positionMarker = null;
 
-const profile = createElevationProfile($("#profile"), (index) => {
+/** Shows a place of the route on the map, or none. */
+function showPosition(lngLat) {
 	positionMarker?.remove();
-	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
-});
+	positionMarker = lngLat && routeMap.addMarker(position, lngLat);
+}
+
+const profile = createElevationProfile($("#profile"),
+	(index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)));
 const poiSearch = createPoiSearch(routeMap, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
@@ -71,6 +76,7 @@ const preview = createRoutePreview(routeMap, (stops) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {
 	onClick: () => poiSearch.deselect(),
+	onHover: (distanceFromStart) => profile.show(distanceFromStart),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
 	onDrag(position, distanceFromStart) {
 		const index = insertionIndex(distanceFromStart);
@@ -79,6 +85,11 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 		});
 	},
 	onCancel: removePreview,
+});
+// while planning the handle already follows the pointer
+createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place) => {
+	showPosition(place?.lngLat ?? null);
+	profile.show(place?.distanceFromStart ?? null);
 });
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);

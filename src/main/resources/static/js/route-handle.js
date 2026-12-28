@@ -1,3 +1,5 @@
+import { nearestPlace } from "./route-hover.js";
+
 /** The handle is at most this far above the pointer, in pixels. Otherwise the cursor would hide the place. */
 const ABOVE_POINTER = 12;
 /** How far from the route the place above the pointer may be, in pixels. The area of the handle that can be pressed depends on both. */
@@ -7,45 +9,15 @@ const ON_ROUTE = 4;
 /** How far the handle moves up for every pixel the pointer moves. Less than 1, otherwise it would stand still or move up while the pointer moves down. */
 const RISE = 0.5;
 
-/** The place on the line closest to the point, or null if none is within reach. */
-function nearestPlace(map, { coordinates, distances }, point, maxDistance) {
-	// projecting only what is close is much faster for long routes
-	const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
-		.map(([x, y]) => map.unproject([point.x + x * maxDistance, point.y + y * maxDistance]));
-	const [lons, lats] = [corners.map(({ lng }) => lng), corners.map(({ lat }) => lat)];
-	const [west, south, east, north] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
-	let nearest = null;
-	let reach = maxDistance;
-	for (let i = 1; i < coordinates.length; i++) {
-		const [[lon1, lat1], [lon2, lat2]] = [coordinates[i - 1], coordinates[i]];
-		if (Math.max(lon1, lon2) < west || Math.min(lon1, lon2) > east || Math.max(lat1, lat2) < south || Math.min(lat1, lat2) > north) {
-			continue;
-		}
-		const [a, b] = [map.project([lon1, lat1]), map.project([lon2, lat2])];
-		const [dx, dy] = [b.x - a.x, b.y - a.y];
-		const along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1);
-		const t = Math.min(Math.max(along, 0), 1);
-		const distance = Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y);
-		if (distance < reach) {
-			reach = distance;
-			nearest = {
-				distance,
-				lngLat: [lon1 + t * (lon2 - lon1), lat1 + t * (lat2 - lat1)],
-				distanceFromStart: distances[i - 1] + t * (distances[i] - distances[i - 1]),
-			};
-		}
-	}
-	return nearest;
-}
-
 /**
  * Shows a handle on the route at the pointer or slightly above it. It becomes a waypoint when it is pressed, and can be dragged anywhere.
  * `editableRoute` returns the route, or null if it cannot be changed at the moment.
  * `onInsert` receives the position of the new waypoint, and how far from the start the handle has been on the route.
  * `onClick` is called when the handle is pressed without being moved, and returns whether that already had another effect. Then nothing is inserted.
+ * `onHover` receives how far from the start the handle is on the route, or null when it disappears.
  * `onDrag` receives the same whenever the handle is dragged somewhere else, and `onCancel` is called if it will not be inserted after all.
  */
-export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, onDrag, onCancel }) {
+export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, onHover, onDrag, onCancel }) {
 	const { map } = routeMap;
 	let marker = null;
 	let distanceFromStart = 0;
@@ -55,9 +27,12 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, 
 	let offset = 0;
 
 	function hide() {
-		marker?.remove();
-		marker = null;
 		held = false;
+		if (marker) {
+			marker.remove();
+			marker = null;
+			onHover(null);
+		}
 	}
 
 	function insert() {
@@ -101,7 +76,8 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, 
 			element !== marker?.getElement() && element.matches(".marker, .maplibregl-popup"));
 	});
 
-	const nearestAbove = (route, { x, y }, offset, maxDistance = REACH) => nearestPlace(map, route, { x, y: y - offset }, maxDistance);
+	const nearestAbove = (route, { x, y }, offset, maxDistance = REACH) =>
+		nearestPlace(map, route, { x, y: y - offset }, maxDistance, marker ? distanceFromStart : 0);
 
 	/** Coming from below the handle is above the pointer at once. From the other sides it starts level with the pointer. */
 	function firstPlace(route, point) {
@@ -142,6 +118,7 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, 
 		if (place) {
 			distanceFromStart = place.distanceFromStart;
 			show(place.lngLat);
+			onHover(distanceFromStart);
 		} else {
 			hide();
 		}

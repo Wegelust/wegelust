@@ -41,7 +41,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Modi A nach B und Rundkurs
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell
-- [x] Distanz, Höhenmeter und Höhenprofil, in dem die Anstiege hinterlegt sind
+- [x] Distanz, Höhenmeter und Höhenprofil, in dem die Anstiege hinterlegt sind. Der Mauszeiger auf der Route zeigt die Stelle im Höhenprofil und umgekehrt, auch unter „Touren“.
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
 - [x] Dauer aus einstellbarer Geschwindigkeit (Standard: Rennrad 25 km/h, Gravel 18 km/h), gemerkt pro Rad

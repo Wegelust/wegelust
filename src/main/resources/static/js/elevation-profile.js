@@ -30,12 +30,13 @@ export function createElevationProfile(container, onHover) {
 	let climbs = [];
 	let pauses = [];
 	let emphasized = [];
+	/** Moves the crosshair to the index of a coordinate, or hides it. */
+	let moveCrosshair = () => {};
 
 	function select(index, crosshair, readout, x) {
 		active = index;
 		crosshair.toggleAttribute("hidden", index === null);
 		readout.hidden = index === null;
-		onHover(index);
 		if (index === null) {
 			return;
 		}
@@ -119,7 +120,11 @@ export function createElevationProfile(container, onHover) {
 		readout.setAttribute("aria-live", "polite");
 		container.append(chart, readout);
 
-		const show = (index) => select(index, crosshair, readout, x);
+		moveCrosshair = (index) => select(index, crosshair, readout, x);
+		const show = (index) => {
+			moveCrosshair(index);
+			onHover(index);
+		};
 		chart.addEventListener("pointermove", (event) => {
 			const position = event.clientX - chart.getBoundingClientRect().left;
 			const meters = ((position - MARGIN.left) / (right - MARGIN.left)) * total;
@@ -156,6 +161,12 @@ export function createElevationProfile(container, onHover) {
 				coordinates.length < 2 || distances.at(-1) === 0 || coordinates.some((coordinate) => coordinate.length < 3);
 			container.inert = container.hidden;
 			render();
+		},
+		/** Moves the crosshair to a distance from the start, or hides it with null. `onHover` is not called. */
+		show(meters) {
+			if (!container.hidden) {
+				moveCrosshair(meters === null ? null : indexAt(distances, meters));
+			}
 		},
 		/** Marks climbs, with the distances `from` and `to`, and pauses, by their distance. */
 		setPlaces(newClimbs, newPauses) {
