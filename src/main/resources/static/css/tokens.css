@@ -17,6 +17,9 @@
 	--color-tour-1: #5b35b5;
 	--color-tour-2: #b04a00;
 	--color-tour-3: #00796b;
+	/* contour lines are brown on printed maps, that is too dark for a satellite image */
+	--color-contour: #8a5424;
+	--color-contour-satellite: #ffe2b8;
 	--color-gap: #9a5b00;
 	--color-error: #a3201d;
 

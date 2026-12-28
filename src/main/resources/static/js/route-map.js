@@ -1,3 +1,4 @@
+import mlcontour from "maplibre-contour";
 import * as maplibregl from "maplibre-gl";
 
 const VIEW_KEY = "radtour.map-view";
@@ -11,6 +12,14 @@ const collection = (features) => ({ type: "FeatureCollection", features });
 const REACH = 8;
 /** Lines closer to each other than this are on the same road, in pixels. */
 const SAME_ROAD = 2;
+const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
+const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA 3.0 DE) ${OSM}`;
+const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
+/** More detailed elevation data would show every ditch instead of the hills. */
+const TERRAIN_MAXZOOM = 14;
+/** Meters between contour lines, by zoom. Few enough to label each of them. Further out they are too dense. */
+const CONTOUR_INTERVALS = { 11: [200], 12: [100], 14: [50] };
+const CONTOUR_MINZOOM = 11;
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 function storedView() {
@@ -38,10 +47,10 @@ function distanceTo(point, { type, coordinates }, project) {
 }
 
 /**
- * Creates the map with empty layers for the heatmap, tours, suggestions, the route and gaps in the supply.
+ * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
-export function createMap(container, insets, { styleUrl, longitude, latitude, zoom }) {
+export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom }) {
 	const map = new maplibregl.Map({
 		container,
 		style: styleUrl,
@@ -54,11 +63,68 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 		localStorage.setItem(VIEW_KEY, JSON.stringify({ center: map.getCenter().toArray(), zoom: map.getZoom() }));
 	});
 
+	/** The layers of the default map. */
+	let standardLayers;
+	const show = (layer, visible) => map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
+
 	const ready = new Promise((resolve) => map.once("style.load", resolve)).then(() => {
+		const { layers } = map.getStyle();
+		// Names are at the end of the style and stay readable on top of the shaded hills.
+		const names = layers[layers.findLastIndex(({ type }) => type !== "symbol") + 1]?.id;
+		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
+		// Tiles are only requested while their layer is visible.
+		const addTiles = (id, url, maxzoom, attribution, before) => {
+			map.addSource(id, { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution });
+			map.addLayer({ id, type: "raster", source: id, layout: { visibility: "none" } }, before);
+		};
+		addTiles("satellite", satelliteUrl, 18, "Esri, Maxar, Earthstar Geographics, and the GIS User Community", names);
+		map.addSource("terrain", {
+			type: "raster-dem", tiles: [terrainUrl], encoding: "terrarium", tileSize: 512, maxzoom: TERRAIN_MAXZOOM,
+			attribution: MAPTERHORN,
+		});
+		map.addLayer({
+			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" },
+			paint: { "hillshade-exaggeration": 0.6 },
+		}, names);
+		// The lines are calculated in the browser, with less detail (overzoom) to make them smoother. Outside of some countries there is only less detailed data.
+		const elevation = new mlcontour.DemSource({
+			url: terrainUrl, encoding: "terrarium", maxzoom: TERRAIN_MAXZOOM, sparse: true, worker: true,
+		});
+		elevation.setupMaplibre(maplibregl);
+		map.addSource("contours", {
+			type: "vector", tiles: [elevation.contourProtocolUrl({ thresholds: CONTOUR_INTERVALS, overzoom: 1 })],
+			minzoom: CONTOUR_MINZOOM, maxzoom: 15, attribution: MAPTERHORN,
+		});
+		map.addLayer({
+			id: "contours", type: "line", source: "contours", "source-layer": "contours", minzoom: CONTOUR_MINZOOM,
+			layout: { visibility: "none" },
+			paint: { "line-opacity": 0.7, "line-width": 1.2 },
+		}, names);
+		map.addLayer({
+			id: "contour-labels", type: "symbol", source: "contours", "source-layer": "contours", minzoom: CONTOUR_MINZOOM,
+			layout: {
+				visibility: "none", "symbol-placement": "line",
+				// the lines are so winding that hardly any label would fit with the default values when zoomed out
+				"symbol-spacing": ["step", ["zoom"], 80, 13, 160, 14, 250],
+				"text-max-angle": ["step", ["zoom"], 110, 14, 70],
+				"text-padding": 10,
+				"text-field": ["concat", ["get", "ele"], " m"], "text-font": ["Noto Sans Regular"], "text-size": 11,
+			},
+			paint: { "text-halo-width": 1.5 },
+		}, names);
+		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		for (const source of ["heatmap", "tours", "suggestions", "route", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
+		// Blue lines would get lost on a satellite image and between the cycle routes.
+		map.addLayer({
+			id: "heatmap-outline", type: "line", source: "heatmap", layout: { ...layout, visibility: "none" },
+			paint: {
+				"line-color": "#ffffff",
+				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 2.5, 14, ["+", 6, ["get", "level"]]],
+			},
+		});
 		map.addLayer({
 			id: "heatmap",
 			type: "line",
@@ -127,6 +193,21 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 
 	return {
 		map,
+		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
+		setBaseMap: (name, { cycleRoutes, hillshading, contours }) => ready.then(() => {
+			const satellite = name === "satellite";
+			standardLayers.forEach((layer) => show(layer, !satellite));
+			show("satellite", satellite);
+			show("hillshading", hillshading);
+			const contourColor = token(satellite ? "--color-contour-satellite" : "--color-contour");
+			show("contours", contours);
+			show("contour-labels", contours);
+			map.setPaintProperty("contours", "line-color", contourColor);
+			map.setPaintProperty("contour-labels", "text-color", contourColor);
+			map.setPaintProperty("contour-labels", "text-halo-color", satellite ? "#000000" : "#ffffff");
+			show("cycle-routes", cycleRoutes);
+			show("heatmap-outline", satellite || cycleRoutes);
+		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setTours: (data) => setData("tours", data ?? collection([])),
 		/** The selected tour is drawn as the route, the others step back behind it. */

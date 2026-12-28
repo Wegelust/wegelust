@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : 'Route planen'})}"></head>
-<body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
+<body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
+	  th:data-satellite-url="${map.satelliteUrl}"
+	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
+	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}">
 <div class="planner__map" id="map"></div>
 
@@ -180,22 +183,33 @@
 	</form>
 </dialog>
 
-<div class="heatmap-control">
+<div class="map-control">
+	<fieldset class="switch" id="base-map">
+		<legend class="visually-hidden">Karte</legend>
+		<div class="switch__options">
+			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
+			<label class="switch__option"><input type="radio" name="base-map" value="satellite"><span>Satellit</span></label>
+		</div>
+	</fieldset>
+	<label class="check"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
+	<label class="check"><input type="checkbox" id="hillshading-toggle"> Höhen</label>
+	<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
 	<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
-	<div class="heatmap-control__legend" id="heatmap-legend" hidden>
-		<span class="heatmap-control__key heatmap-control__key--1">1×</span>
-		<span class="heatmap-control__key heatmap-control__key--2">2×</span>
-		<span class="heatmap-control__key heatmap-control__key--3">3–5×</span>
-		<span class="heatmap-control__key heatmap-control__key--4">öfter</span>
+	<div class="map-control__legend" id="heatmap-legend" hidden>
+		<span class="map-control__key map-control__key--1">1×</span>
+		<span class="map-control__key map-control__key--2">2×</span>
+		<span class="map-control__key map-control__key--3">3–5×</span>
+		<span class="map-control__key map-control__key--4">öfter</span>
 	</div>
-	<p class="heatmap-control__note" id="heatmap-note" role="status" hidden></p>
+	<p class="map-control__note" id="heatmap-note" role="status" hidden></p>
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
 <script type="importmap" th:inline="none">
 	{
 		"imports": {
-			"maplibre-gl": "/webjars/maplibre-gl/dist/maplibre-gl.mjs"
+			"maplibre-gl": "/webjars/maplibre-gl/dist/maplibre-gl.mjs",
+			"maplibre-contour": "/vendor/maplibre-contour-0.2.0/index.mjs"
 		}
 	}
 </script>

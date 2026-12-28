@@ -1,4 +1,5 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
+import { setupBaseMap } from "./base-map.js";
 import { steepestClimb } from "./climb.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
@@ -48,6 +49,7 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
 const poiSearch = createPoiSearch(routeMap, () => !imported, insertPoi);
+setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 
 const mode = () => settings.elements.mode.value;

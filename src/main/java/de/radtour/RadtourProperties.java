@@ -8,7 +8,9 @@ import java.time.Duration;
 @ConfigurationProperties("radtour")
 public record RadtourProperties(Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
 
-	public record Map(URI styleUrl, double longitude, double latitude, double zoom) {
+	/** The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs. */
+	public record Map(URI styleUrl, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,
+					  double longitude, double latitude, double zoom) {
 	}
 
 	/** @param parallelism number of simultaneous requests, 0 to derive it from the number of CPU cores */

@@ -30,6 +30,12 @@ server:
 radtour:
   map:
     style-url: https://tiles.openfreemap.org/styles/liberty
+    # Raster tiles that can be chosen instead of the default style.
+    satellite-url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+    # Transparent tiles with nothing but signposted cycle routes, drawn on top of the chosen map.
+    cycle-routes-url: https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png
+    # Elevation data in terrarium encoding, used for shaded hills and contour lines.
+    terrain-url: https://tiles.mapterhorn.com/{z}/{x}/{y}.webp
     longitude: 10.0
     latitude: 50.5
     zoom: 6

@@ -87,6 +87,15 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void offersOtherMaps() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("World_Imagery/MapServer/tile/{z}/{y}/{x}\"")))
+			.andExpect(content().string(containsString("/cycling/{z}/{x}/{y}.png\"")))
+			.andExpect(content().string(containsString("mapterhorn.com/{z}/{x}/{y}.webp\"")));
+		mvc.perform(get("/vendor/maplibre-contour-0.2.0/index.mjs")).andExpect(status().isOk());
+	}
+
+	@Test
 	void showsToursOnTheSamePageAsThePlanner() throws Exception {
 		mvc.perform(get("/touren")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"tours\"")))

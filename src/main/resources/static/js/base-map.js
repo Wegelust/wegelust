@@ -1,0 +1,31 @@
+const BASE_MAP_KEY = "radtour.base-map";
+const LAYERS = [
+	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle", key: "radtour.cycle-routes" },
+	{ name: "hillshading", toggle: "#hillshading-toggle", key: "radtour.hillshading" },
+	{ name: "contours", toggle: "#contours-toggle", key: "radtour.contours" },
+];
+
+/** Lets the user choose the map and the layers on top of it. The choice is remembered. */
+export function setupBaseMap(routeMap) {
+	const choices = document.querySelector("#base-map");
+	const options = [...choices.querySelectorAll("input")];
+	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }));
+
+	function update() {
+		const { value } = options.find(({ checked }) => checked);
+		localStorage.setItem(BASE_MAP_KEY, value);
+		layers.forEach(({ key, toggle }) => localStorage.setItem(key, toggle.checked));
+		routeMap.setBaseMap(value, Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked])));
+	}
+
+	const stored = options.find(({ value }) => value === localStorage.getItem(BASE_MAP_KEY));
+	if (stored) {
+		stored.checked = true;
+	}
+	choices.addEventListener("change", update);
+	for (const { key, toggle } of layers) {
+		toggle.checked = localStorage.getItem(key) === "true";
+		toggle.addEventListener("change", update);
+	}
+	update();
+}

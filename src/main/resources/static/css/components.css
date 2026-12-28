@@ -685,35 +685,36 @@
 	display: none;
 }
 
-/* heatmap-control */
-.heatmap-control {
+/* map-control */
+.map-control {
 	position: absolute;
 	top: var(--space-3);
 	/* next to the zoom buttons */
 	right: 3.5rem;
+	display: grid;
+	gap: var(--space-1);
 	padding: var(--space-2) var(--space-3);
 	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
 }
 
-.heatmap-control__legend {
+.map-control__legend {
 	display: flex;
 	gap: var(--space-3);
-	margin-top: var(--space-1);
 	font-size: var(--font-size-s);
 }
 
-.heatmap-control__key {
+.map-control__key {
 	border-top: 4px solid var(--key-color);
 }
 
-.heatmap-control__key--1 { --key-color: var(--color-heat-1); }
-.heatmap-control__key--2 { --key-color: var(--color-heat-2); }
-.heatmap-control__key--3 { --key-color: var(--color-heat-3); }
-.heatmap-control__key--4 { --key-color: var(--color-heat-4); }
+.map-control__key--1 { --key-color: var(--color-heat-1); }
+.map-control__key--2 { --key-color: var(--color-heat-2); }
+.map-control__key--3 { --key-color: var(--color-heat-3); }
+.map-control__key--4 { --key-color: var(--color-heat-4); }
 
-.heatmap-control__note {
+.map-control__note {
 	max-width: 16rem;
 	font-size: var(--font-size-s);
 }
@@ -814,7 +815,7 @@
 		border-radius: 0;
 	}
 
-	.heatmap-control {
+	.map-control {
 		top: calc(2 * var(--gap) + var(--nav-height));
 		right: auto;
 		left: var(--gap);
