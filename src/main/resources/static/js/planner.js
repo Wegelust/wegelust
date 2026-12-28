@@ -948,10 +948,9 @@ routeMap.map.on("click", (event) => {
 	if (saving || !views.plannerVisible()) {
 		return;
 	}
-	const position = event.lngLat.wrap();
 	if (suggesting()) {
-		suggestions.setStart(position);
+		suggestions.clickMap(event);
 	} else {
-		addWaypoint(position);
+		addWaypoint(event.lngLat.wrap());
 	}
 });

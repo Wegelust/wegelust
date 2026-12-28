@@ -5,6 +5,8 @@ const VIEW_KEY = "radtour.map-view";
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const ROUTE_COLOR = token("--color-route");
 export const TOUR_COLORS = [0, 1, 2, 3].map((index) => token(`--color-tour-${index}`));
+/** One for each round trip the server suggests at most. */
+export const SUGGESTION_COLORS = [1, 2, 3, 4, 5, 6].map((index) => token(`--color-suggestion-${index}`));
 /** Of the lines that are drawn while round trips are calculated. */
 export const SEARCH_COLORS = [1, 2, 3, 4, 5].map((index) => token(`--color-search-${index}`));
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
@@ -471,18 +473,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			},
 		});
 		const highlighted = ["get", "highlighted"];
+		const suggestionsLayout = { ...layout, "line-sort-key": ["get", "order"] };
+		const suggestionsOpacity = ["case", ["get", "dimmed"], DIMMED_OPACITY, 1];
 		map.addLayer({
-			id: "suggestions-outline", type: "line", source: "suggestions",
-			layout: { ...layout, "line-sort-key": ["to-number", highlighted] },
-			paint: { "line-color": "#ffffff", "line-width": ["case", highlighted, 8, 5] },
+			id: "suggestions-outline", type: "line", source: "suggestions", layout: suggestionsLayout,
+			paint: { "line-color": "#ffffff", "line-width": ["case", highlighted, 9, 5], "line-opacity": suggestionsOpacity },
 		});
 		map.addLayer({
-			id: "suggestions", type: "line", source: "suggestions",
-			layout: { ...layout, "line-sort-key": ["to-number", highlighted] },
-			paint: {
-				"line-color": ["case", highlighted, token("--color-route"), token("--color-suggestion")],
-				"line-width": ["case", highlighted, 4, 3],
-			},
+			id: "suggestions", type: "line", source: "suggestions", layout: suggestionsLayout,
+			paint: { "line-color": ["get", "color"], "line-width": ["case", highlighted, 5, 3], "line-opacity": suggestionsOpacity },
 		});
 		// each line has its own source, because its gradient is the same for all lines of a layer
 		SEARCH_COLORS.forEach((_, index) => {
@@ -549,6 +548,23 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	});
 
 	const setData = (source, data) => ready.then(() => map.getSource(source).setData(data));
+
+	/** The rendered line next to the point, or null. On a shared road it is the one with the highest order. */
+	function topLineAt(point, layers, orderOf) {
+		if (!map.getLayer("gaps")) {
+			return null;
+		}
+		const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
+		const lines = map.queryRenderedFeatures(box, { layers }).map((feature) => ({
+			feature,
+			order: orderOf(feature),
+			distance: distanceTo(point, feature.geometry, (coordinate) => map.project(coordinate)),
+		}));
+		const nearest = Math.min(REACH, ...lines.map(({ distance }) => distance));
+		return lines
+			.filter(({ distance }) => distance < REACH && distance <= nearest + SAME_ROAD)
+			.reduce((top, current) => (top && top.order >= current.order ? top : current), null)?.feature ?? null;
+	}
 
 	const heatmap = { visible: false, dimmed: false, hiddenAt: 0, changes: 0 };
 
@@ -644,22 +660,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		setSections: (lines) => setData("sections", collection(lines.map(line))),
 		/** The line next to the point: the id of a tour, "route" or null. On a shared road it is the one on top. */
 		lineAt(point) {
-			if (!map.getLayer("gaps")) {
-				return null;
-			}
-			const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
-			const lines = map.queryRenderedFeatures(box, { layers: ["tours", "route"] }).map((feature) => ({
-				id: feature.layer.id === "route" ? "route" : feature.id,
-				order: feature.layer.id === "route" ? Infinity : feature.properties.order,
-				distance: distanceTo(point, feature.geometry, (coordinate) => map.project(coordinate)),
-			}));
-			const nearest = Math.min(REACH, ...lines.map(({ distance }) => distance));
-			return lines
-				.filter(({ distance }) => distance < REACH && distance <= nearest + SAME_ROAD)
-				.reduce((top, current) => (top && top.order >= current.order ? top : current), null)?.id ?? null;
+			const isRoute = ({ layer }) => layer.id === "route";
+			const top = topLineAt(point, ["tours", "route"], (feature) => (isRoute(feature) ? Infinity : feature.properties.order));
+			return top && (isRoute(top) ? "route" : top.id ?? null);
 		},
-		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
-			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
+		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
+		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
+			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
+		/** The index of the round trip next to the point, or null. */
+		suggestionAt: (point) => topLineAt(point, ["suggestions"], ({ properties }) => properties.order)?.properties.index ?? null,
 		/** A line that is drawn while round trips are calculated. It is only visible with a gradient. */
 		setSearchLine: (index, coordinates) => setData(`search-${index}`, collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setSearchGradient: (index, gradient) => ready.then(() => {

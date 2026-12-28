@@ -16,7 +16,13 @@
 	--color-slope-1: #f5a800;
 	--color-slope-2: #e65c00;
 	--color-slope-3: #6b1200;
-	--color-suggestion: #a8588a;
+	/* suggested round trips cross each other, so each pair of colors differs, also with color blindness. Blue would look like water */
+	--color-suggestion-1: #c80064;
+	--color-suggestion-2: #fa7d00;
+	--color-suggestion-3: #196400;
+	--color-suggestion-4: #00af96;
+	--color-suggestion-5: #6400c8;
+	--color-suggestion-6: #af7dfa;
 	/* few colors for all tours, without blue, which looks like water */
 	--color-tour-0: #c2187a;
 	--color-tour-1: #5b35b5;
