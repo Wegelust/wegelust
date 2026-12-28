@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class PoiService {
@@ -31,7 +32,8 @@ public class PoiService {
 		if (searchLine.size() < 2) {
 			return new Result(List.of(), List.of(), true);
 		}
-		List<Poi> pois = provider.findNear(searchLine, maxDistanceMeters + SIMPLIFY_TOLERANCE).stream()
+		Set<PoiType.Category> categories = types.stream().map(PoiType::category).collect(Collectors.toSet());
+		List<Poi> pois = provider.findNear(searchLine, categories, maxDistanceMeters + SIMPLIFY_TOLERANCE).stream()
 			.filter(place -> types.contains(place.type()))
 			.map(place -> toPoi(place, route, distances))
 			// for areas only the center is known, their edge may well be close enough

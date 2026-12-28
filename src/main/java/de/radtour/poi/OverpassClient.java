@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Queries OpenStreetMap data with the Overpass API. Answers are cached to go easy on the public server. */
@@ -55,30 +56,35 @@ class OverpassClient implements PoiProvider {
 	}
 
 	@Override
-	public List<Place> findNear(List<Coordinate> line, int maxDistanceMeters) {
-		String query = query(line, maxDistanceMeters);
+	public List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
+		String query = query(line, categories, maxDistanceMeters);
 		synchronized (cache) {
 			CacheEntry entry = cache.get(query);
 			if (entry != null && entry.createdAt().plus(CACHE_DURATION).isAfter(Instant.now())) {
 				return entry.places();
 			}
 		}
-		List<Place> places = parse(request(query));
+		List<Place> places = parse(request(query), categories);
 		synchronized (cache) {
 			cache.put(query, new CacheEntry(Instant.now(), places));
 		}
 		return places;
 	}
 
-	static String query(List<Coordinate> line, int maxDistanceMeters) {
+	static String query(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
 		String around = line.stream()
 			.map(point -> String.format(Locale.ROOT, "%.5f,%.5f", point.lat(), point.lon()))
 			.collect(Collectors.joining(",", "(around:" + maxDistanceMeters + ",", ")"));
-		return "[out:json][timeout:50];("
-			+ "nwr[\"shop\"~\"^(supermarket|bakery)$\"]" + around + ";"
-			+ "nwr[\"amenity\"~\"^(fuel|grave_yard)$\"]" + around + ";"
-			+ "nwr[\"landuse\"=\"cemetery\"]" + around + ";"
-			+ ");out center tags;";
+		StringBuilder query = new StringBuilder("[out:json][timeout:50];(");
+		if (categories.contains(PoiType.Category.SUPPLY)) {
+			query.append("nwr[\"shop\"~\"^(supermarket|bakery)$\"]").append(around).append(";")
+				.append("nwr[\"amenity\"~\"^(fuel|grave_yard)$\"]").append(around).append(";")
+				.append("nwr[\"landuse\"=\"cemetery\"]").append(around).append(";");
+		}
+		if (categories.contains(PoiType.Category.LODGING)) {
+			query.append("nwr[\"tourism\"~\"^(hotel|motel|guest_house|hostel|camp_site)$\"]").append(around).append(";");
+		}
+		return query.append(");out center tags;").toString();
 	}
 
 	private String request(String query) {
@@ -97,7 +103,7 @@ class OverpassClient implements PoiProvider {
 		}
 	}
 
-	private List<Place> parse(String body) {
+	private List<Place> parse(String body, Set<PoiType.Category> categories) {
 		JsonNode root;
 		try {
 			root = mapper.readTree(body);
@@ -112,7 +118,7 @@ class OverpassClient implements PoiProvider {
 		for (JsonNode element : root.path("elements")) {
 			JsonNode tags = element.path("tags");
 			JsonNode position = element.has("center") ? element.path("center") : element;
-			PoiType type = type(tags);
+			PoiType type = type(tags, categories);
 			if (type != null && position.has("lat") && position.has("lon")) {
 				places.add(new Place(
 					element.path("type").asString() + "/" + element.path("id").asString(),
@@ -126,7 +132,13 @@ class OverpassClient implements PoiProvider {
 		return List.copyOf(places);
 	}
 
-	private static @Nullable PoiType type(JsonNode tags) {
+	/** A place can belong to several categories, for example a fuel station with a hotel. Only the searched ones count. */
+	private static @Nullable PoiType type(JsonNode tags, Set<PoiType.Category> categories) {
+		PoiType supply = categories.contains(PoiType.Category.SUPPLY) ? supplyType(tags) : null;
+		return supply == null && categories.contains(PoiType.Category.LODGING) ? lodgingType(tags) : supply;
+	}
+
+	private static @Nullable PoiType supplyType(JsonNode tags) {
 		return switch (tags.path("shop").asString("")) {
 			case "supermarket" -> PoiType.SUPERMARKET;
 			case "bakery" -> PoiType.BAKERY;
@@ -137,6 +149,16 @@ class OverpassClient implements PoiProvider {
 				yield tags.path("amenity").asString("").equals("grave_yard")
 					|| tags.path("landuse").asString("").equals("cemetery") ? PoiType.CEMETERY : null;
 			}
+		};
+	}
+
+	private static @Nullable PoiType lodgingType(JsonNode tags) {
+		return switch (tags.path("tourism").asString("")) {
+			case "hotel", "motel" -> PoiType.HOTEL;
+			case "guest_house" -> PoiType.GUEST_HOUSE;
+			case "hostel" -> PoiType.HOSTEL;
+			case "camp_site" -> PoiType.CAMP_SITE;
+			default -> null;
 		};
 	}
 

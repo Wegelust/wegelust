@@ -7,6 +7,10 @@ const TYPES = {
 	BAKERY: { label: "Bäckerei", icon: "🥐" },
 	FUEL: { label: "Tankstelle", icon: "⛽" },
 	CEMETERY: { label: "Friedhof", icon: "💧" },
+	HOTEL: { label: "Hotel", icon: "🏨" },
+	GUEST_HOUSE: { label: "Pension", icon: "🏡" },
+	HOSTEL: { label: "Hostel", icon: "🛏️" },
+	CAMP_SITE: { label: "Campingplatz", icon: "⛺" },
 };
 
 function element(name, className, text) {
@@ -31,22 +35,26 @@ function iconButton(symbol, title, onClick) {
 
 /**
  * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
+ * Each group of places, such as supplies or lodgings, has its own search and results.
  * `onAdd` receives a place that should become a waypoint, and its name.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  */
 export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
-	const section = document.querySelector("#pois");
-	const form = document.querySelector("#poi-form");
-	const button = form.querySelector("button");
-	const status = document.querySelector("#poi-status");
-	const list = document.querySelector("#poi-list");
-	const gapList = document.querySelector("#poi-gaps");
+	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
+		section,
+		name: section.dataset.pois,
+		form: section.querySelector(".pois__form"),
+		button: section.querySelector(".pois__form button"),
+		status: section.querySelector(".pois__status"),
+		list: section.querySelector(".pois__list"),
+		gapList: section.querySelector(".pois__gaps"),
+		search: null,
+		found: [],
+	}));
 	const rememberedSection = document.querySelector("#remembered");
 	const rememberedList = document.querySelector("#remembered-list");
 
 	let route = null;
-	let search = null;
-	let found = [];
 	let remembered = [];
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
 	const markers = new Map();
@@ -57,7 +65,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 
 	const isRemembered = ({ id }) => remembered.some((poi) => poi.id === id);
 
-	function showStatus(message, isError = false) {
+	function showStatus({ status }, message, isError = false) {
 		status.textContent = message;
 		status.classList.toggle("message--error", isError);
 		status.hidden = !message;
@@ -71,7 +79,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 			classList.toggle("marker--highlighted", id === hovered || isSelected(id));
 			classList.toggle("marker--selected", isSelected(id));
 		});
-		for (const item of [...list.children, ...rememberedList.children]) {
+		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children]) {
 			const { id } = item.dataset;
 			item.classList.toggle("is-highlighted", id === hovered);
 			item.classList.toggle("is-selected", isSelected(id));
@@ -200,7 +208,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 
 	/** Has to be called whenever the found or remembered places change, or the route. */
 	function showPlaces() {
-		const places = new Map([...found, ...remembered].map((poi) => [poi.id, poi]));
+		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered].map((poi) => [poi.id, poi]));
 		markers.forEach((marker, id) => {
 			if (!places.has(id)) {
 				marker.remove();
@@ -219,7 +227,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		// what has been removed does not tell that the pointer has left it
 		hovered = null;
 
-		list.replaceChildren(...found.map((poi) => createItem(poi, poi)));
+		groups.forEach(({ list, found }) => list.replaceChildren(...found.map((poi) => createItem(poi, poi))));
 		const located = remembered.map((poi) => {
 			const { distance, distanceFromStart } = route ? project([poi.lon, poi.lat], route) : {};
 			return { poi, place: { distanceToRoute: distance, distanceFromStart } };
@@ -234,18 +242,18 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 	}
 
 	/** Remembered places stay. */
-	function clearSearch() {
-		search?.abort();
-		found = [];
-		gapList.replaceChildren();
+	function clearSearch(group) {
+		group.search?.abort();
+		group.found = [];
+		group.gapList.replaceChildren();
 		routeMap.setGaps([]);
-		showStatus("");
+		showStatus(group, "");
 		showPlaces();
 	}
 
-	function addGap({ from, to }) {
+	function addGap({ gapList, name }, { from, to }) {
 		gapList.append(
-			element("li", "pois__gap", `${formatKilometers(to - from)} ohne Verpflegung ab ${formatKilometers(from)}`),
+			element("li", "pois__gap", `${formatKilometers(to - from)} ohne ${name} ab ${formatKilometers(from)}`),
 		);
 	}
 
@@ -257,19 +265,19 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		}
 	});
 
-	form.addEventListener("submit", async (event) => {
+	groups.forEach((group) => group.form.addEventListener("submit", async (event) => {
 		event.preventDefault();
-		const data = new FormData(form);
+		const data = new FormData(group.form);
 		const types = data.getAll("types");
-		clearSearch();
+		clearSearch(group);
 		if (types.length === 0) {
-			showStatus("Wähle mindestens eine Art aus.", true);
+			showStatus(group, "Wähle mindestens eine Art aus.", true);
 			return;
 		}
 		const current = new AbortController();
-		search = current;
-		button.disabled = true;
-		showStatus("Suche läuft …");
+		group.search = current;
+		group.button.disabled = true;
+		showStatus(group, "Suche läuft …");
 		try {
 			const searched = route;
 			const result = await findPois(
@@ -282,28 +290,29 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 				current.signal,
 			);
 			if (result.tooShort) {
-				showStatus("Die Route ist zu kurz für eine Suche. Anfang und Ende werden zum Schutz deiner Adresse ausgelassen.");
+				showStatus(group, "Die Route ist zu kurz für eine Suche. Anfang und Ende werden zum Schutz deiner Adresse ausgelassen.");
 				return;
 			}
-			showStatus(result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : `${result.pois.length} gefunden`);
-			result.gaps.forEach(addGap);
+			showStatus(group, result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : `${result.pois.length} gefunden`);
+			result.gaps.forEach((gap) => addGap(group, gap));
+			// the map shows only the gaps of the latest search, those of two groups could not be told apart
 			routeMap.setGaps(
 				result.gaps.map(({ from, to }) =>
 					searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),
 				).filter((line) => line.length > 1),
 			);
-			found = result.pois;
+			group.found = result.pois;
 			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showStatus(error.message, true);
+				showStatus(group, error.message, true);
 			}
 		} finally {
-			if (search === current) {
-				button.disabled = false;
+			if (group.search === current) {
+				group.button.disabled = false;
 			}
 		}
-	});
+	}));
 
 	return {
 		/** Results belong to one route and are discarded when it changes. */
@@ -313,9 +322,11 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 			if (unchanged) {
 				return;
 			}
-			clearSearch();
-			button.disabled = false;
-			section.hidden = !route;
+			groups.forEach((group) => {
+				clearSearch(group);
+				group.button.disabled = false;
+				group.section.hidden = !route;
+			});
 		},
 		setRemembered(pois) {
 			remembered = pois;

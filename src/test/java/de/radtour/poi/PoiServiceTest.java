@@ -19,6 +19,7 @@ class PoiServiceTest {
 		IntStream.rangeClosed(0, 50).mapToObj(i -> new Coordinate(8, 49 + i * 0.01)).toList();
 
 	private final List<Coordinate> searched = new ArrayList<>();
+	private final List<PoiType.Category> searchedCategories = new ArrayList<>();
 
 	@Test
 	void sortsAlongTheRouteAndFindsGaps() {
@@ -57,14 +58,22 @@ class PoiServiceTest {
 	}
 
 	@Test
+	void searchesOnlyTheNeededCategories() {
+		service().findAlong(ROUTE, EnumSet.of(PoiType.HOTEL, PoiType.CAMP_SITE), 500, 20_000);
+
+		assertThat(searchedCategories).containsExactly(PoiType.Category.LODGING);
+	}
+
+	@Test
 	void doesNotSearchShortRoutes() {
 		assertThat(service().findAlong(ROUTE.subList(0, 2), EnumSet.allOf(PoiType.class), 500, 20_000).tooShort()).isTrue();
 		assertThat(searched).isEmpty();
 	}
 
 	private PoiService service(PoiProvider.Place... places) {
-		return new PoiService((line, _) -> {
+		return new PoiService((line, categories, _) -> {
 			searched.addAll(line);
+			searchedCategories.addAll(categories);
 			return List.of(places);
 		}, new RadtourProperties(null, null, null, new RadtourProperties.Overpass(URI.create("http://localhost"), 1000), null));
 	}

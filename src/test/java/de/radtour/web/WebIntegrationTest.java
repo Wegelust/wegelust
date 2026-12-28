@@ -298,7 +298,7 @@ class WebIntegrationTest {
 
 	@Test
 	void findsPois() throws Exception {
-		when(poiProvider.findNear(any(), anyInt())).thenReturn(List.of(
+		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
 			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, new Coordinate(8.001, 49.05), false)));
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""

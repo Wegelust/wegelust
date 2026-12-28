@@ -82,6 +82,10 @@ class PageController {
 			case BAKERY -> "Bäckerei";
 			case FUEL -> "Tankstelle";
 			case CEMETERY -> "Friedhof";
+			case HOTEL -> "Hotel";
+			case GUEST_HOUSE -> "Pension";
+			case HOSTEL -> "Hostel";
+			case CAMP_SITE -> "Campingplatz";
 		};
 		String symbol = switch (poi.type()) {
 			case SUPERMARKET -> "Shopping Center";
@@ -89,6 +93,8 @@ class PageController {
 			case FUEL -> "Gas Station";
 			// they are of interest because of their water
 			case CEMETERY -> "Drinking Water";
+			case HOTEL, GUEST_HOUSE, HOSTEL -> "Lodging";
+			case CAMP_SITE -> "Campground";
 		};
 		return new GpxPlace(poi.name() == null ? label : poi.name(),
 			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbol,
