@@ -152,7 +152,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	function openPopup(poi) {
+	function openPopup(poi, withActions = !readOnly.includes(poi)) {
 		closePopup();
 		const { label } = TYPES[poi.type];
 		const content = element("div", "poi-popup");
@@ -169,7 +169,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
 			content.append(link);
 		}
-		const rememberButton = readOnly.includes(poi) ? null : addActions(content, poi);
+		const rememberButton = withActions ? addActions(content, poi) : null;
 
 		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
 		opened = { id: poi.id, popup, rememberButton };
@@ -422,6 +422,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		hover,
 		/** Selects the place with the id, or ends that. */
 		toggle: (id) => select(visiblePlaces().get(id)),
+		/** Tells about a place the route leads to, or stops that. */
+		toggleInfo: (poi) => (opened?.id === poi.id ? closePopup() : openPopup(poi, false)),
 		/** Returns whether a place was selected. */
 		deselect() {
 			const selected = opened !== null;

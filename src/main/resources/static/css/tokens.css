@@ -34,6 +34,9 @@
 	--color-heat-3: #1f5aa6;
 	--color-heat-4: #0d2f66;
 
+	/* an hourglass */
+	--image-waiting: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='%23fff'%3E%3Cpath d='M2 .5h8v1.6H2zM2 9.9h8v1.6H2zM3 2.6h6L6.6 6 9 9.4H3L5.4 6z'/%3E%3C/svg%3E");
+
 	--font-family: Barlow, "DIN Alternate", Bahnschrift, sans-serif;
 	--font-size-s: 0.875rem;
 	--font-size-m: 1rem;

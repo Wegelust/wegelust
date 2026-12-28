@@ -1022,9 +1022,19 @@ a.switch__option {
 	z-index: 2;
 }
 
-/* a badge, because the icons are hard to recognize on a dark background */
-.marker--remembered::after {
-	content: "✓";
+/* the icons are hard to recognize on a dark background, so the color of the route is around them */
+.marker--poi.marker--stop {
+	z-index: 1;
+	border-color: var(--color-route);
+}
+
+.marker--poi.marker--stop.marker--highlighted {
+	z-index: 2;
+}
+
+/* a badge: an hourglass for remembered places, because they wait to become part of the route, or the number of the waypoint */
+.marker--remembered::after, .marker--stop::after {
+	content: "";
 	position: absolute;
 	top: -0.5rem;
 	right: -0.5rem;
@@ -1033,10 +1043,15 @@ a.switch__option {
 	width: 1rem;
 	height: 1rem;
 	border-radius: 50%;
-	background: var(--color-sign);
+	background: var(--image-waiting) center / 75% no-repeat var(--color-sign);
 	color: var(--color-on-sign);
 	font-size: 0.625rem;
 	line-height: 1;
+}
+
+.marker--stop::after {
+	content: attr(data-badge);
+	background: var(--color-route);
 }
 
 .marker--pause {
@@ -1365,7 +1380,7 @@ a.switch__option {
 }
 
 .profile__poi--remembered:not(.profile__poi--dot)::after {
-	content: "✓";
+	content: "";
 	position: absolute;
 	top: -0.375rem;
 	right: -0.375rem;
@@ -1374,9 +1389,7 @@ a.switch__option {
 	width: 0.75rem;
 	height: 0.75rem;
 	border-radius: 50%;
-	background: var(--color-sign);
-	color: var(--color-on-sign);
-	font-size: 0.5rem;
+	background: var(--image-waiting) center / 80% no-repeat var(--color-sign);
 }
 
 .profile__poi--stop {

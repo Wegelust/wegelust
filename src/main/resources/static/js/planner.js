@@ -51,6 +51,8 @@ let previewingImport = false;
 let markers = [];
 /** The named waypoints in the elevation profile by their index. */
 let stopPlaces = {};
+/** The places the saved tour that is looked at leads to, with their markers, by the index of their waypoint. */
+let tourStops = new Map();
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
@@ -81,6 +83,7 @@ const profile = createElevationProfile($("#profile"), {
 	onHoverPoi(id) {
 		const stop = stopIndex(id);
 		highlightMarkers(stop);
+		tourStops.forEach(({ marker }, index) => marker.getElement().classList.toggle("marker--highlighted", index === stop));
 		poiSearch.hover(stop === -1 ? id : null);
 	},
 	onSelectPoi(id) {
@@ -92,6 +95,9 @@ const profile = createElevationProfile($("#profile"), {
 		} else {
 			routeMap.focus(route.coordinates[indexAt(route.distances, stopPlaces[stop].distanceFromStart)].slice(0, 2),
 				Math.max(routeMap.map.getZoom(), 14));
+			if (tourStops.has(stop)) {
+				poiSearch.toggleInfo(tourStops.get(stop).poi);
+			}
 		}
 	},
 });
@@ -211,6 +217,42 @@ function showSaveError(message) {
 
 const waypointSymbol = (index) => (index === 0 ? "S" : String(index));
 
+const stopName = (index) => (index === 0 ? "Start" : `Wegpunkt ${index}`);
+
+/** The pin of a waypoint that is a place: what it is, with the number of the waypoint as a badge. */
+function createPoiPin(poi, index) {
+	const pin = element("div", "marker marker--poi marker--stop", iconOf(poi));
+	pin.dataset.badge = waypointSymbol(index);
+	pin.tabIndex = 0;
+	pin.setAttribute("role", "button");
+	pin.setAttribute("aria-label", `${titleOf(poi)}, ${stopName(index)}`);
+	pin.addEventListener("click", () => poiSearch.toggleInfo(poi));
+	pin.addEventListener("keydown", (event) => {
+		if (event.key === "Enter" || event.key === " ") {
+			event.preventDefault();
+			poiSearch.toggleInfo(poi);
+		}
+	});
+	return pin;
+}
+
+/** Shows the places a saved tour leads to on the map. Null removes them. */
+function showTourStops(tour) {
+	tourStops.forEach(({ marker }) => marker.remove());
+	tourStops = new Map();
+	const places = poisById(tour?.waypointPois);
+	(tour?.waypoints ?? []).forEach(({ poiId, lon, lat }, index) => {
+		const poi = places.get(poiId);
+		if (poi) {
+			const pin = createPoiPin(poi, index);
+			pin.title = titleOf(poi);
+			// the click must not deselect what it has just selected
+			pin.addEventListener("click", (event) => event.stopPropagation());
+			tourStops.set(index, { poi, marker: routeMap.addMarker(pin, [lon, lat]) });
+		}
+	});
+}
+
 function waypointName(index) {
 	const { label, poiId } = waypoints[index];
 	const poi = waypointPois.get(poiId);
@@ -254,12 +296,14 @@ function renderWaypoints() {
 		return;
 	}
 	markers = waypoints.map((waypoint, index) => {
-		const pin = element("div", "marker", waypointSymbol(index));
+		const poi = waypointPois.get(waypoint.poiId);
+		const pin = poi ? createPoiPin(poi, index) : element("div", "marker", waypointSymbol(index));
 		pin.title = waypointName(index);
 		pin.addEventListener("click", (event) => event.stopPropagation());
 		const marker = routeMap.addMarker(pin, [waypoint.lon, waypoint.lat], { draggable: true });
 		// a moved waypoint is no longer the named place
 		const movedWaypoint = () => unnamedWaypoint(marker.getLngLat().wrap());
+		marker.on("dragstart", () => poiSearch.deselect());
 		marker.on("move", () => showPreview({
 			waypoints: waypoints.with(index, movedWaypoint()), index,
 			// the first one of a round trip is also at the end of the last leg
@@ -381,7 +425,7 @@ function showStops(stops, places, distanceOf) {
 		if (poi || stop.label) {
 			stopPlaces[index] = {
 				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index), isNumber: !poi,
-				label: `${poi ? titleOf(poi) : stop.label}, ${index === 0 ? "Start" : `Wegpunkt ${index}`}`,
+				label: `${poi ? titleOf(poi) : stop.label}, ${stopName(index)}`,
 				distanceFromStart: distanceOf(stop, index),
 			};
 		}
@@ -878,6 +922,7 @@ const views = setupViews({
 		drawRoute(tour);
 		detail.show(route);
 		showTourPois(tour);
+		showTourStops(tour);
 		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart);
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
