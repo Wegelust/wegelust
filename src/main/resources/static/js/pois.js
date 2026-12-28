@@ -52,6 +52,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		status: section.querySelector(".pois__status"),
 		list: section.querySelector(".pois__list"),
 		gapList: section.querySelector(".pois__gaps"),
+		info: section.querySelector(".pois__info"),
 		search: null,
 		found: [],
 	}));
@@ -258,16 +259,19 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 	function clearSearch(group) {
 		group.search?.abort();
 		group.found = [];
-		group.gapList.replaceChildren();
+		showGaps(group, []);
 		routeMap.setGaps([]);
 		showStatus(group, "");
 		showPlaces();
 	}
 
-	function addGap({ gapList, name }, { from, to }) {
-		gapList.append(
-			element("li", "pois__gap", `${formatKilometers(to - from)} ohne ${name} ab ${formatKilometers(from)}`),
-		);
+	/** In the list, and next to the title, which is visible even if the group is closed. */
+	function showGaps({ gapList, info, name }, gaps) {
+		const texts = gaps.map(({ from, to }) => `${formatKilometers(to - from)} ohne ${name} ab ${formatKilometers(from)}`);
+		gapList.replaceChildren(...texts.map((text) => element("li", "pois__gap", text)));
+		info.title = texts.join("\n");
+		info.setAttribute("aria-label", info.title);
+		info.hidden = texts.length === 0;
 	}
 
 	document.addEventListener("keydown", (event) => {
@@ -306,8 +310,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 				showStatus(group, "Die Route ist zu kurz für eine Suche. Anfang und Ende werden zum Schutz deiner Adresse ausgelassen.");
 				return;
 			}
-			showStatus(group, result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : `${result.pois.length} gefunden`);
-			result.gaps.forEach((gap) => addGap(group, gap));
+			showStatus(group, result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : "");
+			showGaps(group, result.gaps);
 			// the map shows only the gaps of the latest search, those of two groups could not be told apart
 			routeMap.setGaps(
 				result.gaps.map(({ from, to }) =>

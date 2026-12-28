@@ -824,6 +824,23 @@ a.switch__option {
 	font-weight: 600;
 }
 
+/* tells about the gaps, also while the group is closed or scrolled */
+.pois__info {
+	margin-left: auto;
+	color: var(--color-gap);
+}
+
+.pois__info svg {
+	display: block;
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 .pois__item {
 	position: relative;
 	display: grid;
@@ -1088,6 +1105,7 @@ a.switch__option {
 	background: var(--color-text);
 	color: var(--color-surface);
 	font-size: var(--font-size-s);
+	white-space: pre-line;
 	overflow-wrap: anywhere;
 	pointer-events: none;
 	opacity: 0;
