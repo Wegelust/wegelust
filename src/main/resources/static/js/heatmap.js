@@ -8,7 +8,6 @@ export function setupHeatmap(routeMap) {
 	const button = document.querySelector("#heatmap-button");
 	const popover = document.querySelector("#heatmap-choice");
 	const options = document.querySelector("#heatmap-options");
-	const legend = document.querySelector("#heatmap-legend");
 	const note = document.querySelector("#heatmap-note");
 	/** What has been loaded so far, by choice. */
 	let loaded = new Map();
@@ -28,7 +27,6 @@ export function setupHeatmap(routeMap) {
 		const chosen = choice();
 		localStorage.setItem(STORAGE_KEY, chosen);
 		button.classList.toggle("heatmap-button--on", chosen !== "");
-		legend.hidden = true;
 		note.hidden = true;
 		if (!chosen) {
 			routeMap.setHeatmap(null);
@@ -51,9 +49,7 @@ export function setupHeatmap(routeMap) {
 		}
 		const data = cache.get(chosen);
 		routeMap.setHeatmap(data, { fade });
-		if (data.features.length > 0) {
-			legend.hidden = false;
-		} else {
+		if (data.features.length === 0) {
 			showNote(chosen === ALL
 				? "Noch keine Aufzeichnungen. Importiere GPX-Dateien unter „Import“."
 				: "Keine Aufzeichnungen mit diesem Rad.");

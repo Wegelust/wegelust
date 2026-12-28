@@ -1301,7 +1301,7 @@ a.switch__option {
 	font-weight: 600;
 }
 
-.heatmap-choice :is(.map-control__legend, .map-control__note) {
+.heatmap-choice .map-control__note {
 	margin-top: var(--space-2);
 }
 
@@ -1328,21 +1328,6 @@ a.switch__option {
 .map-control__count {
 	color: var(--color-text-muted);
 }
-
-.map-control__legend {
-	display: flex;
-	gap: var(--space-3);
-	font-size: var(--font-size-s);
-}
-
-.map-control__key {
-	border-top: 4px solid var(--key-color);
-}
-
-.map-control__key--1 { --key-color: var(--color-heat-1); }
-.map-control__key--2 { --key-color: var(--color-heat-2); }
-.map-control__key--3 { --key-color: var(--color-heat-3); }
-.map-control__key--4 { --key-color: var(--color-heat-4); }
 
 .map-control__note {
 	max-width: 16rem;
