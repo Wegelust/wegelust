@@ -70,8 +70,36 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
 
+### Touren anschauen und Route planen trennen
+
+Anschauen und Planen sind zwei Modi. Wer das Planen verlässt, bricht es ab. Eine Route bleibt nicht im Hintergrund aktiv.
+
+Schritt 1: Modi trennen
+
+- [x] `/touren/{id}` zeigt eine Tour an, `/touren/{id}/bearbeiten` bearbeitet sie, `/` plant immer eine neue Route
+- [x] Aktionen (Bearbeiten, GPX, Löschen) nur am ausgewählten Eintrag. Importierte Touren lassen sich umbenennen.
+
+Schritt 2: Planen verlassen
+
+- [x] Abfrage bei ungespeicherter Route: speichern, verwerfen oder weiter planen. Sie erscheint bei jedem Ausstieg, auch bei der Zurück-Taste. Beim Neuladen oder Schließen warnt nur der Browser.
+- [x] Keine Abfrage ohne Änderungen oder mit weniger als 2 Wegpunkten. Nicht übernommene Vorschläge verfallen.
+- [x] „Abbrechen“ neben „Speichern“
+- [x] Nach dem Speichern erscheint die Tour ausgewählt unter Touren
+
+Schritt 3: Touren auf der Karte
+
+- [ ] Alle geplanten Touren als Linien, soweit der Ausschnitt sie zeigt
+- [ ] Klick auf Linie oder Eintrag wählt die Tour aus und richtet die Karte aus, die anderen bleiben blasser sichtbar. Klick ins Leere wählt ab.
+
+Schritt 4: Hervorheben
+
+- [ ] Hover über Eintrag hebt die Linie hervor und umgekehrt, ohne die Karte zu bewegen. Gilt auch für den Tastaturfokus.
+- [ ] Gefahrene Strecken erscheinen nur bei Hover oder Auswahl in der Liste. Für den Überblick ist die Heatmap da.
+
 ### Später
 
+- Beim Planen zwischenspeichern, ohne das Planen zu verlassen.
+- Gespeicherte Touren beim Planen einblenden, als Schalter neben „Gefahrene Strecken“.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
 - Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
 - Phase 7: Bikepacking mit Etappen und Übernachtungen.

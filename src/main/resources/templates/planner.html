@@ -2,7 +2,7 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
-	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}" th:data-tour-id="${tourId}">
+	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -16,7 +16,7 @@
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
 
-<main class="planner__panel" id="panel" th:hidden="${view == 'tours'}">
+<main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view == 'tours'}">
 	<h1 class="visually-hidden">Route planen</h1>
 
 	<p class="message message--error" id="error" role="alert" hidden></p>
@@ -158,11 +158,27 @@
 		<form id="save" class="save">
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
 			<button class="button" type="submit">Speichern</button>
-			<p class="message save__status" id="save-status" role="status" hidden></p>
-			<a class="save__export" id="export" hidden>GPX herunterladen</a>
+			<p class="message message--error save__error" id="save-error" role="alert" hidden></p>
+			<a class="button button--quiet save__cancel" id="cancel" th:href="@{/touren}">Abbrechen</a>
 		</form>
 	</section>
 </main>
+
+<dialog class="dialog" id="leave" aria-labelledby="leave-title">
+	<form class="dialog__form" id="leave-form">
+		<h2 class="group__title" id="leave-title">Route speichern?</h2>
+		<label class="field">
+			<span class="field__label">Name der Tour</span>
+			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
+		</label>
+		<p class="message message--error" id="leave-error" role="alert" hidden></p>
+		<div class="dialog__actions">
+			<button class="button" type="submit">Speichern</button>
+			<button class="button button--quiet" type="button" id="leave-discard">Verwerfen</button>
+			<button class="button button--quiet" type="button" id="leave-stay">Weiter planen</button>
+		</div>
+	</form>
+</dialog>
 
 <div class="heatmap-control">
 	<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>

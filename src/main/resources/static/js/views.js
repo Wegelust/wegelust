@@ -1,87 +1,234 @@
+import { loadTour } from "./api.js";
+
 const TOURS = "/touren";
 const TITLES = { planner: "Route planen", tours: "Touren" };
 
+/** The view and tour that belong to a path, or null if it is not one of the views. */
+function parse(path) {
+	if (path === "/") {
+		return { path, view: "planner", id: null };
+	}
+	const match = path.match(/^\/touren(?:\/(\d+)(\/bearbeiten)?)?$/);
+	return match && { path, view: match[2] ? "planner" : "tours", id: match[1] ?? null };
+}
+
 /**
  * Planner and tours are views of one page. Links and forms are handled here instead of by the browser,
- * so that the map and an unfinished route stay when switching between them.
+ * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
+ * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ openTour, currentTour, fitRoute, recordingsChanged }) {
+export function setupViews({ planner, showTour, recordingsChanged }) {
 	const panels = { planner: document.querySelector("#panel"), tours: document.querySelector("#tours") };
 	const errorMessage = document.querySelector("#tours-error");
+	const dialog = document.querySelector("#leave");
+	const dialogForm = document.querySelector("#leave-form");
+	const dialogError = document.querySelector("#leave-error");
 	const toursVisible = () => document.body.dataset.view === "tours";
+
+	let current = parse(location.pathname);
+	/** Where to go once the dialog is answered. */
+	let pending = null;
+	let savedId = null;
+	/** Counts navigations, to ignore answers that belong to a previous one. */
+	let navigations = 0;
 	let request = null;
 
-	const currentUrl = () => (currentTour() ? `${TOURS}/${currentTour()}` : "/");
+	const unsaved = () => current.view === "planner" && planner.hasUnsavedChanges();
 
-	function updateNavigation() {
-		document.querySelectorAll("[data-nav]").forEach((link) => {
-			const active = link.dataset.nav === document.body.dataset.view && link.matches("nav *");
-			link.toggleAttribute("aria-current", active);
-			if (active) {
-				link.setAttribute("aria-current", "page");
-			}
-			if (link.dataset.nav === "planner") {
-				// back to the current route, or to a new one if that is already visible
-				link.href = toursVisible() ? currentUrl() : "/";
-			}
-		});
+	function showError(element, message) {
+		element.textContent = message;
+		element.hidden = !message;
 	}
 
 	function show(view) {
+		const hadFocus = Object.entries(panels)
+			.some(([name, panel]) => name !== view && panel.contains(document.activeElement));
 		document.body.dataset.view = view;
 		document.title = TITLES[view];
 		Object.entries(panels).forEach(([name, panel]) => {
 			panel.hidden = name !== view;
 		});
-		updateNavigation();
+		document.querySelectorAll("nav [data-nav]").forEach((link) => {
+			if (link.dataset.nav === view) {
+				link.setAttribute("aria-current", "page");
+			} else {
+				link.removeAttribute("aria-current");
+			}
+		});
+		if (hadFocus) {
+			panels[view].focus({ preventScroll: true });
+		}
 	}
 
 	/** Loads the list of tours. A form that is sent answers with the changed list. False if that failed. */
 	async function loadTours(url, options = {}) {
 		request?.abort();
-		const current = new AbortController();
-		request = current;
-		errorMessage.hidden = true;
+		const controller = new AbortController();
+		request = controller;
+		showError(errorMessage, "");
 		try {
-			const response = await fetch(url, { cache: "no-store", ...options, signal: options.method ? undefined : current.signal });
+			const response = await fetch(url, { cache: "no-store", ...options, signal: options.method ? undefined : controller.signal });
 			if (!response.ok) {
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
 			document.querySelector("#tours-content").replaceWith(page.querySelector("#tours-content"));
+			markSelected();
 			return true;
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				errorMessage.textContent = error instanceof TypeError
+				showError(errorMessage, error instanceof TypeError
 					? "Radtour ist nicht erreichbar. Läuft die Anwendung noch?"
-					: error.message;
-				errorMessage.hidden = false;
+					: error.message);
 			}
 			return false;
 		}
 	}
 
-	/** Shows the view for a path. False if the path is not one of the views. */
-	function navigate(path, { push = false, newRoute = false } = {}) {
-		const tour = path.match(/^\/touren\/(\d+)$/)?.[1] ?? null;
-		if (path !== "/" && path !== TOURS && !tour) {
-			return false;
+	/** The result is the selected entry of the list, if there is one. */
+	function markSelected() {
+		let selected = null;
+		panels.tours.querySelectorAll("[data-tour-id]").forEach((item) => {
+			const name = item.querySelector(".tour-list__name");
+			if (current.view === "tours" && item.dataset.tourId === current.id) {
+				name.setAttribute("aria-current", "true");
+				selected = item;
+			} else {
+				name.removeAttribute("aria-current");
+			}
+		});
+		return selected;
+	}
+
+	async function select(id, navigation) {
+		const item = markSelected();
+		if (!id) {
+			showTour(null);
+			return;
 		}
-		if (push && path !== location.pathname) {
-			history.pushState(null, "", path);
+		if (!item) {
+			showTour(null);
+			showError(errorMessage, "Diese Tour gibt es nicht mehr.");
+			return;
 		}
-		if (path === TOURS) {
-			// the panel appears together with its content
-			loadTours(TOURS).then(() => location.pathname === TOURS && show("tours"));
-			return true;
+		item.scrollIntoView({ block: "nearest" });
+		try {
+			const tour = await loadTour(id);
+			if (navigation === navigations) {
+				showTour(tour);
+			}
+		} catch (error) {
+			if (navigation === navigations) {
+				showTour(null);
+				showError(errorMessage, error.message);
+			}
 		}
-		show("planner");
-		if (newRoute || tour !== currentTour()) {
-			openTour(tour);
-		} else if (push && tour) {
-			fitRoute();
+	}
+
+	async function open(target) {
+		const navigation = ++navigations;
+		current = target;
+		if (target.view === "planner") {
+			show("planner");
+			planner.open(target.id);
+			return;
 		}
-		return true;
+		if (toursVisible()) {
+			showError(errorMessage, "");
+			select(target.id, navigation);
+			return;
+		}
+		// the panel appears together with its content
+		const loaded = await loadTours(TOURS);
+		if (navigation !== navigations) {
+			return;
+		}
+		planner.close();
+		show("tours");
+		if (loaded) {
+			select(target.id, navigation);
+		}
+	}
+
+	function goToPending() {
+		const { target, push } = pending;
+		if (push && target.path !== location.pathname) {
+			history.pushState(null, "", target.path);
+		}
+		open(target);
+	}
+
+	/** The saved tour takes the place of the planner in the history. */
+	function goToSavedTour() {
+		const path = `${TOURS}/${savedId}`;
+		history.replaceState(null, "", path);
+		open(parse(path));
+	}
+
+	function askToLeave() {
+		document.querySelector("#leave-title").textContent = current.id ? "Änderungen speichern?" : "Route speichern?";
+		dialogForm.elements.name.value = planner.name();
+		showError(dialogError, "");
+		// also the answer if the dialog is closed with the escape key
+		dialog.returnValue = "stay";
+		dialog.showModal();
+	}
+
+	/** With `push` the path is added to the history, otherwise the browser has already done that. */
+	function navigate(target, push) {
+		if (target.view === "planner" && target.path === current.path) {
+			if (dialog.open) {
+				dialog.close("stay");
+			}
+			return;
+		}
+		pending = { target, push };
+		if (dialog.open) {
+			return;
+		}
+		if (unsaved()) {
+			askToLeave();
+		} else {
+			goToPending();
+		}
+	}
+
+	dialog.addEventListener("close", () => {
+		if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view === "planner")) {
+			goToPending();
+		} else if (dialog.returnValue === "saved") {
+			goToSavedTour();
+		} else if (location.pathname !== current.path) {
+			// the back button has already changed the address
+			history.pushState(null, "", current.path);
+		}
+	});
+	document.querySelector("#leave-discard").addEventListener("click", () => dialog.close("discard"));
+	document.querySelector("#leave-stay").addEventListener("click", () => dialog.close("stay"));
+	dialogForm.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const button = dialogForm.querySelector("[type=submit]");
+		button.disabled = true;
+		showError(dialogError, "");
+		try {
+			const id = await planner.save(dialogForm.elements.name.value.trim());
+			if (id) {
+				tourSaved(id);
+			}
+		} catch (error) {
+			showError(dialogError, error.message);
+		} finally {
+			button.disabled = false;
+		}
+	});
+
+	function tourSaved(id) {
+		savedId = id;
+		if (dialog.open) {
+			dialog.close("saved");
+		} else {
+			goToSavedTour();
+		}
 	}
 
 	document.addEventListener("click", (event) => {
@@ -90,11 +237,23 @@ export function setupViews({ openTour, currentTour, fitRoute, recordingsChanged 
 			|| event.altKey || link.origin !== location.origin) {
 			return;
 		}
-		if (navigate(link.pathname, { push: true, newRoute: "newRoute" in link.dataset })) {
+		const target = parse(link.pathname);
+		if (target) {
+			event.preventDefault();
+			navigate(target, true);
+		}
+	});
+	window.addEventListener("popstate", () => {
+		const target = parse(location.pathname);
+		if (target) {
+			navigate(target, false);
+		}
+	});
+	window.addEventListener("beforeunload", (event) => {
+		if (unsaved()) {
 			event.preventDefault();
 		}
 	});
-	window.addEventListener("popstate", () => navigate(location.pathname));
 
 	panels.tours.addEventListener("submit", async (event) => {
 		event.preventDefault();
@@ -115,23 +274,16 @@ export function setupViews({ openTour, currentTour, fitRoute, recordingsChanged 
 			// the button that had the focus is gone
 			panels.tours.focus({ preventScroll: true });
 		}
-		if (currentTour() && path === `${TOURS}/${currentTour()}/delete`) {
-			await openTour(null);
-			updateNavigation();
+		if (current.view === "tours" && path === `${TOURS}/${current.id}/delete`) {
+			history.replaceState(null, "", TOURS);
+			open(parse(TOURS));
 		}
 		if (path === `${TOURS}/import` || path.startsWith("/aufzeichnungen/")) {
 			recordingsChanged();
 		}
 	});
 
-	return {
-		toursVisible,
-		/** A new route has got its own address. */
-		tourSaved() {
-			if (!toursVisible()) {
-				history.replaceState(null, "", currentUrl());
-			}
-			updateNavigation();
-		},
-	};
+	open(current);
+
+	return { toursVisible, tourSaved };
 }

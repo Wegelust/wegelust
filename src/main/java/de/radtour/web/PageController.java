@@ -46,9 +46,9 @@ class PageController {
 		return page("planner", model);
 	}
 
-	@GetMapping("/touren/{id}")
+	@GetMapping("/touren/{id}/bearbeiten")
 	String planner(@PathVariable long id, Model model) {
-		model.addAttribute("tourId", find(id).id());
+		find(id);
 		return planner(model);
 	}
 
@@ -68,6 +68,13 @@ class PageController {
 		model.addAttribute("tours", tours.findAll());
 		model.addAttribute("recordings", recordings.findAll());
 		return page("tours", model);
+	}
+
+	/** The script reads the selected tour from the address. */
+	@GetMapping("/touren/{id}")
+	String tour(@PathVariable long id, Model model) {
+		find(id);
+		return tours(model);
 	}
 
 	/** Planner and tours are views of the same page, so that the map stays when switching between them. */

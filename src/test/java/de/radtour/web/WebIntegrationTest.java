@@ -112,7 +112,10 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.coordinates", hasSize(3)));
 		mvc.perform(get("/touren")).andExpect(content().string(containsString("Albtal: Runde")))
 			.andExpect(content().string(containsString("22,2 km")));
-		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-tour-id=\"1\"")));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-view=\"tours\"")))
+			.andExpect(content().string(containsString("data-tour-id=\"1\"")))
+			.andExpect(content().string(containsString("Bearbeiten: Albtal: Runde")));
+		mvc.perform(get("/touren/1/bearbeiten")).andExpect(content().string(containsString("data-view=\"planner\"")));
 
 		mvc.perform(get("/touren/1/gpx"))
 			.andExpect(header().string("Content-Disposition", containsString("Albtal_")))
@@ -120,6 +123,7 @@ class WebIntegrationTest {
 
 		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
 		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
+		mvc.perform(get("/touren/1/bearbeiten")).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -167,6 +171,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Neu"))
 			.andExpect(jsonPath("$.mode").value("IMPORTED"))
 			.andExpect(jsonPath("$.coordinates[1][1]").value(49.008));
+		mvc.perform(get("/touren")).andExpect(content().string(containsString("Umbenennen: Neu")));
 	}
 
 	@Test

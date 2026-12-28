@@ -14,14 +14,14 @@ import { setupViews } from "./views.js";
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
 const saveForm = $("#save");
-const saveStatus = $("#save-status");
-const exportLink = $("#export");
+const saveError = $("#save-error");
 const panel = $("#panel");
 const errorMessage = $("#error");
 const summary = $("#summary");
 const waypointList = $("#waypoints");
 const hint = $("#hint");
 
+/** The saved tour that is edited, null for a new route. */
 let tourId = null;
 /** An imported tour keeps its line and has no waypoints. */
 let imported = false;
@@ -33,6 +33,11 @@ let markers = [];
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
+/** What has been saved of the edited tour, to recognize changes. */
+let savedState = null;
+let saving = null;
+/** The mode of the current waypoints, which are kept while looking for suggestions. */
+let routeMode = "A_TO_B";
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
@@ -46,6 +51,9 @@ const poiSearch = createPoiSearch(routeMap, () => !imported, insertPoi);
 const reloadHeatmap = setupHeatmap(routeMap);
 
 const mode = () => settings.elements.mode.value;
+const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints });
+const editorState = () => JSON.stringify(imported ? enteredName() : editedTour(enteredName()));
+const enteredName = () => saveForm.elements.name.value.trim();
 /** Each kind of bike has its own choice of profiles. */
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
@@ -69,7 +77,7 @@ function element(name, className, text = "") {
 /** Pixels on each side of the map that are hidden behind the floating controls. */
 function coveredByControls() {
 	const map = $("#map").getBoundingClientRect();
-	const panel = $("#panel").getBoundingClientRect();
+	const panel = $(".planner__panel:not([hidden])").getBoundingClientRect();
 	const chart = $("#profile");
 	const chartTop = chart.hidden ? map.bottom : chart.getBoundingClientRect().top;
 	// on small screens the panel is at the bottom and as wide as the map
@@ -84,6 +92,9 @@ function coveredByControls() {
 
 /** Either the suggestions or the current route are visible. */
 function modeChanged() {
+	if (!suggesting()) {
+		routeMode = mode();
+	}
 	suggestions.setActive(suggesting(), waypoints[0]);
 	$("#stops").hidden = suggesting();
 	return waypointsChanged();
@@ -107,10 +118,9 @@ function showError(message) {
 	errorMessage.hidden = !message;
 }
 
-function showSaveStatus(message, isError = false) {
-	saveStatus.textContent = message;
-	saveStatus.classList.toggle("message--error", isError);
-	saveStatus.hidden = !message;
+function showSaveError(message) {
+	saveError.textContent = message;
+	saveError.hidden = !message;
 }
 
 const waypointSymbol = (index) => (index === 0 ? "S" : String(index));
@@ -249,10 +259,16 @@ function showDistances() {
 	});
 }
 
-function showRoute(newRoute) {
+/** Shows a line on the map with its elevation. */
+function drawRoute(newRoute) {
 	route = newRoute && { ...newRoute, distances: cumulativeDistances(newRoute.coordinates) };
 	routeMap.setRoute(route?.coordinates ?? []);
 	profile.update(route?.coordinates ?? [], route?.distances ?? []);
+}
+
+/** Shows the route that is being planned. */
+function showRoute(newRoute) {
+	drawRoute(newRoute);
 	poiSearch.setRoute(route);
 	summary.hidden = !route;
 	if (!route) {
@@ -281,8 +297,7 @@ async function waypointsChanged() {
 	const current = new AbortController();
 	calculation = current;
 	showError("");
-	showSaveStatus("");
-	exportLink.hidden = true;
+	showSaveError("");
 	if (waypoints.length < 2 || suggesting()) {
 		delete panel.dataset.loading;
 		showRoute(null);
@@ -325,11 +340,6 @@ function insertPoi(poi) {
 	waypointsChanged();
 }
 
-function showExport() {
-	exportLink.href = `/touren/${tourId}/gpx`;
-	exportLink.hidden = false;
-}
-
 settings.addEventListener("change", (event) => {
 	showProfileChoice();
 	if (event.target.name === "mode") {
@@ -347,43 +357,55 @@ $("#clear").addEventListener("click", () => {
 	waypointsChanged();
 });
 
+async function storeTour(name) {
+	const tour = editedTour(name);
+	const edited = tourId;
+	const saved = openings;
+	// changes made from now on would be lost
+	panel.inert = true;
+	try {
+		const { id } = edited ? await updateTour(edited, tour) : await createTour(tour);
+		return saved === openings ? String(id) : null;
+	} finally {
+		if (saved === openings) {
+			panel.inert = false;
+		}
+	}
+}
+
+/** Saves the route. The result is the id of the tour, or null if the planner has been left in the meantime. */
+function save(name) {
+	saving ??= storeTour(name).finally(() => {
+		saving = null;
+	});
+	return saving;
+}
+
 saveForm.addEventListener("submit", async (event) => {
 	event.preventDefault();
-	const button = saveForm.querySelector("button");
-	const tour = { name: saveForm.elements.name.value, mode: mode(), profile: bikeProfile(), waypoints };
-	const saved = openings;
-	button.disabled = true;
+	showSaveError("");
 	try {
-		const id = tourId ?? (await createTour(tour)).id;
-		if (tourId) {
-			await updateTour(tourId, tour);
+		const id = await save(enteredName());
+		if (id) {
+			views.tourSaved(id);
 		}
-		if (saved !== openings) {
-			return;
-		}
-		tourId = String(id);
-		views.tourSaved();
-		showSaveStatus("Tour gespeichert.");
-		showExport();
 	} catch (error) {
-		showSaveStatus(error.message, true);
-	} finally {
-		button.disabled = false;
+		showSaveError(error.message);
 	}
 });
 
-/**
- * Shows a saved tour, or starts a new route if there is no id. The settings stay for a new route,
- * whatever has not been saved is discarded.
- */
-async function openTour(id) {
+/** Opens a saved tour, or starts a new route if there is no id. The settings stay for a new route. */
+async function open(id) {
 	const opening = ++openings;
 	calculation?.abort();
-	tourId = id ?? null;
+	suggestions.clear();
+	tourId = null;
+	imported = false;
+	waypoints = [];
+	marked = null;
 	let tour = null;
 	let problem = "";
 	if (id) {
-		// the previous route must not be saved as this tour
 		panel.inert = true;
 		try {
 			tour = await loadTour(id);
@@ -398,9 +420,9 @@ async function openTour(id) {
 	tourId = tour ? id : null;
 	imported = tour?.mode === "IMPORTED";
 	waypoints = tour?.waypoints ?? [];
-	marked = null;
 	settings.hidden = imported;
 	saveForm.elements.name.value = tour?.name ?? "";
+	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
 	if (tour) {
 		settings.elements.mode.value = imported ? "A_TO_B" : tour.mode;
 	}
@@ -410,31 +432,47 @@ async function openTour(id) {
 		// browsers may restore the previous choice when the page is reloaded
 		showProfileChoice();
 	}
-	const finished = modeChanged();
+	modeChanged();
+	savedState = tour && editorState();
 	if (tour) {
 		showRoute(tour);
 		showDistances();
 		routeMap.fit(tour.coordinates);
-		if (imported) {
-			showExport();
-		} else {
-			finished.then(() => opening === openings && route && showExport());
-		}
 	}
 	showError(problem);
 }
 
+/** Removes everything that belongs to planning from the map. Whatever has not been saved is discarded. */
+function close() {
+	openings++;
+	panel.inert = false;
+	tourId = null;
+	imported = false;
+	waypoints = [];
+	marked = null;
+	suggestions.clear();
+	suggestions.setActive(false);
+	waypointsChanged();
+}
+
+/** Less than two waypoints are not a route yet, so there is nothing to lose. */
+function hasUnsavedChanges() {
+	return (imported || waypoints.length > 1) && editorState() !== savedState;
+}
+
 const views = setupViews({
-	openTour,
-	currentTour: () => tourId,
-	fitRoute: () => route && routeMap.fit(route.coordinates),
+	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
+	showTour(tour) {
+		drawRoute(tour);
+		if (tour) {
+			routeMap.fit(tour.coordinates);
+		}
+	},
 	recordingsChanged: reloadHeatmap,
 });
 
-openTour(document.body.dataset.tourId);
-
 routeMap.map.on("click", (event) => {
-	if (imported || views.toursVisible()) {
+	if (imported || saving || views.toursVisible()) {
 		return;
 	}
 	const position = event.lngLat.wrap();

@@ -262,11 +262,6 @@
 	outline: none;
 }
 
-/* the route stays visible behind the tours, but is only changed in the planner */
-.planner[data-view="tours"] :is(.marker, .maplibregl-popup) {
-	pointer-events: none;
-}
-
 /* group: one topic in the panel */
 .group {
 	display: grid;
@@ -512,12 +507,39 @@
 	gap: var(--space-2);
 }
 
-.save__status {
+.save__error {
 	grid-column: 1 / -1;
 }
 
-.save__export {
-	justify-self: start;
+.save__cancel {
+	grid-column: 2;
+	text-align: center;
+}
+
+/* dialog */
+.dialog {
+	width: min(26rem, calc(100vw - 2 * var(--space-4)));
+	padding: var(--space-4);
+	border: 0;
+	border-radius: var(--radius-sign);
+	color: inherit;
+	box-shadow: var(--shadow-floating);
+}
+
+.dialog::backdrop {
+	background: rgb(16 40 28 / 0.4);
+}
+
+.dialog__form {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.dialog__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2);
 }
 
 /* disclosure: a group that can be opened */
@@ -804,6 +826,15 @@
 
 .tour-list__item + .tour-list__item {
 	border-top: 1px solid var(--color-line);
+}
+
+.tour-list__name[aria-current] {
+	color: var(--color-route);
+}
+
+/* only the selected tour offers its actions */
+.tour-list__item[data-tour-id]:not(:has([aria-current])) .tour-list__actions {
+	display: none;
 }
 
 .tour-list__name {

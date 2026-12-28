@@ -16,11 +16,10 @@
 	<section class="group" aria-labelledby="planned">
 		<div class="group__head">
 			<h2 class="group__title" id="planned">Geplant</h2>
-			<a class="button button--quiet" th:href="@{/}" data-new-route>Neue Route</a>
 		</div>
 		<p class="hint" th:if="${#lists.isEmpty(tours)}">Noch keine Tour geplant.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(tours)}">
-			<li class="tour-list__item" th:each="tour : ${tours}">
+			<li class="tour-list__item" th:each="tour : ${tours}" th:data-tour-id="${tour.id}">
 				<a class="tour-list__name" th:href="@{/touren/{id}(id=${tour.id})}" th:text="${tour.name}"></a>
 				<span class="tour-list__distance" th:text="${#numbers.formatDecimal(tour.distanceMeters / 1000, 1, 1, 'COMMA') + ' km'}"></span>
 				<span class="tour-list__detail">
@@ -32,6 +31,9 @@
 					<span th:text="${#numbers.formatDecimal(tour.ascentMeters, 1, 0) + ' hm'}"></span>
 				</span>
 				<span class="tour-list__actions">
+					<a class="button button--quiet" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}"
+					   th:with="action=${tour.mode.name() == 'IMPORTED' ? 'Umbenennen' : 'Bearbeiten'}"
+					   th:text="${action}" th:attr="aria-label=${action + ': ' + tour.name}"></a>
 					<a class="button button--quiet" th:href="@{/touren/{id}/gpx(id=${tour.id})}" th:attr="aria-label=${'GPX herunterladen: ' + tour.name}">GPX</a>
 					<form method="post" th:action="@{/touren/{id}/delete(id=${tour.id})}" data-confirm="Diese Tour endgültig löschen?">
 						<button class="button button--quiet" type="submit" th:attr="aria-label=${'Löschen: ' + tour.name}">Löschen</button>
