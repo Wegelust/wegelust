@@ -47,11 +47,12 @@ export function createElevationProfile(container, onHover) {
 	}
 
 	function render() {
-		const hadFocus = container.contains(document.activeElement);
-		container.replaceChildren();
+		// the last route stays in the box while it fades out
 		if (container.hidden) {
 			return;
 		}
+		const hadFocus = container.contains(document.activeElement);
+		container.replaceChildren();
 		const width = container.clientWidth;
 		const height = container.clientHeight;
 		const total = distances.at(-1);
@@ -153,6 +154,7 @@ export function createElevationProfile(container, onHover) {
 			onHover(null);
 			container.hidden =
 				coordinates.length < 2 || distances.at(-1) === 0 || coordinates.some((coordinate) => coordinate.length < 3);
+			container.inert = container.hidden;
 			render();
 		},
 		/** Marks climbs, with the distances `from` and `to`, and pauses, by their distance. */

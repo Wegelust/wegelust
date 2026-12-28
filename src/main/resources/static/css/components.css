@@ -254,8 +254,7 @@ a.switch__option {
 	--history-height: 2.5rem;
 	/* room for what is between the navigation and the panel */
 	--panel-offset: 0rem;
-	/* room for the attribution of the map */
-	--map-footer: 2.25rem;
+	--profile-height: 9rem;
 	/* of the closed box for the map and of the buttons next to it */
 	--map-control-height: 5.75rem;
 
@@ -380,6 +379,31 @@ a.switch__option {
 
 .planner .maplibregl-ctrl-bottom-left {
 	left: calc(var(--gap) + var(--panel-width));
+}
+
+/* the scale and the attribution of the map move above the elevation profile */
+@media (width > 48rem) {
+	.planner:has(.profile:not([hidden])) :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+		bottom: calc(var(--gap) + var(--profile-height) + var(--space-2));
+	}
+
+	.planner:has(.profile:not([hidden])) .maplibregl-ctrl-bottom-right {
+		right: var(--gap);
+	}
+
+	.planner:has(.profile:not([hidden])) .maplibregl-ctrl-scale {
+		margin-bottom: 0;
+	}
+}
+
+@media (width > 48rem) and (prefers-reduced-motion: no-preference) {
+	.planner :is(.maplibregl-ctrl-bottom-left, .maplibregl-ctrl-bottom-right) {
+		transition: bottom 0.3s ease-out, right 0.3s ease-out;
+	}
+
+	.planner .maplibregl-ctrl-scale {
+		transition: margin-bottom 0.3s ease-out;
+	}
 }
 
 .planner .maplibregl-ctrl-top-right {
@@ -1115,13 +1139,31 @@ a.switch__option {
 .profile {
 	position: absolute;
 	right: var(--gap);
-	bottom: var(--map-footer);
+	bottom: var(--gap);
 	left: calc(2 * var(--gap) + var(--panel-width));
-	height: 9rem;
+	height: var(--profile-height);
 	overflow: hidden;
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
+}
+
+@media (width > 48rem) and (prefers-reduced-motion: no-preference) {
+	.profile {
+		transition: opacity 0.3s ease-out, translate 0.3s ease-out, display 0.3s allow-discrete;
+	}
+
+	.profile[hidden] {
+		opacity: 0;
+		translate: 0 var(--space-8);
+	}
+
+	@starting-style {
+		.profile:not([hidden]) {
+			opacity: 0;
+			translate: 0 var(--space-8);
+		}
+	}
 }
 
 .profile__chart {

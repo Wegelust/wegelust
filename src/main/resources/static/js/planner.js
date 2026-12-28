@@ -110,7 +110,8 @@ function coveredByControls() {
 	const map = $("#map").getBoundingClientRect();
 	const panel = $(".planner__panel:not([hidden])").getBoundingClientRect();
 	const chart = $("#profile");
-	const chartTop = chart.hidden ? map.bottom : chart.getBoundingClientRect().top;
+	// where it will be, it may still be moving there
+	const chartTop = chart.hidden ? map.bottom : chart.offsetTop;
 	// on small screens the panel is at the bottom and as wide as the map
 	const below = panel.width > map.width / 2;
 	return {
