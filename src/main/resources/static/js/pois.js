@@ -328,6 +328,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 				group.section.hidden = !route;
 			});
 		},
+		/** Returns whether a place was selected. */
+		deselect() {
+			const selected = opened !== null;
+			closePopup();
+			return selected;
+		},
 		setRemembered(pois) {
 			remembered = pois;
 			showPlaces();

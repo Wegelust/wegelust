@@ -61,6 +61,7 @@ const poiSearch = createPoiSearch(routeMap, { onAdd: insertPoi, onRemember: reme
 const preview = createRoutePreview(routeMap, (stops) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {
+	onClick: () => poiSearch.deselect(),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
 	onDrag(position, distanceFromStart) {
 		const index = insertionIndex(distanceFromStart);
@@ -728,6 +729,10 @@ const views = setupViews({
 });
 
 routeMap.map.on("click", (event) => {
+	// the click only deselects the place
+	if (poiSearch.deselect()) {
+		return;
+	}
 	if (saving || !views.plannerVisible()) {
 		return;
 	}

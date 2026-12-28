@@ -42,9 +42,10 @@ function nearestPlace(map, { coordinates, distances }, point, maxDistance) {
  * Shows a handle on the route at the pointer or slightly above it. It becomes a waypoint when it is pressed, and can be dragged anywhere.
  * `editableRoute` returns the route, or null if it cannot be changed at the moment.
  * `onInsert` receives the position of the new waypoint, and how far from the start the handle has been on the route.
+ * `onClick` is called when the handle is pressed without being moved, and returns whether that already had another effect. Then nothing is inserted.
  * `onDrag` receives the same whenever the handle is dragged somewhere else, and `onCancel` is called if it will not be inserted after all.
  */
-export function createRouteHandle(routeMap, editableRoute, { onInsert, onDrag, onCancel }) {
+export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, onDrag, onCancel }) {
 	const { map } = routeMap;
 	let marker = null;
 	let distanceFromStart = 0;
@@ -82,7 +83,11 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onDrag, o
 		// without having been moved
 		pin.addEventListener("click", (event) => {
 			event.stopPropagation();
-			insert();
+			held = false;
+			pin.classList.remove("is-held");
+			if (!onClick()) {
+				insert();
+			}
 		});
 		marker = routeMap.addMarker(pin, lngLat, { draggable: true });
 		marker.on("move", () => onDrag(marker.getLngLat().wrap(), distanceFromStart));
