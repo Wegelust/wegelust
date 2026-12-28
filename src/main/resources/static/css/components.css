@@ -31,19 +31,10 @@
 	border-bottom-color: currentColor;
 }
 
-/* as tall as the capitals next to it */
+/* stands without text, so it is larger than the capitals to be recognized */
 .site-header__icon {
-	width: 0.7em;
-	height: 0.7em;
-	margin-right: var(--space-1);
-	vertical-align: baseline;
-}
-
-/* without text next to it, the icon has to be larger to be recognized */
-.site-header__icon--alone {
 	width: 1.1em;
 	height: 1.1em;
-	margin: 0;
 	vertical-align: -0.15em;
 }
 
