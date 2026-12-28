@@ -22,6 +22,8 @@ const send = (method, url, body, signal) =>
 
 export const calculateRoute = (body, signal) => send("POST", "/api/routes", body, signal);
 export const loadTour = (id) => request(`/api/tours/${id}`);
+export const loadTourLines = () => request("/api/tours/lines");
+export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
 export const loadHeatmap = () => request("/api/heatmap");

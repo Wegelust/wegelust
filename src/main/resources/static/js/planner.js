@@ -461,11 +461,12 @@ function hasUnsavedChanges() {
 }
 
 const views = setupViews({
+	routeMap,
 	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
-	showTour(tour) {
+	showTour(tour, animate) {
 		drawRoute(tour);
 		if (tour) {
-			routeMap.fit(tour.coordinates);
+			routeMap.fit(tour.coordinates, { animate });
 		}
 	},
 	recordingsChanged: reloadHeatmap,

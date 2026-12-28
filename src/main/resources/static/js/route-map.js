@@ -3,6 +3,8 @@ import * as maplibregl from "maplibre-gl";
 const VIEW_KEY = "radtour.map-view";
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const collection = (features) => ({ type: "FeatureCollection", features });
+/** How far from a line the pointer may be, in pixels. */
+const REACH = 8;
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 function storedView() {
@@ -13,8 +15,24 @@ function storedView() {
 	}
 }
 
+/** Distance in pixels between a point and a rendered line. */
+function distanceTo(point, { type, coordinates }, project) {
+	let nearest = Infinity;
+	for (const part of type === "LineString" ? [coordinates] : coordinates) {
+		const points = part.map(project);
+		for (let i = 1; i < points.length; i++) {
+			const [a, b] = [points[i - 1], points[i]];
+			const [dx, dy] = [b.x - a.x, b.y - a.y];
+			const along = ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy || 1);
+			const t = Math.min(Math.max(along, 0), 1);
+			nearest = Math.min(nearest, Math.hypot(a.x + t * dx - point.x, a.y + t * dy - point.y));
+		}
+	}
+	return nearest;
+}
+
 /**
- * Creates the map with empty layers for the heatmap, suggestions, the route and gaps in the supply.
+ * Creates the map with empty layers for the heatmap, tours, suggestions, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
 export function createMap(container, insets, { styleUrl, longitude, latitude, zoom }) {
@@ -31,7 +49,7 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 	});
 
 	const ready = new Promise((resolve) => map.once("style.load", resolve)).then(() => {
-		for (const source of ["heatmap", "suggestions", "route", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "route", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -50,6 +68,14 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 				],
 				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, ["+", 3, ["get", "level"]]],
 			},
+		});
+		map.addLayer({
+			id: "tours-outline", type: "line", source: "tours", layout,
+			paint: { "line-color": "#ffffff", "line-width": 5 },
+		});
+		map.addLayer({
+			id: "tours", type: "line", source: "tours", layout,
+			paint: { "line-color": token("--color-suggestion"), "line-width": 3 },
 		});
 		const highlighted = ["get", "highlighted"];
 		map.addLayer({
@@ -74,6 +100,14 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 			paint: { "line-color": token("--color-route"), "line-width": 4 },
 		});
 		map.addLayer({
+			id: "highlight-outline", type: "line", source: "highlight", layout,
+			paint: { "line-color": "#ffffff", "line-width": 10 },
+		});
+		map.addLayer({
+			id: "highlight", type: "line", source: "highlight", layout,
+			paint: { "line-color": token("--color-route"), "line-width": 6 },
+		});
+		map.addLayer({
 			id: "gaps", type: "line", source: "gaps",
 			paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] },
 		});
@@ -84,16 +118,42 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 	return {
 		map,
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		setTours: (data) => setData("tours", data ?? collection([])),
+		/** The selected tour is drawn as the route, the others step back behind it. */
+		setSelectedTour: (id, dimmed) => ready.then(() => {
+			for (const layer of ["tours-outline", "tours"]) {
+				map.setFilter(layer, id === null ? null : ["!=", ["id"], id]);
+				map.setPaintProperty(layer, "line-opacity", dimmed ? 0.6 : 1);
+			}
+		}),
+		setHighlight: (coordinates) => setData("highlight", collection(coordinates ? [line(coordinates)] : [])),
+		/** The line next to the point: the id of a tour, "route" or null. */
+		lineAt(point) {
+			if (!map.getLayer("gaps")) {
+				return null;
+			}
+			const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
+			let nearest = null;
+			let distance = REACH;
+			for (const feature of map.queryRenderedFeatures(box, { layers: ["tours", "route"] })) {
+				const current = distanceTo(point, feature.geometry, (coordinate) => map.project(coordinate));
+				if (current < distance) {
+					distance = current;
+					nearest = feature.layer.id === "route" ? "route" : feature.id;
+				}
+			}
+			return nearest;
+		},
 		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
 			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
 		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
 		setHeatmap: (data) => setData("heatmap", data ?? collection([])),
-		fit(coordinates) {
+		fit(coordinates, { animate = false } = {}) {
 			const bounds = new maplibregl.LngLatBounds();
 			coordinates.forEach(([lon, lat]) => bounds.extend([lon, lat]));
 			const { top, right, bottom, left } = insets();
 			const padding = { top: top + 40, right: right + 40, bottom: bottom + 40, left: left + 40 };
-			map.fitBounds(bounds, { padding, maxZoom: 15, animate: false });
+			map.fitBounds(bounds, { padding, maxZoom: 15, animate, duration: 600 });
 		},
 		/** Moves the place to the middle of the part of the map that is not covered. */
 		focus(lngLat, zoom = map.getZoom()) {
@@ -108,6 +168,10 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 		},
 		addMarker(element, lngLat, options = {}) {
 			return new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
+		},
+		/** A name next to the pointer. */
+		createLabel() {
+			return new maplibregl.Popup({ className: "line-name", closeButton: false, closeOnClick: false, offset: 12 });
 		},
 		createPopup(content) {
 			return new maplibregl.Popup({ offset: 18 }).setDOMContent(content);

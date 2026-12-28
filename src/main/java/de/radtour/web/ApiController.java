@@ -1,9 +1,11 @@
 package de.radtour.web;
 
 import de.radtour.geo.Coordinate;
+import de.radtour.geo.Geo;
 import de.radtour.heatmap.HeatmapService;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiType;
+import de.radtour.recording.RecordingRepository;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
@@ -38,16 +40,21 @@ import java.util.Set;
 @RequestMapping("/api")
 class ApiController {
 
+	/** Lines of tours are only an overview, the selected one is loaded with all its points. */
+	private static final double OVERVIEW_TOLERANCE_METERS = 5;
+
 	private final RouteService routes;
 	private final TourRepository tours;
+	private final RecordingRepository recordings;
 	private final HeatmapService heatmap;
 	private final PoiService pois;
 	private final SuggestionService suggestions;
 
-	ApiController(RouteService routes, TourRepository tours, HeatmapService heatmap, PoiService pois,
-				  SuggestionService suggestions) {
+	ApiController(RouteService routes, TourRepository tours, RecordingRepository recordings,
+				  HeatmapService heatmap, PoiService pois, SuggestionService suggestions) {
 		this.routes = routes;
 		this.tours = tours;
+		this.recordings = recordings;
 		this.heatmap = heatmap;
 		this.pois = pois;
 		this.suggestions = suggestions;
@@ -65,6 +72,25 @@ class ApiController {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters());
+	}
+
+	/** The simplified lines of all tours. */
+	@GetMapping("/tours/lines")
+	Map<String, Object> tourLines() {
+		List<Map<String, Object>> features = tours.findAllCoordinates().entrySet().stream()
+			.map(tour -> Map.of(
+				"type", "Feature",
+				"id", tour.getKey(),
+				"properties", Map.of(),
+				"geometry", lineString(Geo.simplify(tour.getValue(), OVERVIEW_TOLERANCE_METERS))))
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	@GetMapping("/recordings/{id}")
+	RecordingResponse recording(@PathVariable long id) {
+		return new RecordingResponse(toArrays(recordings.findCoordinates(id)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
 	}
 
 	@PostMapping("/tours")
@@ -92,9 +118,7 @@ class ApiController {
 			.map(section -> Map.of(
 				"type", "Feature",
 				"properties", Map.of("level", section.level()),
-				"geometry", Map.of("type", "LineString", "coordinates", section.coordinates().stream()
-					.map(point -> new double[]{round(point.lon()), round(point.lat())})
-					.toList())))
+				"geometry", lineString(section.coordinates())))
 			.toList();
 		return Map.of("type", "FeatureCollection", "features", features);
 	}
@@ -127,6 +151,12 @@ class ApiController {
 		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
+	private static Map<String, Object> lineString(List<Coordinate> line) {
+		return Map.of("type", "LineString", "coordinates", line.stream()
+			.map(point -> new double[]{round(point.lon()), round(point.lat())})
+			.toList());
+	}
+
 	private static List<double[]> toArrays(List<Coordinate> coordinates) {
 		return coordinates.stream().map(Coordinate::toArray).toList();
 	}
@@ -150,6 +180,9 @@ class ApiController {
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<double[]> coordinates, double distanceMeters, double ascentMeters) {
+	}
+
+	record RecordingResponse(List<double[]> coordinates) {
 	}
 
 	/** @param ascentMeters null if any ascent is fine */

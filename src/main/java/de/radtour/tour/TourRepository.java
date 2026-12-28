@@ -11,7 +11,9 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @Repository
@@ -48,6 +50,16 @@ public class TourRepository {
 				rs.getDouble("distance_meters"),
 				rs.getDouble("ascent_meters")))
 			.optional();
+	}
+
+	/** The lines of all tours by id. */
+	public Map<Long, List<Coordinate>> findAllCoordinates() {
+		Map<Long, List<Coordinate>> lines = new LinkedHashMap<>();
+		jdbc.sql("select id, coordinates from tour order by id")
+			.query(rs -> {
+				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("coordinates")));
+			});
+		return lines;
 	}
 
 	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints, Route route) {

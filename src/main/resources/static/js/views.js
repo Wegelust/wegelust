@@ -1,12 +1,15 @@
-import { loadTour } from "./api.js";
+import { createTourLines } from "./tour-lines.js";
 
 const TOURS = "/touren";
 const TITLES = { planner: "Route planen", tours: "Touren" };
 
-/** The view and tour that belong to a path, or null if it is not one of the views. */
+/** The view, and the tour to edit, that belong to a path, or null if it is not one of the views. */
 function parse(path) {
 	if (path === "/") {
 		return { path, view: "planner", id: null };
+	}
+	if (/^\/aufzeichnungen\/\d+$/.test(path)) {
+		return { path, view: "tours", id: null };
 	}
 	const match = path.match(/^\/touren(?:\/(\d+)(\/bearbeiten)?)?$/);
 	return match && { path, view: match[2] ? "planner" : "tours", id: match[1] ?? null };
@@ -17,13 +20,14 @@ function parse(path) {
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ planner, showTour, recordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 	const panels = { planner: document.querySelector("#panel"), tours: document.querySelector("#tours") };
 	const errorMessage = document.querySelector("#tours-error");
 	const dialog = document.querySelector("#leave");
 	const dialogForm = document.querySelector("#leave-form");
 	const dialogError = document.querySelector("#leave-error");
 	const toursVisible = () => document.body.dataset.view === "tours";
+	const lines = createTourLines(routeMap, panels.tours, (path) => navigate(parse(path ?? TOURS), true));
 
 	let current = parse(location.pathname);
 	/** Where to go once the dialog is answered. */
@@ -88,9 +92,9 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 	/** The result is the selected entry of the list, if there is one. */
 	function markSelected() {
 		let selected = null;
-		panels.tours.querySelectorAll("[data-tour-id]").forEach((item) => {
+		panels.tours.querySelectorAll("[data-path]").forEach((item) => {
 			const name = item.querySelector(".tour-list__name");
-			if (current.view === "tours" && item.dataset.tourId === current.id) {
+			if (item.dataset.path === current.path) {
 				name.setAttribute("aria-current", "true");
 				selected = item;
 			} else {
@@ -100,22 +104,23 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 		return selected;
 	}
 
-	async function select(id, navigation) {
+	async function select({ path }, navigation, animate) {
 		const item = markSelected();
-		if (!id) {
+		lines.setSelected(item && path);
+		if (path === TOURS) {
 			showTour(null);
 			return;
 		}
 		if (!item) {
 			showTour(null);
-			showError(errorMessage, "Diese Tour gibt es nicht mehr.");
+			showError(errorMessage, "Diese Strecke gibt es nicht mehr.");
 			return;
 		}
 		item.scrollIntoView({ block: "nearest" });
 		try {
-			const tour = await loadTour(id);
+			const tour = await lines.load(path);
 			if (navigation === navigations) {
-				showTour(tour);
+				showTour(tour, animate);
 			}
 		} catch (error) {
 			if (navigation === navigations) {
@@ -129,13 +134,14 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 		const navigation = ++navigations;
 		current = target;
 		if (target.view === "planner") {
+			lines.hide();
 			show("planner");
 			planner.open(target.id);
 			return;
 		}
 		if (toursVisible()) {
 			showError(errorMessage, "");
-			select(target.id, navigation);
+			select(target, navigation, true);
 			return;
 		}
 		// the panel appears together with its content
@@ -146,7 +152,16 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 		planner.close();
 		show("tours");
 		if (loaded) {
-			select(target.id, navigation);
+			showLines();
+			select(target, navigation, false);
+		}
+	}
+
+	async function showLines() {
+		try {
+			await lines.show();
+		} catch (error) {
+			showError(errorMessage, error.message);
 		}
 	}
 
@@ -274,7 +289,10 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 			// the button that had the focus is gone
 			panels.tours.focus({ preventScroll: true });
 		}
-		if (current.view === "tours" && path === `${TOURS}/${current.id}/delete`) {
+		if (toursVisible()) {
+			showLines();
+		}
+		if (path === `${current.path}/delete`) {
 			history.replaceState(null, "", TOURS);
 			open(parse(TOURS));
 		}
@@ -283,7 +301,12 @@ export function setupViews({ planner, showTour, recordingsChanged }) {
 		}
 	});
 
-	open(current);
+	if (toursVisible()) {
+		showLines();
+		select(current, ++navigations, false);
+	} else {
+		open(current);
+	}
 
 	return { toursVisible, tourSaved };
 }

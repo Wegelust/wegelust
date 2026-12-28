@@ -77,6 +77,14 @@ class PageController {
 		return tours(model);
 	}
 
+	@GetMapping("/aufzeichnungen/{id}")
+	String recording(@PathVariable long id, Model model) {
+		if (recordings.findCoordinates(id).isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		return tours(model);
+	}
+
 	/** Planner and tours are views of the same page, so that the map stays when switching between them. */
 	private String page(String view, Model model) {
 		model.addAttribute("map", properties.map());

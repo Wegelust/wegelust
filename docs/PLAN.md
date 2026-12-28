@@ -88,13 +88,13 @@ Schritt 2: Planen verlassen
 
 Schritt 3: Touren auf der Karte
 
-- [ ] Alle geplanten Touren als Linien, soweit der Ausschnitt sie zeigt
-- [ ] Klick auf Linie oder Eintrag wählt die Tour aus und richtet die Karte aus, die anderen bleiben blasser sichtbar. Klick ins Leere wählt ab.
+- [x] Alle geplanten Touren als Linien, soweit der Ausschnitt sie zeigt
+- [x] Klick auf Linie oder Eintrag wählt die Tour aus und richtet die Karte aus, die anderen bleiben blasser sichtbar. Klick ins Leere wählt ab.
 
 Schritt 4: Hervorheben
 
-- [ ] Hover über Eintrag hebt die Linie hervor und umgekehrt, ohne die Karte zu bewegen. Gilt auch für den Tastaturfokus.
-- [ ] Gefahrene Strecken erscheinen nur bei Hover oder Auswahl in der Liste. Für den Überblick ist die Heatmap da.
+- [x] Hover über Eintrag hebt die Linie hervor und umgekehrt, ohne die Karte zu bewegen. Gilt auch für den Tastaturfokus.
+- [x] Gefahrene Strecken erscheinen nur bei Hover oder Auswahl in der Liste. Für den Überblick ist die Heatmap da.
 
 ### Später
 

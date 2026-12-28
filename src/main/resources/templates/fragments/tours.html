@@ -19,7 +19,7 @@
 		</div>
 		<p class="hint" th:if="${#lists.isEmpty(tours)}">Noch keine Tour geplant.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(tours)}">
-			<li class="tour-list__item" th:each="tour : ${tours}" th:data-tour-id="${tour.id}">
+			<li class="tour-list__item" th:each="tour : ${tours}" th:data-path="@{/touren/{id}(id=${tour.id})}">
 				<a class="tour-list__name" th:href="@{/touren/{id}(id=${tour.id})}" th:text="${tour.name}"></a>
 				<span class="tour-list__distance" th:text="${#numbers.formatDecimal(tour.distanceMeters / 1000, 1, 1, 'COMMA') + ' km'}"></span>
 				<span class="tour-list__detail">
@@ -49,8 +49,8 @@
 		</div>
 		<p class="hint" th:if="${#lists.isEmpty(recordings)}">Noch keine Aufzeichnungen. Importiere GPX-Dateien, um gefahrene Strecken auf der Karte zu sehen.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(recordings)}">
-			<li class="tour-list__item" th:each="recording : ${recordings}">
-				<span class="tour-list__name" th:text="${recording.name}"></span>
+			<li class="tour-list__item" th:each="recording : ${recordings}" th:data-path="@{/aufzeichnungen/{id}(id=${recording.id})}">
+				<a class="tour-list__name" th:href="@{/aufzeichnungen/{id}(id=${recording.id})}" th:text="${recording.name}"></a>
 				<span class="tour-list__distance" th:text="${#numbers.formatDecimal(recording.distanceMeters / 1000, 1, 1, 'COMMA') + ' km'}"></span>
 				<span class="tour-list__detail">
 					<span th:text="${recording.startedAt == null ? 'Ohne Datum' : #temporals.format(recording.startedAt, 'dd.MM.yyyy')}"></span>

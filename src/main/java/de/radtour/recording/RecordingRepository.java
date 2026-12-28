@@ -11,6 +11,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.sql.Types;
 import java.util.List;
+import java.util.Optional;
 
 /** Rides that actually took place. */
 @Repository
@@ -38,6 +39,13 @@ public class RecordingRepository {
 		return jdbc.sql("select coordinates from recording order by id")
 			.query((rs, _) -> coordinateJson.read(rs.getString("coordinates")))
 			.list();
+	}
+
+	public Optional<List<Coordinate>> findCoordinates(long id) {
+		return jdbc.sql("select coordinates from recording where id = :id")
+			.param("id", id)
+			.query((rs, _) -> coordinateJson.read(rs.getString("coordinates")))
+			.optional();
 	}
 
 	/** @return false if the same ride has been imported before */

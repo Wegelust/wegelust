@@ -113,9 +113,14 @@ class WebIntegrationTest {
 		mvc.perform(get("/touren")).andExpect(content().string(containsString("Albtal: Runde")))
 			.andExpect(content().string(containsString("22,2 km")));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-view=\"tours\"")))
-			.andExpect(content().string(containsString("data-tour-id=\"1\"")))
+			.andExpect(content().string(containsString("data-path=\"/touren/1\"")))
 			.andExpect(content().string(containsString("Bearbeiten: Albtal: Runde")));
 		mvc.perform(get("/touren/1/bearbeiten")).andExpect(content().string(containsString("data-view=\"planner\"")));
+
+		mvc.perform(get("/api/tours/lines"))
+			.andExpect(jsonPath("$.features", hasSize(1)))
+			.andExpect(jsonPath("$.features[0].id").value(1))
+			.andExpect(jsonPath("$.features[0].geometry.coordinates[1][1]").value(49.1));
 
 		mvc.perform(get("/touren/1/gpx"))
 			.andExpect(header().string("Content-Disposition", containsString("Albtal_")))
@@ -157,7 +162,13 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("50 hm")));
 		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(2));
 
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features", hasSize(0)));
+		mvc.perform(get("/api/recordings/1")).andExpect(jsonPath("$.coordinates[1][2]").value(150));
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")));
+
 		mvc.perform(post("/aufzeichnungen/1/delete")).andExpect(redirectedUrl("/touren"));
+		mvc.perform(get("/api/recordings/1")).andExpect(status().isNotFound());
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(status().isNotFound());
 		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(1));
 	}
 
