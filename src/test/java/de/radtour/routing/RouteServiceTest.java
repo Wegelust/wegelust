@@ -30,6 +30,7 @@ class RouteServiceTest {
 		assertThat(route.coordinates())
 			.containsExactly(new Coordinate(8, 49), new Coordinate(8, 49.1), new Coordinate(8.1, 49.1));
 		assertThat(route.ascentMeters()).isEqualTo(20);
+		assertThat(route.legAscents()).containsExactly(10.0, 10.0);
 		assertThat(route.waypointDistances()).hasSize(3).startsWith(0.0).endsWith(route.distanceMeters());
 	}
 

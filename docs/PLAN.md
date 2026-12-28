@@ -172,10 +172,10 @@ Schritt 1: Moduswahl mit Icons
 
 Schritt 2: Tage im Datenmodell
 
-- [ ] `RouteMode.MULTI_DAY`, geroutet wie `A_TO_B`. Stellen, die im Browser auf `A_TO_B` prüfen, fragen stattdessen, ob die Route zum Start zurückführt.
-- [ ] `Waypoint` bekommt `nights`: 0 ohne Übernachtung, 1 mit, jede weitere Nacht ist ein Ruhetag. Die Tage ergeben sich daraus. Wegpunkte sind JSON, ohne Angabe gilt 0.
-- [ ] Die Höchstwerte pro Tag werden mit der Tour gespeichert, damit die Markierungen beim Bearbeiten bleiben (Migration, leer bei allen anderen Touren)
-- [ ] `/api/routes` liefert auch die Höhenmeter jedes Abschnitts zwischen zwei Wegpunkten, daraus entstehen die Werte pro Tag
+- [x] `RouteMode.MULTI_DAY`, geroutet wie `A_TO_B`. Stellen, die im Browser auf `A_TO_B` prüfen, fragen stattdessen, ob die Route zum Start zurückführt.
+- [x] `Waypoint` bekommt `nights`: 0 ohne Übernachtung, 1 mit, jede weitere Nacht ist ein Ruhetag. Die Tage ergeben sich daraus. Wegpunkte sind JSON, ohne Angabe gilt 0.
+- [x] Die Höchstwerte pro Tag werden mit der Tour gespeichert, damit die Markierungen beim Bearbeiten bleiben (Migration, leer bei allen anderen Touren). Auch die fertigen Tage stehen dort, für Detailansicht und GPX.
+- [x] `/api/routes` liefert auch die Höhenmeter jedes Abschnitts zwischen zwei Wegpunkten, daraus entstehen die Werte pro Tag
 
 Schritt 3: Tagesliste und Tagesfarben
 
@@ -184,7 +184,7 @@ Schritt 3: Tagesliste und Tagesfarben
 - [ ] Die Farben der Steigungen zeigt nur der ausgewählte Tag, umrandet mit seiner Tagesfarbe. Die anderen Tage verblassen.
 - [ ] Auch die Detailansicht unter „Touren“ zeigt die Tage
 - [ ] Setzen, Verschieben, Ziehen, Entfernen und Rückgängig funktionieren wie bisher. Wird eine Übernachtung entfernt, verschmelzen die beiden Tage.
-- [ ] GPX: ein Track über die ganze Strecke, Übernachtungen als einzelne Punkte (`wpt`)
+- [x] GPX: ein Track über die ganze Strecke, Übernachtungen als einzelne Punkte (`wpt`)
 
 Schritt 4: Varianten berechnen
 

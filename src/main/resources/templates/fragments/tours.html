@@ -94,6 +94,7 @@
 			<th:block th:switch="${tour.mode.name()}">
 				<th:block th:case="'ROUND_TRIP'">Rundkurs</th:block>
 				<th:block th:case="'A_TO_B'">Von A nach B</th:block>
+				<th:block th:case="'MULTI_DAY'">Mehrtagestour</th:block>
 				<th:block th:case="'IMPORTED'">Importierte Strecke</th:block>
 			</th:block>
 			<th:block th:if="${tour.profile == null}" th:text="${'· ' + @format.bike(tour.bike)}"></th:block>

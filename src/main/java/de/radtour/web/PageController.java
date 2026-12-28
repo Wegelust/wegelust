@@ -8,11 +8,13 @@ import de.radtour.gpx.Gpx;
 import de.radtour.gpx.GpxImportService;
 import de.radtour.gpx.GpxImportService.ImportResult;
 import de.radtour.gpx.GpxImportService.ImportType;
+import de.radtour.gpx.GpxPlace;
 import de.radtour.gpx.PoiPlaces;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.routing.Bike;
 import de.radtour.routing.RouteMode;
+import de.radtour.routing.Waypoint;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
 import de.radtour.tour.Tour;
@@ -38,6 +40,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 @Controller
 class PageController {
@@ -74,7 +77,18 @@ class PageController {
 	ResponseEntity<byte[]> export(@PathVariable long id) {
 		Tour tour = find(id);
 		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(),
-			tour.pois().stream().map(PoiPlaces::toPlace).toList()));
+			Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList()));
+	}
+
+	/** Where a trip of several days stays overnight, so that a navigation device can show it. */
+	private static Stream<GpxPlace> lodgings(Tour tour) {
+		return tour.days().stream().filter(day -> day.nights() > 0).map(day -> {
+			Waypoint waypoint = tour.waypoints().get(day.waypoint());
+			return tour.waypointPois().stream().filter(poi -> poi.id().equals(waypoint.poiId())).findFirst()
+				.map(PoiPlaces::toPlace)
+				.orElseGet(() -> new GpxPlace(waypoint.label() == null ? "Übernachtung" : waypoint.label(), null, "Lodging",
+					null, waypoint.toCoordinate()));
+		});
 	}
 
 	/** The uploaded file, because it contains more than Radtour reads from it. */

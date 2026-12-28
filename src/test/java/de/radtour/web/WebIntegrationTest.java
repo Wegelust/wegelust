@@ -186,6 +186,45 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void savesTheDaysOfATrip() throws Exception {
+		String trip = """
+			{"name": "Zum Bodensee", "mode": "MULTI_DAY", "profile": "ROAD_QUIET",
+			 "limits": {"distanceMeters": 90000, "ascentMeters": 900},
+			 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 48.9},
+			  {"lon": 8.0, "lat": 48.8, "poiId": "node/3", "nights": 2}, {"lon": 8.0, "lat": 48.5, "nights": 1},
+			  {"lon": 8.0, "lat": 48.0}],
+			 "waypointPois": [{"id": "node/3", "type": "HOTEL", "name": "Gasthof Linde", "lon": 8.0, "lat": 48.8}],
+			 "pois": []}""";
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(trip)).andExpect(status().isOk());
+
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.mode").value("MULTI_DAY"))
+			.andExpect(jsonPath("$.limits.distanceMeters").value(90000))
+			.andExpect(jsonPath("$.limits.ascentMeters").value(900))
+			.andExpect(jsonPath("$.waypoints[1].nights").value(0))
+			.andExpect(jsonPath("$.waypoints[2].nights").value(2));
+		mvc.perform(get("/touren/1/gpx"))
+			.andExpect(content().string(containsString("<wpt lat=\"48.8\" lon=\"8.0\"><name>Gasthof Linde</name>")))
+			.andExpect(content().string(containsString("bernachtung</name><sym>Lodging</sym>")));
+
+		// another kind of route has no days
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(trip.replace("MULTI_DAY", "A_TO_B")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.limits").value(nullValue()));
+	}
+
+	@Test
+	void routesTellTheAscentOfEachLeg() throws Exception {
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content("""
+				{"mode": "MULTI_DAY", "profile": "ROAD_QUIET",
+				 "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8, "lat": 49.1, "nights": 1}, {"lon": 8, "lat": 49.2}]}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.legAscents", hasSize(2)))
+			.andExpect(jsonPath("$.waypointDistances", hasSize(3)));
+	}
+
+	@Test
 	void explainsMissingRoute() throws Exception {
 		doThrow(RoutingException.noRoute("Kein Weg gefunden.")).when(routing).route(any(), any(), any());
 

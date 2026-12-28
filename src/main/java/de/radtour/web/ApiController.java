@@ -13,6 +13,7 @@ import de.radtour.recording.RecordingRepository;
 import de.radtour.recording.RecordingSummary;
 import de.radtour.routing.Bike;
 import de.radtour.routing.BikeProfile;
+import de.radtour.routing.DayLimits;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
@@ -85,7 +86,7 @@ class ApiController {
 	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
-			route.waypointDistances(), steepest(route.coordinates()), slopes(route.coordinates()),
+			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
 			climbs(route.coordinates()));
 	}
 
@@ -94,7 +95,7 @@ class ApiController {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()));
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()), tour.limits());
 	}
 
 	/** The simplified lines of all tours, those on top have the highest order. */
@@ -147,7 +148,7 @@ class ApiController {
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), request.pois(), request.waypointPois(), route));
+			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), route));
 	}
 
 	@PutMapping("/tours/{id}")
@@ -159,7 +160,7 @@ class ApiController {
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
-			request.pois(), request.waypointPois(), route);
+			request.pois(), request.waypointPois(), request.limits(), route);
 		return Map.of("id", id);
 	}
 
@@ -259,19 +260,22 @@ class ApiController {
 	}
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
-						 List<Double> waypointDistances, @Nullable Climb steepest, List<Slope> slopes,
+						 List<Double> waypointDistances, List<Double> legAscents, @Nullable Climb steepest, List<Slope> slopes,
 						 List<Climb> climbs) {
 	}
 
+	/** @param limits null unless it is a trip of several days */
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
 					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints,
 					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
-					   @NotNull @Size(max = 100) List<@Valid RememberedPoi> waypointPois) {
+					   @NotNull @Size(max = 100) List<@Valid RememberedPoi> waypointPois,
+					   @Nullable @Valid DayLimits limits) {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
-						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
+						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
+						@Nullable DayLimits limits) {
 	}
 
 	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,

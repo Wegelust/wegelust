@@ -129,7 +129,7 @@ public class SuggestionService {
 		List<PoiService.Poi> stops = SupplyStops.choose(found.pois(), candidate.distance(), supply);
 		List<Waypoint> waypoints = insert(stops, candidate);
 		if (stops.isEmpty()) {
-			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of()),
+			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of(), List.of()),
 				checkSupply(stops, candidate.distance(), supply));
 		}
 		try {

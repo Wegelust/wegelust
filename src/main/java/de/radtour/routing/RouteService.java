@@ -52,6 +52,7 @@ public class RouteService {
 
 		List<Coordinate> coordinates = new ArrayList<>();
 		List<Double> waypointDistances = new ArrayList<>(List.of(0.0));
+		List<Double> legAscents = new ArrayList<>();
 		double distance = 0;
 		double ascent = 0;
 		for (RoutingProvider.Leg leg : calculateLegs(stops, profile, () -> false)) {
@@ -65,9 +66,10 @@ public class RouteService {
 			coordinates.addAll(points);
 			distance += Geo.length(leg.coordinates());
 			ascent += leg.ascentMeters();
+			legAscents.add(leg.ascentMeters());
 			waypointDistances.add(distance);
 		}
-		return new Route(coordinates, distance, ascent, waypointDistances);
+		return new Route(coordinates, distance, ascent, waypointDistances, legAscents);
 	}
 
 	/**

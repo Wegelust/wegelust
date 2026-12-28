@@ -6,14 +6,18 @@ import de.radtour.poi.PoiRepository;
 import de.radtour.poi.RememberedPoi;
 import de.radtour.routing.Bike;
 import de.radtour.routing.BikeProfile;
+import de.radtour.routing.DayLimits;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
+import de.radtour.routing.TripDay;
 import de.radtour.routing.Waypoint;
+import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.sql.Types;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,7 +64,11 @@ public class TourRepository {
 					List.of(),
 					coordinateJson.read(rs.getString("coordinates")),
 					rs.getDouble("distance_meters"),
-					rs.getDouble("ascent_meters")),
+					rs.getDouble("ascent_meters"),
+					rs.getObject("max_day_distance_meters") == null ? null
+						: new DayLimits(rs.getInt("max_day_distance_meters"), rs.getInt("max_day_ascent_meters")),
+					rs.getString("days") == null ? List.of()
+						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class))),
 				Arrays.asList(mapper.readValue(rs.getString("pois"), String[].class))))
 			.optional()
 			// not while reading the row, that would need a second connection
@@ -74,11 +82,15 @@ public class TourRepository {
 		return new Tour(tour.id(), tour.name(), tour.mode(), tour.bike(), tour.profile(), tour.waypoints(),
 			row.remembered().stream().map(places::get).filter(Objects::nonNull).toList(),
 			passed.stream().map(places::get).filter(Objects::nonNull).toList(),
-			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters());
+			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.days());
 	}
 
 	private String idsOf(List<RememberedPoi> places) {
 		return mapper.writeValueAsString(places.stream().map(RememberedPoi::id).toList());
+	}
+
+	private @Nullable String daysOf(RouteMode mode, List<Waypoint> waypoints, Route route) {
+		return mode == RouteMode.MULTI_DAY ? mapper.writeValueAsString(TripDay.of(waypoints, route)) : null;
 	}
 
 	/** The lines of all tours by id. */
@@ -91,16 +103,22 @@ public class TourRepository {
 		return lines;
 	}
 
-	/** @param waypointPois the places that waypoints refer to */
+	/**
+	 * @param waypointPois the places that waypoints refer to
+	 * @param limits       only stored for trips of several days
+	 */
 	@Transactional
 	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
-					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, Route route) {
+					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
+					   Route route) {
 		pois.save(remembered);
 		pois.save(waypointPois);
+		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		return jdbc.sql("""
-				insert into tour (name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters)
+				insert into tour (name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				  max_day_distance_meters, max_day_ascent_meters, days)
 				values (:name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
-				  :ascent)
+				  :ascent, :maxDayDistance, :maxDayAscent, :days::jsonb)
 				returning id""")
 			.param("name", name)
 			.param("mode", mode.name())
@@ -111,19 +129,28 @@ public class TourRepository {
 			.param("coordinates", coordinateJson.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
+			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
+			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.query(Long.class)
 			.single();
 	}
 
-	/** @param waypointPois the places that waypoints refer to */
+	/**
+	 * @param waypointPois the places that waypoints refer to
+	 * @param limits       only stored for trips of several days
+	 */
 	@Transactional
 	public void update(long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
-					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, Route route) {
+					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
+					   Route route) {
 		pois.save(remembered);
 		pois.save(waypointPois);
+		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		jdbc.sql("""
 				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
 				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, days = :days::jsonb,
 				  updated_at = now()
 				where id = :id""")
 			.param("id", id)
@@ -136,6 +163,9 @@ public class TourRepository {
 			.param("coordinates", coordinateJson.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
+			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
+			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.update();
 	}
 

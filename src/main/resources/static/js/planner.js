@@ -16,7 +16,7 @@ import { createRoutePreview } from "./route-preview.js";
 import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
-import { insertionIndex, stopsAround } from "./stops.js";
+import { insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -273,7 +273,7 @@ function waypointName(index) {
 	if (index === 0) {
 		return "Start";
 	}
-	return index === waypoints.length - 1 && mode() === "A_TO_B" ? "Ziel" : `Wegpunkt ${index}`;
+	return index === waypoints.length - 1 && !returnsToStart(mode()) ? "Ziel" : `Wegpunkt ${index}`;
 }
 
 /** Emphasizes the marked waypoint, and the one with the given index. */
@@ -333,7 +333,7 @@ function renderWaypoints() {
 	highlightMarkers();
 
 	const items = waypoints.map((_, index) => createStop(index));
-	if (mode() === "ROUND_TRIP" && waypoints.length > 1) {
+	if (returnsToStart(mode()) && waypoints.length > 1) {
 		const back = element("li", "stop stop--return");
 		back.append(element("span", "stop__symbol", "S"), element("span", "stop__name", "Zurück am Start"),
 			element("span", "stop__distance"));
@@ -715,7 +715,7 @@ function insertWaypoint(waypoint, distanceFromStart) {
 /** Between the two waypoints where a straight way through the position is the shortest detour. */
 function insertionIndexWithoutRoute(position) {
 	const places = waypoints.map(({ lon, lat }) => [lon, lat]);
-	if (mode() === "ROUND_TRIP" && places.length > 1) {
+	if (returnsToStart(mode()) && places.length > 1) {
 		places.push(places[0]);
 	}
 	let index = places.length;
