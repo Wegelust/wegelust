@@ -100,3 +100,23 @@ Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahi
 | `RADTOUR_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
 
 Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
+
+## Fremde Dienste und Daten
+
+Radtour nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen und Nutzungsbedingungen.
+
+| Dienst | Wofür | Zugriff |
+|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) | Daten für Karte, Routen und Orte (ODbL) | über die folgenden Dienste |
+| [OpenFreeMap](https://openfreemap.org) | Standardkarte | Browser |
+| [Waymarked Trails](https://cycling.waymarkedtrails.org) | Ebene „Radrouten“ | Browser, wenn eingeblendet |
+| [Mapterhorn](https://mapterhorn.com/attribution) | Höhendaten für „Relief“ und „Höhenlinien“ | Browser, wenn eingeblendet |
+| [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellitenbilder | Browser, wenn eingeschaltet und ausgewählt |
+| [Overpass API](https://overpass-api.de) | Suche nach Verpflegung und Übernachtung | Server |
+| [BRouter](https://brouter.de) | Routenberechnung | läuft lokal, nur die Routingdaten werden geladen |
+
+Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Was an Overpass geht, steht unter [Datenschutz](docs/PLAN.md#datenschutz).
+
+## Lizenz
+
+Radtour steht unter der [GNU Affero General Public License, Version 3](LICENSE). Die mitgelieferte Bibliothek `maplibre-contour` hat eine [eigene Lizenz](src/main/resources/static/vendor/maplibre-contour-0.2.0/LICENSE).
