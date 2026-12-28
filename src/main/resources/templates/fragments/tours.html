@@ -114,20 +114,20 @@
 		</dl>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
-	<section class="group" aria-labelledby="tour-pois-title" th:unless="${#lists.isEmpty(tour.pois)}">
-		<h3 class="group__title" id="tour-pois-title" th:text="${(tour.mode.name() == 'IMPORTED' ? 'Orte' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></h3>
+	<details class="group disclosure" th:unless="${#lists.isEmpty(tour.pois)}">
+		<summary class="group__title group__bar" th:text="${(tour.mode.name() == 'IMPORTED' ? 'Orte' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></summary>
 		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen Ort.</p>
 		<!--/* filled by the script, which also shows them on the map */-->
 		<ul class="pois__list" id="tour-pois"></ul>
-	</section>
-	<section th:replace="~{:: climbs}"></section>
-	<section class="group" aria-labelledby="rides-title">
-		<h3 class="group__title" id="rides-title" th:text="${#lists.isEmpty(rides) ? 'Fahrten' : 'Fahrten (' + #lists.size(rides) + ')'}"></h3>
+	</details>
+	<details th:replace="~{:: climbs}"></details>
+	<details class="group disclosure">
+		<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
 		<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(rides)}">
 			<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
 		</ul>
-	</section>
+	</details>
 	<footer th:replace="~{:: manage(${'/touren/' + tour.id}, ${tour.name}, 'Diese Tour endgültig löschen?')}"></footer>
 </article>
 
@@ -162,11 +162,11 @@
 		</th:block>
 	</section>
 
-	<section class="group" aria-labelledby="pauses-title" th:if="${ride != null}">
-		<div class="group__head">
-			<h3 class="group__title" id="pauses-title" th:text="${#lists.isEmpty(ride.pauses) ? 'Pausen' : 'Pausen (' + #lists.size(ride.pauses) + ')'}"></h3>
+	<details class="group disclosure" th:if="${ride != null}">
+		<summary class="group__title group__bar">
+			<span th:text="${'Pausen (' + #lists.size(ride.pauses) + ')'}"></span>
 			<span class="hint" th:unless="${#lists.isEmpty(ride.pauses)}" th:text="${'zusammen ' + @format.duration(ride.pausing())}"></span>
-		</div>
+		</summary>
 		<p class="hint" th:if="${#lists.isEmpty(ride.pauses)}" th:text="${'Keine Pause ab ' + settings.pauseMinutes + ' min.'}"></p>
 		<ol class="places" th:unless="${#lists.isEmpty(ride.pauses)}">
 			<li th:each="pause : ${ride.pauses}" th:with="duration=${@format.duration(pause.duration())}">
@@ -177,19 +177,19 @@
 				</button>
 			</li>
 		</ol>
-	</section>
+	</details>
 
-	<section th:replace="~{:: climbs}"></section>
+	<details th:replace="~{:: climbs}"></details>
 
-	<section class="group" aria-labelledby="plans-title" th:unless="${#lists.isEmpty(plans)}">
-		<h3 class="group__title" id="plans-title">Geplant als</h3>
+	<details class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
+		<summary class="group__title group__bar">Geplant als</summary>
 		<ul class="tour-list">
 			<li class="tour-list__item" th:each="plan : ${plans}" th:data-path="@{/touren/{id}(id=${plan.id})}">
 				<a class="tour-list__name" th:href="@{/touren/{id}(id=${plan.id})}" th:text="${plan.name}"></a>
 				<span class="tour-list__distance" th:text="${@format.kilometers(plan.distanceMeters)}"></span>
 			</li>
 		</ul>
-	</section>
+	</details>
 
 	<form class="group" method="post" th:action="@{/aufzeichnungen/{id}/plan(id=${recording.id})}" th:if="${#lists.isEmpty(plans)}">
 		<button class="button button--outline" type="submit">Als Plan übernehmen</button>
@@ -197,8 +197,8 @@
 	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
 </article>
 
-<section class="group" th:fragment="climbs" aria-labelledby="climbs-title">
-	<h3 class="group__title" id="climbs-title" th:text="${#lists.isEmpty(climbs) ? 'Anstiege' : 'Anstiege (' + #lists.size(climbs) + ')'}"></h3>
+<details class="group disclosure" th:fragment="climbs">
+	<summary class="group__title group__bar" th:text="${'Anstiege (' + #lists.size(climbs) + ')'}"></summary>
 	<p class="hint" th:if="${steepest == null}">Die Strecke enthält keine Höhen.</p>
 	<th:block th:if="${steepest != null}">
 		<button class="place place--steepest" type="button" th:data-from="${steepest.fromMeters}" th:data-to="${steepest.toMeters}">
@@ -218,7 +218,7 @@
 			</li>
 		</ol>
 	</th:block>
-</section>
+</details>
 
 <footer class="group manage" th:fragment="manage(path, name, question)">
 	<a class="button button--outline manage__download" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>

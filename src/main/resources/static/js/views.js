@@ -444,7 +444,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 
 	// toggle events do not bubble
 	panels.tours.addEventListener("toggle", ({ target }) => {
-		if (target.open) {
+		if (target.open && target.matches(".manage__rename")) {
 			target.scrollIntoView({ block: "nearest" });
 			target.querySelector("input").select();
 		}

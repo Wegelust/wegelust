@@ -307,7 +307,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		rememberedSection.hidden = remembered.length === 0;
 		if (readOnlyList) {
 			readOnlyList.replaceChildren(...readOnly.map((poi) => createItem(poi, detours.get(poi.id), poi.distanceFromStart)));
-			readOnlyList.closest("section").hidden = readOnly.length === 0;
+			readOnlyList.closest(".group").hidden = readOnly.length === 0;
 		}
 		showRememberButton();
 		showEmphasis();

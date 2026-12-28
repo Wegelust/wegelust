@@ -128,7 +128,7 @@ Schritt 5: Touren unterscheiden
 - [x] Klick auf eine Linie hebt sie und ihren Eintrag nur hervor (Vorschau), die Liste und die anderen Linien bleiben. Die Karte zeigt dabei die ganze Tour. Klick ins Leere oder Esc schließt die Vorschau, der Ausschnitt bleibt.
 - [x] Auswahl in der Liste zeigt nur diese Tour. Ein Klick auf die Karte beendet das nicht, er wählt höchstens den Anstieg oder die Pause ab, ohne die Karte zu bewegen. „Ganze Tour zeigen“ bei den Zoom-Knöpfen richtet die Karte wieder aus.
 - [x] Gefahrene Touren nach Monat mit Summen
-- [x] Die Detailansicht ersetzt die Liste im Panel. Sie ist der Platz für spätere Bilder, POIs und Kommentare.
+- [x] Die Detailansicht ersetzt die Liste im Panel. Sie ist der Platz für spätere Bilder, POIs und Kommentare. Vorgemerkte POIs, Pausen, Anstiege, Fahrten und Pläne sind zuerst zugeklappt.
 - [x] Fahrzeit, Standzeit, Reisezeit, Schnitt und Pausen, falls das GPX Zeiten enthält
 - [x] Anstiege und steilste Stelle, auch für Pläne. Auswahl zeigt sie auf der Karte und im Höhenprofil.
 - [x] Einstellungen: ab wann ein Stopp eine Pause und eine Steigung ein Anstieg ist. Berechnet wird beim Anzeigen, deshalb gelten sie auch für vorhandene Touren.

@@ -829,6 +829,11 @@ a.switch__option {
 	margin-top: var(--space-3);
 }
 
+.disclosure > summary > .hint {
+	margin-left: auto;
+	font-weight: 400;
+}
+
 /* pois */
 .pois__form {
 	display: grid;
