@@ -22,6 +22,10 @@ const EDGE_SPEED = 150;
 const EDGE_FULL_SPEED = { far: { zoom: 8, speed: 500 }, near: { zoom: 14, speed: 1600 } };
 /** The map becomes faster after this delay, and reaches the full speed after the duration that follows, in milliseconds. */
 const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
+/** A mouse wheel or trackpad may still turn for a moment. A longer pause than this ends that, in milliseconds. */
+const SCROLL_PAUSE = 150;
+/** Height of a line for browsers that scroll by lines, in pixels. */
+const SCROLL_LINE = 40;
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA 3.0 DE) ${OSM}`;
 const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
@@ -98,12 +102,64 @@ function edgeSpeed(heldFor, zoom) {
 }
 
 /**
- * Moves the map while the marker is held at the edge of its visible part. The closer to the edge and the longer it is held there, the faster.
+ * Scrolling moves the map, with shift sideways. With ctrl or cmd it zooms, which is left to MapLibre.
+ * It is the same for mouse and trackpad, because browsers do not tell them apart.
+ * While a marker is held this also works when the pointer is not on the map.
+ */
+function moveMapByScrolling(map, hold) {
+	let lastZoom = -Infinity;
+	window.addEventListener("wheel", (event) => {
+		if (!hold.active && !map.getContainer().contains(event.target)) {
+			return;
+		}
+		// the momentum after cmd has been released still zooms
+		if (event.metaKey || (!event.ctrlKey && event.timeStamp - lastZoom < SCROLL_PAUSE)) {
+			lastZoom = event.timeStamp;
+			return;
+		}
+		// browsers also report pinching as scrolling with this key
+		if (event.ctrlKey) {
+			return;
+		}
+		event.preventDefault();
+		event.stopPropagation();
+		const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 1 : SCROLL_LINE;
+		const [x, y] = [event.deltaX * unit, event.deltaY * unit];
+		// some browsers already swap the directions
+		map.panBy(event.shiftKey && x === 0 ? [y, 0] : [x, y], { animate: false });
+	}, { capture: true, passive: false });
+}
+
+/** Safari has its own events for pinching on a trackpad, which MapLibre does not know. */
+function zoomByPinchingInSafari(map) {
+	// touchscreens also send them, but there MapLibre recognizes the fingers
+	if (!("GestureEvent" in window) || navigator.maxTouchPoints > 0) {
+		return;
+	}
+	const container = map.getCanvasContainer();
+	let zoom = 0;
+	container.addEventListener("gesturestart", (event) => {
+		event.preventDefault();
+		zoom = map.getZoom();
+	});
+	container.addEventListener("gesturechange", (event) => {
+		event.preventDefault();
+		const { left, top } = container.getBoundingClientRect();
+		const around = map.unproject([event.clientX - left, event.clientY - top]);
+		map.easeTo({ zoom: zoom + Math.log2(event.scale), around, animate: false });
+	});
+}
+
+/**
+ * Keeps the marker below the pointer while it is held, no matter how the map moves.
+ * At the edge of the visible part it moves the map. The closer to the edge and the longer it is held there, the faster.
  * The marker stays visible when the pointer leaves the map.
  */
-function moveMapAtEdge(map, marker, insets) {
+function makeHoldable(map, marker, insets, hold) {
 	const pin = marker.getElement();
-	let held = false;
+	let pointer = null;
+	let dragged = false;
+	let mapMoved = false;
 	let frame = null;
 	let position = null;
 	let direction = null;
@@ -123,6 +179,11 @@ function moveMapAtEdge(map, marker, insets) {
 		return { onMap, area: inGap ? { left: 0, right: box.width, top: 0, bottom: box.height } : area };
 	}
 
+	function follow() {
+		mapMoved = true;
+		marker.setLngLat(map.unproject(position));
+	}
+
 	function move(start, previous = start) {
 		frame = requestAnimationFrame((now) => {
 			if (!pin.isConnected) {
@@ -132,26 +193,54 @@ function moveMapAtEdge(map, marker, insets) {
 			// a delayed frame must not make the map jump
 			const distance = edgeSpeed(now - start, map.getZoom()) * Math.min(now - previous, 50) / 1000;
 			map.panBy([direction.x * distance, direction.y * distance], { animate: false });
-			marker.setLngLat(map.unproject(position));
 			move(start, now);
 		});
+	}
+
+	function release(event) {
+		if (event.pointerId !== pointer) {
+			return;
+		}
+		window.removeEventListener("pointerup", release);
+		window.removeEventListener("pointercancel", release);
+		map.off("move", follow);
+		hold.active = false;
+		stop();
+		if (!dragged && !mapMoved) {
+			return;
+		}
+		// the end of a move is not a click, which would add a waypoint
+		const suppress = (click) => click.stopPropagation();
+		window.addEventListener("click", suppress, { capture: true, once: true });
+		setTimeout(() => window.removeEventListener("click", suppress, { capture: true }));
+		// for MapLibre the marker has not been moved if only the map has
+		if (!dragged && pin.isConnected) {
+			marker.fire("dragend");
+		}
 	}
 
 	// also receives the events of the mouse outside of the map
 	pin.addEventListener("pointerdown", (event) => {
 		if (event.button === 0 && event.isPrimary) {
-			held = true;
+			hold.active = true;
+			pointer = event.pointerId;
+			dragged = false;
+			mapMoved = false;
+			position = map.project(marker.getLngLat());
+			map.on("move", follow);
+			// not on the marker, which may be replaced while it is held
+			window.addEventListener("pointerup", release);
+			window.addEventListener("pointercancel", release);
 			pin.setPointerCapture(event.pointerId);
 		}
 	});
-	pin.addEventListener("lostpointercapture", () => {
-		held = false;
-		stop();
+	marker.on("dragstart", () => {
+		dragged = true;
 	});
 	marker.on("dragend", stop);
 	marker.on("drag", () => {
 		// a marker can also be moved with the keyboard
-		if (!held) {
+		if (!hold.active) {
 			return;
 		}
 		position = map.project(marker.getLngLat());
@@ -186,6 +275,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	});
 	map.addControl(new maplibregl.NavigationControl(), "top-right");
 	map.addControl(new maplibregl.ScaleControl());
+	/** Whether a marker is held with the pointer. */
+	const hold = { active: false };
+	moveMapByScrolling(map, hold);
+	zoomByPinchingInSafari(map);
 	map.on("moveend", () => {
 		localStorage.setItem(VIEW_KEY, JSON.stringify({ center: map.getCenter().toArray(), zoom: map.getZoom() }));
 	});
@@ -440,7 +533,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		addMarker(element, lngLat, options = {}) {
 			const marker = new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
 			if (options.draggable) {
-				moveMapAtEdge(map, marker, insets);
+				makeHoldable(map, marker, insets, hold);
 			}
 			return marker;
 		},
