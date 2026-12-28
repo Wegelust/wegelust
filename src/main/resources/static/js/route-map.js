@@ -45,6 +45,12 @@ const DIMMED_OPACITY = 0.35;
 /** How long the ridden ways take to appear and to disappear, in milliseconds. */
 const HEATMAP_FADE_IN = 400;
 const HEATMAP_FADE_OUT = 150;
+/** Lets the map shine through the ridden ways. */
+const HEATMAP_OPACITY = 0.7;
+/** How strong the ways glow, by how often they were ridden. */
+const HEAT_WEIGHTS = [0.3, 0.5, 0.75, 1];
+/** Meters between the points that make up a glowing way. The server sends one every 25 meters. */
+const HEAT_STEP = 12.5;
 /** Between the middle of a pin and the label next to it, and between that and a line, in pixels. */
 const PIN_RADIUS = 20;
 const LINE_MARGIN = 5;
@@ -61,6 +67,34 @@ const BORDERS = [
 	{ id: "state-borders", level: 4, width: lineWidth(1, 1.75), outlineWidth: lineWidth(2.5, 3.75), dashes: [3, 2] },
 	{ id: "country-borders", level: 2, width: lineWidth(1.75, 3), outlineWidth: lineWidth(3.75, 5.5) },
 ];
+/** Zooms at which the glow is calculated, in between it is interpolated. */
+const HEAT_ZOOMS = Array.from({ length: 19 }, (_, index) => index + 4);
+const byZoom = (value) => ["interpolate", ["exponential", 2], ["zoom"], ...HEAT_ZOOMS.flatMap((zoom) => [zoom, value(zoom)])];
+/** In pixels. When zoomed in it grows with the map, otherwise the points would become visible. */
+const heatRadius = (zoom) => zoom < 15 ? zoom + 1 : 16 * 2 ** (zoom - 15);
+/** The closer the points are on the screen the weaker is each of them, so that a way glows the same at every zoom. */
+function heatIntensity(zoom) {
+	const metersPerPixel = EQUATOR * Math.cos(50 * Math.PI / 180) / (WORLD_SIZE * 2 ** zoom);
+	// MapLibre draws a bell curve with a standard deviation of a third of the radius
+	return 3 * HEAT_STEP / metersPerPixel / heatRadius(zoom);
+}
+/** From transparent to the color of the ways that were ridden most. */
+const heatColor = (name) => ["interpolate", ["linear"], ["heatmap-density"], 0, `${token(`${name}-1`)}00`,
+	...HEAT_WEIGHTS.flatMap((weight, index) => [weight, token(`${name}-${index + 1}`)])];
+
+/** The glow consists of points. Those where two sections meet must not count twice. */
+function heatPoints({ features }) {
+	const seen = new Set();
+	return collection(features.map(({ properties, geometry }) => {
+		const points = geometry.coordinates.flatMap(([lon, lat], index, all) => index === 0 ? [[lon, lat]]
+			: [[(all[index - 1][0] + lon) / 2, (all[index - 1][1] + lat) / 2], [lon, lat]]);
+		const coordinates = points.filter((point) => {
+			const key = point.join();
+			return !seen.has(key) && seen.add(key);
+		});
+		return { type: "Feature", properties, geometry: { type: "MultiPoint", coordinates } };
+	}));
+}
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 /** Dark names with a light halo would be hard to read on a satellite image. */
@@ -409,32 +443,19 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
-		// Blue lines would get lost on a satellite image and between the cycle routes.
-		map.addLayer({
-			id: "heatmap-outline", type: "line", source: "heatmap", layout: { ...layout, visibility: "none" },
-			paint: {
-				"line-color": "#ffffff",
-				"line-opacity": 0,
-				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 2.5, 14, ["+", 6, ["get", "level"]]],
-			},
-		});
+		// A soft glow below all lines and names, to not be mistaken for a route.
 		map.addLayer({
 			id: "heatmap",
-			type: "line",
+			type: "heatmap",
 			source: "heatmap",
-			layout: { ...layout, "line-sort-key": ["get", "level"] },
 			paint: {
-				"line-color": [
-					"match", ["get", "level"],
-					1, token("--color-heat-1"),
-					2, token("--color-heat-2"),
-					3, token("--color-heat-3"),
-					token("--color-heat-4"),
-				],
-				"line-opacity": 0,
-				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, ["+", 3, ["get", "level"]]],
+				"heatmap-weight": ["match", ["get", "level"], ...HEAT_WEIGHTS.slice(0, -1).flatMap((weight, index) => [index + 1, weight]), HEAT_WEIGHTS.at(-1)],
+				"heatmap-radius": byZoom(heatRadius),
+				"heatmap-intensity": byZoom(heatIntensity),
+				"heatmap-color": heatColor("--color-heat"),
+				"heatmap-opacity": 0,
 			},
-		});
+		}, names);
 		const toursLayout = { ...layout, "line-sort-key": ["get", "order"] };
 		map.addLayer({
 			id: "tours-outline", type: "line", source: "tours", layout: toursLayout,
@@ -520,10 +541,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	function fadeHeatmap(duration) {
 		const opacity = heatmap.dimmed ? DIMMED_OPACITY : 1;
-		for (const [layer, shown] of [["heatmap-outline", 1], ["heatmap", opacity]]) {
-			map.setPaintProperty(layer, "line-opacity-transition", { duration, delay: 0 });
-			map.setPaintProperty(layer, "line-opacity", heatmap.visible ? shown : 0);
-		}
+		map.setPaintProperty("heatmap", "heatmap-opacity-transition", { duration, delay: 0 });
+		map.setPaintProperty("heatmap", "heatmap-opacity", heatmap.visible ? HEATMAP_OPACITY * opacity : 0);
 	}
 
 	/** What is shown so far disappears before the new lines appear. A later change replaces one that is not finished. */
@@ -543,7 +562,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		if (change !== heatmap.changes) {
 			return;
 		}
-		await map.getSource("heatmap").setData(data ?? collection([]));
+		await map.getSource("heatmap").setData(heatPoints(data ?? collection([])));
 		if (change === heatmap.changes) {
 			heatmap.visible = data !== null;
 			fadeHeatmap(animate ? HEATMAP_FADE_IN : 0);
@@ -577,7 +596,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.setPaintProperty("contour-labels", "text-color", contourColor);
 			map.setPaintProperty("contour-labels", "text-halo-color", satellite ? "#000000" : "#ffffff");
 			show("cycle-routes", cycleRoutes);
-			show("heatmap-outline", satellite || cycleRoutes);
+			map.setPaintProperty("heatmap", "heatmap-color", heatColor(satellite ? "--color-heat-satellite" : "--color-heat"));
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** Shows the route in parts, each with its coordinates, whether it is faded and the level of its slope, which may be in between two. */

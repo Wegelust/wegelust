@@ -1261,7 +1261,7 @@ a.switch__option {
 
 /* the color of the rides on the map */
 .heatmap-button--on, .heatmap-button--on:hover {
-	background: var(--color-heat-3);
+	background: var(--color-heat-4);
 	color: var(--color-surface);
 }
 
