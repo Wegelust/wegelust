@@ -1057,6 +1057,11 @@ a.switch__option {
 	font: var(--font-size-s) / 1.4 var(--font-family);
 }
 
+/* only focused so that the keyboard continues here */
+.poi-popup:focus {
+	outline: none;
+}
+
 .poi-popup .button {
 	width: 100%;
 	margin-top: var(--space-1);

@@ -647,7 +647,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		},
 		/** Opens a popup next to a highlighted marker. A click on the map does not close it. */
 		openPopup(content, lngLat) {
-			return new maplibregl.Popup({ closeOnClick: false, offset: 22 }).setDOMContent(content).setLngLat(lngLat).addTo(map);
+			const popup = new maplibregl.Popup({ closeOnClick: false, offset: 22, focusAfterOpen: false })
+				.setDOMContent(content).setLngLat(lngLat).addTo(map);
+			// not its first link or button, but the next one that is reached with the keyboard
+			content.tabIndex = -1;
+			content.focus({ preventScroll: true });
+			return popup;
 		},
 	};
 }
