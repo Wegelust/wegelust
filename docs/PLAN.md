@@ -34,6 +34,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 ### Phase 1: Route planen
 
 - [x] Wegpunkte setzen, verschieben und löschen
+- [x] Die Karte bewegt sich mit, wenn ein Wegpunkt an ihrem Rand gehalten wird
 - [x] Modi A nach B und Rundkurs
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell

@@ -12,6 +12,16 @@ const collection = (features) => ({ type: "FeatureCollection", features });
 const REACH = 8;
 /** Lines closer to each other than this are on the same road, in pixels. */
 const SAME_ROAD = 2;
+/** A dragged marker closer than this to the edge of the visible map moves the map, in pixels. */
+const EDGE = 60;
+/** Distance of a dragged marker to that edge when the pointer is beyond it, in pixels. */
+const EDGE_MARGIN = 14;
+/** How fast the map moves at first when the marker is at the very edge, in pixels per second. */
+const EDGE_SPEED = 150;
+/** How fast it becomes after a while. Faster when zoomed in, where the same distance is more pixels. In between it is interpolated. */
+const EDGE_FULL_SPEED = { far: { zoom: 8, speed: 500 }, near: { zoom: 14, speed: 1600 } };
+/** The map becomes faster after this delay, and reaches the full speed after the duration that follows, in milliseconds. */
+const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA 3.0 DE) ${OSM}`;
 const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
@@ -71,6 +81,96 @@ function distanceTo(point, { type, coordinates }, project) {
 		}
 	}
 	return nearest;
+}
+
+/** Half a cosine wave from 0 to 1, which starts and ends gently. */
+const ease = (progress) => (1 - Math.cos(Math.PI * Math.min(Math.max(progress, 0), 1))) / 2;
+
+/** From -1 at the lower to 1 at the upper edge, and 0 in between. */
+const towardsEdge = (value, lower, upper) => ease((value - upper + EDGE) / EDGE) - ease((lower + EDGE - value) / EDGE);
+
+/** Pixels per second at the very edge, after the marker has been held there for some milliseconds. */
+function edgeSpeed(heldFor, zoom) {
+	const { far, near } = EDGE_FULL_SPEED;
+	const closeness = Math.min(Math.max((zoom - far.zoom) / (near.zoom - far.zoom), 0), 1);
+	const fullSpeed = far.speed + (near.speed - far.speed) * closeness;
+	return EDGE_SPEED + (fullSpeed - EDGE_SPEED) * ease((heldFor - EDGE_ACCELERATION.delay) / EDGE_ACCELERATION.duration);
+}
+
+/**
+ * Moves the map while the marker is held at the edge of its visible part. The closer to the edge and the longer it is held there, the faster.
+ * The marker stays visible when the pointer leaves the map.
+ */
+function moveMapAtEdge(map, marker, insets) {
+	const pin = marker.getElement();
+	let held = false;
+	let frame = null;
+	let position = null;
+	let direction = null;
+
+	function stop() {
+		cancelAnimationFrame(frame);
+		frame = null;
+	}
+
+	/** The part of the map that is not covered, or all of it if the point is in a gap next to the controls. */
+	function visibleArea({ x, y }) {
+		const box = map.getContainer().getBoundingClientRect();
+		const { right, bottom, left } = insets();
+		const area = { left, right: box.width - right, top: 0, bottom: box.height - bottom };
+		const onMap = map.getContainer().contains(document.elementFromPoint(box.left + x, box.top + y));
+		const inGap = onMap && (x < area.left || x > area.right || y > area.bottom);
+		return { onMap, area: inGap ? { left: 0, right: box.width, top: 0, bottom: box.height } : area };
+	}
+
+	function move(start, previous = start) {
+		frame = requestAnimationFrame((now) => {
+			if (!pin.isConnected) {
+				stop();
+				return;
+			}
+			// a delayed frame must not make the map jump
+			const distance = edgeSpeed(now - start, map.getZoom()) * Math.min(now - previous, 50) / 1000;
+			map.panBy([direction.x * distance, direction.y * distance], { animate: false });
+			marker.setLngLat(map.unproject(position));
+			move(start, now);
+		});
+	}
+
+	// also receives the events of the mouse outside of the map
+	pin.addEventListener("pointerdown", (event) => {
+		if (event.button === 0 && event.isPrimary) {
+			held = true;
+			pin.setPointerCapture(event.pointerId);
+		}
+	});
+	pin.addEventListener("lostpointercapture", () => {
+		held = false;
+		stop();
+	});
+	marker.on("dragend", stop);
+	marker.on("drag", () => {
+		// a marker can also be moved with the keyboard
+		if (!held) {
+			return;
+		}
+		position = map.project(marker.getLngLat());
+		const { onMap, area } = visibleArea(position);
+		direction = {
+			x: towardsEdge(position.x, area.left, area.right),
+			y: towardsEdge(position.y, area.top, area.bottom),
+		};
+		if (!onMap) {
+			position.x = Math.min(Math.max(position.x, area.left + EDGE_MARGIN), area.right - EDGE_MARGIN);
+			position.y = Math.min(Math.max(position.y, area.top + EDGE_MARGIN), area.bottom - EDGE_MARGIN);
+			marker.setLngLat(map.unproject(position));
+		}
+		if (!direction.x && !direction.y) {
+			stop();
+		} else if (frame === null) {
+			move(performance.now());
+		}
+	});
 }
 
 /**
@@ -338,7 +438,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
 		},
 		addMarker(element, lngLat, options = {}) {
-			return new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
+			const marker = new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
+			if (options.draggable) {
+				moveMapAtEdge(map, marker, insets);
+			}
+			return marker;
 		},
 		/** A button below those for zooming. The result shows or hides it. */
 		addButton(title, icon, onClick) {
