@@ -1,0 +1,13 @@
+package de.radtour.routing;
+
+import de.radtour.geo.Coordinate;
+
+import java.util.List;
+
+/**
+ * @param waypointDistances distance from the start for each waypoint. A round trip has one more entry than
+ *                          waypoints, because it ends at the first one again.
+ */
+public record Route(List<Coordinate> coordinates, double distanceMeters, double ascentMeters,
+					List<Double> waypointDistances) {
+}

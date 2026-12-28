@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Touren')}"></head>
+<body>
+<header th:replace="~{fragments/layout :: header('tours')}"></header>
+<main class="page">
+	<h1 class="page__title">Touren</h1>
+
+	<th:block th:if="${importResult != null}">
+		<p class="message" role="status">
+			<th:block th:text="${importResult.imported == 1 ? '1 Strecke importiert.' : importResult.imported + ' Strecken importiert.'}"></th:block>
+			<th:block th:if="${importResult.duplicates > 0}" th:text="${importResult.duplicates + ' bereits vorhanden und übersprungen.'}"></th:block>
+		</p>
+		<div class="message message--error" role="alert" th:unless="${#lists.isEmpty(importResult.failed)}">
+			Keine lesbare GPX-Datei:
+			<ul><li th:each="file : ${importResult.failed}" th:text="${file}"></li></ul>
+		</div>
+	</th:block>
+
+	<section class="page__section" aria-labelledby="planned">
+		<h2 id="planned">Geplant</h2>
+		<p th:if="${#lists.isEmpty(tours)}">Noch keine Tour geplant. <a th:href="@{/}">Route planen</a></p>
+		<ul class="tour-list" th:unless="${#lists.isEmpty(tours)}">
+			<li class="tour-list__item" th:each="tour : ${tours}">
+				<a class="tour-list__name" th:href="@{/touren/{id}(id=${tour.id})}" th:text="${tour.name}"></a>
+				<span class="tour-list__detail" th:switch="${tour.mode.name()}">
+					<th:block th:case="'ROUND_TRIP'">Rundkurs</th:block>
+					<th:block th:case="'A_TO_B'">Von A nach B</th:block>
+					<th:block th:case="'IMPORTED'">Importiert</th:block>
+				</span>
+				<span class="tour-list__figure" th:text="${#numbers.formatDecimal(tour.distanceMeters / 1000, 1, 1, 'COMMA') + ' km'}"></span>
+				<span class="tour-list__figure" th:text="${#numbers.formatDecimal(tour.ascentMeters, 1, 0) + ' hm'}"></span>
+				<span class="tour-list__actions">
+					<a class="button button--quiet" th:href="@{/touren/{id}/gpx(id=${tour.id})}" th:attr="aria-label=${'GPX herunterladen: ' + tour.name}">GPX</a>
+					<form method="post" th:action="@{/touren/{id}/delete(id=${tour.id})}" data-confirm="Diese Tour endgültig löschen?">
+						<button class="button button--quiet" type="submit" th:attr="aria-label=${'Löschen: ' + tour.name}">Löschen</button>
+					</form>
+				</span>
+			</li>
+		</ul>
+	</section>
+
+	<section class="page__section" aria-labelledby="ridden">
+		<h2 id="ridden">Gefahren</h2>
+		<p th:if="${#lists.isEmpty(recordings)}">Noch keine Aufzeichnungen. Importiere GPX-Dateien, um gefahrene Strecken auf der Karte zu sehen.</p>
+		<ul class="tour-list" th:unless="${#lists.isEmpty(recordings)}">
+			<li class="tour-list__item" th:each="recording : ${recordings}">
+				<span class="tour-list__name" th:text="${recording.name}"></span>
+				<span class="tour-list__detail" th:text="${recording.startedAt == null ? 'Ohne Datum' : #temporals.format(recording.startedAt, 'dd.MM.yyyy')}"></span>
+				<span class="tour-list__figure" th:text="${#numbers.formatDecimal(recording.distanceMeters / 1000, 1, 1, 'COMMA') + ' km'}"></span>
+				<span class="tour-list__figure" th:text="${#numbers.formatDecimal(recording.ascentMeters, 1, 0) + ' hm'}"></span>
+				<span class="tour-list__actions">
+					<form method="post" th:action="@{/aufzeichnungen/{id}/delete(id=${recording.id})}" data-confirm="Diese Aufzeichnung endgültig löschen?">
+						<button class="button button--quiet" type="submit" th:attr="aria-label=${'Löschen: ' + recording.name}">Löschen</button>
+					</form>
+				</span>
+			</li>
+		</ul>
+	</section>
+
+	<section class="page__section" aria-labelledby="import">
+		<h2 id="import">GPX importieren</h2>
+		<form class="import" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
+			<label class="field">
+				<span class="field__label">Dateien (mehrere möglich)</span>
+				<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
+			</label>
+			<fieldset class="switch">
+				<legend class="switch__legend">Diese Strecken sind</legend>
+				<label class="switch__option"><input type="radio" name="type" value="RIDDEN" checked><span>gefahren</span></label>
+				<label class="switch__option"><input type="radio" name="type" value="PLANNED"><span>geplant</span></label>
+			</fieldset>
+			<button class="button" type="submit">Importieren</button>
+		</form>
+	</section>
+</main>
+<script type="module" th:src="@{/js/tours.js}"></script>
+</body>
+</html>

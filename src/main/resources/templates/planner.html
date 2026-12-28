@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Route planen')}"></head>
+<body class="planner" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
+	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}" th:data-tour-id="${tourId}">
+<div class="planner__side">
+	<header th:replace="~{fragments/layout :: header('planner')}"></header>
+	<main class="planner__panel">
+		<h1 class="visually-hidden">Route planen</h1>
+
+		<p class="message message--error" id="error" role="alert" hidden></p>
+
+		<form id="settings" class="planner__settings">
+			<fieldset class="switch">
+				<legend class="switch__legend">Strecke</legend>
+				<label class="switch__option"><input type="radio" name="mode" value="A_TO_B" checked><span>Von A nach B</span></label>
+				<label class="switch__option"><input type="radio" name="mode" value="ROUND_TRIP"><span>Rundkurs</span></label>
+			</fieldset>
+			<fieldset class="switch">
+				<legend class="switch__legend">Rad</legend>
+				<label class="switch__option"><input type="radio" name="profile" value="GRAVEL" checked><span>Gravel</span></label>
+				<label class="switch__option"><input type="radio" name="profile" value="ROAD"><span>Rennrad</span></label>
+			</fieldset>
+		</form>
+
+		<section class="signpost" aria-labelledby="signpost-title">
+			<div class="signpost__head">
+				<h2 class="signpost__title" id="signpost-title">Neue Route</h2>
+				<p class="signpost__figures" id="figures" aria-live="polite"></p>
+			</div>
+			<p class="signpost__hint" id="hint">Klicke auf die Karte, um den Startpunkt zu setzen.</p>
+			<ol class="signpost__stops" id="waypoints"></ol>
+			<div class="signpost__actions" id="waypoint-actions">
+				<button class="button button--quiet" type="button" id="add-center">Kartenmitte hinzufügen</button>
+				<button class="button button--quiet" type="button" id="clear" hidden>Alle entfernen</button>
+			</div>
+		</section>
+
+		<form id="save" class="save" hidden>
+			<label class="field">
+				<span class="field__label">Name der Tour</span>
+				<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
+			</label>
+			<div class="save__actions">
+				<button class="button" type="submit">Tour speichern</button>
+				<a class="button button--quiet" id="export" hidden>GPX herunterladen</a>
+			</div>
+			<p class="message" id="save-status" role="status" hidden></p>
+		</form>
+
+		<section class="pois" id="pois" hidden aria-labelledby="pois-title">
+			<h2 class="pois__title" id="pois-title">Verpflegung</h2>
+			<form id="poi-form" class="pois__form">
+				<fieldset class="pois__types">
+					<legend class="visually-hidden">Was soll gesucht werden?</legend>
+					<label><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
+					<label><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
+					<label><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
+					<label><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
+				</fieldset>
+				<div class="pois__limits">
+					<label class="field">
+						<span class="field__label">Höchstens entfernt (m)</span>
+						<input class="field__input" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
+					</label>
+					<label class="field">
+						<span class="field__label">Spätestens alle (km)</span>
+						<input class="field__input" type="number" name="maxGap" value="20" min="1" max="500" required>
+					</label>
+				</div>
+				<button class="button" type="submit">Entlang der Route suchen</button>
+			</form>
+			<p class="message" id="poi-status" role="status" hidden></p>
+			<ul class="pois__gaps" id="poi-gaps"></ul>
+			<ol class="pois__list" id="poi-list"></ol>
+		</section>
+	</main>
+</div>
+
+<div class="planner__stage">
+	<div class="planner__map" id="map"></div>
+	<div class="heatmap-control">
+		<label class="heatmap-control__toggle"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
+		<div class="heatmap-control__legend" id="heatmap-legend" hidden>
+			<span class="heatmap-control__key heatmap-control__key--1">1×</span>
+			<span class="heatmap-control__key heatmap-control__key--2">2×</span>
+			<span class="heatmap-control__key heatmap-control__key--3">3–5×</span>
+			<span class="heatmap-control__key heatmap-control__key--4">öfter</span>
+		</div>
+		<p class="heatmap-control__note" id="heatmap-note" role="status" hidden></p>
+	</div>
+	<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+</div>
+
+<script type="importmap" th:inline="none">
+	{
+		"imports": {
+			"maplibre-gl": "/webjars/maplibre-gl/dist/maplibre-gl.mjs"
+		}
+	}
+</script>
+<script type="module" th:src="@{/js/planner.js}"></script>
+</body>
+</html>

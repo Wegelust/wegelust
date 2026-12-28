@@ -1,0 +1,137 @@
+package de.radtour.web;
+
+import de.radtour.geo.Coordinate;
+import de.radtour.heatmap.HeatmapService;
+import de.radtour.poi.PoiService;
+import de.radtour.poi.PoiType;
+import de.radtour.routing.BikeProfile;
+import de.radtour.routing.Route;
+import de.radtour.routing.RouteMode;
+import de.radtour.routing.RouteService;
+import de.radtour.routing.Waypoint;
+import de.radtour.tour.Tour;
+import de.radtour.tour.TourRepository;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+@RestController
+@RequestMapping("/api")
+class ApiController {
+
+	private final RouteService routes;
+	private final TourRepository tours;
+	private final HeatmapService heatmap;
+	private final PoiService pois;
+
+	ApiController(RouteService routes, TourRepository tours, HeatmapService heatmap, PoiService pois) {
+		this.routes = routes;
+		this.tours = tours;
+		this.heatmap = heatmap;
+		this.pois = pois;
+	}
+
+	@PostMapping("/routes")
+	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
+			route.waypointDistances());
+	}
+
+	@GetMapping("/tours/{id}")
+	TourResponse tour(@PathVariable long id) {
+		Tour tour = find(id);
+		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
+			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters());
+	}
+
+	@PostMapping("/tours")
+	Map<String, Long> create(@Valid @RequestBody TourRequest request) {
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
+			request.waypoints(), route));
+	}
+
+	@PutMapping("/tours/{id}")
+	Map<String, Long> update(@PathVariable long id, @Valid @RequestBody TourRequest request) {
+		Tour tour = find(id);
+		if (tour.mode() == RouteMode.IMPORTED) {
+			tours.rename(id, request.name().strip());
+		} else {
+			Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+			tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(), route);
+		}
+		return Map.of("id", id);
+	}
+
+	@GetMapping("/heatmap")
+	Map<String, Object> heatmap() {
+		List<Map<String, Object>> features = heatmap.sections().stream()
+			.map(section -> Map.of(
+				"type", "Feature",
+				"properties", Map.of("level", section.level()),
+				"geometry", Map.of("type", "LineString", "coordinates", section.coordinates().stream()
+					.map(point -> new double[]{round(point.lon()), round(point.lat())})
+					.toList())))
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	@PostMapping("/pois")
+	PoiService.Result pois(@Valid @RequestBody PoiRequest request) {
+		List<Coordinate> line = request.coordinates().stream().map(Coordinate::fromArray).toList();
+		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
+	}
+
+	private Tour find(long id) {
+		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	private static List<double[]> toArrays(List<Coordinate> coordinates) {
+		return coordinates.stream().map(Coordinate::toArray).toList();
+	}
+
+	/** Five decimals are about one meter. */
+	private static double round(double degrees) {
+		return Math.round(degrees * 1e5) / 1e5;
+	}
+
+	record RouteRequest(@NotNull @Size(max = 100) List<@Valid Waypoint> waypoints, @NotNull RouteMode mode,
+						@NotNull BikeProfile profile) {
+	}
+
+	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
+						 List<Double> waypointDistances) {
+	}
+
+	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
+					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints) {
+	}
+
+	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
+						List<double[]> coordinates, double distanceMeters, double ascentMeters) {
+	}
+
+	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,
+					  @NotNull @Size(min = 1) Set<PoiType> types,
+					  @Min(50) @Max(5000) int maxDistanceMeters,
+					  @Min(1000) @Max(500_000) int maxGapMeters) {
+	}
+}

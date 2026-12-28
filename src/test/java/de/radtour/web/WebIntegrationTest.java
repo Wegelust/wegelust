@@ -1,0 +1,181 @@
+package de.radtour.web;
+
+import de.radtour.TestcontainersConfiguration;
+import de.radtour.geo.Coordinate;
+import de.radtour.poi.PoiProvider;
+import de.radtour.poi.PoiType;
+import de.radtour.recording.RecordingsChanged;
+import de.radtour.routing.RoutingException;
+import de.radtour.routing.RoutingProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.List;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class WebIntegrationTest {
+
+	private static final String TOUR = """
+		{"name": "%s", "mode": "%s", "profile": "GRAVEL",
+		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}]}""";
+
+	private static final String GPX = """
+		<gpx><trk><name>Runde</name><trkseg>
+		<trkpt lat="49.0" lon="8.0"><ele>100</ele><time>%s</time></trkpt>
+		<trkpt lat="49.008" lon="8.0"><ele>150</ele></trkpt>
+		</trkseg></trk></gpx>""";
+
+	@Autowired
+	private MockMvc mvc;
+	@Autowired
+	private JdbcClient jdbc;
+	@Autowired
+	private ApplicationEventPublisher events;
+	@MockitoBean
+	private RoutingProvider routing;
+	@MockitoBean
+	private PoiProvider poiProvider;
+
+	@BeforeEach
+	void setUp() {
+		jdbc.sql("truncate tour, recording restart identity").update();
+		events.publishEvent(new RecordingsChanged());
+		when(routing.route(any(), any(), any())).thenAnswer(call ->
+			new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 12));
+	}
+
+	@Test
+	void showsPlanner() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("importmap")));
+		mvc.perform(get("/webjars/maplibre-gl/dist/maplibre-gl.mjs")).andExpect(status().isOk());
+		mvc.perform(get("/webjars/fontsource__barlow/latin-400.css")).andExpect(status().isOk());
+	}
+
+	@Test
+	void savesLoadsUpdatesExportsAndDeletesTour() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
+
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.name").value("Albtal"))
+			.andExpect(jsonPath("$.waypoints[1].label").value("Bäcker"))
+			.andExpect(jsonPath("$.coordinates", hasSize(2)));
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal: Runde", "ROUND_TRIP")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.mode").value("ROUND_TRIP"))
+			.andExpect(jsonPath("$.coordinates", hasSize(3)));
+		mvc.perform(get("/touren")).andExpect(content().string(containsString("Albtal: Runde")))
+			.andExpect(content().string(containsString("22,2 km")));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-tour-id=\"1\"")));
+
+		mvc.perform(get("/touren/1/gpx"))
+			.andExpect(header().string("Content-Disposition", containsString("Albtal_")))
+			.andExpect(content().string(containsString("<trkpt lat=\"49.1\" lon=\"8.0\"")));
+
+		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
+		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void explainsMissingRoute() throws Exception {
+		doThrow(RoutingException.noRoute("Kein Weg gefunden.")).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("X", "A_TO_B")))
+			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value("Kein Weg gefunden."));
+	}
+
+	@Test
+	void rejectsInvalidInput() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted(" ", "A_TO_B")))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("X", "IMPORTED")))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void importsRidesIntoHeatmapAndSkipsDuplicates() throws Exception {
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features", hasSize(0)));
+
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
+				.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).file(gpx("c.gpx", "2026-05-02T10:00:00Z"))
+				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("type", "RIDDEN"))
+			.andExpect(redirectedUrl("/touren"))
+			.andExpect(flash().attribute("importResult",
+				new de.radtour.gpx.GpxImportService.ImportResult(2, 1, List.of("broken.gpx"))));
+
+		mvc.perform(get("/touren")).andExpect(content().string(containsString("01.05.2026")))
+			.andExpect(content().string(containsString("50 hm")));
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+
+		mvc.perform(post("/aufzeichnungen/1/delete")).andExpect(redirectedUrl("/touren"));
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+	}
+
+	@Test
+	void importedPlansKeepTheirLineAndAreNotPartOfTheHeatmap() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("type", "PLANNED"));
+
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features", hasSize(0)));
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Neu", "A_TO_B")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Neu"))
+			.andExpect(jsonPath("$.mode").value("IMPORTED"))
+			.andExpect(jsonPath("$.coordinates[1][1]").value(49.008));
+	}
+
+	@Test
+	void findsPois() throws Exception {
+		when(poiProvider.findNear(any(), anyInt())).thenReturn(List.of(
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, new Coordinate(8.001, 49.05), false)));
+
+		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
+				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.gaps", hasSize(2)));
+	}
+
+	@Test
+	void escapesNames() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+			.content(TOUR.formatted("<script>alert(1)</script>", "A_TO_B")));
+		mvc.perform(get("/touren")).andExpect(content().string(not(containsString("<script>alert"))));
+	}
+
+	private static MockMultipartFile gpx(String fileName, String time) {
+		return new MockMultipartFile("files", fileName, "application/gpx+xml", GPX.formatted(time).getBytes());
+	}
+}

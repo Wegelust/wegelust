@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title th:text="${title}">Radtour</title>
+	<link rel="icon" href="data:,">
+	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-400.css}">
+	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-600.css}">
+	<link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
+	<link rel="stylesheet" th:href="@{/css/tokens.css}">
+	<link rel="stylesheet" th:href="@{/css/base.css}">
+	<link rel="stylesheet" th:href="@{/css/components.css}">
+</head>
+<body>
+<header class="site-header" th:fragment="header(active)">
+	<a class="site-header__brand" th:href="@{/}">Radtour</a>
+	<nav class="site-header__nav" aria-label="Hauptnavigation">
+		<a class="site-header__link" th:href="@{/}" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
+		<a class="site-header__link" th:href="@{/touren}" th:attrappend="aria-current=${active == 'tours' ? 'page' : null}">Touren</a>
+	</nav>
+</header>
+</body>
+</html>

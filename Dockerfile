@@ -1,0 +1,14 @@
+FROM eclipse-temurin:25-jdk AS build
+WORKDIR /build
+COPY .mvn .mvn
+COPY mvnw pom.xml ./
+RUN ./mvnw -q dependency:go-offline
+COPY src src
+RUN ./mvnw -q package -DskipTests
+
+FROM eclipse-temurin:25-jre
+RUN useradd --system radtour
+USER radtour
+COPY --from=build /build/target/radtour-*.jar /app/radtour.jar
+EXPOSE 8080
+CMD ["java", "-jar", "/app/radtour.jar"]

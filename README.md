@@ -1,0 +1,84 @@
+# Radtour
+
+Mein Tool zum Planen und verwalten von Fahrrad Touren.
+Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feierabend Runde bis hin zu mehrtätigen Bikepacking Touren.
+
+- Eine Heatmap welche bereits gefahrene Routen kennzeichnet, hilft beim Entdecken der Umgebung.
+- Bilder zu Orten sind schnell auf der Landkarte zu sehen und Touren zugeordnet
+- Supermärkte, Friedhöfe, Bäckerei - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
+- Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
+
+## Integration
+
+- Import von GPX Tracks
+  - Übernahme von z. B. Komoot Daten
+- Export von GPX Tracks
+  - zum Übertragen auf das Garmin Navi 
+
+## Planen der Route
+
+Das Planen der Route geschieht auf Basis grundlegender Informationen wie
+
+- Startpunkt
+- gewünschte Länge der Strecke
+  - einstellbare Spielraum: z. B. 100km gewünscht mit 5km Abweichung
+- gewünschte Höhenmeter der Strecke
+  - mit einstellbarem Spielraum: z. B. 2000hm gewünscht mit 100hm Abweichung
+
+Weitere Kriterien zum detaillierten Planen:
+
+- POIs wie Supermarkt, Tankstelle, Bäcker (und andere Verpflegungsstellen) sollen z. B.
+  - alle 20km direkt auf der Route liegen, oder maximal 500m von der Route entfernt
+  - etwa zur Hälfte der Tour angefahren werden
+- Heatmaps beachten
+  - Entdeckermodus: ich will neue Strecken kennenlernen
+  - Bekanntes: ich will einfach nur Fahren, verbinde ggfs. oft befahrene Abschnitte
+
+### Modi
+
+- von A nach B
+  - manuell gesetzte Wegpunkte auf der Karte
+- Rundkurs
+  - manuell festgelegter Startpunkt und Wegpunkte routet zurück zum Startpunkt
+  - erweiterbar mit manuell gesetzten Wegpunkten
+- Auf gut Glück
+  - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
+  - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
+
+## Technikstack
+
+- Java
+- Spring Boot
+- Thymeleaf
+- WebJars
+- Importmap, kein NodeJS Build
+- CSS Tokens und BEM
+- BRouter (Routenberechnung)
+- MapLibre (Darstellung der Karte)
+
+## Starten
+
+Voraussetzung ist Docker. Die Routingdaten (rund 730 MB) werden einmalig geladen, ein erneuter Aufruf aktualisiert sie:
+
+```shell
+scripts/download-segments.sh
+docker compose --profile app up -d --build
+```
+
+Danach läuft Radtour unter http://localhost:8080. Es gibt keinen Login, deshalb ist die Anwendung nur vom eigenen Rechner aus erreichbar.
+
+Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
+
+### Entwickeln
+
+Benötigt Java 25.
+
+```shell
+docker compose up -d
+./mvnw spring-boot:run
+./mvnw verify
+```
+
+Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
+
+Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).

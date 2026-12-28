@@ -1,0 +1,104 @@
+package de.radtour.routing;
+
+import de.radtour.RadtourProperties;
+import de.radtour.geo.Coordinate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+@Component
+class BRouterClient implements RoutingProvider {
+
+	private static final Logger LOG = LoggerFactory.getLogger(BRouterClient.class);
+
+	private final RestClient client;
+	private final JsonMapper mapper;
+
+	BRouterClient(RadtourProperties properties, JsonMapper mapper) {
+		HttpClient httpClient = HttpClient.newBuilder()
+			.version(HttpClient.Version.HTTP_1_1)
+			.connectTimeout(Duration.ofSeconds(3))
+			.build();
+		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+		requestFactory.setReadTimeout(Duration.ofSeconds(70));
+		this.client = RestClient.builder()
+			.baseUrl(properties.brouter().url().toString())
+			.requestFactory(requestFactory)
+			.build();
+		this.mapper = mapper;
+	}
+
+	@Override
+	public Leg route(Coordinate from, Coordinate to, BikeProfile profile) {
+		String lonlats = String.format(Locale.ROOT, "%.6f,%.6f|%.6f,%.6f", from.lon(), from.lat(), to.lon(), to.lat());
+		try {
+			String body = client.get()
+				.uri("/brouter?lonlats={lonlats}&profile={profile}&alternativeidx=0&format=geojson",
+					lonlats, profileName(profile))
+				.retrieve()
+				.body(String.class);
+			return parse(body);
+		} catch (RestClientResponseException e) {
+			throw translate(e.getResponseBodyAsString());
+		} catch (RestClientException e) {
+			throw RoutingException.unavailable(
+				"BRouter ist nicht erreichbar. Läuft der Container? Starten mit: docker compose up -d", e);
+		}
+	}
+
+	private static String profileName(BikeProfile profile) {
+		return switch (profile) {
+			case ROAD -> "fastbike";
+			case GRAVEL -> "gravel";
+		};
+	}
+
+	private Leg parse(String body) {
+		if (body == null) {
+			throw translate("");
+		}
+		JsonNode feature;
+		try {
+			feature = mapper.readTree(body).path("features").path(0);
+		} catch (JacksonException e) {
+			// errors are plain text
+			throw translate(body);
+		}
+		List<Coordinate> coordinates = new ArrayList<>();
+		for (JsonNode node : feature.path("geometry").path("coordinates")) {
+			coordinates.add(new Coordinate(node.get(0).asDouble(), node.get(1).asDouble(),
+				node.size() > 2 ? node.get(2).asDouble() : null));
+		}
+		if (coordinates.isEmpty()) {
+			throw translate("");
+		}
+		double ascent = Double.parseDouble(feature.path("properties").path("filtered ascend").asString("0"));
+		return new Leg(coordinates, ascent);
+	}
+
+	private static RoutingException translate(String error) {
+		LOG.info("BRouter found no route: {}", error.strip());
+		if (error.contains("datafile") && error.contains("not found")) {
+			String segment = error.replaceAll("(?s).*datafile (\\S+)\\.rd5 not found.*", "$1").strip();
+			return RoutingException.noRoute("Für dieses Gebiet fehlen Routingdaten. Laden mit: scripts/download-segments.sh "
+				+ segment);
+		}
+		if (error.contains("position not mapped")) {
+			return RoutingException.noRoute("Ein Wegpunkt liegt zu weit von einem befahrbaren Weg entfernt.");
+		}
+		return RoutingException.noRoute("Zwischen den Wegpunkten wurde kein Weg gefunden.");
+	}
+}

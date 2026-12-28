@@ -1,0 +1,37 @@
+/* Colors and type follow German cycle route signs: green on white, distances on the right. */
+:root {
+	color-scheme: light;
+
+	--color-surface: #ffffff;
+	--color-ground: #e9f0ec;
+	--color-text: #10281c;
+	--color-text-muted: #4b6156;
+	--color-line: #c3d3ca;
+	--color-sign: #00704a;
+	--color-sign-dark: #00523a;
+	--color-on-sign: #ffffff;
+	--color-route: #c2187a;
+	--color-gap: #9a5b00;
+	--color-error: #a3201d;
+
+	--color-heat-1: #7fb2e5;
+	--color-heat-2: #3f86d0;
+	--color-heat-3: #1f5aa6;
+	--color-heat-4: #0d2f66;
+
+	--font-family: Barlow, "DIN Alternate", Bahnschrift, sans-serif;
+	--font-size-s: 0.875rem;
+	--font-size-m: 1rem;
+	--font-size-l: 1.25rem;
+	--font-size-xl: 2rem;
+
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-6: 1.5rem;
+	--space-8: 2.5rem;
+
+	--radius-control: 0.25rem;
+	--radius-sign: 0.625rem;
+}

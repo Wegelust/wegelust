@@ -1,0 +1,28 @@
+/** Calls the backend. Errors carry a message that can be shown to the user. */
+async function request(url, options = {}) {
+	let response;
+	try {
+		response = await fetch(url, options);
+	} catch (error) {
+		if (error.name === "AbortError") {
+			throw error;
+		}
+		throw new Error("Radtour ist nicht erreichbar. Läuft die Anwendung noch?");
+	}
+	if (!response.ok) {
+		const problem = await response.json().catch(() => ({}));
+		const useDetail = [422, 503].includes(response.status) && problem.detail;
+		throw new Error(useDetail ? problem.detail : "Das hat nicht geklappt. Bitte die Eingaben prüfen.");
+	}
+	return response.json();
+}
+
+const send = (method, url, body, signal) =>
+	request(url, { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+
+export const calculateRoute = (body, signal) => send("POST", "/api/routes", body, signal);
+export const loadTour = (id) => request(`/api/tours/${id}`);
+export const createTour = (tour) => send("POST", "/api/tours", tour);
+export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
+export const loadHeatmap = () => request("/api/heatmap");
+export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);

@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: radtour
+  datasource:
+    url: jdbc:postgresql://localhost:5432/radtour
+    username: radtour
+    password: radtour
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 500MB
+  web:
+    resources:
+      cache:
+        cachecontrol:
+          no-cache: true
+        # Files in the jar all have the same fixed date, browsers would keep outdated ones after an update.
+        use-last-modified: false
+
+server:
+  # There is no login, so only this machine may connect by default.
+  address: 127.0.0.1
+  compression:
+    enabled: true
+    mime-types: application/json,application/geo+json,text/html,text/css,text/javascript
+  tomcat:
+    # Each uploaded GPX file is one part of the request.
+    max-part-count: 2000
+
+radtour:
+  map:
+    style-url: https://tiles.openfreemap.org/styles/liberty
+    longitude: 10.0
+    latitude: 50.5
+    zoom: 6
+  brouter:
+    url: http://localhost:17777
+  overpass:
+    url: https://overpass-api.de/api/interpreter
+    # The start and end of a route are not sent to the Overpass server, they may reveal the home address.
+    privacy-trim-meters: 1000

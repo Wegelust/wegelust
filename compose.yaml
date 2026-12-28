@@ -1,0 +1,41 @@
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: radtour
+      POSTGRES_USER: radtour
+      POSTGRES_PASSWORD: radtour
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U radtour"]
+      interval: 5s
+      retries: 10
+
+  brouter:
+    build: docker/brouter
+    ports:
+      - "127.0.0.1:17777:17777"
+    volumes:
+      - ./data/brouter/segments4:/segments:ro
+
+  # Only started with: docker compose --profile app up -d --build
+  app:
+    build: .
+    profiles: [app]
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/radtour
+      RADTOUR_BROUTER_URL: http://brouter:17777
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      brouter:
+        condition: service_started
+
+volumes:
+  postgres-data:

@@ -1,0 +1,58 @@
+*, *::before, *::after {
+	box-sizing: border-box;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+body {
+	margin: 0;
+	background: var(--color-ground);
+	color: var(--color-text);
+	font-family: var(--font-family);
+	font-size: var(--font-size-m);
+	line-height: 1.4;
+}
+
+h1, h2, p, ol, ul, fieldset {
+	margin: 0;
+	padding: 0;
+}
+
+h2 {
+	font-size: var(--font-size-l);
+	line-height: 1.2;
+}
+
+fieldset {
+	border: 0;
+	min-width: 0;
+}
+
+button, input {
+	font: inherit;
+	color: inherit;
+}
+
+a {
+	color: var(--color-sign-dark);
+}
+
+input[type="radio"], input[type="checkbox"] {
+	accent-color: var(--color-sign);
+}
+
+:focus-visible {
+	outline: 3px solid var(--color-route);
+	outline-offset: 2px;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
