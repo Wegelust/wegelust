@@ -253,6 +253,8 @@ a.switch__option {
 	--nav-height: 3rem;
 	/* room for the attribution of the map */
 	--map-footer: 2.25rem;
+	/* of the closed box for the map and of the buttons next to it */
+	--map-control-height: 5.75rem;
 
 	height: 100dvh;
 	overflow: hidden;
@@ -790,8 +792,13 @@ a.switch__option {
 	display: none;
 }
 
+/* zoom in, zoom out and north share the height, a button on its own is as high as one of them */
+.planner .maplibregl-ctrl-top-right .maplibregl-ctrl-group button {
+	height: calc(var(--map-control-height) / 3);
+}
+
 /* map-button: looks like the buttons for zooming */
-.map-button {
+.planner .maplibregl-ctrl-group .map-button {
 	display: grid;
 	place-items: center;
 }
@@ -809,6 +816,7 @@ a.switch__option {
 	right: 3.5rem;
 	/* the same whether the layers are open or not */
 	min-width: 11.5rem;
+	min-height: var(--map-control-height);
 	border-radius: var(--radius-control);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
