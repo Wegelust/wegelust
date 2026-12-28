@@ -6,7 +6,9 @@ import org.jspecify.annotations.Nullable;
 /**
  * A place that is independent of the track, called waypoint in GPX. Navigation devices show it, but do not lead to it.
  *
- * @param symbol name of a symbol that Garmin devices know
+ * @param symbol  name of a symbol, Radtour writes those that Garmin devices know
+ * @param website link of the place, files may contain anything here
  */
-public record GpxPlace(String name, @Nullable String description, String symbol, Coordinate position) {
+public record GpxPlace(@Nullable String name, @Nullable String description, @Nullable String symbol,
+					   @Nullable String website, Coordinate position) {
 }

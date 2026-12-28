@@ -66,7 +66,7 @@ class GpxTest {
 
 		byte[] gpx = Gpx.write("Käse & <Brot>", line, List.of());
 
-		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).containsExactly(new GpxTrack("Käse & <Brot>", line, Arrays.asList(null, null)));
+		assertThat(Gpx.read(new ByteArrayInputStream(gpx)).tracks()).containsExactly(new GpxTrack("Käse & <Brot>", line, Arrays.asList(null, null)));
 	}
 
 	@Test
@@ -74,15 +74,29 @@ class GpxTest {
 		List<Coordinate> line = List.of(new Coordinate(8.1, 49.1), new Coordinate(8.2, 49.2));
 
 		byte[] gpx = Gpx.write("Runde", line, List.of(
-			new GpxPlace("Brot & Butter", "Bäckerei, Mo-Fr 06:00-18:00", "Restaurant", new Coordinate(8.15, 49.15))));
+			new GpxPlace("Brot & Butter", "Bäckerei, Mo-Fr 06:00-18:00", "Restaurant", "https://brot.example", new Coordinate(8.15, 49.15))));
 
 		assertThat(new String(gpx, StandardCharsets.UTF_8)).contains("<wpt lat=\"49.15\" lon=\"8.15\">"
-			+ "<name>Brot &amp; Butter</name><desc>Bäckerei, Mo-Fr 06:00-18:00</desc><sym>Restaurant</sym></wpt><trk>");
-		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).singleElement()
+			+ "<name>Brot &amp; Butter</name><desc>Bäckerei, Mo-Fr 06:00-18:00</desc><link href=\"https://brot.example\"></link><sym>Restaurant</sym></wpt><trk>");
+		assertThat(Gpx.read(new ByteArrayInputStream(gpx)).tracks()).singleElement()
 			.satisfies(track -> assertThat(track.coordinates()).isEqualTo(line));
 	}
 
+	@Test
+	void readsPlaces() {
+		GpxFile file = Gpx.read(new ByteArrayInputStream("""
+			<gpx><wpt lat="49.1" lon="8.1"><ele>120</ele><name>Aussicht</name><desc>Schöner Blick</desc>
+			<link href="https://blick.example"><text>Aussicht</text></link><sym>Summit</sym>
+			<extensions><x><name>nicht dieser</name></x></extensions></wpt><wpt lat="49.2" lon="8.2"/></gpx>"""
+			.getBytes(StandardCharsets.UTF_8)));
+
+		assertThat(file.tracks()).isEmpty();
+		assertThat(file.places()).containsExactly(
+			new GpxPlace("Aussicht", "Schöner Blick", "Summit", "https://blick.example", new Coordinate(8.1, 49.1)),
+			new GpxPlace(null, null, null, null, new Coordinate(8.2, 49.2)));
+	}
+
 	private static List<GpxTrack> read(String xml) {
-		return Gpx.read(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+		return Gpx.read(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).tracks();
 	}
 }

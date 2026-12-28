@@ -3,6 +3,7 @@ package de.radtour.gpx;
 import de.radtour.analysis.RideTimes;
 import de.radtour.geo.Coordinate;
 import de.radtour.geo.Geo;
+import de.radtour.poi.RememberedPoi;
 import de.radtour.recording.NewRecording;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
@@ -36,9 +37,10 @@ public class GpxImportService {
 	/**
 	 * One unreadable file does not prevent the import of the others.
 	 *
-	 * @param types one for each file
+	 * @param types      one for each file
+	 * @param chosenName used instead of the name in the file, null to keep that
 	 */
-	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types) {
+	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types, @Nullable String chosenName) {
 		if (files.size() != types.size()) {
 			throw new IllegalArgumentException("Every file needs a type");
 		}
@@ -48,25 +50,24 @@ public class GpxImportService {
 		List<String> failed = new ArrayList<>();
 		for (int i = 0; i < files.size(); i++) {
 			MultipartFile file = files.get(i);
-			String fileName = file.getOriginalFilename() == null ? "GPX" : file.getOriginalFilename();
+			String fileName = fileName(file);
 			byte[] content;
-			List<GpxTrack> tracks;
+			GpxFile gpx;
 			try {
 				content = file.getBytes();
-				tracks = Gpx.read(new ByteArrayInputStream(content));
+				gpx = Gpx.read(new ByteArrayInputStream(content));
 			} catch (IOException | GpxException e) {
 				failed.add(fileName);
 				continue;
 			}
-			if (tracks.isEmpty()) {
+			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places());
+			if (gpx.tracks().isEmpty()) {
 				failed.add(fileName);
 			}
-			for (GpxTrack track : tracks) {
-				String name = track.name() == null || track.name().isBlank()
-					? fileName.replaceFirst("(?i)\\.gpx$", "")
-					: track.name();
+			for (GpxTrack track : gpx.tracks()) {
+				String name = chosenName == null ? name(track, fileName) : chosenName;
 				Optional<Long> id = switch (types.get(i)) {
-					case PLANNED -> storeTour(name, track.coordinates());
+					case PLANNED -> storeTour(name, pois, track.coordinates());
 					case RIDDEN -> storeRecording(name, track, content);
 				};
 				if (id.isEmpty()) {
@@ -81,15 +82,41 @@ public class GpxImportService {
 		return new ImportResult(importedTours, importedRecordings, duplicates, failed);
 	}
 
+	/** What an import of the file would store, without doing so. */
+	public Preview preview(MultipartFile file) {
+		GpxFile gpx;
+		try {
+			gpx = Gpx.read(new ByteArrayInputStream(file.getBytes()));
+		} catch (IOException e) {
+			throw new GpxException("Not a readable GPX file", e);
+		}
+		if (gpx.tracks().isEmpty()) {
+			throw new GpxException("No track in the GPX file");
+		}
+		GpxTrack track = gpx.tracks().getFirst();
+		List<Coordinate> line = track.coordinates();
+		return new Preview(gpx.tracks().size(), name(track, fileName(file)),
+			track.startedAt() == null ? ImportType.PLANNED : ImportType.RIDDEN, line, Geo.length(line), Geo.ascent(line),
+			PoiPlaces.toPois(gpx.places()));
+	}
+
+	private static String fileName(MultipartFile file) {
+		return file.getOriginalFilename() == null ? "GPX" : file.getOriginalFilename();
+	}
+
+	private static String name(GpxTrack track, String fileName) {
+		return track.name() == null || track.name().isBlank() ? fileName.replaceFirst("(?i)\\.gpx$", "") : track.name();
+	}
+
 	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
 	public long planFrom(Recording recording) {
-		return storeTour(recording.name(), recording.coordinates())
+		return storeTour(recording.name(), List.of(), recording.coordinates())
 			.or(() -> tours.findImported(hash(recording.coordinates(), null)))
 			.orElseThrow();
 	}
 
-	private Optional<Long> storeTour(String name, List<Coordinate> line) {
-		return tours.insertImported(name, line, Geo.length(line), Geo.ascent(line), hash(line, null));
+	private Optional<Long> storeTour(String name, List<RememberedPoi> pois, List<Coordinate> line) {
+		return tours.insertImported(name, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
 	}
 
 	private Optional<Long> storeRecording(String name, GpxTrack track, byte[] content) {
@@ -118,6 +145,16 @@ public class GpxImportService {
 
 	public enum ImportType {
 		PLANNED, RIDDEN
+	}
+
+	/**
+	 * The first track of a file.
+	 *
+	 * @param trackCount how many the file contains
+	 * @param type       what the track probably is, a ride has times
+	 */
+	public record Preview(int trackCount, String name, ImportType type, List<Coordinate> coordinates,
+						  double distanceMeters, double ascentMeters, List<RememberedPoi> pois) {
 	}
 
 	/** @param tours ids of the imported tours, likewise for recordings */

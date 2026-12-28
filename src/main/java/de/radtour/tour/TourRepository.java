@@ -110,14 +110,15 @@ public class TourRepository {
 	}
 
 	/** @return the id, or empty if the same route has been imported before */
-	public Optional<Long> insertImported(String name, List<Coordinate> coordinates, double distance, double ascent,
-										 String hash) {
+	public Optional<Long> insertImported(String name, List<RememberedPoi> pois, List<Coordinate> coordinates, double distance,
+										 double ascent, String hash) {
 		return jdbc.sql("""
-				insert into tour (name, mode, waypoints, coordinates, distance_meters, ascent_meters, content_hash)
-				values (:name, 'IMPORTED', '[]'::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
+				insert into tour (name, mode, waypoints, pois, coordinates, distance_meters, ascent_meters, content_hash)
+				values (:name, 'IMPORTED', '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
 				on conflict (content_hash) do nothing
 				returning id""")
 			.param("name", name)
+			.param("pois", mapper.writeValueAsString(pois))
 			.param("coordinates", coordinateJson.write(coordinates))
 			.param("distance", distance)
 			.param("ascent", ascent)

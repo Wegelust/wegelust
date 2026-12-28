@@ -2,7 +2,9 @@ package de.radtour.poi;
 
 public enum PoiType {
 	SUPERMARKET(Category.SUPPLY), BAKERY(Category.SUPPLY), FUEL(Category.SUPPLY), CEMETERY(Category.SUPPLY),
-	HOTEL(Category.LODGING), GUEST_HOUSE(Category.LODGING), HOSTEL(Category.LODGING), CAMP_SITE(Category.LODGING);
+	HOTEL(Category.LODGING), GUEST_HOUSE(Category.LODGING), HOSTEL(Category.LODGING), CAMP_SITE(Category.LODGING),
+	/** From an imported file that does not tell what it is. */
+	OTHER(Category.OTHER);
 
 	private final Category category;
 
@@ -16,6 +18,8 @@ public enum PoiType {
 
 	/** Types that are searched together, so that another selection of them can be answered from the cache. */
 	public enum Category {
-		SUPPLY, LODGING
+		SUPPLY, LODGING,
+		/** Can not be searched. */
+		OTHER
 	}
 }

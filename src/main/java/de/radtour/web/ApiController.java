@@ -4,6 +4,7 @@ import de.radtour.analysis.Climb;
 import de.radtour.analysis.ElevationProfile;
 import de.radtour.analysis.Slope;
 import de.radtour.geo.Coordinate;
+import de.radtour.gpx.GpxImportService;
 import de.radtour.heatmap.HeatmapService;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiType;
@@ -37,7 +38,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -59,10 +62,11 @@ class ApiController {
 	private final PoiService pois;
 	private final SuggestionService suggestions;
 	private final SettingsRepository settings;
+	private final GpxImportService importService;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
-				  SuggestionService suggestions, SettingsRepository settings) {
+				  SuggestionService suggestions, SettingsRepository settings, GpxImportService importService) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -71,6 +75,7 @@ class ApiController {
 		this.pois = pois;
 		this.suggestions = suggestions;
 		this.settings = settings;
+		this.importService = importService;
 	}
 
 	@PostMapping("/routes")
@@ -151,6 +156,15 @@ class ApiController {
 		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
 			request.pois(), route);
 		return Map.of("id", id);
+	}
+
+	/** Shows a file like a planned route before it is imported. Nothing is stored. */
+	@PostMapping("/import/preview")
+	ImportPreviewResponse previewImport(@RequestParam MultipartFile file) {
+		GpxImportService.Preview preview = importService.preview(file);
+		List<Coordinate> line = preview.coordinates();
+		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.pois(),
+			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(line));
 	}
 
 	@PutMapping("/settings")
@@ -244,6 +258,11 @@ class ApiController {
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
 						double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
+	}
+
+	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,
+								 List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
+								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
 	record RecordingResponse(List<double[]> coordinates) {

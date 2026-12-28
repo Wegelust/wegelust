@@ -8,8 +8,7 @@ import de.radtour.gpx.Gpx;
 import de.radtour.gpx.GpxImportService;
 import de.radtour.gpx.GpxImportService.ImportResult;
 import de.radtour.gpx.GpxImportService.ImportType;
-import de.radtour.gpx.GpxPlace;
-import de.radtour.poi.RememberedPoi;
+import de.radtour.gpx.PoiPlaces;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.routing.RouteMode;
@@ -18,6 +17,7 @@ import de.radtour.settings.SettingsRepository;
 import de.radtour.tour.Tour;
 import de.radtour.tour.TourOverviewService;
 import de.radtour.tour.TourRepository;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -73,32 +73,7 @@ class PageController {
 	ResponseEntity<byte[]> export(@PathVariable long id) {
 		Tour tour = find(id);
 		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(),
-			tour.pois().stream().map(PageController::toPlace).toList()));
-	}
-
-	private static GpxPlace toPlace(RememberedPoi poi) {
-		String label = switch (poi.type()) {
-			case SUPERMARKET -> "Supermarkt";
-			case BAKERY -> "Bäckerei";
-			case FUEL -> "Tankstelle";
-			case CEMETERY -> "Friedhof";
-			case HOTEL -> "Hotel";
-			case GUEST_HOUSE -> "Pension";
-			case HOSTEL -> "Hostel";
-			case CAMP_SITE -> "Campingplatz";
-		};
-		String symbol = switch (poi.type()) {
-			case SUPERMARKET -> "Shopping Center";
-			case BAKERY -> "Restaurant";
-			case FUEL -> "Gas Station";
-			// they are of interest because of their water
-			case CEMETERY -> "Drinking Water";
-			case HOTEL, GUEST_HOUSE, HOSTEL -> "Lodging";
-			case CAMP_SITE -> "Campground";
-		};
-		return new GpxPlace(poi.name() == null ? label : poi.name(),
-			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbol,
-			new Coordinate(poi.lon(), poi.lat()));
+			tour.pois().stream().map(PoiPlaces::toPlace).toList()));
 	}
 
 	/** The uploaded file, because it contains more than Radtour reads from it. */
@@ -189,14 +164,17 @@ class PageController {
 		return "planner";
 	}
 
-	/** @param types one for each file */
+	/**
+	 * @param types one for each file
+	 * @param name  for a single file, null to use the name in the file
+	 */
 	@PostMapping("/touren/import")
 	String importFiles(@RequestParam List<MultipartFile> files, @RequestParam List<ImportType> types,
-					   RedirectAttributes redirect) {
-		if (files.size() != types.size()) {
+					   @RequestParam(required = false) @Nullable String name, RedirectAttributes redirect) {
+		if (files.size() != types.size() || (name != null && files.size() > 1)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		ImportResult result = importService.importFiles(files, types);
+		ImportResult result = importService.importFiles(files, types, name == null ? null : validName(name));
 		redirect.addFlashAttribute("importResult", result);
 		boolean ridden = result.tours().isEmpty()
 			&& (!result.recordings().isEmpty() || types.contains(ImportType.RIDDEN));

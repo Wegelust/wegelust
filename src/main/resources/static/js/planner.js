@@ -2,10 +2,11 @@ import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { createDetours } from "./detours.js";
 import { createElevationProfile } from "./elevation-profile.js";
-import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
+import { formatAscent, formatDuration, formatKilometers } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
+import { describeClimb } from "./import-preview.js";
 import { cumulativeDistances, distance, indexAt, project } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -42,6 +43,8 @@ let waypoints = [];
 /** Remembered places, which the route does not lead to. */
 let pois = [];
 let route = null;
+/** Whether the route is a file that has not been imported yet. */
+let previewingImport = false;
 let markers = [];
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
@@ -333,6 +336,26 @@ function drawRoute(newRoute) {
 	profile.update(route?.coordinates ?? [], route?.distances ?? []);
 }
 
+/** Marks the climbs of the route in its elevation profile. */
+function markClimbs() {
+	profile.setPlaces(route.climbs.map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
+}
+
+/** Shows a file that has not been imported yet like a planned route, or removes it with null. */
+function showImport(file) {
+	if (!file && !previewingImport) {
+		return;
+	}
+	previewingImport = Boolean(file);
+	drawRoute(file);
+	drawSlopes();
+	poiSearch.setImported(file?.pois ?? [], route);
+	if (file) {
+		markClimbs();
+		routeMap.fit(route.coordinates, { animate: true });
+	}
+}
+
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute);
@@ -342,17 +365,11 @@ function showRoute(newRoute) {
 	if (!route) {
 		return;
 	}
-	profile.setPlaces(route.climbs.map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
+	markClimbs();
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
-	const climb = route.steepest;
-	$("#climb-row").hidden = !climb;
-	if (climb) {
-		const length = climb.toMeters - climb.fromMeters;
-		$("#climb").textContent = climb.gradient < 0.01
-			? "unter 1 %"
-			: `${formatGradient(climb.gradient)} auf ${length < 1000 ? formatMeters(length) : formatKilometers(length)}`;
-	}
+	$("#climb-row").hidden = !route.steepest;
+	$("#climb").textContent = describeClimb(route.steepest) ?? "";
 	showDuration();
 }
 
@@ -788,13 +805,14 @@ const views = setupViews({
 			routeMap.fit(tour.coordinates, { animate });
 		}
 	},
+	showImport,
 	deselectPlace: detail.deselect,
 	recordingsChanged: reloadHeatmap,
 });
 
 // how long the colors blend depends on the zoom
 routeMap.map.on("zoomend", () => {
-	if (views.plannerVisible() && !held) {
+	if (previewingImport || (views.plannerVisible() && !held)) {
 		drawSlopes();
 	}
 });

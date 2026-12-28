@@ -26,8 +26,8 @@ public final class Gpx {
 	private Gpx() {
 	}
 
-	/** Reads all tracks and routes that have at least two points. The segments of a track are joined. */
-	public static List<GpxTrack> read(InputStream input) {
+	/** Reads all places, and all tracks and routes that have at least two points. The segments of a track are joined. */
+	public static GpxFile read(InputStream input) {
 		XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
 		// uploaded files must not be able to load other files or URLs
 		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
@@ -35,17 +35,19 @@ public final class Gpx {
 		try {
 			XMLStreamReader reader = factory.createXMLStreamReader(input);
 			List<GpxTrack> tracks = new ArrayList<>();
+			List<GpxPlace> places = new ArrayList<>();
 			while (reader.hasNext()) {
 				if (reader.next() == XMLStreamConstants.START_ELEMENT) {
 					switch (reader.getLocalName()) {
 						case "trk" -> addIfUsable(tracks, readTrack(reader, "trk", "trkpt"));
 						case "rte" -> addIfUsable(tracks, readTrack(reader, "rte", "rtept"));
+						case "wpt" -> places.add(readPlace(reader));
 						default -> {
 						}
 					}
 				}
 			}
-			return tracks;
+			return new GpxFile(tracks, places);
 		} catch (XMLStreamException | IllegalArgumentException e) {
 			throw new GpxException("Not a readable GPX file", e);
 		}
@@ -103,6 +105,37 @@ public final class Gpx {
 			}
 		}
 		return new GpxTrack(name, coordinates, times);
+	}
+
+	private static GpxPlace readPlace(XMLStreamReader reader) throws XMLStreamException {
+		double lon = coordinateAttribute(reader, "lon");
+		double lat = coordinateAttribute(reader, "lat");
+		if (!Coordinate.isValid(lon, lat)) {
+			throw new IllegalArgumentException("Coordinate out of range");
+		}
+		String name = null;
+		String description = null;
+		String symbol = null;
+		String website = null;
+		while (reader.hasNext()) {
+			int event = reader.next();
+			if (event == XMLStreamConstants.START_ELEMENT) {
+				switch (reader.getLocalName()) {
+					case "name" -> name = reader.getElementText().strip();
+					case "desc" -> description = reader.getElementText().strip();
+					case "sym" -> symbol = reader.getElementText().strip();
+					case "link" -> {
+						website = reader.getAttributeValue(null, "href");
+						skip(reader);
+					}
+					default -> skip(reader);
+				}
+			} else if (event == XMLStreamConstants.END_ELEMENT) {
+				// everything inside has been read completely, so this is the end of the place
+				break;
+			}
+		}
+		return new GpxPlace(name, description, symbol, website, new Coordinate(lon, lat));
 	}
 
 	private static double coordinateAttribute(XMLStreamReader reader, String attribute) {
@@ -188,11 +221,20 @@ public final class Gpx {
 		writer.writeStartElement("wpt");
 		writer.writeAttribute("lat", Double.toString(place.position().lat()));
 		writer.writeAttribute("lon", Double.toString(place.position().lon()));
-		writeText(writer, "name", place.name());
+		if (place.name() != null) {
+			writeText(writer, "name", place.name());
+		}
 		if (place.description() != null) {
 			writeText(writer, "desc", place.description());
 		}
-		writeText(writer, "sym", place.symbol());
+		if (place.website() != null) {
+			writer.writeStartElement("link");
+			writer.writeAttribute("href", place.website());
+			writer.writeEndElement();
+		}
+		if (place.symbol() != null) {
+			writeText(writer, "sym", place.symbol());
+		}
 		writer.writeEndElement();
 	}
 

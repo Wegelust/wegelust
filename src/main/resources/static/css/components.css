@@ -1677,3 +1677,39 @@ a.switch__option {
 	overflow-wrap: anywhere;
 	font-size: var(--font-size-s);
 }
+
+/* import-preview: as wide as the panel, the texts do not fit next to each other */
+.import-preview__actions {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.import-preview__cancel {
+	text-align: center;
+}
+
+/* file-drop: covers the window while files are dragged over it */
+.file-drop {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	display: grid;
+	place-items: center;
+	background: rgb(16 40 28 / 0.4);
+}
+
+.file-drop[hidden] {
+	display: none;
+}
+
+.file-drop__text {
+	padding: var(--space-6) var(--space-8);
+	border: 3px dashed var(--color-on-sign);
+	border-radius: var(--radius-sign);
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-size: var(--font-size-l);
+	font-weight: 600;
+	/* leaving the text is not leaving the window */
+	pointer-events: none;
+}

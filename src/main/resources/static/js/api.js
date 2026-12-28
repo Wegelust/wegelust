@@ -28,6 +28,11 @@ export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
 export const updateSettings = (settings) => send("PUT", "/api/settings", settings);
+export function previewImport(file) {
+	const body = new FormData();
+	body.append("file", file);
+	return request("/api/import/preview", { method: "POST", body });
+}
 export const loadHeatmap = () => request("/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);

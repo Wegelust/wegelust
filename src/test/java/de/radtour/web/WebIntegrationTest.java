@@ -307,6 +307,36 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void previewsAFileAndImportsItWithItsPlaces() throws Exception {
+		byte[] file = RIDE.replace("<gpx>", "<gpx><wpt lat='49.001' lon='8.001'><name>Gipfel</name></wpt>").getBytes();
+
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "ride.gpx", null, file)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.trackCount").value(1))
+			.andExpect(jsonPath("$.name").value("Bergfahrt"))
+			.andExpect(jsonPath("$.type").value("RIDDEN"))
+			.andExpect(jsonPath("$.coordinates", hasSize(4)))
+			.andExpect(jsonPath("$.slopes[0].level").value(1))
+			.andExpect(jsonPath("$.climbs", hasSize(1)))
+			.andExpect(jsonPath("$.pois[0].name").value("Gipfel"));
+		mvc.perform(get("/api/recordings/1")).andExpect(status().isNotFound());
+
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, file))
+			.param("types", "PLANNED").param("name", " Hausberg ")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Hausberg"))
+			.andExpect(jsonPath("$.pois[0].type").value("OTHER"));
+		mvc.perform(get("/touren/1/gpx")).andExpect(content().string(containsString("<name>Gipfel</name>")));
+	}
+
+	@Test
+	void explainsWhyAFileHasNoPreview() throws Exception {
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "a.gpx", null, "broken".getBytes())))
+			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("keine lesbare")));
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "a.gpx", null, "<gpx/>".getBytes())))
+			.andExpect(status().isUnprocessableContent());
+	}
+
+	@Test
 	void showsAndChecksSettings() throws Exception {
 		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"settings\"")))

@@ -12,6 +12,7 @@ const TYPES = {
 	GUEST_HOUSE: { label: "Pension", icon: "🏡" },
 	HOSTEL: { label: "Hostel", icon: "🛏️" },
 	CAMP_SITE: { label: "Campingplatz", icon: "⛺" },
+	OTHER: { label: "Ort", icon: "📍" },
 };
 
 /** A box with an arrow that leaves it. */
@@ -67,9 +68,13 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 	}));
 	const rememberedSection = document.querySelector("#remembered");
 	const rememberedList = document.querySelector("#remembered-list");
+	const importedSection = document.querySelector("#import-places");
+	const importedList = document.querySelector("#import-places-list");
 
 	let route = null;
 	let remembered = [];
+	/** The places of a file that is previewed. They can only be looked at. */
+	let imported = [];
 	/** How much longer and hillier the route would be with a remembered place, by its id. */
 	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
@@ -97,7 +102,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			classList.toggle("marker--highlighted", id === hovered || isSelected(id));
 			classList.toggle("marker--selected", isSelected(id));
 		});
-		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children]) {
+		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children,
+			...importedList.children]) {
 			const { id } = item.dataset;
 			item.classList.toggle("is-highlighted", id === hovered);
 			item.classList.toggle("is-selected", isSelected(id));
@@ -129,7 +135,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 	}
 
 	function showRememberButton() {
-		if (opened) {
+		if (opened?.rememberButton) {
 			opened.rememberButton.textContent = isRemembered(opened) ? "Nicht mehr vormerken" : "Vormerken";
 		}
 	}
@@ -151,6 +157,20 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
 			content.append(link);
 		}
+		const rememberButton = imported.includes(poi) ? null : addActions(content, poi);
+
+		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
+		opened = { id: poi.id, popup, rememberButton };
+		popup.on("close", () => {
+			opened = null;
+			showEmphasis();
+		});
+		showRememberButton();
+		showEmphasis();
+	}
+
+	/** Returns the button to remember the place. */
+	function addActions(content, poi) {
 		const add = element("button", "button", "Zur Route hinzufügen");
 		add.type = "button";
 		add.addEventListener("click", () => {
@@ -161,15 +181,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		rememberButton.type = "button";
 		rememberButton.addEventListener("click", () => (isRemembered(poi) ? onForget : onRemember)(poi));
 		content.append(add, rememberButton);
-
-		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
-		opened = { id: poi.id, popup, rememberButton };
-		popup.on("close", () => {
-			opened = null;
-			showEmphasis();
-		});
-		showRememberButton();
-		showEmphasis();
+		return rememberButton;
 	}
 
 	function createMarker(poi) {
@@ -238,7 +250,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 
 	/** Has to be called whenever the found or remembered places change, or the route. */
 	function showPlaces() {
-		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered].map((poi) => [poi.id, poi]));
+		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered, ...imported].map((poi) => [poi.id, poi]));
 		markers.forEach((marker, id) => {
 			if (!places.has(id)) {
 				marker.remove();
@@ -266,6 +278,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		}
 		rememberedList.replaceChildren(...located.map(createRememberedItem));
 		rememberedSection.hidden = remembered.length === 0;
+		importedList.replaceChildren(...imported.map((poi) => createItem(poi, undefined, poi.distanceFromStart)));
+		importedSection.hidden = imported.length === 0;
 		showRememberButton();
 		showEmphasis();
 	}
@@ -389,6 +403,16 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 				const poi = remembered.find(({ id }) => id === item.dataset.id);
 				item.querySelector(".pois__detail").textContent = detailOf(poi, detours.get(poi.id));
 			}
+		},
+		/** Shows the places of a file along its route. An empty list removes them. */
+		setImported(pois, importedRoute) {
+			// the ids are only unique within a file
+			imported = [];
+			showPlaces();
+			imported = pois
+				.map((poi) => ({ ...poi, distanceFromStart: project([poi.lon, poi.lat], importedRoute).distanceFromStart }))
+				.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
+			showPlaces();
 		},
 		setRemembered(pois) {
 			remembered = pois;

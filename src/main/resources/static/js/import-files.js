@@ -15,8 +15,11 @@ function option(index, value, text, checked) {
 	return label;
 }
 
-/** Suggests for each chosen file whether it is a ride or a plan, which the user can change. */
-export function setupImportFiles(form) {
+/**
+ * Suggests for each chosen file whether it is a ride or a plan, which the user can change.
+ * `onSingle` receives the file if only one is chosen.
+ */
+export function setupImportFiles(form, onSingle) {
 	const input = form.querySelector("[type=file]");
 	const choice = document.querySelector("#import-files");
 	const list = document.querySelector("#import-list");
@@ -53,12 +56,25 @@ export function setupImportFiles(form) {
 		button.disabled = false;
 	}
 
-	input.addEventListener("change", showFiles);
+	input.addEventListener("change", () => {
+		if (input.files.length === 1) {
+			onSingle(input.files[0]);
+		} else {
+			showFiles();
+		}
+	});
 	form.addEventListener("reset", () => setTimeout(showFiles));
 	// browsers may restore the chosen files when the page is reloaded
 	showFiles();
 
 	return {
+		/** As if the user had chosen the files in the form. */
+		choose(files) {
+			const transfer = new DataTransfer();
+			files.forEach((file) => transfer.items.add(file));
+			input.files = transfer.files;
+			showFiles();
+		},
 		body() {
 			const body = new FormData();
 			const files = [...input.files];

@@ -127,6 +127,7 @@ Schritt 5: Touren unterscheiden
 - [x] Anstiege und steilste Stelle, auch für Pläne. Auswahl zeigt sie auf der Karte und im Höhenprofil.
 - [x] Einstellungen: ab wann ein Stopp eine Pause und eine Steigung ein Anstieg ist. Berechnet wird beim Anzeigen, deshalb gelten sie auch für vorhandene Touren.
 - [x] Import schlägt pro Datei gefahren oder geplant vor, erkannt an den Zeiten. Die Originaldatei bleibt gespeichert.
+- [x] Eine GPX-Datei lässt sich jederzeit in das Fenster ziehen. Sie erscheint als Vorschau wie eine geplante Route, mit Steigungen, Höhenprofil und den Orten aus der Datei, und wird als gefahren oder geplant gespeichert. Mehrere Dateien oder Strecken landen ohne Vorschau in der Importliste.
 - [x] Fahrten und Pläne sind verknüpft, wenn sie sich gegenseitig zu 80 % abdecken. Eine Fahrt lässt sich als Plan übernehmen.
 
 ### Später

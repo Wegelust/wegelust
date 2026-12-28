@@ -1,4 +1,7 @@
+import { previewImport } from "./api.js";
+import { setupFileDrop } from "./file-drop.js";
 import { setupImportFiles } from "./import-files.js";
+import { setupImportPreview } from "./import-preview.js";
 import { setupPreferences } from "./preferences.js";
 import { createTourLines } from "./tour-lines.js";
 
@@ -30,7 +33,7 @@ function parse(path) {
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ routeMap, planner, showTour, deselectPlace, recordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged }) {
 	const panels = {
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
@@ -44,7 +47,11 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 	const dialogError = document.querySelector("#leave-error");
 	const toursVisible = () => document.body.dataset.view === "tours";
 	const lines = createTourLines(routeMap, panels.tours, { onPreview: showPreviewed, onBackground: deselectPlace });
-	const importFiles = setupImportFiles(panels.import.querySelector("form"));
+	const importForm = document.querySelector("#import-form");
+	const importNote = document.querySelector("#import-note");
+	const importFiles = setupImportFiles(importForm, (file) => openFiles([file]));
+	const previewForm = document.querySelector("#import-preview");
+	const importPreview = setupImportPreview(previewForm);
 	const preferences = setupPreferences();
 
 	let current = parse(location.pathname);
@@ -213,6 +220,7 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 		const navigation = ++navigations;
 		rememberList();
 		current = target;
+		showImport(null);
 		if (target.view !== "tours") {
 			lines.hide();
 			showTour(null);
@@ -226,7 +234,11 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 			if (target.view === "settings") {
 				preferences.open();
 			}
+			closeImportPreview();
 			show(target.view);
+			if (target.files) {
+				showFiles(target.files, navigation);
+			}
 			return;
 		}
 		showError(errorMessage, "");
@@ -251,6 +263,48 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 			showTour(null);
 		}
 	}
+
+	function closeImportPreview() {
+		importPreview.hide();
+		showError(importNote, "");
+		importForm.hidden = false;
+	}
+
+	/** A single route is shown before it is imported. Several ones could not be told apart, they are only listed. */
+	async function showFiles(files, navigation) {
+		if (files.length > 1) {
+			importFiles.choose(files);
+			return;
+		}
+		importForm.reset();
+		try {
+			const preview = await previewImport(files[0]);
+			if (navigation !== navigations) {
+				return;
+			}
+			if (preview.trackCount > 1) {
+				importFiles.choose(files);
+				showError(importNote, `Die Datei enthält ${preview.trackCount} Strecken. Sie werden einzeln importiert.`);
+				return;
+			}
+			importForm.hidden = true;
+			importPreview.show(files[0], preview);
+			showImport(preview);
+			panels.import.scrollTop = 0;
+			panels.import.focus({ preventScroll: true });
+		} catch (error) {
+			if (navigation === navigations) {
+				showError(importError, error.message);
+			}
+		}
+	}
+
+	/** Files can be opened from every view. A route that has not been saved is asked for first. */
+	function openFiles(files) {
+		navigate({ ...parse("/import"), files }, true);
+	}
+
+	setupFileDrop(document.querySelector("#file-drop"), openFiles);
 
 	function showTours(target, navigation, animate) {
 		showLines();
@@ -399,11 +453,15 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 	/** Sends a form and shows the answer, unless something else has been opened in the meantime. */
 	async function sendForm(form, body, errorElement, replaceHistory) {
 		const navigation = navigations;
-		const button = form.querySelector("[type=submit]");
-		button.disabled = true;
+		const buttons = [...form.querySelectorAll("[type=submit]")];
+		buttons.forEach((button) => {
+			button.disabled = true;
+		});
 		showError(errorElement, "");
 		const answer = await load(form.action, { method: "POST", body }, errorElement);
-		button.disabled = false;
+		buttons.forEach((button) => {
+			button.disabled = false;
+		});
 		if (!answer) {
 			return false;
 		}
@@ -434,7 +492,10 @@ export function setupViews({ routeMap, planner, showTour, deselectPlace, recordi
 		const form = event.target;
 		// what is new has to be visible
 		Object.values(LISTS).forEach((list) => delete listStates[list]);
-		if (await sendForm(form, importFiles.body(), importError, false)) {
+		if (form === previewForm) {
+			// the file is not kept, so there is no preview to go back to
+			sendForm(form, importPreview.body(event.submitter.value), importError, true);
+		} else if (await sendForm(form, importFiles.body(), importError, false)) {
 			form.reset();
 		}
 	});

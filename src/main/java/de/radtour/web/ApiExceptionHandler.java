@@ -1,5 +1,6 @@
 package de.radtour.web;
 
+import de.radtour.gpx.GpxException;
 import de.radtour.poi.PoiException;
 import de.radtour.routing.RoutingException;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,12 @@ class ApiExceptionHandler {
 	@ExceptionHandler
 	ProblemDetail handle(PoiException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(GpxException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
+			"Das ist keine lesbare GPX-Datei, oder sie enthält keine Strecke.");
 	}
 
 	@ExceptionHandler

@@ -35,9 +35,12 @@
 </main>
 
 <main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
-	<form class="group" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
-		<h1 class="group__title">GPX importieren</h1>
-		<p class="message message--error" id="import-error" role="alert" hidden></p>
+	<h1 class="visually-hidden">GPX importieren</h1>
+	<p class="message message--error" id="import-error" role="alert" hidden></p>
+	<form class="group" id="import-form" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
+		<h2 class="group__title">GPX importieren</h2>
+		<p class="hint">Du kannst Dateien auch jederzeit in das Fenster ziehen.</p>
+		<p class="message" id="import-note" role="status" hidden></p>
 		<label class="field">
 			<span class="field__label">Dateien (mehrere möglich)</span>
 			<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
@@ -48,6 +51,30 @@
 			<ul class="import-files__list" id="import-list"></ul>
 		</fieldset>
 		<button class="button" type="submit">Importieren</button>
+	</form>
+	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
+		<h2 class="group__title group__bar" id="import-places-title">Orte in der Datei</h2>
+		<ul class="pois__list" id="import-places-list"></ul>
+	</section>
+	<form class="group group--sticky" id="import-preview" method="post" th:action="@{/touren/import}" aria-label="Vorschau" hidden>
+		<h2 class="group__title">Vorschau</h2>
+		<ul class="slopes" data-preview="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
+			<li>flach</li>
+			<li>ab 3 %</li>
+			<li>ab 6 %</li>
+			<li>ab 10 %</li>
+		</ul>
+		<dl class="summary__figures">
+			<div class="summary__row" data-preview="climb-row"><dt>Stärkste Steigung</dt><dd data-preview="climb"></dd></div>
+			<div class="summary__row"><dt>Länge</dt><dd data-preview="distance"></dd></div>
+			<div class="summary__row"><dt>Höhenmeter</dt><dd data-preview="ascent"></dd></div>
+		</dl>
+		<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
+		<div class="import-preview__actions" data-preview="actions">
+			<button class="button" type="submit" name="types" value="RIDDEN">Als gefahren speichern</button>
+			<button class="button" type="submit" name="types" value="PLANNED">Als geplant speichern</button>
+			<a class="button button--quiet import-preview__cancel" th:href="@{/import}">Abbrechen</a>
+		</div>
 	</form>
 </main>
 
@@ -334,6 +361,8 @@
 	</details>
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+
+<div class="file-drop" id="file-drop" hidden><p class="file-drop__text">GPX-Datei hier ablegen</p></div>
 
 <script type="importmap" th:inline="none">
 	{
