@@ -124,7 +124,7 @@ function modeChanged() {
 	}
 	suggestions.setActive(suggesting(), waypoints[0]);
 	$("#stops").hidden = suggesting();
-	historyButtons.hidden = suggesting();
+	showHistory();
 	return waypointsChanged();
 }
 
@@ -377,6 +377,8 @@ function waypointsChanged() {
 }
 
 function showHistory() {
+	// appears with the first change, and stays because that can be redone after it has been undone
+	historyButtons.hidden = suggesting() || !(steps.canUndo() || steps.canRedo());
 	undoButton.disabled = !steps.canUndo();
 	redoButton.disabled = !steps.canRedo();
 	resetButton.disabled = !steps.canReset();

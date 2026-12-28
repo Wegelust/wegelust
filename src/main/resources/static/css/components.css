@@ -251,6 +251,9 @@ a.switch__option {
 	--gap: var(--space-3);
 	--panel-width: 22rem;
 	--nav-height: 3rem;
+	--history-height: 2.5rem;
+	/* room for what is between the navigation and the panel */
+	--panel-offset: 0rem;
 	/* room for the attribution of the map */
 	--map-footer: 2.25rem;
 	/* of the closed box for the map and of the buttons next to it */
@@ -276,14 +279,16 @@ a.switch__option {
 	box-shadow: var(--shadow-floating);
 }
 
-/* route-history: next to the navigation, only while planning */
+/* route-history: a row between the navigation and the panel, only while there is something to undo or redo */
 .route-history {
 	position: absolute;
-	top: var(--gap);
-	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
+	top: calc(var(--gap) + var(--nav-height) + var(--space-2));
+	left: var(--gap);
 	display: flex;
-	height: var(--nav-height);
-	overflow: hidden;
+	gap: var(--space-1);
+	width: var(--panel-width);
+	height: var(--history-height);
+	padding: var(--space-1);
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
@@ -293,18 +298,44 @@ a.switch__option {
 	display: none;
 }
 
-.route-history__button {
-	display: grid;
-	place-items: center;
-	width: 2.75rem;
-	border: 0;
-	background: transparent;
-	color: var(--color-sign-dark);
-	cursor: pointer;
+/* the panel makes room */
+.planner[data-view="planner"]:has(.route-history:not([hidden])) {
+	--panel-offset: calc(var(--history-height) + var(--space-2));
 }
 
-.route-history__button ~ .route-history__button {
-	border-left: 1px solid var(--color-line);
+@media (prefers-reduced-motion: no-preference) {
+	.route-history {
+		transition: opacity 0.25s ease-out, translate 0.25s ease-out;
+	}
+
+	@starting-style {
+		.route-history {
+			opacity: 0;
+			translate: 0 calc(-1 * var(--space-2));
+		}
+	}
+
+	#panel {
+		transition: top 0.25s ease-out, max-height 0.25s ease-out;
+	}
+}
+
+/* the buttons share the row */
+.route-history__button {
+	display: flex;
+	flex: auto;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border: 0;
+	/* parallel to the corners of the row, which are this much further out */
+	border-radius: calc(var(--radius-sign) - var(--space-1));
+	background: transparent;
+	color: var(--color-sign-dark);
+	font-size: var(--font-size-s);
+	font-weight: 600;
+	cursor: pointer;
 }
 
 .route-history__button:hover {
@@ -313,18 +344,18 @@ a.switch__option {
 
 .route-history__button:disabled {
 	background: transparent;
-	color: var(--color-line);
+	color: var(--color-text-muted);
+	opacity: 0.5;
 	cursor: default;
 }
 
-/* the box cuts off what is outside of it */
 .route-history__button:focus-visible {
-	outline-offset: -4px;
+	outline-offset: -1px;
 }
 
 .route-history__button svg {
-	width: 1.25rem;
-	height: 1.25rem;
+	width: 1.125rem;
+	height: 1.125rem;
 	fill: none;
 	stroke: currentColor;
 	stroke-width: 1.75;
@@ -334,10 +365,10 @@ a.switch__option {
 
 .planner__panel {
 	position: absolute;
-	top: calc(var(--gap) + var(--nav-height) + var(--space-2));
+	top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--panel-offset));
 	left: var(--gap);
 	width: var(--panel-width);
-	max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2));
+	max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2) - var(--panel-offset));
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	border-radius: var(--radius-sign);
@@ -862,6 +893,10 @@ a.switch__option {
 
 .line-name .maplibregl-popup-tip {
 	display: none;
+}
+
+.planner .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+	box-shadow: var(--shadow-floating);
 }
 
 /* zoom in, zoom out and north share the height, a button on its own is as high as one of them */
