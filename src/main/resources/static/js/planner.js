@@ -1,5 +1,6 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
+import { createDetours } from "./detours.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
@@ -61,7 +62,10 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker?.remove();
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
-const poiSearch = createPoiSearch(routeMap, { onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi });
+const poiSearch = createPoiSearch(routeMap, {
+	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
+});
+const detours = createDetours(routeMap, calculateRoute);
 const preview = createRoutePreview(routeMap, (stops) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {
@@ -343,10 +347,15 @@ function showPreview(moved) {
 		fadeLegs(replacedLegs);
 	}
 	held = moved;
+	preview.show(stopsAround(stops, index));
+}
+
+/** The waypoint with those before and after it. */
+function stopsAround(stops, index) {
 	const roundTrip = mode() === "ROUND_TRIP";
 	const before = stops[index - 1] ?? (roundTrip ? stops.at(-1) : null);
 	const after = stops[index + 1] ?? (roundTrip ? stops[0] : null);
-	preview.show([before, stops[index], after].filter(Boolean));
+	return [before, stops[index], after].filter(Boolean);
 }
 
 function fadeLegs(legs) {
@@ -365,6 +374,19 @@ function removePreview() {
 	held = null;
 	preview.remove();
 	routeMap.setRoute(route?.coordinates ?? []);
+}
+
+/** Shows how the route would run through each remembered place, if only that was added. */
+function showDetours() {
+	// what is visible stays until the route arrives
+	if ("loading" in panel.dataset) {
+		return;
+	}
+	detours.show(!route?.waypointDistances || suggesting() ? [] : pois.map((poi) => {
+		const index = poiIndex(poi);
+		const stops = waypoints.toSpliced(index, 0, { lon: poi.lon, lat: poi.lat, label: null });
+		return { id: poi.id, request: { waypoints: stopsAround(stops, index), mode: "A_TO_B", profile: bikeProfile() } };
+	}));
 }
 
 /** The next waypoint may already be held when the route arrives. */
@@ -449,10 +471,12 @@ async function updateRoute() {
 	routeHandle.hide();
 	showError("");
 	showSaveError("");
+	panel.dataset.loading = "";
 	showPois();
 	if (waypoints.length < 2 || suggesting()) {
 		delete panel.dataset.loading;
 		showRoute(null);
+		showDetours();
 		preview.remove();
 		renderWaypoints();
 		return;
@@ -461,12 +485,12 @@ async function updateRoute() {
 	if (step.route) {
 		delete panel.dataset.loading;
 		showRoute(step.route);
+		showDetours();
 		preview.remove();
 		renderWaypoints();
 		return;
 	}
 	renderWaypoints();
-	panel.dataset.loading = "";
 	try {
 		const result = await calculateRoute(
 			{ waypoints, mode: mode(), profile: bikeProfile() },
@@ -485,6 +509,7 @@ async function updateRoute() {
 		showError(error.message);
 	}
 	delete panel.dataset.loading;
+	showDetours();
 	replacePreview();
 	showDistances();
 }
@@ -536,17 +561,20 @@ function insertionIndexWithoutRoute(position) {
 /** While the route is saved or loaded a change would be lost. */
 const canChangePois = () => views.plannerVisible() && !saving && !panel.inert;
 
+/** Where the place belongs between the waypoints. */
+function poiIndex({ lon, lat }) {
+	const current = editableRoute();
+	return current
+		? insertionIndex(project([lon, lat], current).distanceFromStart)
+		: insertionIndexWithoutRoute([lon, lat]);
+}
+
 /** The place becomes a waypoint, so it does not have to be remembered any longer. */
 function insertPoi(poi, name) {
 	if (!canChangePois()) {
 		return;
 	}
-	const position = [poi.lon, poi.lat];
-	const current = editableRoute();
-	const index = current
-		? insertionIndex(project(position, current).distanceFromStart)
-		: insertionIndexWithoutRoute(position);
-	waypoints.splice(index, 0, { lon: poi.lon, lat: poi.lat, label: name.slice(0, 200) });
+	waypoints.splice(poiIndex(poi), 0, { lon: poi.lon, lat: poi.lat, label: name.slice(0, 200) });
 	pois = pois.filter(({ id }) => id !== poi.id);
 	waypointsChanged();
 }
@@ -570,6 +598,7 @@ function changePois(changed) {
 
 function showPois() {
 	poiSearch.setRemembered(suggesting() ? [] : pois);
+	showDetours();
 }
 
 settings.addEventListener("change", (event) => {

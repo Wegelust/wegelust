@@ -44,8 +44,9 @@ function iconButton(icon, title, onClick) {
  * Each group of places, such as supplies or lodgings, has its own search and results.
  * `onAdd` receives a place that should become a waypoint, and its name.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
+ * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
  */
-export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
+export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmphasize }) {
 	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
 		section,
 		name: section.dataset.pois,
@@ -72,6 +73,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 	let opened = null;
 	/** The id of the place below the pointer. */
 	let hovered = null;
+	/** The remembered place that has been passed to `onEmphasize`. */
+	let emphasized = null;
 
 	const isRemembered = ({ id }) => remembered.some((poi) => poi.id === id);
 
@@ -93,6 +96,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 			const { id } = item.dataset;
 			item.classList.toggle("is-highlighted", id === hovered);
 			item.classList.toggle("is-selected", isSelected(id));
+		}
+		const find = (id) => remembered.find((poi) => poi.id === id);
+		const latest = find(hovered) ?? find(opened?.id) ?? null;
+		if (latest !== emphasized) {
+			emphasized = latest;
+			onEmphasize(latest);
 		}
 	}
 

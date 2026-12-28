@@ -26,7 +26,7 @@ const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
 const SCROLL_PAUSE = 150;
 /** Height of a line for browsers that scroll by lines, in pixels. */
 const SCROLL_LINE = 40;
-/** Of the part of the route that is about to be replaced, and of the preview that replaces it. */
+/** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
 const FADED_OPACITY = 0.3;
 const PREVIEW_OPACITY = 0.6;
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
@@ -270,7 +270,7 @@ function makeHoldable(map, marker, insets, hold) {
 }
 
 /**
- * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions, the route and gaps in the supply.
+ * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions, detours, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
 export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom }) {
@@ -369,7 +369,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "suggestions", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -422,6 +422,17 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				"line-color": ["case", highlighted, token("--color-route"), token("--color-suggestion")],
 				"line-width": ["case", highlighted, 4, 3],
 			},
+		});
+		// below the route, so that only what differs from it is visible
+		const detoursLayout = { "line-join": "round", "line-sort-key": ["to-number", highlighted] };
+		const detourOpacity = ["case", highlighted, 1, PREVIEW_OPACITY];
+		map.addLayer({
+			id: "detours-outline", type: "line", source: "detours", layout: detoursLayout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8), "line-opacity": detourOpacity },
+		});
+		map.addLayer({
+			id: "detours", type: "line", source: "detours", layout: detoursLayout,
+			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": detourOpacity, "line-dasharray": [2, 1.5] },
 		});
 		const routeOpacity = ["case", ["to-boolean", ["get", "faded"]], FADED_OPACITY, 1];
 		map.addLayer({
@@ -500,6 +511,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			.map(({ coordinates, faded }) => ({ ...line(coordinates), properties: { faded } })))),
 		/** The way through a waypoint that is still held. */
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		/** The ways through remembered places in parts, each with its coordinates and whether it is highlighted. */
+		setDetours: (detours) => setData("detours", collection(detours
+			.filter(({ coordinates }) => coordinates.length > 1)
+			.map(({ coordinates, highlighted }) => ({ ...line(coordinates), properties: { highlighted } })))),
 		setTours: (data) => setData("tours", data ?? collection([])),
 		/** The selected tour is drawn as the route, the others and the heatmap step back behind it. */
 		setSelectedTour: (id, dimmed) => ready.then(() => {
