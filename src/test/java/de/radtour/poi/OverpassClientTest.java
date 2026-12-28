@@ -14,8 +14,10 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -37,6 +39,7 @@ class OverpassClientTest {
 	private HttpServer server;
 	private OverpassClient client;
 	private String query = "";
+	private String answer = ANSWER;
 
 	@BeforeEach
 	void setUp() throws IOException {
@@ -44,7 +47,7 @@ class OverpassClientTest {
 		server.createContext("/", exchange -> {
 			query = URLDecoder.decode(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
 				StandardCharsets.UTF_8);
-			byte[] body = ANSWER.getBytes(StandardCharsets.UTF_8);
+			byte[] body = answer.getBytes(StandardCharsets.UTF_8);
 			exchange.getResponseHeaders().add("Content-Type", "application/json");
 			exchange.sendResponseHeaders(200, body.length);
 			exchange.getResponseBody().write(body);
@@ -78,6 +81,46 @@ class OverpassClientTest {
 	void findsSupplies() {
 		assertThat(client.findNear(LINE, Set.of(PoiType.Category.SUPPLY), 500)).extracting(PoiProvider.Place::type)
 			.containsExactly(PoiType.FUEL);
-		assertThat(query).contains("shop", "cemetery").doesNotContain("tourism");
+		assertThat(query).contains("shop", "cemetery", "alpine_hut", "drinking_water").doesNotContain("hotel");
+	}
+
+	@Test
+	void findsHutsWithFood() {
+		assertThat(suppliesTagged("""
+			{"tourism": "alpine_hut", "name": "Purtschellerhaus"}""", """
+			{"amenity": "restaurant", "name": "Schwaitlalm"}""", """
+			{"amenity": "restaurant", "name": "SKIHÜTTE Schwand"}""", """
+			{"amenity": "cafe", "name": "Jausenstation Mühlbach"}"""))
+			.containsExactly(PoiType.HUT, PoiType.HUT, PoiType.HUT, PoiType.HUT);
+		assertThat(suppliesTagged("""
+			{"tourism": "wilderness_hut", "name": "Biwakhütte"}""", """
+			{"tourism": "alpine_hut", "access": "private"}""", """
+			{"amenity": "restaurant", "name": "Alpenblick"}""", """
+			{"amenity": "restaurant", "name": "Zur Palm"}""")).isEmpty();
+	}
+
+	@Test
+	void findsOnlyWaterThatIsDrinkableForEveryone() {
+		assertThat(suppliesTagged("""
+			{"amenity": "drinking_water"}""", """
+			{"amenity": "fountain", "drinking_water": "yes"}""", """
+			{"natural": "spring", "drinking_water": "yes"}""", """
+			{"man_made": "water_tap", "drinking_water": "yes"}"""))
+			.containsExactly(PoiType.DRINKING_WATER, PoiType.DRINKING_WATER, PoiType.DRINKING_WATER, PoiType.DRINKING_WATER);
+		assertThat(suppliesTagged("""
+			{"amenity": "fountain"}""", """
+			{"amenity": "drinking_water", "drinking_water": "no"}""", """
+			{"amenity": "drinking_water", "access": "customers"}""", """
+			{"tourism": "camp_site", "drinking_water": "yes"}""")).isEmpty();
+	}
+
+	/** The types of the places with these tags. */
+	private List<PoiType> suppliesTagged(String... tags) {
+		answer = Arrays.stream(tags)
+			.map("{\"type\": \"node\", \"id\": 1, \"lat\": 49, \"lon\": 8, \"tags\": %s}"::formatted)
+			.collect(Collectors.joining(",", "{\"elements\": [", "]}"));
+		// another distance for each answer, because they are cached
+		return client.findNear(LINE, Set.of(PoiType.Category.SUPPLY), answer.length()).stream()
+			.map(PoiProvider.Place::type).toList();
 	}
 }

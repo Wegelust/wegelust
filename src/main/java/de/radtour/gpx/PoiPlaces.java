@@ -23,10 +23,10 @@ public final class PoiPlaces {
 		String label = label(poi.type());
 		String symbol = switch (poi.type()) {
 			case SUPERMARKET -> "Shopping Center";
-			case BAKERY -> "Restaurant";
+			case BAKERY, HUT -> "Restaurant";
 			case FUEL -> "Gas Station";
 			// they are of interest because of their water
-			case CEMETERY -> "Drinking Water";
+			case CEMETERY, DRINKING_WATER -> "Drinking Water";
 			case HOTEL, GUEST_HOUSE, HOSTEL -> "Lodging";
 			case CAMP_SITE -> "Campground";
 			case OTHER -> "Flag, Blue";
@@ -59,6 +59,7 @@ public final class PoiPlaces {
 		return switch (symbol == null ? "" : symbol.toLowerCase(Locale.ROOT)) {
 			case "shopping center" -> PoiType.SUPERMARKET;
 			case "gas station" -> PoiType.FUEL;
+			case "drinking water" -> PoiType.DRINKING_WATER;
 			case "lodging", "hotel" -> PoiType.HOTEL;
 			case "campground" -> PoiType.CAMP_SITE;
 			default -> PoiType.OTHER;
@@ -71,6 +72,8 @@ public final class PoiPlaces {
 			case BAKERY -> "Bäckerei";
 			case FUEL -> "Tankstelle";
 			case CEMETERY -> "Friedhof";
+			case HUT -> "Hütte";
+			case DRINKING_WATER -> "Trinkwasser";
 			case HOTEL -> "Hotel";
 			case GUEST_HOUSE -> "Pension";
 			case HOSTEL -> "Hostel";

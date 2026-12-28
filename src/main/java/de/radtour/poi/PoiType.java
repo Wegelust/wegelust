@@ -2,6 +2,9 @@ package de.radtour.poi;
 
 public enum PoiType {
 	SUPERMARKET(Category.SUPPLY), BAKERY(Category.SUPPLY), FUEL(Category.SUPPLY), CEMETERY(Category.SUPPLY),
+	/** In the mountains, with something to eat. */
+	HUT(Category.SUPPLY),
+	DRINKING_WATER(Category.SUPPLY),
 	HOTEL(Category.LODGING), GUEST_HOUSE(Category.LODGING), HOSTEL(Category.LODGING), CAMP_SITE(Category.LODGING),
 	/** From an imported file that does not tell what it is. */
 	OTHER(Category.OTHER);

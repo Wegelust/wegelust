@@ -5,7 +5,7 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 
 - Eine Heatmap welche bereits gefahrene Routen kennzeichnet, hilft beim Entdecken der Umgebung.
 - Bilder zu Orten sind schnell auf der Landkarte zu sehen und Touren zugeordnet
-- Supermärkte, Friedhöfe, Bäckerei - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
+- Supermärkte, Friedhöfe, Bäckerei, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
 ## Integration

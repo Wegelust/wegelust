@@ -8,6 +8,8 @@ const TYPES = {
 	BAKERY: { label: "Bäckerei", icon: "🥐" },
 	FUEL: { label: "Tankstelle", icon: "⛽" },
 	CEMETERY: { label: "Friedhof", icon: "💧" },
+	HUT: { label: "Hütte", icon: "🛖" },
+	DRINKING_WATER: { label: "Trinkwasser", icon: "🚰" },
 	HOTEL: { label: "Hotel", icon: "🏨" },
 	GUEST_HOUSE: { label: "Pension", icon: "🏡" },
 	HOSTEL: { label: "Hostel", icon: "🛏️" },

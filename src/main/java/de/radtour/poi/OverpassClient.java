@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Queries OpenStreetMap data with the Overpass API. Answers are cached to go easy on the public server. */
@@ -33,6 +34,12 @@ class OverpassClient implements PoiProvider {
 
 	private static final Duration CACHE_DURATION = Duration.ofHours(24);
 	private static final int CACHE_SIZE = 50;
+
+	/** Many huts where food is served are only tagged as restaurants, their names tell what they are. In lower case. */
+	private static final String HUT_NAME = "(^|[^p])alm([ -]|$)|(alp|hütte)([ -]|$)|jausenstation|berghaus|berggast"
+		+ "|bergrestaurant|alpengast|alpwirtschaft|alprestaurant";
+	private static final Pattern HUT_NAME_PATTERN = Pattern.compile(HUT_NAME, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+	private static final Set<String> GASTRONOMY = Set.of("restaurant", "cafe", "biergarten", "pub", "fast_food");
 
 	private final RestClient client;
 	private final JsonMapper mapper;
@@ -80,7 +87,12 @@ class OverpassClient implements PoiProvider {
 		if (categories.contains(PoiType.Category.SUPPLY)) {
 			query.append("nwr[\"shop\"~\"^(supermarket|bakery)$\"]").append(around).append(";")
 				.append("nwr[\"amenity\"~\"^(fuel|grave_yard)$\"]").append(around).append(";")
-				.append("nwr[\"landuse\"=\"cemetery\"]").append(around).append(";");
+				.append("nwr[\"landuse\"=\"cemetery\"]").append(around).append(";")
+				.append("nwr[\"tourism\"=\"alpine_hut\"]").append(around).append(";")
+				.append("nwr[\"amenity\"~\"^(restaurant|cafe|biergarten|pub|fast_food)$\"][\"name\"~\"").append(HUT_NAME)
+				.append("\",i]").append(around).append(";")
+				.append("nwr[\"amenity\"=\"drinking_water\"]").append(around).append(";")
+				.append("nwr[\"drinking_water\"=\"yes\"]").append(around).append(";");
 		}
 		if (categories.contains(PoiType.Category.LODGING)) {
 			query.append("nwr[\"tourism\"~\"^(hotel|motel|guest_house|hostel|camp_site)$\"]").append(around).append(";");
@@ -167,10 +179,39 @@ class OverpassClient implements PoiProvider {
 				if (tags.path("amenity").asString("").equals("fuel")) {
 					yield PoiType.FUEL;
 				}
+				if (isHut(tags)) {
+					yield PoiType.HUT;
+				}
+				if (isDrinkingWater(tags)) {
+					yield PoiType.DRINKING_WATER;
+				}
 				yield tags.path("amenity").asString("").equals("grave_yard")
 					|| tags.path("landuse").asString("").equals("cemetery") ? PoiType.CEMETERY : null;
 			}
 		};
+	}
+
+	/** Huts without a host are tagged as "wilderness_hut", there is nothing to eat. */
+	private static boolean isHut(JsonNode tags) {
+		if (Set.of("no", "private").contains(tags.path("access").asString(""))) {
+			return false;
+		}
+		return tags.path("tourism").asString("").equals("alpine_hut")
+			|| (GASTRONOMY.contains(tags.path("amenity").asString(""))
+			&& HUT_NAME_PATTERN.matcher(tags.path("name").asString("")).find());
+	}
+
+	/** Fountains only count if their water is known to be drinkable. Campsites and the like also have water, but not for everyone. */
+	private static boolean isDrinkingWater(JsonNode tags) {
+		String drinkable = tags.path("drinking_water").asString("");
+		if (drinkable.equals("no") || Set.of("no", "private", "customers").contains(tags.path("access").asString(""))) {
+			return false;
+		}
+		String amenity = tags.path("amenity").asString("");
+		return amenity.equals("drinking_water") || (drinkable.equals("yes")
+			&& (Set.of("fountain", "water_point", "watering_place").contains(amenity)
+			|| tags.path("natural").asString("").equals("spring")
+			|| Set.of("water_tap", "water_well").contains(tags.path("man_made").asString(""))));
 	}
 
 	private static @Nullable PoiType lodgingType(JsonNode tags) {

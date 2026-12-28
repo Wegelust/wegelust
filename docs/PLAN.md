@@ -64,6 +64,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 ### Phase 4: POIs
 
 - [x] Supermärkte, Bäckereien, Tankstellen und Friedhöfe entlang der Route, Abstand einstellbar (Standard 500 m)
+- [x] Bewirtschaftete Hütten, auch Almen und Jausenstationen, die in OpenStreetMap nur als Restaurant erfasst sind (erkannt am Namen). Unbewirtschaftete zählen nicht.
+- [x] Trinkwasser: Brunnen, Quellen und Wasserhähne, aber nur wenn sie in OpenStreetMap als trinkbar erfasst und öffentlich sind
 - [x] Hotels, Pensionen, Hostels und Campingplätze als zweite Gruppe mit eigener Suche (Standard: 2 km Abstand, Lücken ab 50 km). Die Karte zeigt die Lücken der letzten Suche.
 - [x] POI als Wegpunkt zur Route hinzufügen
 - [x] Hover oder Auswahl hebt einen POI auf der Karte und in der Liste hervor. Es ist immer nur ein Popover offen. Ein weiterer Klick oder Esc beendet die Auswahl, ohne die Karte zu bewegen.
