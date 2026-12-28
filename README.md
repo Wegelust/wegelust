@@ -8,6 +8,10 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Supermärkte, Friedhöfe, Bäckerei, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
+| „Auf gut Glück“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
+|---|---|
+| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/auf-gut-glueck.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
+
 ## Integration
 
 - Import von GPX Tracks
