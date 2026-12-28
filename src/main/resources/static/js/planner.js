@@ -72,9 +72,12 @@ function showPosition(lngLat) {
 	positionMarker = lngLat && routeMap.addMarker(position, lngLat);
 }
 
-const profile = createElevationProfile($("#profile"),
-	(index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)));
-const poiSearch = createPoiSearch(routeMap, {
+const profile = createElevationProfile($("#profile"), {
+	onHover: (index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)),
+	onHoverPoi: (id) => poiSearch.hover(id),
+	onSelectPoi: (id) => poiSearch.toggle(id),
+});
+const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
 const detours = createDetours(routeMap, calculateRoute, (descriptions) => poiSearch.setDetours(descriptions));
@@ -433,7 +436,8 @@ async function showTourPois(tour) {
 	tourDetours = current;
 	const places = tour?.pois ?? [];
 	detours.show([], []);
-	poiSearch.setReadOnly(places, route, $("#tour-pois"));
+	// those of an imported route have never been chosen
+	poiSearch.setReadOnly(places, route, $("#tour-pois"), tour?.mode === "IMPORTED" ? undefined : true);
 	if (places.length === 0) {
 		return;
 	}

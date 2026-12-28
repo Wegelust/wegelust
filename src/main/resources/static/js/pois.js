@@ -49,8 +49,9 @@ function iconButton(icon, title, onClick) {
  * `onAdd` receives a place that should become a waypoint, and its name.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
+ * The elevation profile shows the same places as the map.
  */
-export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmphasize }) {
+export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget, onEmphasize }) {
 	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
 		section,
 		name: section.dataset.pois,
@@ -75,6 +76,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 	let readOnly = [];
 	/** Contains the items of the read-only places. */
 	let readOnlyList = null;
+	/** Whether the read-only places are remembered ones. Undefined if that does not matter. */
+	let readOnlyRemembered;
 	/** How much longer and hillier the route would be with a remembered place, or how far away it is, by its id. */
 	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
@@ -87,6 +90,9 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 	let emphasized = null;
 
 	const isRemembered = ({ id }) => remembered.some((poi) => poi.id === id);
+
+	/** Whether the place is remembered, by the planned route or the saved tour. Undefined if that does not matter. */
+	const rememberedState = (poi) => (readOnly.includes(poi) ? readOnlyRemembered : isRemembered(poi));
 
 	function showStatus({ status }, message, isError = false) {
 		status.textContent = message;
@@ -102,6 +108,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			classList.toggle("marker--highlighted", id === hovered || isSelected(id));
 			classList.toggle("marker--selected", isSelected(id));
 		});
+		profile.highlightPois([hovered, opened?.id].filter(Boolean));
 		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children,
 			...(readOnlyList?.children ?? [])]) {
 			const { id } = item.dataset;
@@ -206,20 +213,23 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		return marker;
 	}
 
+	/** Moves the map to the place and opens its popup, or closes that. */
+	function select(poi) {
+		if (opened?.id === poi.id) {
+			closePopup();
+			return;
+		}
+		routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
+		openPopup(poi);
+	}
+
 	function createItem(poi, distance, distanceFromStart, actions = []) {
 		const { icon } = TYPES[poi.type];
 		const item = element("li", "pois__item");
 		item.dataset.id = poi.id;
 		const link = element("button", "pois__name", nameOf(poi));
 		link.type = "button";
-		link.addEventListener("click", () => {
-			if (opened?.id === poi.id) {
-				closePopup();
-				return;
-			}
-			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
-			openPopup(poi);
-		});
+		link.addEventListener("click", () => select(poi));
 		const symbol = element("span", "", icon);
 		symbol.setAttribute("aria-hidden", "true");
 		item.append(
@@ -248,9 +258,13 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		]);
 	}
 
+	/** All places that are visible, by their id. A remembered one takes the place of the same one that was found. */
+	const visiblePlaces = () =>
+		new Map([...groups.flatMap(({ found }) => found), ...remembered, ...readOnly].map((poi) => [poi.id, poi]));
+
 	/** Has to be called whenever the found or remembered places change, or the route. */
 	function showPlaces() {
-		const places = new Map([...groups.flatMap(({ found }) => found), ...remembered, ...readOnly].map((poi) => [poi.id, poi]));
+		const places = visiblePlaces();
 		markers.forEach((marker, id) => {
 			if (!places.has(id)) {
 				marker.remove();
@@ -261,7 +275,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			if (!markers.has(id)) {
 				markers.set(id, createMarker(poi));
 			}
-			markers.get(id).getElement().classList.toggle("marker--remembered", isRemembered(poi));
+			markers.get(id).getElement().classList.toggle("marker--remembered", rememberedState(poi) === true);
 		});
 		if (opened && !places.has(opened.id)) {
 			closePopup();
@@ -276,6 +290,14 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		if (route) {
 			located.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 		}
+		const locations = new Map(located.map(({ poi, distanceFromStart }) => [poi.id, distanceFromStart]));
+		profile.setPois([...places.values()].map((poi) => ({
+			id: poi.id,
+			icon: TYPES[poi.type].icon,
+			label: poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label,
+			remembered: rememberedState(poi),
+			distanceFromStart: locations.has(poi.id) ? locations.get(poi.id) : poi.distanceFromStart,
+		})));
 		rememberedList.replaceChildren(...located.map(createRememberedItem));
 		rememberedSection.hidden = remembered.length === 0;
 		if (readOnlyList) {
@@ -391,6 +413,10 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 				group.section.hidden = !route;
 			});
 		},
+		/** Emphasizes the place with the id, or none if it is null. */
+		hover,
+		/** Selects the place with the id, or ends that. */
+		toggle: (id) => select(visiblePlaces().get(id)),
 		/** Returns whether a place was selected. */
 		deselect() {
 			const selected = opened !== null;
@@ -407,11 +433,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			}
 		},
 		/** Shows the places of a saved tour or a file along its route, with their items in the list. No places remove them. */
-		setReadOnly(pois, theirRoute, list) {
+		setReadOnly(pois, theirRoute, list, areRemembered) {
 			// the ids are only unique within a file
 			readOnly = [];
 			showPlaces();
 			readOnlyList = list;
+			readOnlyRemembered = areRemembered;
 			readOnly = pois
 				.map((poi) => ({ ...poi, distanceFromStart: project([poi.lon, poi.lat], theirRoute).distanceFromStart }))
 				.sort((a, b) => a.distanceFromStart - b.distanceFromStart);

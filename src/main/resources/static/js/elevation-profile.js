@@ -2,6 +2,8 @@ import { indexAt } from "./line.js";
 import { formatKilometers, formatKilometersShort, formatMeters } from "./format.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 22, left: 56 };
+/** Pins of places closer to each other than this would cover each other, in pixels. */
+const PIN_WIDTH = 20;
 
 function svg(name, attributes = {}, text) {
 	const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -22,18 +24,23 @@ function niceStep(range, count) {
 /**
  * Elevation along the route. Pointer or arrow keys move a crosshair,
  * `onHover` receives the index of the coordinate, or null.
+ * `onHoverPoi` receives the id of the place whose pin is below the pointer, or null, and `onSelectPoi` that of a clicked one.
  */
-export function createElevationProfile(container, onHover) {
+export function createElevationProfile(container, { onHover, onHoverPoi, onSelectPoi }) {
 	let coordinates = [];
 	let distances = [];
 	let active = null;
 	let climbs = [];
 	let pauses = [];
 	let emphasized = [];
+	let pois = [];
+	/** The ids of the emphasized pois. */
+	let highlightedPois = [];
 	/** Moves the crosshair to the index of a coordinate, or hides it. */
 	let moveCrosshair = () => {};
 
-	function select(index, crosshair, readout, x) {
+	/** The text next to the crosshair tells the elevation, unless another one is given. */
+	function select(index, crosshair, readout, x, text) {
 		active = index;
 		crosshair.toggleAttribute("hidden", index === null);
 		readout.hidden = index === null;
@@ -43,8 +50,53 @@ export function createElevationProfile(container, onHover) {
 		const position = x(distances[index]);
 		crosshair.setAttribute("x1", position);
 		crosshair.setAttribute("x2", position);
-		readout.textContent = `${formatMeters(coordinates[index][2])} bei ${formatKilometers(distances[index])}`;
+		readout.textContent = text ?? `${formatMeters(coordinates[index][2])} bei ${formatKilometers(distances[index])}`;
 		readout.style.left = `${Math.min(Math.max(position - readout.offsetWidth / 2, 0), container.clientWidth - readout.offsetWidth)}px`;
+	}
+
+	function highlightPins() {
+		container.querySelectorAll(".profile__poi").forEach((pin) =>
+			pin.classList.toggle("profile__poi--highlighted", highlightedPois.includes(pin.dataset.id)));
+	}
+
+	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, remembered ones come first. */
+	function createPins(x, y) {
+		const taken = [];
+		return pois.filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
+			.sort((a, b) => Boolean(b.remembered) - Boolean(a.remembered))
+			.map(({ id, icon, label, remembered, distanceFromStart }) => {
+				const left = x(distanceFromStart);
+				const isDot = taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
+				if (!isDot) {
+					taken.push(left);
+				}
+				const state = { true: ", vorgemerkt", false: ", nicht vorgemerkt" }[remembered] ?? "";
+				const text = `${label}${state}, bei ${formatKilometers(distanceFromStart)}`;
+				const index = indexAt(distances, distanceFromStart);
+				const pin = document.createElement("button");
+				pin.type = "button";
+				pin.className = "profile__poi";
+				pin.classList.toggle("profile__poi--dot", isDot);
+				pin.classList.toggle("profile__poi--remembered", remembered === true);
+				pin.dataset.id = id;
+				pin.textContent = isDot ? "" : icon;
+				pin.setAttribute("aria-label", text);
+				// the list and the map can be used with the keyboard
+				pin.tabIndex = -1;
+				pin.style.left = `${left}px`;
+				// not below the text at the top
+				pin.style.top = `${Math.max(y(coordinates[index][2]), MARGIN.top + PIN_WIDTH / 2)}px`;
+				pin.addEventListener("pointerenter", () => {
+					moveCrosshair(index, text);
+					onHoverPoi(id);
+				});
+				pin.addEventListener("pointerleave", () => {
+					moveCrosshair(null);
+					onHoverPoi(null);
+				});
+				pin.addEventListener("click", () => onSelectPoi(id));
+				return pin;
+			});
 	}
 
 	function render() {
@@ -118,9 +170,10 @@ export function createElevationProfile(container, onHover) {
 		readout.className = "profile__readout";
 		readout.hidden = true;
 		readout.setAttribute("aria-live", "polite");
-		container.append(chart, readout);
+		container.append(chart, ...createPins(x, y), readout);
+		highlightPins();
 
-		moveCrosshair = (index) => select(index, crosshair, readout, x);
+		moveCrosshair = (index, text) => select(index, crosshair, readout, x, text);
 		const show = (index) => {
 			moveCrosshair(index);
 			onHover(index);
@@ -173,6 +226,20 @@ export function createElevationProfile(container, onHover) {
 			climbs = newClimbs;
 			pauses = newPauses;
 			render();
+		},
+		/**
+		 * Shows places next to the route by their `distanceFromStart`, with `icon` and `label`. `remembered` is undefined
+		 * if that does not matter. They stay when the route is updated.
+		 */
+		setPois(newPois) {
+			if (pois.length > 0 || newPois.length > 0) {
+				pois = newPois;
+				render();
+			}
+		},
+		highlightPois(ids) {
+			highlightedPois = ids;
+			highlightPins();
 		},
 		/** Points out sections with `from` and `to`, and pauses `at` a distance. An empty list stops that. */
 		emphasize(places) {

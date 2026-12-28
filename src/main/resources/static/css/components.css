@@ -1334,7 +1334,59 @@ a.switch__option {
 	stroke: var(--color-text);
 }
 
+/* like the pins on the map, but smaller */
+.profile__poi {
+	position: absolute;
+	display: grid;
+	place-items: center;
+	width: 1.25rem;
+	height: 1.25rem;
+	padding: 0;
+	border: 1.5px solid var(--color-sign);
+	border-radius: 50%;
+	background: var(--color-surface);
+	font-size: 0.6875rem;
+	line-height: 1;
+	translate: -50% -50%;
+	cursor: pointer;
+}
+
+.profile__poi--dot {
+	width: 0.5rem;
+	height: 0.5rem;
+}
+
+.profile__poi--dot.profile__poi--remembered {
+	background: var(--color-sign);
+}
+
+.profile__poi--remembered {
+	z-index: 1;
+}
+
+.profile__poi--remembered:not(.profile__poi--dot)::after {
+	content: "✓";
+	position: absolute;
+	top: -0.375rem;
+	right: -0.375rem;
+	display: grid;
+	place-items: center;
+	width: 0.75rem;
+	height: 0.75rem;
+	border-radius: 50%;
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-size: 0.5rem;
+}
+
+.profile__poi--highlighted {
+	z-index: 2;
+	border-color: var(--color-sign-dark);
+	box-shadow: 0 0 0 2px var(--color-sign-dark);
+}
+
 .profile__readout {
+	z-index: 3;
 	position: absolute;
 	top: var(--space-1);
 	padding: 0 var(--space-2);
