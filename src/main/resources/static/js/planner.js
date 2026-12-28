@@ -65,7 +65,7 @@ const profile = createElevationProfile($("#profile"), (index) => {
 const poiSearch = createPoiSearch(routeMap, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
-const detours = createDetours(routeMap, calculateRoute);
+const detours = createDetours(routeMap, calculateRoute, (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {

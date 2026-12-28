@@ -44,8 +44,9 @@ function describeDetour(way, replaced) {
 /**
  * Shows on the map how the route would run through each remembered place, and how much longer and hillier it would be.
  * `calculate` receives the request for a route and returns it.
+ * `onDescribe` receives the texts next to the pins by the id of their place, whenever they may have changed.
  */
-export function createDetours(routeMap, calculate) {
+export function createDetours(routeMap, calculate, onDescribe) {
 	/** What should be visible: each place with the key of the way through it, and that of the part of the route it replaces. */
 	let wanted = [];
 	/** The requests for the ways by their key. */
@@ -73,23 +74,24 @@ export function createDetours(routeMap, calculate) {
 
 	function drawLabels() {
 		const labelled = wanted.filter(({ way, replaced }) => known.has(way) && known.has(replaced));
-		const ids = new Set(labelled.map(({ id }) => id));
+		const descriptions = new Map(labelled.map(({ id, way, replaced }) => [id, describeDetour(known.get(way), known.get(replaced))]));
 		labels.forEach((marker, id) => {
-			if (!ids.has(id)) {
+			if (!descriptions.has(id)) {
 				marker.remove();
 				labels.delete(id);
 			}
 		});
-		for (const { id, position, way, replaced } of labelled) {
+		for (const { id, position } of labelled) {
 			if (!labels.has(id)) {
 				const element = document.createElement("div");
 				element.className = "detour-label";
 				labels.set(id, routeMap.addMarker(element, position));
 			}
-			labels.get(id).getElement().textContent = describeDetour(known.get(way), known.get(replaced));
+			labels.get(id).getElement().textContent = descriptions.get(id);
 		}
 		highlightLabels();
 		placeLabels();
+		onDescribe(descriptions);
 	}
 
 	function highlightLabels() {

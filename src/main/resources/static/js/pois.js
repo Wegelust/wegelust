@@ -28,6 +28,9 @@ function element(name, className, text) {
 }
 
 const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+/** `distance` tells how far away the place is, or how long the detour. */
+const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
+const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
 	const button = element("button", "icon-button");
@@ -67,6 +70,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 
 	let route = null;
 	let remembered = [];
+	/** How much longer and hillier the route would be with a remembered place, by its id. */
+	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
 	const markers = new Map();
 	/** The only open popup, with the id of its place. */
@@ -189,8 +194,8 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		return marker;
 	}
 
-	function createItem(poi, { distanceToRoute, distanceFromStart, area = false }, actions = []) {
-		const { label, icon } = TYPES[poi.type];
+	function createItem(poi, distance, distanceFromStart, actions = []) {
+		const { icon } = TYPES[poi.type];
 		const item = element("li", "pois__item");
 		item.dataset.id = poi.id;
 		const link = element("button", "pois__name", nameOf(poi));
@@ -205,12 +210,11 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		});
 		const symbol = element("span", "", icon);
 		symbol.setAttribute("aria-hidden", "true");
-		const distance = distanceToRoute === undefined ? "" : `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 		item.append(
 			symbol,
 			link,
 			element("span", "pois__km", distanceFromStart === undefined ? "" : formatKilometers(distanceFromStart)),
-			element("span", "pois__detail", [label, distance, poi.openingHours].filter(Boolean).join(", ")),
+			element("span", "pois__detail", detailOf(poi, distance)),
 		);
 		if (actions.length > 0) {
 			const group = element("span", "pois__actions");
@@ -221,9 +225,9 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		return item;
 	}
 
-	function createRememberedItem({ poi, place }) {
+	function createRememberedItem({ poi, distanceFromStart }) {
 		const name = nameOf(poi);
-		return createItem(poi, place, [
+		return createItem(poi, detours.get(poi.id), distanceFromStart, [
 			iconButton(ADD_TO_ROUTE_ICON, `${name} zur Route hinzufügen`, () => {
 				closePopup();
 				onAdd(poi, name);
@@ -253,13 +257,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 		// what has been removed does not tell that the pointer has left it
 		hovered = null;
 
-		groups.forEach(({ list, found }) => list.replaceChildren(...found.map((poi) => createItem(poi, poi))));
-		const located = remembered.map((poi) => {
-			const { distance, distanceFromStart } = route ? project([poi.lon, poi.lat], route) : {};
-			return { poi, place: { distanceToRoute: distance, distanceFromStart } };
-		});
+		groups.forEach(({ list, found }) => list.replaceChildren(
+			...found.map((poi) => createItem(poi, formatDistanceToRoute(poi), poi.distanceFromStart))));
+		const located = remembered.map((poi) =>
+			({ poi, distanceFromStart: route ? project([poi.lon, poi.lat], route).distanceFromStart : undefined }));
 		if (route) {
-			located.sort((a, b) => a.place.distanceFromStart - b.place.distanceFromStart);
+			located.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 		}
 		rememberedList.replaceChildren(...located.map(createRememberedItem));
 		rememberedSection.hidden = remembered.length === 0;
@@ -377,6 +380,15 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget, onEmpha
 			const selected = opened !== null;
 			closePopup();
 			return selected;
+		},
+		/** Receives how much longer and hillier the route would be with each remembered place, as far as that is known. */
+		setDetours(descriptions) {
+			detours = descriptions;
+			// the items stay, because one of them may be hovered or focused
+			for (const item of rememberedList.children) {
+				const poi = remembered.find(({ id }) => id === item.dataset.id);
+				item.querySelector(".pois__detail").textContent = detailOf(poi, detours.get(poi.id));
+			}
 		},
 		setRemembered(pois) {
 			remembered = pois;
