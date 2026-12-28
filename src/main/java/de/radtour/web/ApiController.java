@@ -218,7 +218,7 @@ class ApiController {
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
 				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
-			.toList());
+			.toList(), result.supplyProblem());
 	}
 
 	private static @Nullable Climb steepest(List<Coordinate> line) {
@@ -296,8 +296,12 @@ class ApiController {
 						 @Nullable @Min(1000) @Max(300_000) Integer maxGapMeters, boolean halfway) {
 	}
 
-	/** @param calculated number of round trips the suggestions were chosen from */
-	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions) {
+	/**
+	 * @param calculated    number of round trips the suggestions were chosen from
+	 * @param supplyProblem why supplies are missing, null if there was no problem
+	 */
+	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions,
+							  SuggestionService.@Nullable SupplyProblem supplyProblem) {
 	}
 
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,

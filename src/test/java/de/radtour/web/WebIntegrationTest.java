@@ -24,12 +24,16 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
@@ -416,7 +420,7 @@ class WebIntegrationTest {
 	@Test
 	void findsPois() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
-			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), false)));
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
@@ -435,6 +439,31 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.suggestions[0].waypoints[0].lon").value(8.4))
 			.andExpect(jsonPath("$.suggestions[0].supply.halfway").value(false))
 			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(false));
+	}
+
+	@Test
+	void leadsSuggestedRoundTripsToTheirSupplies() throws Exception {
+		// a bakery at every place that is searched
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.map(point -> new PoiProvider.Place("node/" + point.hashCode(), PoiType.BAKERY, "Backstube", null, null, point, 0))
+			.toList());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.supplyProblem").value(nullValue()))
+			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
+			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))));
+	}
+
+	/** A straight line that is not simplified to its ends. */
+	private static List<Coordinate> between(Coordinate from, Coordinate to) {
+		return IntStream.rangeClosed(0, 20).mapToObj(i -> new Coordinate(
+			from.lon() + (to.lon() - from.lon()) * i / 20 + (i % 20 == 0 ? 0 : i % 2 * 0.001),
+			from.lat() + (to.lat() - from.lat()) * i / 20)).toList();
 	}
 
 	@Test

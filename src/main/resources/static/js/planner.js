@@ -151,10 +151,21 @@ const routeState = () => ({
 const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
 
 const suggesting = () => mode() === "SUGGESTIONS";
-const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion) => {
+const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply) => {
 	settings.elements.mode.value = "ROUND_TRIP";
-	waypoints = suggestion.waypoints;
-	modeChanged().then(() => route && routeMap.fit(route.coordinates));
+	const applied = [...suggestion.waypoints];
+	waypoints = applied;
+	suggestion.supply?.stops.forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
+	modeChanged().then(() => {
+		// something else may have been opened or changed in the meantime
+		if (!route || suggesting() || waypoints !== applied) {
+			return;
+		}
+		routeMap.fit(route.coordinates);
+		if (supply) {
+			poiSearch.search("Verpflegung", supply);
+		}
+	});
 });
 
 function element(name, className, text = "") {

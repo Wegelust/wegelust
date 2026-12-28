@@ -19,11 +19,12 @@ import java.util.Set;
  * A calculated round trip.
  *
  * @param waypoints   including the start as first element
+ * @param waypointDistances where they are along the round trip, in meters from the start
  * @param cells       where it leads along, to compare it with others
  * @param riddenShare part that has been ridden before, null without any recording
  * @param cost        how far it is from what was asked for, 0 is perfect
  */
-record Candidate(List<Coordinate> waypoints, List<Coordinate> coordinates, double distance, double ascent,
+record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, List<Coordinate> coordinates, double distance, double ascent,
 				 Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, double cost) {
 
 	private static final double DISTANCE_WEIGHT = 4;
@@ -47,6 +48,13 @@ record Candidate(List<Coordinate> waypoints, List<Coordinate> coordinates, doubl
 		trimmed.stream().skip(1).forEach(leg -> waypoints.add(leg.coordinates().getFirst()));
 		List<Coordinate> line = trimmed.stream().flatMap(leg -> leg.coordinates().stream()).toList();
 		double distance = Geo.length(line);
+		double[] distances = Geo.cumulativeDistances(line);
+		List<Double> waypointDistances = new ArrayList<>();
+		int legStart = 0;
+		for (Leg leg : trimmed) {
+			waypointDistances.add(distances[legStart]);
+			legStart += leg.coordinates().size();
+		}
 		double ascent = trimmed.stream().mapToDouble(Leg::ascentMeters).sum();
 
 		Map<Cell, Integer> firstVisit = new HashMap<>();
@@ -73,7 +81,7 @@ record Candidate(List<Coordinate> waypoints, List<Coordinate> coordinates, doubl
 				case KNOWN -> 1 - riddenShare;
 			};
 		}
-		return Optional.of(new Candidate(waypoints, line, distance, ascent, Set.copyOf(firstVisit.keySet()), riddenShare,
+		return Optional.of(new Candidate(waypoints, waypointDistances, line, distance, ascent, Set.copyOf(firstVisit.keySet()), riddenShare,
 			criteria.distance().fits(distance), criteria.ascent() == null || criteria.ascent().fits(ascent), cost));
 	}
 

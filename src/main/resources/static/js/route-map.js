@@ -99,6 +99,33 @@ function heatPoints({ features }) {
 		return { type: "Feature", properties, geometry: { type: "MultiPoint", coordinates } };
 	}));
 }
+/** The size of the icons for the supplies of suggested round trips, in pixels. */
+const SUPPLY_ICON = 26;
+
+/** An icon in a circle with a colored edge, which looks like the marker of a place. */
+function supplyImage(icon, color) {
+	const scale = 2;
+	const canvas = document.createElement("canvas");
+	canvas.width = SUPPLY_ICON * scale;
+	canvas.height = SUPPLY_ICON * scale;
+	const context = canvas.getContext("2d");
+	context.scale(scale, scale);
+	const middle = SUPPLY_ICON / 2;
+	context.beginPath();
+	context.arc(middle, middle, middle - 1.5, 0, 2 * Math.PI);
+	context.fillStyle = "#ffffff";
+	context.fill();
+	context.lineWidth = 2.5;
+	context.strokeStyle = color;
+	context.stroke();
+	context.font = "13px sans-serif";
+	context.textAlign = "center";
+	context.textBaseline = "middle";
+	context.fillStyle = "#000000";
+	context.fillText(icon, middle, middle + 1);
+	return context.getImageData(0, 0, canvas.width, canvas.height);
+}
+
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 /** Dark names with a light halo would be hard to read on a satellite image. */
@@ -344,7 +371,7 @@ function makeHoldable(map, marker, insets, hold) {
 }
 
 /**
- * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions, detours, the route and gaps in the supply.
+ * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
 export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom }) {
@@ -443,7 +470,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "suggestions", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -482,6 +509,20 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		map.addLayer({
 			id: "suggestions", type: "line", source: "suggestions", layout: suggestionsLayout,
 			paint: { "line-color": ["get", "color"], "line-width": ["case", highlighted, 5, 3], "line-opacity": suggestionsOpacity },
+		});
+		// where the icons are too close to each other only the dots remain
+		map.addLayer({
+			id: "supplies-dots", type: "circle", source: "supplies", layout: { "circle-sort-key": ["get", "order"] },
+			paint: {
+				"circle-radius": 4, "circle-color": ["get", "color"], "circle-opacity": suggestionsOpacity,
+				"circle-stroke-width": 1.5, "circle-stroke-color": "#ffffff", "circle-stroke-opacity": suggestionsOpacity,
+			},
+		});
+		map.addLayer({
+			id: "supplies", type: "symbol", source: "supplies",
+			// those of the emphasized round trip are placed first
+			layout: { "icon-image": ["get", "image"], "icon-padding": 0, "symbol-sort-key": ["-", 0, ["get", "order"]] },
+			paint: { "icon-opacity": suggestionsOpacity },
 		});
 		// each line has its own source, because its gradient is the same for all lines of a layer
 		SEARCH_COLORS.forEach((_, index) => {
@@ -667,6 +708,22 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
 			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
+		/** Shows the supplies of round trips, each with its place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
+		setSupplies: (supplies) => ready.then(() => {
+			const features = supplies.map(({ lon, lat, icon, ...properties }) => {
+				const image = `supply-${icon}-${properties.color}`;
+				if (!map.hasImage(image)) {
+					map.addImage(image, supplyImage(icon, properties.color), { pixelRatio: 2 });
+				}
+				return { type: "Feature", properties: { ...properties, image }, geometry: { type: "Point", coordinates: [lon, lat] } };
+			});
+			return map.getSource("supplies").setData(collection(features));
+		}),
+		/** The title and place of the supply at the point, with the index of its round trip, or null. */
+		supplyAt(point) {
+			const feature = map.getLayer("gaps") && map.queryRenderedFeatures(point, { layers: ["supplies", "supplies-dots"] })[0];
+			return feature ? { ...feature.properties, lngLat: feature.geometry.coordinates } : null;
+		},
 		/** The index of the round trip next to the point, or null. */
 		suggestionAt: (point) => topLineAt(point, ["suggestions"], ({ properties }) => properties.order)?.properties.index ?? null,
 		/** A line that is drawn while round trips are calculated. It is only visible with a gradient. */

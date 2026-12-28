@@ -2,7 +2,10 @@ package de.radtour.poi;
 
 import de.radtour.RadtourProperties;
 import de.radtour.geo.Coordinate;
+import de.radtour.geo.Geo;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -15,16 +18,22 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.ConnectException;
 import java.net.http.HttpClient;
+import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -32,8 +41,13 @@ import java.util.stream.Collectors;
 @Component
 class OverpassClient implements PoiProvider {
 
+	private static final Logger LOG = LoggerFactory.getLogger(OverpassClient.class);
+
+	private static final String SERVER = "Der Overpass-Server, von dem die Daten kommen,";
+	private static final String LATER = "Versuche es später noch einmal.";
+
 	private static final Duration CACHE_DURATION = Duration.ofHours(24);
-	private static final int CACHE_SIZE = 50;
+	private static final int CACHE_SIZE = 2000;
 
 	/** Many huts where food is served are only tagged as restaurants, their names tell what they are. In lower case. */
 	private static final String HUT_NAME = "(^|[^p])alm([ -]|$)|(alp|hütte)([ -]|$)|jausenstation|berghaus|berggast"
@@ -44,9 +58,9 @@ class OverpassClient implements PoiProvider {
 	private final RestClient client;
 	private final JsonMapper mapper;
 
-	private final Map<String, CacheEntry> cache = new LinkedHashMap<>(16, 0.75f, true) {
+	private final Map<CacheKey, CacheEntry> cache = new LinkedHashMap<>(16, 0.75f, true) {
 		@Override
-		protected boolean removeEldestEntry(Map.Entry<String, CacheEntry> eldest) {
+		protected boolean removeEldestEntry(Map.Entry<CacheKey, CacheEntry> eldest) {
 			return size() > CACHE_SIZE;
 		}
 	};
@@ -63,41 +77,68 @@ class OverpassClient implements PoiProvider {
 		this.mapper = mapper;
 	}
 
+	/** Requests whole tiles, so that a similar line or another distance can be answered from the cache. */
 	@Override
 	public List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
-		String query = query(line, categories, maxDistanceMeters);
+		Set<Tile> tiles = Tile.near(line, maxDistanceMeters);
+		Map<CacheKey, List<Place>> known = new HashMap<>();
+		Set<PoiType.Category> incomplete = EnumSet.noneOf(PoiType.Category.class);
+		Set<Tile> missing = new LinkedHashSet<>();
 		synchronized (cache) {
-			CacheEntry entry = cache.get(query);
-			if (entry != null && entry.createdAt().plus(CACHE_DURATION).isAfter(Instant.now())) {
-				return entry.places();
+			for (PoiType.Category category : categories) {
+				for (Tile tile : tiles) {
+					CacheKey key = new CacheKey(tile, category);
+					CacheEntry entry = cache.get(key);
+					if (entry != null && entry.createdAt().plus(CACHE_DURATION).isAfter(Instant.now())) {
+						known.put(key, entry.places());
+					} else {
+						incomplete.add(category);
+						missing.add(tile);
+					}
+				}
 			}
 		}
-		List<Place> places = parse(request(query), categories);
-		synchronized (cache) {
-			cache.put(query, new CacheEntry(Instant.now(), places));
+		if (!missing.isEmpty()) {
+			JsonNode elements = elements(request(query(missing, incomplete)));
+			Map<CacheKey, List<Place>> loaded = new HashMap<>();
+			for (PoiType.Category category : incomplete) {
+				missing.forEach(tile -> loaded.put(new CacheKey(tile, category), new ArrayList<>()));
+				for (Place place : parse(elements, category)) {
+					// those outside belong to another tile
+					loaded.getOrDefault(new CacheKey(Tile.of(place.position()), category), new ArrayList<>()).add(place);
+				}
+			}
+			known.putAll(loaded);
+			synchronized (cache) {
+				loaded.forEach((key, places) -> cache.put(key, new CacheEntry(Instant.now(), List.copyOf(places))));
+			}
 		}
-		return places;
+		// a fuel station with a hotel belongs to two categories
+		Map<String, Place> places = new LinkedHashMap<>();
+		for (PoiType.Category category : new TreeSet<>(categories)) {
+			tiles.forEach(tile -> known.get(new CacheKey(tile, category)).forEach(place -> places.putIfAbsent(place.id(), place)));
+		}
+		return List.copyOf(places.values());
 	}
 
-	static String query(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
-		String around = line.stream()
-			.map(point -> String.format(Locale.ROOT, "%.5f,%.5f", point.lat(), point.lon()))
-			.collect(Collectors.joining(",", "(around:" + maxDistanceMeters + ",", ")"));
-		StringBuilder query = new StringBuilder("[out:json][timeout:50];(");
+	private static String query(Set<Tile> tiles, Set<PoiType.Category> categories) {
+		List<String> filters = new ArrayList<>();
 		if (categories.contains(PoiType.Category.SUPPLY)) {
-			query.append("nwr[\"shop\"~\"^(supermarket|bakery)$\"]").append(around).append(";")
-				.append("nwr[\"amenity\"~\"^(fuel|grave_yard)$\"]").append(around).append(";")
-				.append("nwr[\"landuse\"=\"cemetery\"]").append(around).append(";")
-				.append("nwr[\"tourism\"=\"alpine_hut\"]").append(around).append(";")
-				.append("nwr[\"amenity\"~\"^(restaurant|cafe|biergarten|pub|fast_food)$\"][\"name\"~\"").append(HUT_NAME)
-				.append("\",i]").append(around).append(";")
-				.append("nwr[\"amenity\"=\"drinking_water\"]").append(around).append(";")
-				.append("nwr[\"drinking_water\"=\"yes\"]").append(around).append(";");
+			filters.addAll(List.of(
+				"[\"shop\"~\"^(supermarket|bakery)$\"]",
+				"[\"amenity\"~\"^(fuel|grave_yard)$\"]",
+				"[\"landuse\"=\"cemetery\"]",
+				"[\"tourism\"=\"alpine_hut\"]",
+				"[\"amenity\"~\"^(restaurant|cafe|biergarten|pub|fast_food)$\"][\"name\"~\"" + HUT_NAME + "\",i]",
+				"[\"amenity\"=\"drinking_water\"]",
+				"[\"drinking_water\"=\"yes\"]"));
 		}
 		if (categories.contains(PoiType.Category.LODGING)) {
-			query.append("nwr[\"tourism\"~\"^(hotel|motel|guest_house|hostel|camp_site)$\"]").append(around).append(";");
+			filters.add("[\"tourism\"~\"^(hotel|motel|guest_house|hostel|camp_site)$\"]");
 		}
-		return query.append(");out center tags;").toString();
+		return Tile.boxes(tiles).stream()
+			.flatMap(box -> filters.stream().map(filter -> "nwr" + filter + box + ";"))
+			.collect(Collectors.joining("", "[out:json][timeout:50];(", ");out bb;"));
 	}
 
 	private String request(String query) {
@@ -110,40 +151,58 @@ class OverpassClient implements PoiProvider {
 				.retrieve()
 				.body(String.class);
 		} catch (RestClientResponseException e) {
-			throw new PoiException("Der Overpass-Server ist gerade ausgelastet. Bitte in einer Minute erneut suchen.", e);
+			LOG.warn("Overpass answered with status {}", e.getStatusCode());
+			throw new PoiException(SERVER + " ist gerade ausgelastet.", LATER, e);
 		} catch (RestClientException e) {
-			throw new PoiException("Der Overpass-Server ist nicht erreichbar. Besteht eine Internetverbindung?", e);
+			LOG.warn("Overpass is not reachable: {}", String.valueOf(e.getMostSpecificCause()));
+			// this is how the public server turns away those who ask too often
+			if (e.contains(ConnectException.class) && !e.contains(UnresolvedAddressException.class)) {
+				throw new PoiException(SERVER + " nimmt gerade keine Anfragen an, vermutlich waren es zu viele.", LATER, e);
+			}
+			throw new PoiException(SERVER + " ist nicht erreichbar.", "Besteht eine Internetverbindung?", e);
 		}
 	}
 
-	private List<Place> parse(String body, Set<PoiType.Category> categories) {
+	private JsonNode elements(String body) {
 		JsonNode root;
 		try {
 			root = mapper.readTree(body);
 		} catch (JacksonException e) {
-			throw new PoiException("Der Overpass-Server hat unerwartet geantwortet. Bitte später erneut suchen.", e);
+			throw new PoiException(SERVER + " hat unerwartet geantwortet.", LATER, e);
 		}
 		// a timeout is reported with status 200 and an incomplete result
 		if (root.path("remark").asString("").contains("error")) {
-			throw new PoiException("Die Suche hat zu lange gedauert. Mit kleinerem Abstand erneut suchen.", null);
+			throw new PoiException("Die Suche hat zu lange gedauert.", LATER, null);
 		}
+		return root.path("elements");
+	}
+
+	private static List<Place> parse(JsonNode elements, PoiType.Category category) {
 		List<Place> places = new ArrayList<>();
-		for (JsonNode element : root.path("elements")) {
+		for (JsonNode element : elements) {
 			JsonNode tags = element.path("tags");
-			JsonNode position = element.has("center") ? element.path("center") : element;
-			PoiType type = type(tags, categories);
-			if (type != null && position.has("lat") && position.has("lon")) {
+			PoiType type = category == PoiType.Category.SUPPLY ? supplyType(tags) : lodgingType(tags);
+			JsonNode bounds = element.path("bounds");
+			Coordinate min = coordinate(bounds.isMissingNode() ? element : bounds, bounds.isMissingNode() ? "" : "min");
+			Coordinate max = coordinate(bounds.isMissingNode() ? element : bounds, bounds.isMissingNode() ? "" : "max");
+			if (type != null && min != null && max != null) {
 				places.add(new Place(
 					element.path("type").asString() + "/" + element.path("id").asString(),
 					type,
 					tags.path("name").asString(null),
 					tags.path("opening_hours").asString(null),
 					website(tags),
-					new Coordinate(position.get("lon").asDouble(), position.get("lat").asDouble()),
-					element.has("center")));
+					new Coordinate((min.lon() + max.lon()) / 2, (min.lat() + max.lat()) / 2),
+					Geo.distance(min, max) / 2));
 			}
 		}
-		return List.copyOf(places);
+		return places;
+	}
+
+	private static @Nullable Coordinate coordinate(JsonNode node, String prefix) {
+		JsonNode lon = node.path(prefix + "lon");
+		JsonNode lat = node.path(prefix + "lat");
+		return lon.isNumber() && lat.isNumber() ? new Coordinate(lon.asDouble(), lat.asDouble()) : null;
 	}
 
 	/** Anyone can edit the tags, so only addresses of websites are accepted. The scheme is often missing. */
@@ -163,12 +222,6 @@ class OverpassClient implements PoiProvider {
 			.filter(value -> !value.isEmpty())
 			.findFirst()
 			.orElse(null);
-	}
-
-	/** A place can belong to several categories, for example a fuel station with a hotel. Only the searched ones count. */
-	private static @Nullable PoiType type(JsonNode tags, Set<PoiType.Category> categories) {
-		PoiType supply = categories.contains(PoiType.Category.SUPPLY) ? supplyType(tags) : null;
-		return supply == null && categories.contains(PoiType.Category.LODGING) ? lodgingType(tags) : supply;
 	}
 
 	private static @Nullable PoiType supplyType(JsonNode tags) {
@@ -222,6 +275,9 @@ class OverpassClient implements PoiProvider {
 			case "camp_site" -> PoiType.CAMP_SITE;
 			default -> null;
 		};
+	}
+
+	private record CacheKey(Tile tile, PoiType.Category category) {
 	}
 
 	private record CacheEntry(Instant createdAt, List<Place> places) {

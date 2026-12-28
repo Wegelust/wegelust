@@ -91,6 +91,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
 - [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs.
+- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen beim Vorschlag und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
+- [x] Nach der Übernahme zeigt die Planung auch die anderen Stellen an der Route, gesucht mit denselben Einstellungen. So lässt sich eine andere wählen.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
 ### Touren anschauen und Route planen trennen
@@ -145,6 +147,10 @@ Schritt 5: Touren unterscheiden
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt.
+- Overpass lokal betreiben, als optionaler Dienst in `compose.yaml`, z. B. mit dem Image [wiktorn/overpass-api](https://github.com/wiktorn/Overpass-API) und Auszügen von [Geofabrik](https://download.geofabrik.de) für Baden-Württemberg, Rheinland-Pfalz und das Elsass. Radtour braucht dafür nur `RADTOUR_OVERPASS_URL`.
+  - Anlass: Der öffentliche Server hat am 28.12.2026 Verbindungen abgelehnt, vermutlich wegen zu vieler Anfragen. Außerdem würde keine Anfrage mehr den Rechner verlassen.
+  - Nachteile: Speicherplatz, einmaliger Import und regelmäßiges Aktualisieren. Außerhalb der importierten Regionen findet es nichts.
+  - Vorher klären: Größe der fertigen Datenbank, und ob das Synology dafür genügt.
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.
 - Gespeicherte Touren beim Planen einblenden, als Knopf neben den gefahrenen Strecken.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
@@ -153,6 +159,6 @@ Schritt 5: Touren unterscheiden
 
 ## Datenschutz
 
-Overpass-Anfragen enthalten den Routenverlauf und gehen an einen fremden Server. Der Anfang und das Ende der Route werden deshalb bei der Abfrage ausgelassen (Länge konfigurierbar).
+Overpass-Anfragen gehen an einen fremden Server. Sie enthalten nicht den Routenverlauf, sondern nur die Kacheln eines festen Rasters (etwa 11 km groß), durch die er führt. Der Anfang und das Ende der Route werden dabei ausgelassen (Länge konfigurierbar). Bekannte Kacheln werden 24 Stunden lang nicht erneut abgefragt.
 
-„Auf gut Glück“ fragt mit eingeschalteter Verpflegung bis zu 6 Runden mit demselben Startpunkt ab. Aus mehreren Runden zusammen lässt sich die Umgebung des Startpunkts eher erraten als aus einer einzelnen.
+„Auf gut Glück“ fragt mit eingeschalteter Verpflegung die Kacheln aller Vorschläge mit einer einzigen Anfrage ab. Sie liegen rund um den Startpunkt und verraten damit ungefähr die Gegend.

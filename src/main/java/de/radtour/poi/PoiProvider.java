@@ -6,16 +6,16 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 import java.util.Set;
 
-/** Finds places near a line. */
+/** Finds places near a line. Some of them may be farther away. */
 public interface PoiProvider {
 
 	List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters);
 
 	/**
 	 * @param website an address that starts with http:// or https://
-	 * @param area whether the position is only the center of a larger area
+	 * @param radius of the area around the position that belongs to the place in meters, 0 if it is only a point
 	 */
 	record Place(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-				 @Nullable String website, Coordinate position, boolean area) {
+				 @Nullable String website, Coordinate position, double radius) {
 	}
 }

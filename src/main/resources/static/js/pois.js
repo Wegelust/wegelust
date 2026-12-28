@@ -418,6 +418,19 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 				group.section.hidden = !route;
 			});
 		},
+		/** Opens the group with this name and searches its places along the route. Without a longest gap that of the form is used. */
+		search(name, { types, maxDistanceMeters, maxGapMeters }) {
+			const { section, form } = groups.find((group) => group.name === name);
+			form.querySelectorAll("[name=types]").forEach((type) => {
+				type.checked = types.includes(type.value);
+			});
+			form.elements.maxDistance.value = maxDistanceMeters;
+			if (maxGapMeters !== null) {
+				form.elements.maxGap.value = maxGapMeters / 1000;
+			}
+			section.open = true;
+			form.requestSubmit();
+		},
 		/** Emphasizes the place with the id, or none if it is null. */
 		hover,
 		/** Selects the place with the id, or ends that. */

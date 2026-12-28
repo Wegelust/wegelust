@@ -24,10 +24,10 @@ class PoiServiceTest {
 	@Test
 	void sortsAlongTheRouteAndFindsGaps() {
 		PoiService.Result result = service(
-			place("far", PoiType.BAKERY, 8.02, 49.2, false),
-			place("second", PoiType.BAKERY, 8.001, 49.4, false),
-			place("first", PoiType.SUPERMARKET, 8.001, 49.1, false),
-			place("not wanted", PoiType.FUEL, 8.001, 49.3, false)
+			place("far", PoiType.BAKERY, 8.02, 49.2, 0),
+			place("second", PoiType.BAKERY, 8.001, 49.4, 0),
+			place("first", PoiType.SUPERMARKET, 8.001, 49.1, 0),
+			place("not wanted", PoiType.FUEL, 8.001, 49.3, 0)
 		).findAlong(ROUTE, EnumSet.of(PoiType.BAKERY, PoiType.SUPERMARKET), 500, 20_000);
 
 		assertThat(result.pois()).extracting(PoiService.Poi::id).containsExactly("first", "second");
@@ -38,11 +38,12 @@ class PoiServiceTest {
 	}
 
 	@Test
-	void keepsAreasBecauseOnlyTheirCenterIsKnown() {
-		PoiService.Result result = service(place("cemetery", PoiType.CEMETERY, 8.01, 49.2, true))
+	void keepsAreasWithACloseEdge() {
+		PoiService.Result result = service(place("cemetery", PoiType.CEMETERY, 8.01, 49.2, 300),
+			place("small", PoiType.CEMETERY, 8.01, 49.3, 100))
 			.findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
 
-		assertThat(result.pois()).hasSize(1);
+		assertThat(result.pois()).extracting(PoiService.Poi::id).containsExactly("cemetery");
 	}
 
 	@Test
@@ -78,7 +79,7 @@ class PoiServiceTest {
 		}, new RadtourProperties(null, null, null, new RadtourProperties.Overpass(URI.create("http://localhost"), 1000), null));
 	}
 
-	private static PoiProvider.Place place(String id, PoiType type, double lon, double lat, boolean area) {
-		return new PoiProvider.Place(id, type, null, null, null, new Coordinate(lon, lat), area);
+	private static PoiProvider.Place place(String id, PoiType type, double lon, double lat, double radius) {
+		return new PoiProvider.Place(id, type, null, null, null, new Coordinate(lon, lat), radius);
 	}
 }

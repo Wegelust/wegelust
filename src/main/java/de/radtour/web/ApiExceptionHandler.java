@@ -20,7 +20,8 @@ class ApiExceptionHandler {
 
 	@ExceptionHandler
 	ProblemDetail handle(PoiException e) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Es können keine Orte angezeigt werden. "
+			+ e.problem() + " Deine Route bleibt unverändert. " + e.advice());
 	}
 
 	@ExceptionHandler

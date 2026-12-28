@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class OverpassClientTest {
 
@@ -33,18 +34,20 @@ class OverpassClientTest {
 		  "contact:website": "https://pension.example"}},
 		 {"type": "node", "id": 3, "lat": 49, "lon": 8, "tags": {"tourism": "hostel",
 		  "website": "javascript:alert(1)"}},
-		 {"type": "way", "id": 4, "center": {"lat": 49, "lon": 8}, "tags": {"tourism": "camp_site"}},
+		 {"type": "way", "id": 4, "bounds": {"minlat": 48.999, "minlon": 7.999, "maxlat": 49.001, "maxlon": 8.001}, "tags": {"tourism": "camp_site"}},
 		 {"type": "node", "id": 5, "lat": 49, "lon": 8, "tags": {"tourism": "hotel", "amenity": "fuel"}}]}""";
 
 	private HttpServer server;
 	private OverpassClient client;
 	private String query = "";
+	private int requests;
 	private String answer = ANSWER;
 
 	@BeforeEach
 	void setUp() throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.createContext("/", exchange -> {
+			requests++;
 			query = URLDecoder.decode(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
 				StandardCharsets.UTF_8);
 			byte[] body = answer.getBytes(StandardCharsets.UTF_8);
@@ -54,8 +57,12 @@ class OverpassClientTest {
 			exchange.close();
 		});
 		server.start();
+		client = newClient();
+	}
+
+	private OverpassClient newClient() {
 		URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
-		client = new OverpassClient(
+		return new OverpassClient(
 			new RadtourProperties(null, null, null, new RadtourProperties.Overpass(url, 1000), null), new JsonMapper());
 	}
 
@@ -69,6 +76,33 @@ class OverpassClientTest {
 		assertThat(client.findNear(LINE, Set.of(PoiType.Category.LODGING), 500)).extracting(PoiProvider.Place::type)
 			.containsExactly(PoiType.HOTEL, PoiType.GUEST_HOUSE, PoiType.HOSTEL, PoiType.CAMP_SITE, PoiType.HOTEL);
 		assertThat(query).contains("tourism").doesNotContain("shop", "cemetery");
+	}
+
+	@Test
+	void requestsNothingTwice() {
+		client.findNear(LINE, Set.of(PoiType.Category.SUPPLY), 500);
+		client.findNear(List.of(new Coordinate(8.01, 49.01), new Coordinate(8.01, 49.09)), Set.of(PoiType.Category.SUPPLY), 300);
+		assertThat(requests).isEqualTo(1);
+
+		client.findNear(List.of(new Coordinate(8.01, 49.01), new Coordinate(8.01, 49.5)), Set.of(PoiType.Category.SUPPLY), 300);
+		assertThat(requests).isEqualTo(2);
+		assertThat(query).contains("49.50").doesNotContain("(49.00");
+	}
+
+	@Test
+	void knowsHowLargeAreasAre() {
+		assertThat(client.findNear(LINE, Set.of(PoiType.Category.LODGING), 500)).extracting(PoiProvider.Place::radius)
+			.satisfiesExactly(node -> assertThat(node).isZero(), node -> assertThat(node).isZero(),
+				node -> assertThat(node).isZero(), way -> assertThat(way).isBetween(100.0, 150.0), node -> assertThat(node).isZero());
+	}
+
+	@Test
+	void explainsRejectedConnections() {
+		OverpassClient unreachable = newClient();
+		server.stop(0);
+		assertThatThrownBy(() -> unreachable.findNear(LINE, Set.of(PoiType.Category.SUPPLY), 500))
+			.isInstanceOf(PoiException.class).hasMessage("Der Overpass-Server, von dem die Daten kommen, "
+				+ "nimmt gerade keine Anfragen an, vermutlich waren es zu viele. Versuche es später noch einmal.");
 	}
 
 	@Test
@@ -117,10 +151,10 @@ class OverpassClientTest {
 	/** The types of the places with these tags. */
 	private List<PoiType> suppliesTagged(String... tags) {
 		answer = Arrays.stream(tags)
-			.map("{\"type\": \"node\", \"id\": 1, \"lat\": 49, \"lon\": 8, \"tags\": %s}"::formatted)
+			.map(tag -> "{\"type\": \"node\", \"id\": %d, \"lat\": 49, \"lon\": 8, \"tags\": %s}".formatted(tag.hashCode(), tag))
 			.collect(Collectors.joining(",", "{\"elements\": [", "]}"));
-		// another distance for each answer, because they are cached
-		return client.findNear(LINE, Set.of(PoiType.Category.SUPPLY), answer.length()).stream()
+		// another client for each answer, because they are cached
+		return newClient().findNear(LINE, Set.of(PoiType.Category.SUPPLY), 500).stream()
 			.map(PoiProvider.Place::type).toList();
 	}
 }
