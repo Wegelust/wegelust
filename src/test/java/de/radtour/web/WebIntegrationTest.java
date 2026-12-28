@@ -30,6 +30,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -251,6 +252,22 @@ class WebIntegrationTest {
 		mvc.perform(get("/aufzeichnungen/1"))
 			.andExpect(content().string(containsString("Keine Pause ab 11 min.")))
 			.andExpect(content().string(containsString("Kein Anstieg ab 500 m Länge und 7,5 % im Schnitt.")));
+	}
+
+	@Test
+	void plannedRoutesHaveClimbsAccordingToTheSettings() throws Exception {
+		doReturn(new RoutingProvider.Leg(List.of(new Coordinate(8, 49, 100.0), new Coordinate(8, 49.009, 150.0)), 50))
+			.when(routing).route(any(), any(), any());
+		String route = """
+			{"mode": "A_TO_B", "profile": "ROAD_QUIET", "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8, "lat": 49.009}]}""";
+
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.climbs", hasSize(1)))
+			.andExpect(jsonPath("$.slopes[0].level").value(1));
+
+		settings.update(new Settings(5, 500, 7.5));
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
+			.andExpect(jsonPath("$.climbs", hasSize(0)));
 	}
 
 	@Test

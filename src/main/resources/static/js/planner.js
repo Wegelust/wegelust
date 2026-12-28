@@ -331,6 +331,7 @@ function showRoute(newRoute) {
 	if (!route) {
 		return;
 	}
+	profile.setPlaces(route.climbs.map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
 	const climb = route.steepest;

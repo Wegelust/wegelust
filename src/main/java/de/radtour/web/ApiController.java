@@ -77,7 +77,8 @@ class ApiController {
 	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
-			route.waypointDistances(), steepest(route.coordinates()), slopes(route.coordinates()));
+			route.waypointDistances(), steepest(route.coordinates()), slopes(route.coordinates()),
+			climbs(route.coordinates()));
 	}
 
 	@GetMapping("/tours/{id}")
@@ -85,7 +86,7 @@ class ApiController {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()));
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()));
 	}
 
 	/** The simplified lines of all tours, those on top have the highest order. */
@@ -201,6 +202,12 @@ class ApiController {
 		return ElevationProfile.of(line).slopes();
 	}
 
+	private List<Climb> climbs(List<Coordinate> line) {
+		Settings rules = settings.get();
+		return ElevationProfile.of(line)
+			.climbs(rules.climbMinLengthMeters(), rules.climbMinGradientPercent() / 100);
+	}
+
 	private Tour find(long id) {
 		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
@@ -225,7 +232,8 @@ class ApiController {
 	}
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
-						 List<Double> waypointDistances, @Nullable Climb steepest, List<Slope> slopes) {
+						 List<Double> waypointDistances, @Nullable Climb steepest, List<Slope> slopes,
+						 List<Climb> climbs) {
 	}
 
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
@@ -235,7 +243,7 @@ class ApiController {
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
-						double ascentMeters, @Nullable Climb steepest, List<Slope> slopes) {
+						double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
 	record RecordingResponse(List<double[]> coordinates) {
