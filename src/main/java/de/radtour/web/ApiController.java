@@ -11,6 +11,7 @@ import de.radtour.poi.PoiType;
 import de.radtour.poi.RememberedPoi;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.recording.RecordingSummary;
+import de.radtour.routing.Bike;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
@@ -186,8 +187,8 @@ class ApiController {
 	}
 
 	@GetMapping("/heatmap")
-	Map<String, Object> heatmap() {
-		List<Map<String, Object>> features = heatmap.sections().stream()
+	Map<String, Object> heatmap(@RequestParam(required = false) @Nullable Bike bike) {
+		List<Map<String, Object>> features = heatmap.sections(bike).stream()
 			.map(section -> Map.of(
 				"type", "Feature",
 				"properties", Map.of("level", section.level()),

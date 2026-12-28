@@ -5,6 +5,8 @@ import de.radtour.geo.Grid;
 import de.radtour.geo.Grid.Cell;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.recording.RecordingsChanged;
+import de.radtour.routing.Bike;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
@@ -22,7 +24,8 @@ import java.util.Map;
 public class HeatmapService {
 
 	private final RecordingRepository recordings;
-	private List<Section> cache;
+	/** By bike, null for all of them. */
+	private final Map<@Nullable Bike, List<Section>> cache = new HashMap<>();
 	private RiddenWays riddenWays;
 
 	HeatmapService(RecordingRepository recordings) {
@@ -31,15 +34,15 @@ public class HeatmapService {
 
 	@EventListener
 	synchronized void on(RecordingsChanged event) {
-		cache = null;
+		cache.clear();
 		riddenWays = null;
 	}
 
-	public synchronized List<Section> sections() {
-		if (cache == null) {
-			cache = calculate(List.copyOf(recordings.findAllCoordinates().values()));
-		}
-		return cache;
+	/** @param bike counts only rides with this one, null for all rides */
+	public synchronized List<Section> sections(@Nullable Bike bike) {
+		return cache.computeIfAbsent(bike, _ -> calculate(bike == null
+			? List.copyOf(recordings.findAllCoordinates().values())
+			: recordings.findCoordinates(bike)));
 	}
 
 	public synchronized RiddenWays riddenWays() {

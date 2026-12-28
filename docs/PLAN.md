@@ -60,6 +60,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Gefahrene Tracks als ein- und ausschaltbare Kartenebene
 - [x] Häufig befahrene Abschnitte sind stärker hervorgehoben
+- [x] Eigener Knopf neben den Kartenebenen. Ein Popover wählt alle Fahrten, nur Rennrad, nur Gravel oder keine.
+- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern.
 
 ### Phase 4: POIs
 
@@ -142,7 +144,7 @@ Schritt 5: Touren unterscheiden
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt.
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.
-- Gespeicherte Touren beim Planen einblenden, als Schalter neben „Gefahrene Strecken“.
+- Gespeicherte Touren beim Planen einblenden, als Knopf neben den gefahrenen Strecken.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
 - Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
 - Phase 7: Bikepacking mit Etappen und Übernachtungen.

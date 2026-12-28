@@ -1,6 +1,7 @@
 package de.radtour.web;
 
 import de.radtour.RadtourProperties;
+import de.radtour.routing.Bike;
 import org.springframework.stereotype.Component;
 
 import java.math.RoundingMode;
@@ -26,6 +27,13 @@ public class Format {
 
 	Format(RadtourProperties properties) {
 		this.zone = properties.timeZone();
+	}
+
+	public String bike(Bike bike) {
+		return switch (bike) {
+			case ROAD -> "Rennrad";
+			case GRAVEL -> "Gravel";
+		};
 	}
 
 	public String kilometers(double meters) {

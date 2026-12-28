@@ -4,6 +4,7 @@ import de.radtour.geo.Coordinate;
 import de.radtour.geo.CoordinateJson;
 import de.radtour.poi.PoiRepository;
 import de.radtour.poi.RememberedPoi;
+import de.radtour.routing.Bike;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
@@ -38,7 +39,7 @@ public class TourRepository {
 
 	public List<TourSummary> findAll() {
 		return jdbc.sql("""
-				select id, name, mode, profile, distance_meters, ascent_meters, updated_at
+				select id, name, mode, bike, distance_meters, ascent_meters, updated_at
 				from tour order by updated_at desc, id desc""")
 			.query(TourSummary.class)
 			.list();
@@ -52,6 +53,7 @@ public class TourRepository {
 					rs.getLong("id"),
 					rs.getString("name"),
 					RouteMode.valueOf(rs.getString("mode")),
+					Bike.valueOf(rs.getString("bike")),
 					rs.getString("profile") == null ? null : BikeProfile.valueOf(rs.getString("profile")),
 					Arrays.asList(mapper.readValue(rs.getString("waypoints"), Waypoint[].class)),
 					List.of(),
@@ -69,7 +71,7 @@ public class TourRepository {
 		Tour tour = row.tour();
 		List<String> passed = tour.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).distinct().toList();
 		Map<String, RememberedPoi> places = pois.findByIds(Stream.concat(row.remembered().stream(), passed.stream()).toList());
-		return new Tour(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
+		return new Tour(tour.id(), tour.name(), tour.mode(), tour.bike(), tour.profile(), tour.waypoints(),
 			row.remembered().stream().map(places::get).filter(Objects::nonNull).toList(),
 			passed.stream().map(places::get).filter(Objects::nonNull).toList(),
 			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters());
@@ -96,12 +98,13 @@ public class TourRepository {
 		pois.save(remembered);
 		pois.save(waypointPois);
 		return jdbc.sql("""
-				insert into tour (name, mode, profile, waypoints, pois, coordinates, distance_meters, ascent_meters)
-				values (:name, :mode, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
+				insert into tour (name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters)
+				values (:name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
 				  :ascent)
 				returning id""")
 			.param("name", name)
 			.param("mode", mode.name())
+			.param("bike", profile.bike().name())
 			.param("profile", profile.name())
 			.param("waypoints", mapper.writeValueAsString(waypoints))
 			.param("pois", idsOf(remembered))
@@ -119,13 +122,14 @@ public class TourRepository {
 		pois.save(remembered);
 		pois.save(waypointPois);
 		jdbc.sql("""
-				update tour set name = :name, mode = :mode, profile = :profile, waypoints = :waypoints::jsonb,
-				  pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
+				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  updated_at = now()
 				where id = :id""")
 			.param("id", id)
 			.param("name", name)
 			.param("mode", mode.name())
+			.param("bike", profile.bike().name())
 			.param("profile", profile.name())
 			.param("waypoints", mapper.writeValueAsString(waypoints))
 			.param("pois", idsOf(remembered))
@@ -142,16 +146,25 @@ public class TourRepository {
 			.update();
 	}
 
+	public void changeBike(long id, Bike bike) {
+		jdbc.sql("update tour set bike = :bike, updated_at = now() where id = :id")
+			.param("id", id)
+			.param("bike", bike.name())
+			.update();
+	}
+
 	/** @return the id, or empty if the same route has been imported before */
 	@Transactional
-	public Optional<Long> insertImported(String name, List<RememberedPoi> remembered, List<Coordinate> coordinates, double distance,
-										 double ascent, String hash) {
+	public Optional<Long> insertImported(String name, Bike bike, List<RememberedPoi> remembered, List<Coordinate> coordinates,
+										 double distance, double ascent, String hash) {
 		Optional<Long> id = jdbc.sql("""
-				insert into tour (name, mode, waypoints, pois, coordinates, distance_meters, ascent_meters, content_hash)
-				values (:name, 'IMPORTED', '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
+				insert into tour (name, mode, bike, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				  content_hash)
+				values (:name, 'IMPORTED', :bike, '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
 				on conflict (content_hash) do nothing
 				returning id""")
 			.param("name", name)
+			.param("bike", bike.name())
 			.param("pois", idsOf(remembered))
 			.param("coordinates", coordinateJson.write(coordinates))
 			.param("distance", distance)

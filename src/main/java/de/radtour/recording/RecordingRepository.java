@@ -2,6 +2,7 @@ package de.radtour.recording;
 
 import de.radtour.geo.Coordinate;
 import de.radtour.geo.CoordinateJson;
+import de.radtour.routing.Bike;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -38,7 +39,7 @@ public class RecordingRepository {
 
 	public List<RecordingSummary> findAll() {
 		return jdbc.sql("""
-				select id, name, started_at, distance_meters, ascent_meters, moving_seconds
+				select id, name, bike, started_at, distance_meters, ascent_meters, moving_seconds
 				from recording order by started_at desc nulls last, id desc""")
 			.query(RecordingSummary.class)
 			.list();
@@ -54,9 +55,17 @@ public class RecordingRepository {
 		return lines;
 	}
 
+	/** The lines of the recordings with this bike. */
+	public List<List<Coordinate>> findCoordinates(Bike bike) {
+		return jdbc.sql("select coordinates from recording where bike = :bike order by id")
+			.param("bike", bike.name())
+			.query((rs, _) -> coordinateJson.read(rs.getString("coordinates")))
+			.list();
+	}
+
 	public Optional<Recording> findById(long id) {
 		return jdbc.sql("""
-				select id, name, started_at, coordinates, times, distance_meters, ascent_meters
+				select id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters
 				from recording where id = :id""")
 			.param("id", id)
 			.query((rs, _) -> {
@@ -64,6 +73,7 @@ public class RecordingRepository {
 				return new Recording(
 					rs.getLong("id"),
 					rs.getString("name"),
+					Bike.valueOf(rs.getString("bike")),
 					startedAt == null ? null : startedAt.toInstant(),
 					coordinateJson.read(rs.getString("coordinates")),
 					readTimes(rs.getString("times")),
@@ -85,12 +95,13 @@ public class RecordingRepository {
 	public Optional<Long> insert(NewRecording recording) {
 		Instant startedAt = recording.startedAt();
 		Optional<Long> id = jdbc.sql("""
-				insert into recording (name, started_at, coordinates, times, distance_meters, ascent_meters,
+				insert into recording (name, bike, started_at, coordinates, times, distance_meters, ascent_meters,
 				  moving_seconds, gpx, content_hash)
-				values (:name, :startedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving, :gpx, :hash)
+				values (:name, :bike, :startedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving, :gpx, :hash)
 				on conflict (content_hash) do nothing
 				returning id""")
 			.param("name", recording.name())
+			.param("bike", recording.bike().name())
 			.param("startedAt", startedAt == null ? null : startedAt.atOffset(ZoneOffset.UTC),
 				Types.TIMESTAMP_WITH_TIMEZONE)
 			.param("coordinates", coordinateJson.write(recording.coordinates()))
@@ -122,6 +133,11 @@ public class RecordingRepository {
 
 	public void rename(long id, String name) {
 		jdbc.sql("update recording set name = :name where id = :id").param("id", id).param("name", name).update();
+	}
+
+	public void changeBike(long id, Bike bike) {
+		jdbc.sql("update recording set bike = :bike where id = :id").param("id", id).param("bike", bike.name()).update();
+		events.publishEvent(new RecordingsChanged());
 	}
 
 	public void delete(long id) {

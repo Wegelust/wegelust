@@ -1,6 +1,6 @@
 import { previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
-import { setupImportFiles } from "./import-files.js";
+import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
 import { setupPreferences } from "./preferences.js";
 import { createTourLines } from "./tour-lines.js";
@@ -278,7 +278,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		importForm.reset();
 		try {
-			const preview = await previewImport(files[0]);
+			const [preview, content] = await Promise.all([previewImport(files[0]), files[0].text()]);
 			if (navigation !== navigations) {
 				return;
 			}
@@ -288,7 +288,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				return;
 			}
 			importForm.hidden = true;
-			importPreview.show(files[0], preview);
+			importPreview.show(files[0], bikeOf(content), preview);
 			showImport(preview);
 			panels.import.scrollTop = 0;
 			panels.import.focus({ preventScroll: true });

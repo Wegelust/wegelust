@@ -4,19 +4,34 @@ function containsTimes(gpx) {
 	return track !== -1 && /<(?:\w+:)?time>/.test(gpx.slice(track));
 }
 
-function option(index, value, text, checked) {
+/** The bike according to the type of the track, which not every device writes. Otherwise a road bike. */
+export function bikeOf(gpx) {
+	const type = gpx.match(/<(?:\w+:)?type>([^<]*)</)?.[1] ?? "";
+	return /gravel/i.test(type) ? "GRAVEL" : "ROAD";
+}
+
+function option(name, value, text, checked) {
 	const label = document.createElement("label");
 	label.className = "switch__option";
 	const input = document.createElement("input");
-	Object.assign(input, { type: "radio", name: `type-${index}`, value, checked });
-	const name = document.createElement("span");
-	name.textContent = text;
-	label.append(input, name);
+	Object.assign(input, { type: "radio", name, value, checked });
+	const caption = document.createElement("span");
+	caption.textContent = text;
+	label.append(input, caption);
 	return label;
 }
 
+function choiceOf(label, ...choices) {
+	const options = document.createElement("div");
+	options.className = "switch__options";
+	options.setAttribute("role", "radiogroup");
+	options.setAttribute("aria-label", label);
+	options.append(...choices);
+	return options;
+}
+
 /**
- * Suggests for each chosen file whether it is a ride or a plan, which the user can change.
+ * Suggests for each chosen file whether it is a ride or a plan and the bike, which the user can change.
  * `onSingle` receives the file if only one is chosen.
  */
 export function setupImportFiles(form, onSingle) {
@@ -34,7 +49,7 @@ export function setupImportFiles(form, onSingle) {
 		list.replaceChildren();
 		button.disabled = files.length > 0;
 		// an unreadable file is reported by the import
-		const ridden = await Promise.all(files.map((file) => file.text().then(containsTimes, () => false)));
+		const contents = await Promise.all(files.map((file) => file.text().catch(() => "")));
 		if (current !== choices) {
 			return;
 		}
@@ -44,12 +59,13 @@ export function setupImportFiles(form, onSingle) {
 			const name = document.createElement("span");
 			name.className = "import-files__name";
 			name.textContent = file.name;
-			const options = document.createElement("div");
-			options.className = "switch__options";
-			options.setAttribute("role", "radiogroup");
-			options.setAttribute("aria-label", file.name);
-			options.append(option(index, "RIDDEN", "Gefahren", ridden[index]), option(index, "PLANNED", "Geplant", !ridden[index]));
-			item.append(name, options);
+			const ridden = containsTimes(contents[index]);
+			const bike = bikeOf(contents[index]);
+			item.append(name,
+				choiceOf(`${file.name}: Art`, option(`type-${index}`, "RIDDEN", "Gefahren", ridden),
+					option(`type-${index}`, "PLANNED", "Geplant", !ridden)),
+				choiceOf(`${file.name}: Rad`, option(`bike-${index}`, "ROAD", "Rennrad", bike === "ROAD"),
+					option(`bike-${index}`, "GRAVEL", "Gravel", bike === "GRAVEL")));
 			return item;
 		}));
 		choice.hidden = files.length === 0;
@@ -80,6 +96,7 @@ export function setupImportFiles(form, onSingle) {
 			const files = [...input.files];
 			files.forEach((file) => body.append("files", file));
 			body.append("types", files.map((_, index) => form.elements[`type-${index}`].value).join(","));
+			body.append("bikes", files.map((_, index) => form.elements[`bike-${index}`].value).join(","));
 			return body;
 		},
 	};

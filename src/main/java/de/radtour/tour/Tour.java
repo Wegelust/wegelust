@@ -2,6 +2,7 @@ package de.radtour.tour;
 
 import de.radtour.geo.Coordinate;
 import de.radtour.poi.RememberedPoi;
+import de.radtour.routing.Bike;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.Waypoint;
@@ -12,10 +13,11 @@ import java.util.List;
 /**
  * A planned route.
  *
+ * @param profile      null if the route was imported
  * @param pois         remembered places, the route does not lead to them
  * @param waypointPois the places that waypoints refer to
  */
-public record Tour(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-				   List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
+public record Tour(long id, String name, RouteMode mode, Bike bike, @Nullable BikeProfile profile,
+				   List<Waypoint> waypoints, List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
 				   double distanceMeters, double ascentMeters) {
 }

@@ -17,9 +17,10 @@ export function setupImportPreview(form) {
 	let file = null;
 
 	return {
-		show(newFile, { name, type, distanceMeters, ascentMeters, steepest, slopes }) {
+		show(newFile, bike, { name, type, distanceMeters, ascentMeters, steepest, slopes }) {
 			file = newFile;
 			form.elements.name.value = name.slice(0, 200);
+			form.elements.bikes.value = bike;
 			find("slopes").hidden = slopes.length === 0;
 			find("climb-row").hidden = !steepest;
 			find("climb").textContent = describeClimb(steepest) ?? "";
@@ -41,6 +42,7 @@ export function setupImportPreview(form) {
 			const body = new FormData();
 			body.append("files", file);
 			body.append("types", type);
+			body.append("bikes", form.elements.bikes.value);
 			body.append("name", form.elements.name.value.trim());
 			return body;
 		},

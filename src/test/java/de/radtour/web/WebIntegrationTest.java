@@ -197,7 +197,7 @@ class WebIntegrationTest {
 
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
 				.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).file(gpx("c.gpx", "2026-05-02T10:00:00Z"))
-				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("types", "RIDDEN,RIDDEN,RIDDEN,RIDDEN"))
+				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("types", "RIDDEN,RIDDEN,RIDDEN,RIDDEN").param("bikes", "ROAD,ROAD,ROAD,ROAD"))
 			.andExpect(redirectedUrl("/aufzeichnungen"))
 			.andExpect(flash().attribute("importResult",
 				new de.radtour.gpx.GpxImportService.ImportResult(List.of(), List.of(1L, 2L), 1, List.of("broken.gpx"))));
@@ -224,8 +224,39 @@ class WebIntegrationTest {
 	}
 
 	@Test
-	void importedPlansKeepTheirLineAndAreNotPartOfTheHeatmap() throws Exception {
+	void heatmapCanBeLimitedToABike() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
+			.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).param("types", "RIDDEN,RIDDEN").param("bikes", "ROAD,GRAVEL"));
+
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+		mvc.perform(get("/api/heatmap?bike=ROAD")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+		mvc.perform(get("/api/heatmap?bike=GRAVEL")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+		mvc.perform(get("/api/heatmap?bike=OTHER")).andExpect(status().isBadRequest());
+		mvc.perform(get("/aufzeichnungen/2")).andExpect(content().string(containsString("· Gravel")));
+
+		mvc.perform(post("/aufzeichnungen/2/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/2"));
+		mvc.perform(get("/api/heatmap?bike=ROAD")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+		mvc.perform(get("/api/heatmap?bike=GRAVEL")).andExpect(jsonPath("$.features", hasSize(0)));
+	}
+
+	@Test
+	void importedPlansKnowTheirBike() throws Exception {
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "GRAVEL"));
+
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
+		mvc.perform(post("/touren/1/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"ROAD\"")));
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
+		mvc.perform(get("/touren/2")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
+		mvc.perform(post("/touren/2/bike").param("bike", "ROAD")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void importedPlansKeepTheirLineAndAreNotPartOfTheHeatmap() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "ROAD"))
 			.andExpect(redirectedUrl("/touren/1"));
 
 		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features", hasSize(0)));
@@ -243,7 +274,7 @@ class WebIntegrationTest {
 	@Test
 	void showsTimesPausesAndClimbsOfARide() throws Exception {
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
-			.param("types", "RIDDEN")).andExpect(redirectedUrl("/aufzeichnungen/1"));
+			.param("types", "RIDDEN").param("bikes", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/1"));
 
 		mvc.perform(get("/aufzeichnungen/1")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("12:00–12:16 Uhr")))
@@ -279,7 +310,7 @@ class WebIntegrationTest {
 	@Test
 	void keepsTheUploadedFile() throws Exception {
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
-			.param("types", "RIDDEN"));
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
 
 		mvc.perform(get("/aufzeichnungen/1/gpx")).andExpect(status().isOk())
 			.andExpect(header().string("Content-Disposition", containsString("Bergfahrt.gpx")))
@@ -289,7 +320,7 @@ class WebIntegrationTest {
 	@Test
 	void ridesCanBeRenamedAndBecomeAPlan() throws Exception {
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
-			.param("types", "RIDDEN"));
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
 		mvc.perform(post("/aufzeichnungen/1/name").param("name", "Hausberg")).andExpect(redirectedUrl("/aufzeichnungen/1"));
 
 		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
@@ -304,11 +335,11 @@ class WebIntegrationTest {
 	@Test
 	void importsRidesAndPlansTogether() throws Exception {
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).file(gpx("b.gpx", "2026-05-01T10:00:00Z"))
-				.param("types", "PLANNED,RIDDEN"))
+				.param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(redirectedUrl("/touren"))
 			.andExpect(flash().attribute("importResult",
 				new de.radtour.gpx.GpxImportService.ImportResult(List.of(1L), List.of(1L), 0, List.of())));
-		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED,RIDDEN"))
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(status().isBadRequest());
 	}
 
@@ -328,7 +359,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/recordings/1")).andExpect(status().isNotFound());
 
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, file))
-			.param("types", "PLANNED").param("name", " Hausberg ")).andExpect(redirectedUrl("/touren/1"));
+			.param("types", "PLANNED").param("bikes", "ROAD").param("name", " Hausberg ")).andExpect(redirectedUrl("/touren/1"));
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Hausberg"))
 			.andExpect(jsonPath("$.pois[0].type").value("OTHER"));
 		mvc.perform(get("/touren/1/gpx")).andExpect(content().string(containsString("<name>Gipfel</name>")));
@@ -368,7 +399,7 @@ class WebIntegrationTest {
 				<gpx><wpt lat="49.0" lon="8.0"><name>%s</name></wpt><trk><trkseg><trkpt lat="49.0" lon="8.0"/>
 				<trkpt lat="49.1" lon="8.%d"/></trkseg></trk></gpx>""".formatted(name, name.length()).getBytes(StandardCharsets.UTF_8);
 			mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "a.gpx", null, file))
-				.param("types", "PLANNED"));
+				.param("types", "PLANNED").param("bikes", "ROAD"));
 		}
 
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.pois[0].name").value("Gipfel"));

@@ -7,6 +7,7 @@ import de.radtour.poi.RememberedPoi;
 import de.radtour.recording.NewRecording;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
+import de.radtour.routing.Bike;
 import de.radtour.tour.TourRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -39,11 +40,13 @@ public class GpxImportService {
 	 * One unreadable file does not prevent the import of the others.
 	 *
 	 * @param types      one for each file
+	 * @param bikes      one for each file
 	 * @param chosenName used instead of the name in the file, null to keep that
 	 */
-	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types, @Nullable String chosenName) {
-		if (files.size() != types.size()) {
-			throw new IllegalArgumentException("Every file needs a type");
+	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
+									@Nullable String chosenName) {
+		if (files.size() != types.size() || files.size() != bikes.size()) {
+			throw new IllegalArgumentException("Every file needs a type and a bike");
 		}
 		List<Long> importedTours = new ArrayList<>();
 		List<Long> importedRecordings = new ArrayList<>();
@@ -68,8 +71,8 @@ public class GpxImportService {
 			for (GpxTrack track : gpx.tracks()) {
 				String name = chosenName == null ? name(track, fileName) : chosenName;
 				Optional<Long> id = switch (types.get(i)) {
-					case PLANNED -> storeTour(name, pois, track.coordinates());
-					case RIDDEN -> storeRecording(name, track, content);
+					case PLANNED -> storeTour(name, bikes.get(i), pois, track.coordinates());
+					case RIDDEN -> storeRecording(name, bikes.get(i), track, content);
 				};
 				if (id.isEmpty()) {
 					duplicates++;
@@ -117,18 +120,18 @@ public class GpxImportService {
 
 	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
 	public long planFrom(Recording recording) {
-		return storeTour(recording.name(), List.of(), recording.coordinates())
+		return storeTour(recording.name(), recording.bike(), List.of(), recording.coordinates())
 			.or(() -> tours.findImported(hash(recording.coordinates(), null)))
 			.orElseThrow();
 	}
 
-	private Optional<Long> storeTour(String name, List<RememberedPoi> pois, List<Coordinate> line) {
-		return tours.insertImported(name, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
+	private Optional<Long> storeTour(String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
+		return tours.insertImported(name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
 	}
 
-	private Optional<Long> storeRecording(String name, GpxTrack track, byte[] content) {
+	private Optional<Long> storeRecording(String name, Bike bike, GpxTrack track, byte[] content) {
 		List<Coordinate> line = track.coordinates();
-		return recordings.insert(new NewRecording(name, track.startedAt(), line, track.times(), Geo.length(line),
+		return recordings.insert(new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
 			Geo.ascent(line), RideTimes.of(line, track.times()).map(RideTimes::moving).orElse(null), content,
 			// the same way ridden on two days is not a duplicate
 			hash(line, String.valueOf(track.startedAt()))));

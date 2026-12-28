@@ -46,8 +46,8 @@
 			<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
 		</label>
 		<fieldset class="import-files" id="import-files" hidden>
-			<legend class="visually-hidden">Was ist in den Dateien?</legend>
-			<p class="hint">Dateien mit Zeiten gelten als gefahren. Stimmt das nicht, ändere es hier.</p>
+			<legend class="visually-hidden">Was ist in den Dateien, und welches Rad gehört dazu?</legend>
+			<p class="hint">Dateien mit Zeiten gelten als gefahren, und ohne Angabe in der Datei als Rennrad. Stimmt das nicht, ändere es hier.</p>
 			<ul class="import-files__list" id="import-list"></ul>
 		</fieldset>
 		<button class="button" type="submit">Importieren</button>
@@ -70,6 +70,13 @@
 			<div class="summary__row"><dt>Höhenmeter</dt><dd data-preview="ascent"></dd></div>
 		</dl>
 		<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
+		<fieldset class="switch switch--row">
+			<legend class="switch__legend">Rad</legend>
+			<div class="switch__options">
+				<label class="switch__option"><input type="radio" name="bikes" value="ROAD" checked><span>Rennrad</span></label>
+				<label class="switch__option"><input type="radio" name="bikes" value="GRAVEL"><span>Gravel</span></label>
+			</div>
+		</fieldset>
 		<div class="import-preview__actions" data-preview="actions">
 			<button class="button" type="submit" name="types" value="RIDDEN">Als gefahren speichern</button>
 			<button class="button" type="submit" name="types" value="PLANNED">Als geplant speichern</button>
@@ -337,32 +344,45 @@
 	</form>
 </dialog>
 
-<div class="map-control">
-	<fieldset class="switch" id="base-map">
-		<legend class="visually-hidden">Karte</legend>
-		<div class="switch__options">
-			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
-			<label class="switch__option"><input type="radio" name="base-map" value="satellite"><span>Satellit</span></label>
-		</div>
-	</fieldset>
-	<details class="map-control__layers disclosure" id="layers">
-		<summary>Ebenen <span class="map-control__count" id="layers-count"></span></summary>
-		<fieldset class="map-control__options">
-			<legend class="visually-hidden">Ebenen</legend>
-			<label class="check"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
-			<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
-			<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
-			<p class="map-control__note map-control__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
-			<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
-			<div class="map-control__legend" id="heatmap-legend" hidden>
-				<span class="map-control__key map-control__key--1">1×</span>
-				<span class="map-control__key map-control__key--2">2×</span>
-				<span class="map-control__key map-control__key--3">3–5×</span>
-				<span class="map-control__key map-control__key--4">öfter</span>
-			</div>
-			<p class="map-control__note" id="heatmap-note" role="status" hidden></p>
+<div class="map-controls">
+	<button class="heatmap-button" id="heatmap-button" type="button" popovertarget="heatmap-choice" title="Gefahrene Strecken" aria-label="Gefahrene Strecken">
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2c.5 3 4.75 5 4.75 9.5a4.75 4.75 0 0 1-9.5 0c0-1.75.75-3 1.75-4 .25 1.25.75 2 1.5 2.25C8.25 7 8.5 4.25 10 2z"/></svg>
+	</button>
+	<div class="heatmap-choice" id="heatmap-choice" popover>
+		<fieldset class="map-control__options" id="heatmap-options">
+			<legend class="heatmap-choice__title">Gefahrene Strecken</legend>
+			<label class="check"><input type="radio" name="heatmap" value="" checked> Aus</label>
+			<label class="check"><input type="radio" name="heatmap" value="ALL"> Alle</label>
+			<label class="check"><input type="radio" name="heatmap" value="ROAD"> Rennrad</label>
+			<label class="check"><input type="radio" name="heatmap" value="GRAVEL"> Gravel</label>
 		</fieldset>
-	</details>
+		<div class="map-control__legend" id="heatmap-legend" hidden>
+			<span class="map-control__key map-control__key--1">1×</span>
+			<span class="map-control__key map-control__key--2">2×</span>
+			<span class="map-control__key map-control__key--3">3–5×</span>
+			<span class="map-control__key map-control__key--4">öfter</span>
+		</div>
+		<p class="map-control__note" id="heatmap-note" role="status" hidden></p>
+	</div>
+	<div class="map-control">
+		<fieldset class="switch" id="base-map">
+			<legend class="visually-hidden">Karte</legend>
+			<div class="switch__options">
+				<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
+				<label class="switch__option"><input type="radio" name="base-map" value="satellite"><span>Satellit</span></label>
+			</div>
+		</fieldset>
+		<details class="map-control__layers disclosure" id="layers">
+			<summary>Ebenen <span class="map-control__count" id="layers-count"></span></summary>
+			<fieldset class="map-control__options">
+				<legend class="visually-hidden">Ebenen</legend>
+				<label class="check"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
+				<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
+				<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
+				<p class="map-control__note map-control__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
+			</fieldset>
+		</details>
+	</div>
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 

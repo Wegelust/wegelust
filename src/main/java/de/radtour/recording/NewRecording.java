@@ -1,6 +1,7 @@
 package de.radtour.recording;
 
 import de.radtour.geo.Coordinate;
+import de.radtour.routing.Bike;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
@@ -13,7 +14,7 @@ import java.util.List;
  * @param gpx    the uploaded file
  * @param hash   the same for the same ride
  */
-public record NewRecording(String name, @Nullable Instant startedAt, List<Coordinate> coordinates,
+public record NewRecording(String name, Bike bike, @Nullable Instant startedAt, List<Coordinate> coordinates,
 						   List<@Nullable Instant> times, double distanceMeters, double ascentMeters,
 						   @Nullable Duration moving, byte[] gpx, String hash) {
 }

@@ -11,6 +11,7 @@ import de.radtour.gpx.GpxImportService.ImportType;
 import de.radtour.gpx.PoiPlaces;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
+import de.radtour.routing.Bike;
 import de.radtour.routing.RouteMode;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
@@ -166,15 +167,17 @@ class PageController {
 
 	/**
 	 * @param types one for each file
+	 * @param bikes one for each file
 	 * @param name  for a single file, null to use the name in the file
 	 */
 	@PostMapping("/touren/import")
 	String importFiles(@RequestParam List<MultipartFile> files, @RequestParam List<ImportType> types,
-					   @RequestParam(required = false) @Nullable String name, RedirectAttributes redirect) {
-		if (files.size() != types.size() || (name != null && files.size() > 1)) {
+					   @RequestParam List<Bike> bikes, @RequestParam(required = false) @Nullable String name,
+					   RedirectAttributes redirect) {
+		if (files.size() != types.size() || files.size() != bikes.size() || (name != null && files.size() > 1)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		ImportResult result = importService.importFiles(files, types, name == null ? null : validName(name));
+		ImportResult result = importService.importFiles(files, types, bikes, name == null ? null : validName(name));
 		redirect.addFlashAttribute("importResult", result);
 		boolean ridden = result.tours().isEmpty()
 			&& (!result.recordings().isEmpty() || types.contains(ImportType.RIDDEN));
@@ -193,6 +196,22 @@ class PageController {
 	@PostMapping("/aufzeichnungen/{id}/name")
 	String renameRecording(@PathVariable long id, @RequestParam String name) {
 		recordings.rename(findRecording(id).id(), validName(name));
+		return "redirect:/aufzeichnungen/" + id;
+	}
+
+	/** The bike of a planned route belongs to its profile. */
+	@PostMapping("/touren/{id}/bike")
+	String changeBikeOfTour(@PathVariable long id, @RequestParam Bike bike) {
+		if (find(id).mode() != RouteMode.IMPORTED) {
+			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+		}
+		tours.changeBike(id, bike);
+		return "redirect:/touren/" + id;
+	}
+
+	@PostMapping("/aufzeichnungen/{id}/bike")
+	String changeBikeOfRecording(@PathVariable long id, @RequestParam Bike bike) {
+		recordings.changeBike(findRecording(id).id(), bike);
 		return "redirect:/aufzeichnungen/" + id;
 	}
 

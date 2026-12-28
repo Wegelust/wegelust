@@ -48,7 +48,8 @@
 				<span class="tour-list__distance" th:text="${@format.kilometers(tour.distanceMeters)}"></span>
 				<span class="tour-list__detail">
 					<span class="badge" th:if="${importResult != null and #lists.contains(importResult.tours, tour.id)}">Neu</span>
-					<span th:replace="~{:: bike(${tour.profile})}"></span>
+					<span th:text="${@format.bike(tour.bike)}"></span>
+					<span th:if="${tour.mode.name() == 'IMPORTED'}">Importiert</span>
 					<span th:text="${@format.ascent(tour.ascentMeters)}"></span>
 					<span th:if="${rides > 0}" th:text="${rides + '× gefahren'}"></span>
 				</span>
@@ -56,10 +57,6 @@
 		</ul>
 	</div>
 </section>
-
-<th:block th:fragment="bike(profile)">
-	<span th:text="${profile == null ? 'Importiert' : #strings.startsWith(profile.name(), 'ROAD') ? 'Rennrad' : 'Gravel'}"></span>
-</th:block>
 
 <section th:fragment="ridden" aria-label="Gefahrene Touren">
 	<div th:replace="~{:: listHead('ridden', ${#aggregates.sum(months.![#lists.size(rides)]) ?: 0})}"></div>
@@ -83,6 +80,7 @@
 	<span class="tour-list__detail">
 		<span class="badge" th:if="${importResult != null and #lists.contains(importResult.recordings, ride.id)}">Neu</span>
 		<span th:if="${!withYear and ride.startedAt != null}" th:text="${@format.day(ride.startedAt)}"></span>
+		<span th:text="${@format.bike(ride.bike)}"></span>
 		<span th:if="${ride.movingSeconds != null}" th:text="${@format.duration(ride.movingSeconds.longValue())}"></span>
 		<span th:text="${@format.ascent(ride.ascentMeters)}"></span>
 	</span>
@@ -98,6 +96,7 @@
 				<th:block th:case="'A_TO_B'">Von A nach B</th:block>
 				<th:block th:case="'IMPORTED'">Importierte Strecke</th:block>
 			</th:block>
+			<th:block th:if="${tour.profile == null}" th:text="${'· ' + @format.bike(tour.bike)}"></th:block>
 			<th:block th:if="${tour.profile != null}" th:switch="${tour.profile.name()}">
 				<th:block th:case="'ROAD_QUIET'">· Rennrad, ruhig</th:block>
 				<th:block th:case="'ROAD_FAST'">· Rennrad, schnell</th:block>
@@ -110,7 +109,7 @@
 			<div class="figures__item"><dt>Anstieg</dt><dd th:text="${@format.ascent(tour.ascentMeters)}"></dd></div>
 			<!--/* the speed is remembered in the browser */-->
 			<div class="figures__item" id="estimate" hidden th:data-meters="${tour.distanceMeters}"
-				 th:data-bike="${tour.profile != null and #strings.startsWith(tour.profile.name(), 'GRAVEL') ? 'GRAVEL' : 'ROAD'}"><dt></dt><dd></dd></div>
+				 th:data-bike="${tour.bike}"><dt></dt><dd></dd></div>
 		</dl>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
@@ -128,7 +127,7 @@
 			<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
 		</ul>
 	</details>
-	<footer th:replace="~{:: manage(${'/touren/' + tour.id}, ${tour.name}, 'Diese Tour endgültig löschen?')}"></footer>
+	<footer th:replace="~{:: manage(${'/touren/' + tour.id}, ${tour.name}, ${tour.mode.name() == 'IMPORTED' ? tour.bike : null}, 'Diese Tour endgültig löschen?')}"></footer>
 </article>
 
 <article class="tour-detail" th:fragment="recording" aria-labelledby="tour-name">
@@ -138,6 +137,7 @@
 		<p class="hint">
 			<th:block th:text="${recording.startedAt == null ? 'Ohne Datum' : @format.date(recording.startedAt)}"></th:block>
 			<th:block th:if="${ride != null}" th:text="${'· ' + @format.time(ride.start) + '–' + @format.time(ride.end) + ' Uhr'}"></th:block>
+			<th:block th:text="${'· ' + @format.bike(recording.bike)}"></th:block>
 		</p>
 		<dl class="figures">
 			<div class="figures__item"><dt>Länge</dt><dd th:text="${@format.kilometers(recording.distanceMeters)}"></dd></div>
@@ -194,7 +194,7 @@
 	<form class="group" method="post" th:action="@{/aufzeichnungen/{id}/plan(id=${recording.id})}" th:if="${#lists.isEmpty(plans)}">
 		<button class="button button--outline" type="submit">Als Plan übernehmen</button>
 	</form>
-	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
+	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, ${recording.bike}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
 </article>
 
 <details class="group disclosure" th:fragment="climbs">
@@ -220,7 +220,8 @@
 	</th:block>
 </details>
 
-<footer class="group manage" th:fragment="manage(path, name, question)">
+<!--/* the bike is null if it can not be changed */-->
+<footer class="group manage" th:fragment="manage(path, name, bike, question)">
 	<a class="button button--outline manage__download" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
 	<details class="manage__rename">
 		<summary class="button button--quiet">Umbenennen</summary>
@@ -231,6 +232,11 @@
 	</details>
 	<form class="manage__delete" method="post" th:action="@{${path + '/delete'}}" th:data-confirm="${question}">
 		<button class="button button--quiet button--danger" type="submit">Löschen</button>
+	</form>
+	<form class="manage__bike" method="post" th:action="@{${path + '/bike'}}" th:if="${bike != null}"
+		  th:with="other=${bike.name() == 'ROAD' ? 'GRAVEL' : 'ROAD'}">
+		<input type="hidden" name="bike" th:value="${other}">
+		<button class="button button--quiet" type="submit" th:text="${other == 'ROAD' ? 'Rad in Rennrad ändern' : 'Rad in Gravel ändern'}"></button>
 	</form>
 </footer>
 </body>
