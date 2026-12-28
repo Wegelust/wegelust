@@ -858,6 +858,13 @@ a.switch__option {
 	font-size: var(--font-size-s);
 }
 
+/* belongs to the layer above and starts below its name */
+.map-control__note--layer {
+	margin-top: calc(-1 * var(--space-1));
+	padding-left: 1.3125rem;
+	color: var(--color-text-muted);
+}
+
 /* profile: elevation chart */
 .profile {
 	position: absolute;

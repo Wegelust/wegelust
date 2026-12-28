@@ -1,3 +1,5 @@
+import { CONTOUR_MINZOOM } from "./route-map.js";
+
 const BASE_MAP_KEY = "radtour.base-map";
 const LAYERS_OPEN_KEY = "radtour.layers-open";
 const LAYERS = [
@@ -10,9 +12,17 @@ const LAYERS = [
 export function setupBaseMap(routeMap) {
 	const choices = document.querySelector("#base-map");
 	const options = [...choices.querySelectorAll("input")];
+	const contours = document.querySelector("#contours-toggle");
+	const contoursNote = document.querySelector("#contours-note");
 	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }));
 
+	/** Without it, nothing would seem to happen when the contour lines are switched on. */
+	function updateContoursNote() {
+		contoursNote.hidden = !contours.checked || routeMap.map.getZoom() >= CONTOUR_MINZOOM;
+	}
+
 	function update() {
+		updateContoursNote();
 		const { value } = options.find(({ checked }) => checked);
 		localStorage.setItem(BASE_MAP_KEY, value);
 		layers.forEach(({ key, toggle }) => localStorage.setItem(key, toggle.checked));
@@ -28,6 +38,7 @@ export function setupBaseMap(routeMap) {
 		toggle.checked = localStorage.getItem(key) === "true";
 		toggle.addEventListener("change", update);
 	}
+	routeMap.map.on("zoom", updateContoursNote);
 	update();
 }
 

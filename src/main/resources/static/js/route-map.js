@@ -19,7 +19,7 @@ const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</
 const TERRAIN_MAXZOOM = 14;
 /** Meters between contour lines, by zoom. Few enough to label each of them. Further out they are too dense. */
 const CONTOUR_INTERVALS = { 11: [200], 12: [100], 14: [50] };
-const CONTOUR_MINZOOM = 11;
+export const CONTOUR_MINZOOM = 11;
 /** Borders on the satellite image, by the admin level of OpenStreetMap: 4 are the federal states, 2 the countries. */
 const BORDERS = [
 	{ id: "state-borders", level: 4, width: lineWidth(1, 1.75), outlineWidth: lineWidth(2.5, 3.75), dashes: [3, 2] },
@@ -30,6 +30,14 @@ const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { ty
 /** Dark names with a light halo would be hard to read on a satellite image. */
 const SATELLITE_NAMES = {
 	"text-color": "#ffffff", "text-halo-color": "rgba(0, 0, 0, 0.75)", "text-halo-width": 1.5, "text-halo-blur": 0.5,
+};
+
+/** White slopes suit the pale default map, but would turn a satellite image gray. There they are weaker and in the color of sunlight. */
+const RELIEF = {
+	standard: { "hillshade-exaggeration": 0.6, "hillshade-highlight-color": "#ffffff", "hillshade-shadow-color": "#000000" },
+	satellite: {
+		"hillshade-exaggeration": 0.6, "hillshade-highlight-color": "rgba(255, 244, 214, 0.45)", "hillshade-shadow-color": "#000000",
+	},
 };
 
 /** Further out the roads cannot be recognized on a satellite image, and their numbers would belong to nothing. */
@@ -113,8 +121,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			attribution: MAPTERHORN,
 		});
 		map.addLayer({
-			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" },
-			paint: { "hillshade-exaggeration": 0.6 },
+			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" }, paint: RELIEF.standard,
 		}, names);
 		// The borders of the default map are too dark for a satellite image and include those of districts.
 		const borderSource = layers.find((layer) => layer["source-layer"] === "boundary")?.source;
@@ -266,6 +273,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				}
 			}
 			show("hillshading", hillshading);
+			Object.entries(satellite ? RELIEF.satellite : RELIEF.standard)
+				.forEach(([property, value]) => map.setPaintProperty("hillshading", property, value));
 			const contourColor = token(satellite ? "--color-contour-satellite" : "--color-contour");
 			show("contours", contours);
 			show("contour-labels", contours);
