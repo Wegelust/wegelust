@@ -269,6 +269,11 @@ a.switch__option {
 	isolation: isolate;
 }
 
+/* contains the markers, so that their order does not lift them above popups and the buttons of the map */
+.planner__map .maplibregl-canvas-container {
+	isolation: isolate;
+}
+
 .planner__nav {
 	position: absolute;
 	top: var(--gap);
@@ -923,7 +928,6 @@ a.switch__option {
 
 /* the map positions markers with transform, so the size has to change instead of a scale */
 .marker--highlighted {
-	z-index: 1;
 	width: 2.75rem;
 	height: 2.75rem;
 	border-width: 4px;
@@ -973,6 +977,15 @@ a.switch__option {
 .marker--poi.marker--selected {
 	border-color: var(--color-sign-dark);
 	box-shadow: 0 0 0 4px var(--color-sign-dark);
+}
+
+/* always visible as a whole. Of several at the same place the highlighted one is on top */
+.marker--remembered {
+	z-index: 1;
+}
+
+.marker:is(.marker--highlighted, .marker--position, :active) {
+	z-index: 2;
 }
 
 /* a badge, because the icons are hard to recognize on a dark background */
