@@ -73,7 +73,7 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 	}
 
 	function setStart({ lng, lat }) {
-		start = { lon: lng, lat, label: null };
+		start = { lon: lng, lat, label: null, poiId: null };
 		localStorage.setItem(START_KEY, JSON.stringify(start));
 		clear();
 		renderStart();
@@ -208,7 +208,7 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 		setActive(newActive, defaultStart) {
 			active = newActive;
 			section.hidden = !active;
-			start ??= defaultStart ? { ...defaultStart, label: null } : null;
+			start ??= defaultStart ? { ...defaultStart, label: null, poiId: null } : null;
 			renderStart();
 			drawLines();
 		},

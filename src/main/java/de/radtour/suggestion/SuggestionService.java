@@ -141,7 +141,7 @@ public class SuggestionService {
 			}
 		}
 		List<Waypoint> waypoints = candidate.waypoints().stream()
-			.map((Coordinate point) -> new Waypoint(point.lon(), point.lat(), null))
+			.map((Coordinate point) -> new Waypoint(point.lon(), point.lat(), null, null))
 			.toList();
 		return new Rated(new Suggestion(waypoints, candidate.coordinates(), candidate.distance(), candidate.ascent(),
 			candidate.distanceFits(), candidate.ascentFits(), candidate.riddenShare(), supply), candidate.fits(), cost);

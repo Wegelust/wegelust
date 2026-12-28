@@ -1379,9 +1379,13 @@ a.switch__option {
 	font-size: 0.5rem;
 }
 
-/* like the waypoints on the map */
 .profile__poi--stop {
 	z-index: 1;
+	border-color: var(--color-route);
+}
+
+/* like the waypoints on the map */
+.profile__poi--number, .profile__poi--dot.profile__poi--stop {
 	border-color: var(--color-surface);
 	background: var(--color-route);
 	color: var(--color-surface);

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
-/** A place that belongs to a tour, but that the route does not have to pass. */
+/** A place that belongs to tours, either remembered next to the route or as one of its waypoints. */
 public record RememberedPoi(
 	@NotBlank @Size(max = 100) String id,
 	@NotNull PoiType type,

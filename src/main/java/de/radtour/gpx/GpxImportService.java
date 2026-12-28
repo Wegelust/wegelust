@@ -22,6 +22,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class GpxImportService {
@@ -60,7 +61,7 @@ public class GpxImportService {
 				failed.add(fileName);
 				continue;
 			}
-			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places());
+			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places()).stream().map(GpxImportService::withUniqueId).toList();
 			if (gpx.tracks().isEmpty()) {
 				failed.add(fileName);
 			}
@@ -80,6 +81,12 @@ public class GpxImportService {
 			}
 		}
 		return new ImportResult(importedTours, importedRecordings, duplicates, failed);
+	}
+
+	/** Tours share places with the same id, but those of different files have nothing in common. */
+	private static RememberedPoi withUniqueId(RememberedPoi poi) {
+		return new RememberedPoi("gpx/" + UUID.randomUUID(), poi.type(), poi.name(), poi.openingHours(), poi.website(),
+			poi.lon(), poi.lat());
 	}
 
 	/** What an import of the file would store, without doing so. */

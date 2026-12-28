@@ -48,7 +48,7 @@ export function detoursOf(tour, route) {
 	const request = (waypoints) => ({ waypoints, mode: "A_TO_B", profile: tour.profile });
 	return tour.pois.map(({ id, lon, lat }) => {
 		const index = insertionIndex(tour, route, project([lon, lat], route).distanceFromStart);
-		const waypoints = tour.waypoints.toSpliced(index, 0, { lon, lat, label: null });
+		const waypoints = tour.waypoints.toSpliced(index, 0, { lon, lat, label: null, poiId: null });
 		const [before, place, after] = stopsAround({ ...tour, waypoints }, index);
 		return { id, position: [lon, lat], way: request([before, place, after]), replaced: request([before, after]) };
 	});

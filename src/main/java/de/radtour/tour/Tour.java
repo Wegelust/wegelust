@@ -12,8 +12,10 @@ import java.util.List;
 /**
  * A planned route.
  *
- * @param pois remembered places, the route does not lead to them
+ * @param pois         remembered places, the route does not lead to them
+ * @param waypointPois the places that waypoints refer to
  */
 public record Tour(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-				   List<RememberedPoi> pois, List<Coordinate> coordinates, double distanceMeters, double ascentMeters) {
+				   List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
+				   double distanceMeters, double ascentMeters) {
 }

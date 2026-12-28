@@ -8,7 +8,7 @@ import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
 import { cumulativeDistances, distance, indexAt, project } from "./line.js";
-import { createPoiSearch } from "./pois.js";
+import { createPoiSearch, iconOf, nameOf, titleOf } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -43,6 +43,8 @@ let openings = 0;
 let waypoints = [];
 /** Remembered places, which the route does not lead to. */
 let pois = [];
+/** The places that waypoints refer to by their id. Those of removed waypoints stay, because that can be undone. */
+let waypointPois = new Map();
 let route = null;
 /** Whether the route is a file that has not been imported yet. */
 let previewingImport = false;
@@ -122,7 +124,10 @@ setupLayerList();
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
-const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints, pois });
+const editedTour = (name) => ({
+	name, mode: routeMode, profile: bikeProfile(), waypoints, pois,
+	waypointPois: [...new Set(waypoints.map(({ poiId }) => poiId))].filter((id) => waypointPois.has(id)).map((id) => waypointPois.get(id)),
+});
 /** What tells between which waypoints a new one belongs. */
 const stops = () => ({ waypoints, mode: mode() });
 const editorState = () => JSON.stringify(editedTour(enteredName()));
@@ -207,8 +212,10 @@ function showSaveError(message) {
 const waypointSymbol = (index) => (index === 0 ? "S" : String(index));
 
 function waypointName(index) {
-	if (waypoints[index].label) {
-		return waypoints[index].label;
+	const { label, poiId } = waypoints[index];
+	const poi = waypointPois.get(poiId);
+	if (poi || label) {
+		return poi ? nameOf(poi) : label;
 	}
 	if (index === 0) {
 		return "Start";
@@ -360,17 +367,25 @@ function drawRoute(newRoute) {
 	profile.update(route?.coordinates ?? [], route?.distances ?? []);
 }
 
+const poisById = (list = []) => new Map(list.map((poi) => [poi.id, poi]));
+
 const STOP_ID = "waypoint/";
 /** The index of the waypoint with this id in the elevation profile, or -1 if it is another place. */
 const stopIndex = (id) => (id?.startsWith(STOP_ID) ? Number(id.slice(STOP_ID.length)) : -1);
 
-/** Shows the places that belong to the route in its elevation profile. Only waypoints that were places have a name. */
-function showStops(stops, distanceOf) {
-	stopPlaces = Object.fromEntries(stops.map((stop, index) => [index, stop]).filter(([, { label }]) => label)
-		.map(([index, stop]) => [index, {
-			id: `${STOP_ID}${index}`, icon: waypointSymbol(index),
-			label: `${stop.label}, ${index === 0 ? "Start" : `Wegpunkt ${index}`}`, distanceFromStart: distanceOf(stop, index),
-		}]));
+/** Shows the waypoints that are places in the elevation profile. Of those with nothing but a name the type is not known. */
+function showStops(stops, places, distanceOf) {
+	stopPlaces = {};
+	stops.forEach((stop, index) => {
+		const poi = places.get(stop.poiId);
+		if (poi || stop.label) {
+			stopPlaces[index] = {
+				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index), isNumber: !poi,
+				label: `${poi ? titleOf(poi) : stop.label}, ${index === 0 ? "Start" : `Wegpunkt ${index}`}`,
+				distanceFromStart: distanceOf(stop, index),
+			};
+		}
+	});
 	profile.setStops(Object.values(stopPlaces));
 }
 
@@ -406,7 +421,7 @@ function showRoute(newRoute) {
 	markClimbs();
 	// a saved route does not tell where its waypoints are until it is calculated again
 	if (route.waypointDistances) {
-		showStops(waypoints, (_, index) => route.waypointDistances[index]);
+		showStops(waypoints, waypointPois, (_, index) => route.waypointDistances[index]);
 	}
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
@@ -624,7 +639,7 @@ async function updateRoute() {
 	showDistances();
 }
 
-const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null });
+const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null, poiId: null });
 
 function addWaypoint(position) {
 	waypoints.push(unnamedWaypoint(position));
@@ -673,17 +688,21 @@ function poiIndex({ lon, lat }) {
 }
 
 /** The place becomes a waypoint, so it does not have to be remembered any longer. */
-function insertPoi(poi, name) {
+function insertPoi(poi) {
 	if (!canChangePois()) {
 		return;
 	}
-	waypoints.splice(poiIndex(poi), 0, { lon: poi.lon, lat: poi.lat, label: name.slice(0, 200) });
+	waypoints.splice(poiIndex(poi), 0, { lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id });
+	waypointPois.set(poi.id, storedPoi(poi));
 	pois = pois.filter(({ id }) => id !== poi.id);
 	waypointsChanged();
 }
 
-function rememberPoi({ id, type, name, openingHours, website, lon, lat }) {
-	changePois([...pois, { id, type, name, openingHours, website, lon, lat }]);
+/** Without what depends on the route. */
+const storedPoi = ({ id, type, name, openingHours, website, lon, lat }) => ({ id, type, name, openingHours, website, lon, lat });
+
+function rememberPoi(poi) {
+	changePois([...pois, storedPoi(poi)]);
 }
 
 function forgetPoi(poi) {
@@ -809,6 +828,7 @@ async function open(id) {
 	tourId = tour ? id : null;
 	waypoints = tour?.waypoints ?? [];
 	pois = tour?.pois ?? [];
+	waypointPois = poisById(tour?.waypointPois);
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
 	if (tour) {
@@ -858,7 +878,7 @@ const views = setupViews({
 		drawRoute(tour);
 		detail.show(route);
 		showTourPois(tour);
-		showStops(tour?.waypoints ?? [], ({ lon, lat }) => project([lon, lat], route).distanceFromStart);
+		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart);
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 		}

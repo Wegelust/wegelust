@@ -30,7 +30,10 @@ function element(name, className, text) {
 	return result;
 }
 
-const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+export const iconOf = (poi) => TYPES[poi.type].icon;
+/** The name together with what it is. */
+export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
 /** `distance` tells how far away the place is, or how long the detour. */
 const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
 const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
@@ -48,7 +51,7 @@ function iconButton(icon, title, onClick) {
 /**
  * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
  * Each group of places, such as supplies or lodgings, has its own search and results.
- * `onAdd` receives a place that should become a waypoint, and its name.
+ * `onAdd` receives a place that should become a waypoint.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
  * The elevation profile shows them as well, except those that were only found.
@@ -184,7 +187,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		add.type = "button";
 		add.addEventListener("click", () => {
 			closePopup();
-			onAdd(poi, nameOf(poi));
+			onAdd(poi);
 		});
 		const rememberButton = element("button", "button button--outline");
 		rememberButton.type = "button";
@@ -254,7 +257,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		return createItem(poi, detours.get(poi.id), distanceFromStart, [
 			iconButton(ADD_TO_ROUTE_ICON, `${name} zur Route hinzufügen`, () => {
 				closePopup();
-				onAdd(poi, name);
+				onAdd(poi);
 			}),
 			iconButton(REMOVE_ICON, `${name} nicht mehr vormerken`, () => onForget(poi)),
 		]);
@@ -295,8 +298,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		const locations = new Map(located.map(({ poi, distanceFromStart }) => [poi.id, distanceFromStart]));
 		profile.setPois([...places.values()].filter((poi) => rememberedState(poi) !== false).map((poi) => ({
 			id: poi.id,
-			icon: TYPES[poi.type].icon,
-			label: poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label,
+			icon: iconOf(poi),
+			label: titleOf(poi),
 			remembered: rememberedState(poi),
 			distanceFromStart: locations.has(poi.id) ? locations.get(poi.id) : poi.distanceFromStart,
 		})));

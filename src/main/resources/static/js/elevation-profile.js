@@ -65,7 +65,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	function createPins(x, y) {
 		const taken = [];
 		return [...stops, ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
-			.map(({ id, icon, label, remembered, distanceFromStart }) => {
+			.map(({ id, icon, label, remembered, isNumber, distanceFromStart }) => {
 				const left = x(distanceFromStart);
 				const isDot = taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
 				if (!isDot) {
@@ -79,6 +79,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				pin.classList.toggle("profile__poi--dot", isDot);
 				pin.classList.toggle("profile__poi--remembered", Boolean(remembered));
 				pin.classList.toggle("profile__poi--stop", stops.some((stop) => stop.id === id));
+				pin.classList.toggle("profile__poi--number", Boolean(isNumber));
 				pin.dataset.id = id;
 				pin.textContent = isDot ? "" : icon;
 				pin.setAttribute("aria-label", text);
@@ -239,7 +240,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				render();
 			}
 		},
-		/** Shows places the route leads to, like those next to it. They are removed when the route is updated. */
+		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number. They are removed when the route is updated. */
 		setStops(newStops) {
 			if (stops.length > 0 || newStops.length > 0) {
 				stops = newStops;

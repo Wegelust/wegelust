@@ -22,6 +22,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
@@ -50,7 +51,8 @@ class WebIntegrationTest {
 
 	private static final String TOUR = """
 		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
-		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}],
+		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "poiId": "node/2"}],
+		 "waypointPois": [{"id": "node/2", "type": "BAKERY", "name": "Bäcker", "lon": 8.0, "lat": 49.1}],
 		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null,
 		  "website": "https://friedhof.example", "lon": 8.01, "lat": 49.05}]}""";
 
@@ -89,7 +91,7 @@ class WebIntegrationTest {
 
 	@BeforeEach
 	void setUp() {
-		jdbc.sql("truncate tour, recording restart identity").update();
+		jdbc.sql("truncate tour, recording, poi restart identity").update();
 		settings.update(Settings.DEFAULTS);
 		events.publishEvent(new RecordingsChanged());
 		when(routing.route(any(), any(), any())).thenAnswer(call ->
@@ -136,7 +138,9 @@ class WebIntegrationTest {
 
 		mvc.perform(get("/api/tours/1"))
 			.andExpect(jsonPath("$.name").value("Albtal"))
-			.andExpect(jsonPath("$.waypoints[1].label").value("Bäcker"))
+			.andExpect(jsonPath("$.waypoints[1].poiId").value("node/2"))
+			.andExpect(jsonPath("$.waypointPois[0].name").value("Bäcker"))
+			.andExpect(jsonPath("$.waypointPois[0].type").value("BAKERY"))
 			.andExpect(jsonPath("$.pois[0].id").value("node/1"))
 			.andExpect(jsonPath("$.pois[0].website").value("https://friedhof.example"))
 			.andExpect(jsonPath("$.coordinates", hasSize(2)));
@@ -345,6 +349,37 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
 			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3}""")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void sharesPlacesBetweenTours() throws Exception {
+		String tour = TOUR.formatted("Erste", "A_TO_B");
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(tour)).andExpect(status().isOk());
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replace("\"Bäcker\"", "\"Backstube\""))).andExpect(status().isOk());
+
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.waypointPois[0].name").value("Backstube"));
+	}
+
+	@Test
+	void keepsPlacesOfDifferentFilesApart() throws Exception {
+		for (String name : List.of("Gipfel", "Hof")) {
+			byte[] file = """
+				<gpx><wpt lat="49.0" lon="8.0"><name>%s</name></wpt><trk><trkseg><trkpt lat="49.0" lon="8.0"/>
+				<trkpt lat="49.1" lon="8.%d"/></trkseg></trk></gpx>""".formatted(name, name.length()).getBytes(StandardCharsets.UTF_8);
+			mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "a.gpx", null, file))
+				.param("types", "PLANNED"));
+		}
+
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.pois[0].name").value("Gipfel"));
+		mvc.perform(get("/api/tours/2")).andExpect(jsonPath("$.pois[0].name").value("Hof"));
+	}
+
+	@Test
+	void rejectsWaypointWithUnknownPlace() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+				.content(TOUR.formatted("Albtal", "A_TO_B").replace("\"poiId\": \"node/2\"", "\"poiId\": \"node/3\"")))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test

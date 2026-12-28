@@ -11,9 +11,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class RouteServiceTest {
 
-	private static final Waypoint A = new Waypoint(8, 49, null);
-	private static final Waypoint B = new Waypoint(8, 49.1, null);
-	private static final Waypoint C = new Waypoint(8.1, 49.1, null);
+	private static final Waypoint A = new Waypoint(8, 49, null, null);
+	private static final Waypoint B = new Waypoint(8, 49.1, null, null);
+	private static final Waypoint C = new Waypoint(8.1, 49.1, null, null);
 
 	private final RouteService service = new RouteService((from, to, _) ->
 		new RoutingProvider.Leg(List.of(from, to), 10), 4);

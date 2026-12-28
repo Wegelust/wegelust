@@ -45,10 +45,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 
 @RestController
 @RequestMapping("/api")
@@ -90,7 +92,7 @@ class ApiController {
 	TourResponse tour(@PathVariable long id) {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
-			tour.pois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
 			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()));
 	}
 
@@ -141,9 +143,10 @@ class ApiController {
 
 	@PostMapping("/tours")
 	Map<String, Long> create(@Valid @RequestBody TourRequest request) {
+		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), request.pois(), route));
+			request.waypoints(), request.pois(), request.waypointPois(), route));
 	}
 
 	@PutMapping("/tours/{id}")
@@ -152,10 +155,19 @@ class ApiController {
 		if (tour.mode() == RouteMode.IMPORTED) {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
+		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
-			request.pois(), route);
+			request.pois(), request.waypointPois(), route);
 		return Map.of("id", id);
+	}
+
+	/** Otherwise a waypoint would refer to nothing. */
+	private static void checkPlaces(TourRequest request) {
+		Set<String> places = request.waypointPois().stream().map(RememberedPoi::id).collect(toSet());
+		if (!request.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).allMatch(places::contains)) {
+			throw new IllegalArgumentException("A waypoint refers to an unknown place");
+		}
 	}
 
 	/** Shows a file like a planned route before it is imported. Nothing is stored. */
@@ -252,12 +264,13 @@ class ApiController {
 
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
 					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints,
-					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois) {
+					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
+					   @NotNull @Size(max = 100) List<@Valid RememberedPoi> waypointPois) {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-						List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
-						double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
+						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
+						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
 	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,
