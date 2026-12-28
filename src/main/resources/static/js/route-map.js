@@ -27,6 +27,12 @@ const BORDERS = [
 ];
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
+/** The default map prefers English names. Places without a German one keep their local name. */
+function inGerman(textField) {
+	const replace = (part) => Array.isArray(part) ? part.map(replace) : part === "name_en" ? "name:de" : part;
+	return ["coalesce", ["get", "name:de"], replace(textField)];
+}
+
 function storedView() {
 	try {
 		return JSON.parse(localStorage.getItem(VIEW_KEY));
@@ -78,6 +84,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const { layers } = map.getStyle();
 		// Names are at the end of the style and stay readable on top of the shaded hills.
 		const names = layers[layers.findLastIndex(({ type }) => type !== "symbol") + 1]?.id;
+		for (const { id, layout } of layers) {
+			if (JSON.stringify(layout?.["text-field"])?.includes('"name_en"')) {
+				map.setLayoutProperty(id, "text-field", inGerman(layout["text-field"]));
+			}
+		}
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
 		// Tiles are only requested while their layer is visible.
 		const addTiles = (id, url, maxzoom, attribution, before) => {
