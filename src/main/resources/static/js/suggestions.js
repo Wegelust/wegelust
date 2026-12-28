@@ -152,8 +152,6 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 	}
 
 	supply.addEventListener("change", showSupplyOptions);
-	document.querySelector("#suggestion-center").addEventListener("click", () =>
-		setStart(routeMap.map.getCenter().wrap()));
 
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();

@@ -15,7 +15,7 @@ body {
 	line-height: 1.4;
 }
 
-h1, h2, p, ol, ul, fieldset {
+h1, h2, p, ol, ul, dl, dd, fieldset {
 	margin: 0;
 	padding: 0;
 }
@@ -28,6 +28,10 @@ h2 {
 fieldset {
 	border: 0;
 	min-width: 0;
+}
+
+legend {
+	padding: 0;
 }
 
 button, input {

@@ -35,4 +35,7 @@
 
 	--radius-control: 0.25rem;
 	--radius-sign: 0.625rem;
+
+	/* lifts controls off the map, which is light and busy */
+	--shadow-floating: 0 0 0 1px rgb(16 40 28 / 0.12), 0 4px 16px rgb(16 40 28 / 0.22);
 }

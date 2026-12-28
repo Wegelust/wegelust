@@ -1,10 +1,13 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
+import { steepestClimb } from "./climb.js";
 import { createElevationProfile } from "./elevation-profile.js";
-import { formatAscent, formatKilometers } from "./format.js";
+import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
 import { cumulativeDistances } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createMap } from "./route-map.js";
+import { makeSortable } from "./sortable.js";
+import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -12,8 +15,10 @@ const settings = $("#settings");
 const saveForm = $("#save");
 const saveStatus = $("#save-status");
 const exportLink = $("#export");
+const panel = $("#panel");
 const errorMessage = $("#error");
-const figures = $("#figures");
+const summary = $("#summary");
+const waypointList = $("#waypoints");
 const hint = $("#hint");
 
 let tourId = document.body.dataset.tourId ?? null;
@@ -26,11 +31,12 @@ const imported = existing?.mode === "IMPORTED";
 let waypoints = existing?.waypoints ?? [];
 let route = null;
 let markers = [];
+/** The waypoint that stays emphasized on the map. */
+let marked = null;
 let calculation = null;
 
-const routeMap = createMap("map", document.body.dataset);
-const position = document.createElement("div");
-position.className = "marker marker--position";
+const routeMap = createMap("map", coveredByControls, document.body.dataset);
+const position = element("div", "marker marker--position");
 let positionMarker = null;
 
 const profile = createElevationProfile($("#profile"), (index) => {
@@ -45,6 +51,8 @@ const mode = () => settings.elements.mode.value;
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
 
+const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
+
 const suggesting = () => mode() === "SUGGESTIONS";
 const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion) => {
 	settings.elements.mode.value = "ROUND_TRIP";
@@ -52,10 +60,33 @@ const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion) => {
 	modeChanged().then(() => route && routeMap.fit(route.coordinates));
 });
 
+function element(name, className, text = "") {
+	const result = document.createElement(name);
+	result.className = className;
+	result.textContent = text;
+	return result;
+}
+
+/** Pixels on each side of the map that are hidden behind the floating controls. */
+function coveredByControls() {
+	const map = $("#map").getBoundingClientRect();
+	const panel = $("#panel").getBoundingClientRect();
+	const chart = $("#profile");
+	const chartTop = chart.hidden ? map.bottom : chart.getBoundingClientRect().top;
+	// on small screens the panel is at the bottom and as wide as the map
+	const below = panel.width > map.width / 2;
+	return {
+		top: $("#navigation").getBoundingClientRect().bottom - map.top,
+		right: 0,
+		bottom: map.bottom - (below ? Math.min(panel.top, chartTop) : chartTop),
+		left: below ? 0 : panel.right - map.left,
+	};
+}
+
 /** Either the suggestions or the current route are visible. */
 function modeChanged() {
 	suggestions.setActive(suggesting(), waypoints[0]);
-	$("#signpost").hidden = suggesting();
+	$("#stops").hidden = suggesting();
 	return waypointsChanged();
 }
 
@@ -63,6 +94,7 @@ function showProfileChoice() {
 	settings.querySelectorAll("[data-bike]").forEach((choice) => {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
+	speed.show();
 }
 
 function selectBikeProfile(profile) {
@@ -82,6 +114,8 @@ function showSaveStatus(message, isError = false) {
 	saveStatus.hidden = !message;
 }
 
+const waypointSymbol = (index) => (index === 0 ? "S" : String(index));
+
 function waypointName(index) {
 	if (waypoints[index].label) {
 		return waypoints[index].label;
@@ -92,6 +126,30 @@ function waypointName(index) {
 	return index === waypoints.length - 1 && mode() === "A_TO_B" ? "Ziel" : `Wegpunkt ${index}`;
 }
 
+/** Emphasizes the marked waypoint, and the one with the given index. */
+function highlightMarkers(index = -1) {
+	markers.forEach((marker, i) => {
+		marker.getElement().classList.toggle("marker--highlighted", i === index || waypoints[i] === marked);
+	});
+}
+
+function mark(index) {
+	const waypoint = waypoints[index];
+	marked = marked === waypoint ? null : waypoint;
+	waypointList.querySelectorAll(".stop__name[aria-pressed]").forEach((name, i) => {
+		name.setAttribute("aria-pressed", waypoints[i] === marked);
+	});
+	highlightMarkers(index);
+	if (marked && !routeMap.isVisible([waypoint.lon, waypoint.lat])) {
+		routeMap.focus([waypoint.lon, waypoint.lat]);
+	}
+}
+
+function moveWaypoint(from, to) {
+	waypoints.splice(to, 0, ...waypoints.splice(from, 1));
+	waypointsChanged();
+}
+
 function renderWaypoints() {
 	markers.forEach((marker) => marker.remove());
 	markers = [];
@@ -99,38 +157,33 @@ function renderWaypoints() {
 		return;
 	}
 	markers = waypoints.map((waypoint, index) => {
-		const pin = document.createElement("div");
-		pin.className = "marker";
-		pin.textContent = index === 0 ? "S" : index;
+		const pin = element("div", "marker", waypointSymbol(index));
 		pin.title = waypointName(index);
 		pin.addEventListener("click", (event) => event.stopPropagation());
 		const marker = routeMap.addMarker(pin, [waypoint.lon, waypoint.lat], { draggable: true });
 		marker.on("dragend", () => {
 			const { lng, lat } = marker.getLngLat().wrap();
 			// a moved waypoint is no longer the named place
-			waypoints[index] = { lon: lng, lat, label: null };
+			const moved = { lon: lng, lat, label: null };
+			if (marked === waypoint) {
+				marked = moved;
+			}
+			waypoints[index] = moved;
 			waypointsChanged();
 		});
 		return marker;
 	});
+	highlightMarkers();
 
-	const items = waypoints.map((_, index) => {
-		const name = waypointName(index);
-		const remove = document.createElement("button");
-		remove.type = "button";
-		remove.className = "signpost__remove";
-		remove.textContent = "✕";
-		remove.setAttribute("aria-label", `${name} entfernen`);
-		remove.addEventListener("click", () => {
-			waypoints.splice(index, 1);
-			waypointsChanged();
-		});
-		return stop(name, route?.waypointDistances?.[index], remove);
-	});
+	const items = waypoints.map((_, index) => createStop(index));
 	if (mode() === "ROUND_TRIP" && waypoints.length > 1) {
-		items.push(stop("Zurück am Start", route?.waypointDistances?.at(-1)));
+		const back = element("li", "stop stop--return");
+		back.append(element("span", "stop__symbol", "S"), element("span", "stop__name", "Zurück am Start"),
+			element("span", "stop__distance"));
+		items.push(back);
 	}
-	$("#waypoints").replaceChildren(...items);
+	waypointList.replaceChildren(...items);
+	showDistances();
 	$("#clear").hidden = waypoints.length === 0;
 
 	hint.hidden = waypoints.length > 1;
@@ -139,18 +192,58 @@ function renderWaypoints() {
 		: "Klicke auf die Karte, um den nächsten Wegpunkt zu setzen.";
 }
 
-function stop(name, distance, removeButton) {
-	const item = document.createElement("li");
-	item.className = "signpost__stop";
-	const label = document.createElement("span");
-	label.className = "signpost__stop-name";
-	label.textContent = name;
+function createStop(index) {
+	const name = waypointName(index);
+	const item = element("li", "stop stop--sortable");
+
+	const handle = element("button", "stop__handle");
+	handle.type = "button";
+	handle.title = "Ziehen oder mit den Pfeiltasten verschieben";
+	handle.setAttribute("aria-label", `${name} verschieben, Position ${index + 1} von ${waypoints.length}`);
+	handle.addEventListener("keydown", (event) => {
+		const to = index + ({ ArrowUp: -1, ArrowDown: 1 }[event.key] ?? 0);
+		if (to === index) {
+			return;
+		}
+		event.preventDefault();
+		if (waypoints[to]) {
+			moveWaypoint(index, to);
+			waypointList.querySelectorAll(".stop__handle")[to].focus();
+		}
+	});
+
+	const label = element("button", "stop__name", name);
+	label.type = "button";
 	label.title = name;
-	const kilometers = document.createElement("span");
-	kilometers.className = "signpost__distance";
-	kilometers.textContent = distance === undefined ? "" : formatKilometers(distance);
-	item.append(label, kilometers, ...(removeButton ? [removeButton] : []));
+	label.setAttribute("aria-pressed", waypoints[index] === marked);
+	label.addEventListener("click", () => mark(index));
+
+	const remove = element("button", "stop__remove", "✕");
+	remove.type = "button";
+	remove.dataset.noDrag = "";
+	remove.setAttribute("aria-label", `${name} entfernen`);
+	remove.addEventListener("click", () => {
+		waypoints.splice(index, 1);
+		waypointsChanged();
+	});
+
+	for (const event of ["mouseenter", "focusin"]) {
+		item.addEventListener(event, () => highlightMarkers(index));
+	}
+	for (const event of ["mouseleave", "focusout"]) {
+		item.addEventListener(event, () => highlightMarkers());
+	}
+	item.append(handle, element("span", "stop__symbol", waypointSymbol(index)), label,
+		element("span", "stop__distance"), remove);
 	return item;
+}
+
+/** The items stay in place, because one of them may be dragged or focused when the route arrives. */
+function showDistances() {
+	waypointList.querySelectorAll(".stop__distance").forEach((distance, index) => {
+		const meters = route?.waypointDistances?.[index];
+		distance.textContent = meters === undefined ? "" : formatKilometers(meters);
+	});
 }
 
 function showRoute(newRoute) {
@@ -158,10 +251,26 @@ function showRoute(newRoute) {
 	routeMap.setRoute(route?.coordinates ?? []);
 	profile.update(route?.coordinates ?? [], route?.distances ?? []);
 	poiSearch.setRoute(route);
-	figures.textContent = route
-		? `${formatKilometers(route.distanceMeters)}, ${formatAscent(route.ascentMeters)}`
-		: "";
-	saveForm.hidden = !route;
+	summary.hidden = !route;
+	if (!route) {
+		return;
+	}
+	$("#distance").textContent = formatKilometers(route.distanceMeters);
+	$("#ascent").textContent = formatAscent(route.ascentMeters);
+	const climb = steepestClimb(route.coordinates, route.distances);
+	$("#climb-row").hidden = !climb;
+	if (climb) {
+		$("#climb").textContent = climb.gradient < 0.01
+			? "unter 1 %"
+			: `${formatGradient(climb.gradient)} auf ${climb.length < 1000 ? formatMeters(climb.length) : formatKilometers(climb.length)}`;
+	}
+	showDuration();
+}
+
+function showDuration() {
+	if (route && speed.value() > 0) {
+		$("#duration").textContent = formatDuration(route.distanceMeters / 1000 / speed.value());
+	}
 }
 
 async function waypointsChanged() {
@@ -172,13 +281,13 @@ async function waypointsChanged() {
 	showSaveStatus("");
 	exportLink.hidden = true;
 	if (waypoints.length < 2 || suggesting()) {
-		delete figures.dataset.loading;
+		delete panel.dataset.loading;
 		showRoute(null);
 		renderWaypoints();
 		return;
 	}
 	renderWaypoints();
-	figures.dataset.loading = "";
+	panel.dataset.loading = "";
 	try {
 		const result = await calculateRoute(
 			{ waypoints, mode: mode(), profile: bikeProfile() },
@@ -195,8 +304,8 @@ async function waypointsChanged() {
 		showRoute(null);
 		showError(error.message);
 	}
-	delete figures.dataset.loading;
-	renderWaypoints();
+	delete panel.dataset.loading;
+	showDistances();
 }
 
 function addWaypoint({ lng, lat }) {
@@ -229,7 +338,7 @@ settings.addEventListener("change", (event) => {
 });
 settings.addEventListener("submit", (event) => event.preventDefault());
 
-$("#add-center").addEventListener("click", () => addWaypoint(routeMap.map.getCenter().wrap()));
+makeSortable(waypointList, ".stop--sortable", moveWaypoint);
 $("#clear").addEventListener("click", () => {
 	waypoints = [];
 	waypointsChanged();
@@ -238,8 +347,7 @@ $("#clear").addEventListener("click", () => {
 saveForm.addEventListener("submit", async (event) => {
 	event.preventDefault();
 	const button = saveForm.querySelector("button");
-	const name = saveForm.elements.name.value;
-	const tour = { name, mode: mode(), profile: bikeProfile(), waypoints };
+	const tour = { name: saveForm.elements.name.value, mode: mode(), profile: bikeProfile(), waypoints };
 	button.disabled = true;
 	try {
 		if (tourId) {
@@ -248,7 +356,6 @@ saveForm.addEventListener("submit", async (event) => {
 			tourId = (await createTour(tour)).id;
 			history.replaceState(null, "", `/touren/${tourId}`);
 		}
-		$("#signpost-title").textContent = name;
 		showSaveStatus("Tour gespeichert.");
 		showExport();
 	} catch (error) {
@@ -259,7 +366,6 @@ saveForm.addEventListener("submit", async (event) => {
 });
 
 if (existing) {
-	$("#signpost-title").textContent = existing.name;
 	saveForm.elements.name.value = existing.name;
 	showRoute(existing);
 	routeMap.fit(existing.coordinates);
@@ -268,7 +374,7 @@ if (existing) {
 
 if (imported) {
 	settings.hidden = true;
-	$("#waypoint-actions").hidden = true;
+	speed.show();
 	hint.textContent = "Importierte Strecke. Der Verlauf bleibt genau wie in der GPX-Datei.";
 } else {
 	if (existing) {

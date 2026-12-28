@@ -37,6 +37,9 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell
 - [x] Distanz, Höhenmeter und Höhenprofil
+- [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
+- [x] Dauer aus einstellbarer Geschwindigkeit (Standard: Rennrad 25 km/h, Gravel 18 km/h), gemerkt pro Rad
+- [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
 
 ### Phase 2: Touren und GPX

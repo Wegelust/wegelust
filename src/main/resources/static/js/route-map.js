@@ -13,8 +13,11 @@ function storedView() {
 	}
 }
 
-/** Creates the map with empty layers for the heatmap, suggestions, the route and gaps in the supply. */
-export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
+/**
+ * Creates the map with empty layers for the heatmap, suggestions, the route and gaps in the supply.
+ * `insets` tells how many pixels are covered by the controls on each side.
+ */
+export function createMap(container, insets, { styleUrl, longitude, latitude, zoom }) {
 	const map = new maplibregl.Map({
 		container,
 		style: styleUrl,
@@ -88,9 +91,20 @@ export function createMap(container, { styleUrl, longitude, latitude, zoom }) {
 		fit(coordinates) {
 			const bounds = new maplibregl.LngLatBounds();
 			coordinates.forEach(([lon, lat]) => bounds.extend([lon, lat]));
-			// the elevation profile may just have taken some of the space
-			map.resize();
-			map.fitBounds(bounds, { padding: 60, maxZoom: 15, animate: false });
+			const { top, right, bottom, left } = insets();
+			const padding = { top: top + 40, right: right + 40, bottom: bottom + 40, left: left + 40 };
+			map.fitBounds(bounds, { padding, maxZoom: 15, animate: false });
+		},
+		/** Moves the place to the middle of the part of the map that is not covered. */
+		focus(lngLat, zoom = map.getZoom()) {
+			const { top, right, bottom, left } = insets();
+			map.easeTo({ center: lngLat, zoom, offset: [(left - right) / 2, (top - bottom) / 2] });
+		},
+		isVisible(lngLat) {
+			const { x, y } = map.project(lngLat);
+			const { top, right, bottom, left } = insets();
+			const { clientWidth, clientHeight } = map.getContainer();
+			return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
 		},
 		addMarker(element, lngLat, options = {}) {
 			return new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);

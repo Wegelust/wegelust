@@ -3,162 +3,171 @@
 <head th:replace="~{fragments/layout :: head('Route planen')}"></head>
 <body class="planner" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}" th:data-tour-id="${tourId}">
-<div class="planner__side">
+<div class="planner__map" id="map"></div>
+
+<div class="planner__nav" id="navigation">
 	<header th:replace="~{fragments/layout :: header('planner')}"></header>
-	<main class="planner__panel">
-		<h1 class="visually-hidden">Route planen</h1>
+</div>
 
-		<p class="message message--error" id="error" role="alert" hidden></p>
+<main class="planner__panel" id="panel">
+	<h1 class="visually-hidden">Route planen</h1>
 
-		<form id="settings" class="planner__settings">
-			<fieldset class="switch">
-				<legend class="switch__legend">Strecke</legend>
+	<p class="message message--error" id="error" role="alert" hidden></p>
+
+	<form id="settings" class="group">
+		<fieldset class="switch">
+			<legend class="visually-hidden">Strecke</legend>
+			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="mode" value="A_TO_B" checked><span>Von A nach B</span></label>
 				<label class="switch__option"><input type="radio" name="mode" value="ROUND_TRIP"><span>Rundkurs</span></label>
 				<label class="switch__option"><input type="radio" name="mode" value="SUGGESTIONS"><span>Auf gut Glück</span></label>
-			</fieldset>
-			<fieldset class="switch">
-				<legend class="switch__legend">Rad</legend>
+			</div>
+		</fieldset>
+		<fieldset class="switch switch--row">
+			<legend class="switch__legend">Rad</legend>
+			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="bike" value="ROAD" checked><span>Rennrad</span></label>
 				<label class="switch__option"><input type="radio" name="bike" value="GRAVEL"><span>Gravel</span></label>
-			</fieldset>
-			<fieldset class="switch" data-bike="ROAD">
-				<legend class="switch__legend">Wege</legend>
+			</div>
+		</fieldset>
+		<fieldset class="switch switch--row" data-bike="ROAD">
+			<legend class="switch__legend">Wege</legend>
+			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_QUIET" checked><span>Ruhig</span></label>
 				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_FAST"><span>Schnell</span></label>
-			</fieldset>
-			<fieldset class="switch" data-bike="GRAVEL" hidden>
-				<legend class="switch__legend">Wege</legend>
+			</div>
+		</fieldset>
+		<fieldset class="switch switch--row" data-bike="GRAVEL" hidden>
+			<legend class="switch__legend">Wege</legend>
+			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_UNPAVED" checked><span>Mehr Schotter</span></label>
 				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_FAST"><span>Schnell</span></label>
-			</fieldset>
-		</form>
+			</div>
+		</fieldset>
+	</form>
 
-		<section class="suggestions" id="suggestions" hidden aria-labelledby="suggestions-title">
-			<h2 id="suggestions-title">Runde vorschlagen lassen</h2>
-			<p id="suggestion-start"></p>
-			<div><button class="button button--quiet" type="button" id="suggestion-center">Kartenmitte als Start</button></div>
-			<form id="suggestion-form" class="suggestions__form">
-				<div class="suggestions__pair">
-					<label class="field">
-						<span class="field__label">Länge (km)</span>
-						<input class="field__input" type="number" name="distance" value="60" min="5" max="300" required>
-					</label>
-					<label class="field">
-						<span class="field__label">Spielraum (± km)</span>
-						<input class="field__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required>
-					</label>
-					<label class="field">
-						<span class="field__label">Höhenmeter (leer: egal)</span>
-						<input class="field__input" type="number" name="ascent" min="0" max="10000">
-					</label>
-					<label class="field">
-						<span class="field__label">Spielraum (± hm)</span>
-						<input class="field__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required>
-					</label>
-				</div>
-				<fieldset class="switch">
-					<legend class="switch__legend">Strecken</legend>
+	<section class="group" id="suggestions" hidden aria-label="Runde vorschlagen lassen">
+		<p class="hint" id="suggestion-start"></p>
+		<form id="suggestion-form" class="suggestions__form">
+			<div class="measure">
+				<label class="measure__label" for="suggestion-distance">Länge</label>
+				<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
+				<span class="measure__unit">±</span>
+				<input class="field__input measure__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required aria-label="Spielraum der Länge in km">
+				<span class="measure__unit">km</span>
+			</div>
+			<div class="measure">
+				<label class="measure__label" for="suggestion-ascent">Höhenmeter</label>
+				<input class="field__input measure__input" id="suggestion-ascent" type="number" name="ascent" min="0" max="10000" placeholder="egal">
+				<span class="measure__unit">±</span>
+				<input class="field__input measure__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required aria-label="Spielraum der Höhenmeter">
+				<span class="measure__unit">hm</span>
+			</div>
+			<fieldset class="switch switch--row">
+				<legend class="switch__legend">Strecken</legend>
+				<div class="switch__options">
 					<label class="switch__option"><input type="radio" name="ways" value="ANY" checked><span>Egal</span></label>
 					<label class="switch__option"><input type="radio" name="ways" value="NEW"><span>Neue</span></label>
 					<label class="switch__option"><input type="radio" name="ways" value="KNOWN"><span>Bekannte</span></label>
-				</fieldset>
-				<label><input type="checkbox" name="supply"> Verpflegung beachten</label>
-				<fieldset class="suggestions__supply" id="suggestion-supply" hidden disabled>
-					<legend class="visually-hidden">Verpflegung</legend>
-					<div class="pois__types">
-						<label><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-						<label><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-						<label><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-						<label><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-					</div>
-					<label><input type="checkbox" name="regular" checked> Regelmäßig</label>
-					<label><input type="checkbox" name="halfway"> Etwa zur Hälfte der Tour</label>
-					<div class="suggestions__pair">
-						<label class="field">
-							<span class="field__label">Spätestens alle (km)</span>
-							<input class="field__input" type="number" name="maxGap" value="20" min="1" max="300" required>
-						</label>
-						<label class="field">
-							<span class="field__label">Höchstens entfernt (m)</span>
-							<input class="field__input" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-						</label>
-					</div>
-				</fieldset>
-				<div><button class="button" type="submit">Runden vorschlagen</button></div>
-			</form>
-			<p class="message" id="suggestion-status" role="status" hidden></p>
-			<ol class="suggestions__list" id="suggestion-list"></ol>
-		</section>
-
-		<section class="signpost" id="signpost" aria-labelledby="signpost-title">
-			<div class="signpost__head">
-				<h2 class="signpost__title" id="signpost-title">Neue Route</h2>
-				<p class="signpost__figures" id="figures" aria-live="polite"></p>
-			</div>
-			<p class="signpost__hint" id="hint">Klicke auf die Karte, um den Startpunkt zu setzen.</p>
-			<ol class="signpost__stops" id="waypoints"></ol>
-			<div class="signpost__actions" id="waypoint-actions">
-				<button class="button button--quiet" type="button" id="add-center">Kartenmitte hinzufügen</button>
-				<button class="button button--quiet" type="button" id="clear" hidden>Alle entfernen</button>
-			</div>
-		</section>
-
-		<form id="save" class="save" hidden>
-			<label class="field">
-				<span class="field__label">Name der Tour</span>
-				<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
-			</label>
-			<div class="save__actions">
-				<button class="button" type="submit">Tour speichern</button>
-				<a class="button button--quiet" id="export" hidden>GPX herunterladen</a>
-			</div>
-			<p class="message" id="save-status" role="status" hidden></p>
-		</form>
-
-		<section class="pois" id="pois" hidden aria-labelledby="pois-title">
-			<h2 class="pois__title" id="pois-title">Verpflegung</h2>
-			<form id="poi-form" class="pois__form">
-				<fieldset class="pois__types">
-					<legend class="visually-hidden">Was soll gesucht werden?</legend>
-					<label><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-					<label><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-					<label><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-					<label><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-				</fieldset>
-				<div class="pois__limits">
-					<label class="field">
-						<span class="field__label">Höchstens entfernt (m)</span>
-						<input class="field__input" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-					</label>
-					<label class="field">
-						<span class="field__label">Spätestens alle (km)</span>
-						<input class="field__input" type="number" name="maxGap" value="20" min="1" max="500" required>
-					</label>
 				</div>
-				<button class="button" type="submit">Entlang der Route suchen</button>
-			</form>
-			<p class="message" id="poi-status" role="status" hidden></p>
-			<ul class="pois__gaps" id="poi-gaps"></ul>
-			<ol class="pois__list" id="poi-list"></ol>
-		</section>
-	</main>
-</div>
+			</fieldset>
+			<label class="check"><input type="checkbox" name="supply"> Verpflegung beachten</label>
+			<fieldset class="suggestions__supply" id="suggestion-supply" hidden disabled>
+				<legend class="visually-hidden">Verpflegung</legend>
+				<div class="pois__types">
+					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
+					<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
+					<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
+					<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="suggestion-max-distance">Höchstens entfernt</label>
+					<input class="field__input measure__input" id="suggestion-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
+					<span class="measure__unit">m</span>
+				</div>
+				<div class="measure">
+					<label class="check measure__label"><input type="checkbox" name="regular" checked> Spätestens alle</label>
+					<input class="field__input measure__input" type="number" name="maxGap" value="20" min="1" max="300" required aria-label="Größter Abstand der Verpflegung in km">
+					<span class="measure__unit">km</span>
+				</div>
+				<label class="check"><input type="checkbox" name="halfway"> Etwa zur Hälfte der Tour</label>
+			</fieldset>
+			<button class="button" type="submit">Runden vorschlagen</button>
+		</form>
+		<p class="message" id="suggestion-status" role="status" hidden></p>
+		<ol class="suggestions__list" id="suggestion-list"></ol>
+	</section>
 
-<div class="planner__stage">
-	<div class="planner__map" id="map"></div>
-	<div class="heatmap-control">
-		<label class="heatmap-control__toggle"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
-		<div class="heatmap-control__legend" id="heatmap-legend" hidden>
-			<span class="heatmap-control__key heatmap-control__key--1">1×</span>
-			<span class="heatmap-control__key heatmap-control__key--2">2×</span>
-			<span class="heatmap-control__key heatmap-control__key--3">3–5×</span>
-			<span class="heatmap-control__key heatmap-control__key--4">öfter</span>
+	<section class="group" id="stops" aria-labelledby="stops-title">
+		<div class="group__head">
+			<h2 class="group__title" id="stops-title">Wegpunkte</h2>
+			<button class="button button--quiet" type="button" id="clear" hidden>Alle entfernen</button>
 		</div>
-		<p class="heatmap-control__note" id="heatmap-note" role="status" hidden></p>
+		<p class="hint" id="hint">Klicke auf die Karte, um den Startpunkt zu setzen.</p>
+		<ol class="stops" id="waypoints"></ol>
+	</section>
+
+	<details class="group pois" id="pois" hidden>
+		<summary class="group__title">Verpflegung an der Route</summary>
+		<form id="poi-form" class="pois__form">
+			<fieldset class="pois__types">
+				<legend class="visually-hidden">Was soll gesucht werden?</legend>
+				<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
+				<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
+				<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
+				<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
+			</fieldset>
+			<div class="measure">
+				<label class="measure__label" for="poi-max-distance">Höchstens entfernt</label>
+				<input class="field__input measure__input" id="poi-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
+				<span class="measure__unit">m</span>
+			</div>
+			<div class="measure">
+				<label class="measure__label" for="poi-max-gap">Spätestens alle</label>
+				<input class="field__input measure__input" id="poi-max-gap" type="number" name="maxGap" value="20" min="1" max="500" required>
+				<span class="measure__unit">km</span>
+			</div>
+			<button class="button" type="submit">Verpflegung suchen</button>
+		</form>
+		<p class="message" id="poi-status" role="status" hidden></p>
+		<ul class="pois__gaps" id="poi-gaps"></ul>
+		<ol class="pois__list" id="poi-list"></ol>
+	</details>
+
+	<section class="group summary" id="summary" aria-label="Route" hidden>
+		<dl class="summary__figures" aria-live="polite">
+			<div class="summary__row" id="climb-row"><dt>Stärkste Steigung</dt><dd id="climb"></dd></div>
+			<div class="summary__row"><dt>Länge</dt><dd id="distance"></dd></div>
+			<div class="summary__row"><dt>Höhenmeter</dt><dd id="ascent"></dd></div>
+			<div class="summary__row">
+				<dt>
+					<label for="speed">Dauer bei</label>
+					<input class="field__input summary__speed" id="speed" type="number" min="5" max="60" step="0.5" autocomplete="off">
+					<span>km/h</span>
+				</dt>
+				<dd id="duration"></dd>
+			</div>
+		</dl>
+		<form id="save" class="save">
+			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
+			<button class="button" type="submit">Speichern</button>
+			<p class="message save__status" id="save-status" role="status" hidden></p>
+			<a class="save__export" id="export" hidden>GPX herunterladen</a>
+		</form>
+	</section>
+</main>
+
+<div class="heatmap-control">
+	<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
+	<div class="heatmap-control__legend" id="heatmap-legend" hidden>
+		<span class="heatmap-control__key heatmap-control__key--1">1×</span>
+		<span class="heatmap-control__key heatmap-control__key--2">2×</span>
+		<span class="heatmap-control__key heatmap-control__key--3">3–5×</span>
+		<span class="heatmap-control__key heatmap-control__key--4">öfter</span>
 	</div>
-	<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+	<p class="heatmap-control__note" id="heatmap-note" role="status" hidden></p>
 </div>
+<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
 <script type="importmap" th:inline="none">
 	{

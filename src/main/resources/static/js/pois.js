@@ -77,7 +77,7 @@ export function createPoiSearch(routeMap, onAdd) {
 		const link = element("button", "pois__name", name);
 		link.type = "button";
 		link.addEventListener("click", () => {
-			routeMap.map.easeTo({ center: [poi.lon, poi.lat], zoom: Math.max(routeMap.map.getZoom(), 14) });
+			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
 			if (!marker.getPopup().isOpen()) {
 				marker.togglePopup();
 			}
