@@ -1,5 +1,6 @@
 import { findPois } from "./api.js";
 import { formatKilometers, formatMeters } from "./format.js";
+import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
 import { indexAt, project } from "./line.js";
 
 const TYPES = {
@@ -28,8 +29,9 @@ function element(name, className, text) {
 
 const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 
-function iconButton(symbol, title, onClick) {
-	const button = element("button", "icon-button", symbol);
+function iconButton(icon, title, onClick) {
+	const button = element("button", "icon-button");
+	button.innerHTML = icon;
 	button.type = "button";
 	button.title = title;
 	button.setAttribute("aria-label", title);
@@ -212,14 +214,12 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 
 	function createRememberedItem({ poi, place }) {
 		const name = nameOf(poi);
-		const add = iconButton("+", `${name} zur Route hinzufügen`, () => {
-			closePopup();
-			onAdd(poi, name);
-		});
-		add.classList.add("icon-button--add");
 		return createItem(poi, place, [
-			add,
-			iconButton("✕", `${name} nicht mehr vormerken`, () => onForget(poi)),
+			iconButton(ADD_TO_ROUTE_ICON, `${name} zur Route hinzufügen`, () => {
+				closePopup();
+				onAdd(poi, name);
+			}),
+			iconButton(REMOVE_ICON, `${name} nicht mehr vormerken`, () => onForget(poi)),
 		]);
 	}
 

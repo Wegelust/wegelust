@@ -4,6 +4,7 @@ import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
+import { REMOVE_ICON } from "./icons.js";
 import { cumulativeDistances, distance, indexAt, project } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -269,7 +270,8 @@ function createStop(index) {
 	label.setAttribute("aria-pressed", waypoints[index] === marked);
 	label.addEventListener("click", () => mark(index));
 
-	const remove = element("button", "icon-button", "✕");
+	const remove = element("button", "icon-button");
+	remove.innerHTML = REMOVE_ICON;
 	remove.type = "button";
 	remove.dataset.noDrag = "";
 	remove.setAttribute("aria-label", `${name} entfernen`);
