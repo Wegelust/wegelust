@@ -20,6 +20,11 @@ const TERRAIN_MAXZOOM = 14;
 /** Meters between contour lines, by zoom. Few enough to label each of them. Further out they are too dense. */
 const CONTOUR_INTERVALS = { 11: [200], 12: [100], 14: [50] };
 const CONTOUR_MINZOOM = 11;
+/** Borders on the satellite image, by the admin level of OpenStreetMap: 4 are the federal states, 2 the countries. */
+const BORDERS = [
+	{ id: "state-borders", level: 4, width: lineWidth(1, 1.75), outlineWidth: lineWidth(2.5, 3.75), dashes: [3, 2] },
+	{ id: "country-borders", level: 2, width: lineWidth(1.75, 3), outlineWidth: lineWidth(3.75, 5.5) },
+];
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 function storedView() {
@@ -65,6 +70,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	/** The layers of the default map. */
 	let standardLayers;
+	/** The satellite image and what is only drawn on top of it. */
+	const satelliteLayers = ["satellite"];
 	const show = (layer, visible) => map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
 
 	const ready = new Promise((resolve) => map.once("style.load", resolve)).then(() => {
@@ -86,6 +93,25 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" },
 			paint: { "hillshade-exaggeration": 0.6 },
 		}, names);
+		// The borders of the default map are too dark for a satellite image and include those of districts.
+		const borderSource = layers.find((layer) => layer["source-layer"] === "boundary")?.source;
+		for (const { id, level, width, outlineWidth, dashes } of borderSource ? BORDERS : []) {
+			const border = {
+				type: "line", source: borderSource, "source-layer": "boundary",
+				// Disputed ones are included, the whole border of the Netherlands is marked as such.
+				filter: ["all", ["==", ["get", "admin_level"], level], ["!=", ["get", "maritime"], 1]],
+				layout: { visibility: "none", "line-join": "round" },
+			};
+			map.addLayer({
+				...border, id: `${id}-outline`,
+				paint: { "line-color": "#000000", "line-opacity": 0.45, "line-width": outlineWidth },
+			}, names);
+			map.addLayer({
+				...border, id,
+				paint: { "line-color": token("--color-border-satellite"), "line-width": width, ...(dashes && { "line-dasharray": dashes }) },
+			}, names);
+			satelliteLayers.push(`${id}-outline`, id);
+		}
 		// The lines are calculated in the browser, with less detail (overzoom) to make them smoother. Outside of some countries there is only less detailed data.
 		const elevation = new mlcontour.DemSource({
 			url: terrainUrl, encoding: "terrarium", maxzoom: TERRAIN_MAXZOOM, sparse: true, worker: true,
@@ -205,7 +231,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		setBaseMap: (name, { cycleRoutes, hillshading, contours }) => ready.then(() => {
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
-			show("satellite", satellite);
+			satelliteLayers.forEach((layer) => show(layer, satellite));
 			show("hillshading", hillshading);
 			const contourColor = token(satellite ? "--color-contour-satellite" : "--color-contour");
 			show("contours", contours);
