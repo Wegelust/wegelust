@@ -73,8 +73,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Die Karte zeigt zu jedem vorgemerkten POI, wie die Route mit ihm verlaufen würde, mit Umweg und zusätzlichen Höhenmetern. Beides steht auch in der Liste der vorgemerkten POIs. Hover oder Auswahl hebt diesen Verlauf hervor.
 - [x] Die Detailansicht einer Tour zeigt ihre vorgemerkten POIs genauso, auf der Karte und über den Anstiegen, nur ohne sie ändern zu können. Importierte Strecken haben keine Wegpunkte, dort steht statt des Umwegs die Entfernung zur Strecke.
 - [x] Jeder POI ist einmal gespeichert, Touren verweisen nur auf ihn, vorgemerkt wie als Wegpunkt. So hat er überall dieselben Angaben, und die zuletzt gespeicherten gelten für alle Touren. Orte aus GPX-Dateien gehören nur zu ihrer Datei.
-- [x] POIs, die Wegpunkte sind, haben auf der Karte ihr Icon mit der Nummer des Wegpunkts, auch in der Detailansicht. Ein Klick zeigt ihre Angaben. Vorgemerkte haben stattdessen eine Sanduhr, weil sie noch darauf warten.
-- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Sanduhr und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
+- [x] POIs, die Wegpunkte sind, haben auf der Karte ihr Icon mit der Nummer des Wegpunkts, auch in der Detailansicht. Ein Klick zeigt ihre Angaben. Vorgemerkte haben stattdessen eine Stecknadel.
+- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
 - [x] Die Suche nach Verpflegung oder Übernachtung einzeln beenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
 - [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)
