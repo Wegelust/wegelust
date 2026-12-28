@@ -79,6 +79,6 @@ class PoiServiceTest {
 	}
 
 	private static PoiProvider.Place place(String id, PoiType type, double lon, double lat, boolean area) {
-		return new PoiProvider.Place(id, type, null, null, new Coordinate(lon, lat), area);
+		return new PoiProvider.Place(id, type, null, null, null, new Coordinate(lon, lat), area);
 	}
 }

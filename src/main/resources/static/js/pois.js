@@ -13,6 +13,10 @@ const TYPES = {
 	CAMP_SITE: { label: "Campingplatz", icon: "⛺" },
 };
 
+/** A box with an arrow that leaves it. */
+const EXTERNAL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+	<path d="M8 4H4v12h12v-4M11.5 3H17v5.5M17 3l-8 8"/></svg>`;
+
 function element(name, className, text) {
 	const result = document.createElement(name);
 	result.className = className;
@@ -117,6 +121,15 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", label));
 		if (poi.openingHours) {
 			content.append(element("span", "", poi.openingHours));
+		}
+		if (poi.website) {
+			const link = element("a", "poi-popup__link", poi.website.replace(/^https?:\/\/(www\.)?/i, "").split(/[/?#]/)[0]);
+			link.href = poi.website;
+			link.target = "_blank";
+			link.rel = "noopener noreferrer";
+			link.insertAdjacentHTML("beforeend", `\u00a0${EXTERNAL_ICON}`);
+			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
+			content.append(link);
 		}
 		const add = element("button", "button", "Zur Route hinzufügen");
 		add.type = "button";

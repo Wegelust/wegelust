@@ -1043,6 +1043,18 @@ a.switch__option {
 	font-size: var(--font-size-m);
 }
 
+.poi-popup__link {
+	/* contains the visually hidden text */
+	position: relative;
+	overflow-wrap: anywhere;
+}
+
+.poi-popup__link svg {
+	width: 0.875em;
+	height: 0.875em;
+	vertical-align: -0.1em;
+}
+
 /* popups lift off the map like the other controls */
 .planner .maplibregl-popup-content {
 	border-radius: var(--radius-control);

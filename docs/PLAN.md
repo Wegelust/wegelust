@@ -67,6 +67,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] POI als Wegpunkt zur Route hinzufügen
 - [x] Hover oder Auswahl hebt einen POI auf der Karte und in der Liste hervor. Es ist immer nur ein Popover offen. Ein weiterer Klick oder Esc beendet die Auswahl, ohne die Karte zu bewegen.
 - [x] POIs vormerken, ohne dass die Route dorthin führt. Sie werden mit der Tour gespeichert, lassen sich später zur Route hinzufügen und stehen im GPX als einzelne Punkte (`wpt`) neben dem Track. Wie ein Garmin sie anzeigt, hängt vom Gerät ab.
+- [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
 - [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)
 
 ### Phase 5: Auf gut Glück

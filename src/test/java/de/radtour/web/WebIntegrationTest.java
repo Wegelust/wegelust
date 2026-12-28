@@ -50,7 +50,8 @@ class WebIntegrationTest {
 	private static final String TOUR = """
 		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}],
-		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null, "lon": 8.01, "lat": 49.05}]}""";
+		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null,
+		  "website": "https://friedhof.example", "lon": 8.01, "lat": 49.05}]}""";
 
 	private static final String SUGGESTION_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
@@ -136,6 +137,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.name").value("Albtal"))
 			.andExpect(jsonPath("$.waypoints[1].label").value("Bäcker"))
 			.andExpect(jsonPath("$.pois[0].id").value("node/1"))
+			.andExpect(jsonPath("$.pois[0].website").value("https://friedhof.example"))
 			.andExpect(jsonPath("$.coordinates", hasSize(2)));
 
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal: Runde", "ROUND_TRIP")))
@@ -299,7 +301,7 @@ class WebIntegrationTest {
 	@Test
 	void findsPois() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
-			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, new Coordinate(8.001, 49.05), false)));
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), false)));
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],

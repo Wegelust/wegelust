@@ -25,9 +25,12 @@ class OverpassClientTest {
 
 	private static final String ANSWER = """
 		{"elements": [
-		 {"type": "node", "id": 1, "lat": 49, "lon": 8, "tags": {"tourism": "motel"}},
-		 {"type": "node", "id": 2, "lat": 49, "lon": 8, "tags": {"tourism": "guest_house"}},
-		 {"type": "node", "id": 3, "lat": 49, "lon": 8, "tags": {"tourism": "hostel"}},
+		 {"type": "node", "id": 1, "lat": 49, "lon": 8, "tags": {"tourism": "motel",
+		  "website": "www.motel.example/de; www.motel.example/en"}},
+		 {"type": "node", "id": 2, "lat": 49, "lon": 8, "tags": {"tourism": "guest_house",
+		  "contact:website": "https://pension.example"}},
+		 {"type": "node", "id": 3, "lat": 49, "lon": 8, "tags": {"tourism": "hostel",
+		  "website": "javascript:alert(1)"}},
 		 {"type": "way", "id": 4, "center": {"lat": 49, "lon": 8}, "tags": {"tourism": "camp_site"}},
 		 {"type": "node", "id": 5, "lat": 49, "lon": 8, "tags": {"tourism": "hotel", "amenity": "fuel"}}]}""";
 
@@ -63,6 +66,12 @@ class OverpassClientTest {
 		assertThat(client.findNear(LINE, Set.of(PoiType.Category.LODGING), 500)).extracting(PoiProvider.Place::type)
 			.containsExactly(PoiType.HOTEL, PoiType.GUEST_HOUSE, PoiType.HOSTEL, PoiType.CAMP_SITE, PoiType.HOTEL);
 		assertThat(query).contains("tourism").doesNotContain("shop", "cemetery");
+	}
+
+	@Test
+	void readsWebsite() {
+		assertThat(client.findNear(LINE, Set.of(PoiType.Category.LODGING), 500)).extracting(PoiProvider.Place::website)
+			.containsExactly("https://www.motel.example/de", "https://pension.example", null, null, null);
 	}
 
 	@Test

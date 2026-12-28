@@ -549,8 +549,8 @@ function insertPoi(poi, name) {
 	waypointsChanged();
 }
 
-function rememberPoi({ id, type, name, openingHours, lon, lat }) {
-	changePois([...pois, { id, type, name, openingHours, lon, lat }]);
+function rememberPoi({ id, type, name, openingHours, website, lon, lat }) {
+	changePois([...pois, { id, type, name, openingHours, website, lon, lat }]);
 }
 
 function forgetPoi(poi) {

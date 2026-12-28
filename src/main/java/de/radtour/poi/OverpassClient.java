@@ -19,6 +19,7 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -125,11 +126,31 @@ class OverpassClient implements PoiProvider {
 					type,
 					tags.path("name").asString(null),
 					tags.path("opening_hours").asString(null),
+					website(tags),
 					new Coordinate(position.get("lon").asDouble(), position.get("lat").asDouble()),
 					element.has("center")));
 			}
 		}
 		return List.copyOf(places);
+	}
+
+	/** Anyone can edit the tags, so only addresses of websites are accepted. The scheme is often missing. */
+	private static @Nullable String website(JsonNode tags) {
+		String website = first(tags, "website", "contact:website", "url");
+		if (website == null) {
+			return null;
+		}
+		String address = website.matches("(?i)[a-z0-9-]+(\\.[a-z0-9-]+)+([/?#].*)?") ? "https://" + website : website;
+		return address.matches("(?i)https?://\\S+") ? address : null;
+	}
+
+	/** The first value of the first of these tags that is present. Several values are separated by semicolons. */
+	private static @Nullable String first(JsonNode tags, String... keys) {
+		return Arrays.stream(keys)
+			.map(key -> tags.path(key).asString("").split(";", 2)[0].strip())
+			.filter(value -> !value.isEmpty())
+			.findFirst()
+			.orElse(null);
 	}
 
 	/** A place can belong to several categories, for example a fuel station with a hotel. Only the searched ones count. */

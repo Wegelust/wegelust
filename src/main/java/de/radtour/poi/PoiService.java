@@ -45,8 +45,8 @@ public class PoiService {
 
 	private static Poi toPoi(PoiProvider.Place place, List<Coordinate> route, double[] distances) {
 		Geo.Projection projection = Geo.project(place.position(), route, distances);
-		return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.position().lon(),
-			place.position().lat(), place.area(), projection.distance(), projection.along());
+		return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+			place.position().lon(), place.position().lat(), place.area(), projection.distance(), projection.along());
 	}
 
 	static List<Gap> gaps(List<Poi> sortedPois, double routeLength, int maxGapMeters) {
@@ -64,8 +64,8 @@ public class PoiService {
 		return gaps;
 	}
 
-	public record Poi(String id, PoiType type, @Nullable String name, @Nullable String openingHours, double lon,
-					  double lat, boolean area, double distanceToRoute, double distanceFromStart) {
+	public record Poi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
+					  @Nullable String website, double lon, double lat, boolean area, double distanceToRoute, double distanceFromStart) {
 	}
 
 	/** A part of the route without any POI, in meters from the start. */
