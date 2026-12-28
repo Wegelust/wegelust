@@ -12,6 +12,7 @@ import { createRoutePreview } from "./route-preview.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
+import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
 import { setupViews } from "./views.js";
 
@@ -48,6 +49,8 @@ let savedState = null;
 let saving = null;
 /** The mode of the current waypoints, which are kept while looking for suggestions. */
 let routeMode = "A_TO_B";
+
+setupTooltips();
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");

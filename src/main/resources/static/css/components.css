@@ -1050,6 +1050,38 @@ a.switch__option {
 	display: none;
 }
 
+/* tooltip: replaces the one of the browser, its position is set by the script */
+.tooltip {
+	position: fixed;
+	inset: auto;
+	width: max-content;
+	max-width: 18rem;
+	margin: 0;
+	padding: 2px var(--space-2);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: var(--color-text);
+	color: var(--color-surface);
+	font-size: var(--font-size-s);
+	overflow-wrap: anywhere;
+	pointer-events: none;
+	opacity: 0;
+	/* fades out faster than in, and before the next one is shown */
+	transition: opacity 80ms ease-in, display 80ms allow-discrete, overlay 80ms allow-discrete;
+}
+
+.tooltip:popover-open {
+	opacity: 1;
+	transition-duration: 180ms;
+	transition-timing-function: ease-out;
+}
+
+@starting-style {
+	.tooltip:popover-open {
+		opacity: 0;
+	}
+}
+
 .planner .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
 	box-shadow: var(--shadow-floating);
 }
