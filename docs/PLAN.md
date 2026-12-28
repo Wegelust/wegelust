@@ -34,6 +34,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 ### Phase 1: Route planen
 
 - [x] Wegpunkte setzen, verschieben und löschen
+- [x] Wegpunkte einfügen, indem die Route an einer beliebigen Stelle gezogen wird
 - [x] Die Karte bewegt sich mit, wenn ein Wegpunkt an ihrem Rand gehalten wird
 - [x] Scrollen verschiebt die Karte (mit Shift horizontal), auch während ein Wegpunkt gehalten wird. Strg/Cmd + Mausrad und Pinch zoomen.
 - [x] Modi A nach B und Rundkurs

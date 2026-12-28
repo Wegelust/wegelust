@@ -710,7 +710,7 @@ a.switch__option {
 	color: var(--color-surface);
 	font-size: var(--font-size-s);
 	font-weight: 600;
-	cursor: grab;
+	cursor: pointer;
 }
 
 /* the map positions markers with transform, so the size has to change instead of a scale */
@@ -733,10 +733,26 @@ a.switch__option {
 	}
 }
 
+/* on the route at the pointer or slightly above it, becomes a waypoint when it is pressed */
+.marker--handle:not(.is-held) {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
+/* reaches down to the pointer, also while it is held */
+.marker--handle::after {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 50%;
+	width: 2.5rem;
+	height: 2.25rem;
+	translate: -50%;
+}
+
 .marker--poi {
 	border-color: var(--color-sign);
 	background: var(--color-surface);
-	cursor: pointer;
 }
 
 .marker--pause {

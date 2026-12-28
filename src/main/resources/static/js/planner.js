@@ -5,6 +5,7 @@ import { formatAscent, formatDuration, formatGradient, formatKilometers, formatM
 import { setupHeatmap } from "./heatmap.js";
 import { cumulativeDistances } from "./line.js";
 import { createPoiSearch } from "./pois.js";
+import { createRouteHandle } from "./route-handle.js";
 import { createMap } from "./route-map.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
@@ -47,6 +48,8 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
 const poiSearch = createPoiSearch(routeMap, insertPoi);
+const routeHandle = createRouteHandle(routeMap, editableRoute, ({ lng, lat }, distanceFromStart) =>
+	insertWaypoint({ lon: lng, lat, label: null }, distanceFromStart));
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
@@ -295,6 +298,7 @@ async function waypointsChanged() {
 	calculation?.abort();
 	const current = new AbortController();
 	calculation = current;
+	routeHandle.hide();
 	showError("");
 	showSaveError("");
 	if (waypoints.length < 2 || suggesting()) {
@@ -330,13 +334,23 @@ function addWaypoint({ lng, lat }) {
 	waypointsChanged();
 }
 
-/** Inserts the place between the two waypoints it lies between. */
-function insertPoi(poi) {
-	const next = route.waypointDistances.findIndex((distance) => distance > poi.distanceFromStart);
+/** The planned route, or null if there is none or it does not belong to the current waypoints yet. */
+function editableRoute() {
+	const editable = views.plannerVisible() && !suggesting() && !saving && !("loading" in panel.dataset);
+	return editable && route?.waypointDistances ? route : null;
+}
+
+/** Inserts it between the two waypoints that are before and after this distance on the route. */
+function insertWaypoint(waypoint, distanceFromStart) {
+	const next = route.waypointDistances.findIndex((distance) => distance > distanceFromStart);
 	const end = mode() === "A_TO_B" ? waypoints.length - 1 : waypoints.length;
 	const index = next === -1 ? end : Math.max(next, 1);
-	waypoints.splice(index, 0, { lon: poi.lon, lat: poi.lat, label: poi.name.slice(0, 200) });
+	waypoints.splice(index, 0, waypoint);
 	waypointsChanged();
+}
+
+function insertPoi(poi) {
+	insertWaypoint({ lon: poi.lon, lat: poi.lat, label: poi.name.slice(0, 200) }, poi.distanceFromStart);
 }
 
 settings.addEventListener("change", (event) => {
