@@ -3,10 +3,11 @@ import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
-import { cumulativeDistances } from "./line.js";
+import { cumulativeDistances, indexAt } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createMap } from "./route-map.js";
+import { createRoutePreview } from "./route-preview.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
@@ -33,6 +34,8 @@ let markers = [];
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
+/** What the preview shows while a waypoint is held, otherwise null. */
+let held = null;
 /** What has been saved of the edited tour, to recognize changes. */
 let savedState = null;
 let saving = null;
@@ -48,8 +51,18 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
 const poiSearch = createPoiSearch(routeMap, insertPoi);
-const routeHandle = createRouteHandle(routeMap, editableRoute, ({ lng, lat }, distanceFromStart) =>
-	insertWaypoint({ lon: lng, lat, label: null }, distanceFromStart));
+const preview = createRoutePreview(routeMap, (stops) =>
+	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
+const routeHandle = createRouteHandle(routeMap, editableRoute, {
+	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
+	onDrag(position, distanceFromStart) {
+		const index = insertionIndex(distanceFromStart);
+		showPreview({
+			waypoints: waypoints.toSpliced(index, 0, unnamedWaypoint(position)), index, replacedLegs: [index - 1],
+		});
+	},
+	onCancel: removePreview,
+});
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
@@ -175,10 +188,15 @@ function renderWaypoints() {
 		pin.title = waypointName(index);
 		pin.addEventListener("click", (event) => event.stopPropagation());
 		const marker = routeMap.addMarker(pin, [waypoint.lon, waypoint.lat], { draggable: true });
+		// a moved waypoint is no longer the named place
+		const movedWaypoint = () => unnamedWaypoint(marker.getLngLat().wrap());
+		marker.on("move", () => showPreview({
+			waypoints: waypoints.with(index, movedWaypoint()), index,
+			// the first one of a round trip is also at the end of the last leg
+			replacedLegs: [index === 0 ? waypoints.length - 1 : index - 1, index],
+		}));
 		marker.on("dragend", () => {
-			const { lng, lat } = marker.getLngLat().wrap();
-			// a moved waypoint is no longer the named place
-			const moved = { lon: lng, lat, label: null };
+			const moved = movedWaypoint();
 			if (marked === waypoint) {
 				marked = moved;
 			}
@@ -294,8 +312,56 @@ function showDuration() {
 	}
 }
 
+/** Only the legs before and after the held waypoint are calculated, the others stay as they are. */
+function showPreview(moved) {
+	const { waypoints: stops, index, replacedLegs } = moved;
+	if (stops.length < 2) {
+		return;
+	}
+	if (!held) {
+		fadeLegs(replacedLegs);
+	}
+	held = moved;
+	const roundTrip = mode() === "ROUND_TRIP";
+	const before = stops[index - 1] ?? (roundTrip ? stops.at(-1) : null);
+	const after = stops[index + 1] ?? (roundTrip ? stops[0] : null);
+	preview.show([before, stops[index], after].filter(Boolean));
+}
+
+function fadeLegs(legs) {
+	// while loading the route does not belong to the current waypoints yet
+	if (!route?.waypointDistances || "loading" in panel.dataset) {
+		return;
+	}
+	const ends = route.waypointDistances.map((distance) => indexAt(route.distances, distance));
+	routeMap.setRouteParts(ends.slice(1).map((end, leg) => ({
+		coordinates: route.coordinates.slice(ends[leg], end + 1),
+		faded: legs.includes(leg),
+	})));
+}
+
+function removePreview() {
+	held = null;
+	preview.remove();
+	routeMap.setRoute(route?.coordinates ?? []);
+}
+
+/** The next waypoint may already be held when the route arrives. */
+function replacePreview() {
+	const next = held;
+	held = null;
+	if (next) {
+		showPreview(next);
+	} else {
+		preview.remove();
+	}
+}
+
 async function waypointsChanged() {
 	calculation?.abort();
+	held = null;
+	// what is visible stays until the route arrives
+	preview.finish();
 	const current = new AbortController();
 	calculation = current;
 	routeHandle.hide();
@@ -304,6 +370,7 @@ async function waypointsChanged() {
 	if (waypoints.length < 2 || suggesting()) {
 		delete panel.dataset.loading;
 		showRoute(null);
+		preview.remove();
 		renderWaypoints();
 		return;
 	}
@@ -326,11 +393,14 @@ async function waypointsChanged() {
 		showError(error.message);
 	}
 	delete panel.dataset.loading;
+	replacePreview();
 	showDistances();
 }
 
-function addWaypoint({ lng, lat }) {
-	waypoints.push({ lon: lng, lat, label: null });
+const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null });
+
+function addWaypoint(position) {
+	waypoints.push(unnamedWaypoint(position));
 	waypointsChanged();
 }
 
@@ -340,12 +410,15 @@ function editableRoute() {
 	return editable && route?.waypointDistances ? route : null;
 }
 
-/** Inserts it between the two waypoints that are before and after this distance on the route. */
-function insertWaypoint(waypoint, distanceFromStart) {
+/** Between the two waypoints that are before and after this distance on the route. */
+function insertionIndex(distanceFromStart) {
 	const next = route.waypointDistances.findIndex((distance) => distance > distanceFromStart);
 	const end = mode() === "A_TO_B" ? waypoints.length - 1 : waypoints.length;
-	const index = next === -1 ? end : Math.max(next, 1);
-	waypoints.splice(index, 0, waypoint);
+	return next === -1 ? end : Math.max(next, 1);
+}
+
+function insertWaypoint(waypoint, distanceFromStart) {
+	waypoints.splice(insertionIndex(distanceFromStart), 0, waypoint);
 	waypointsChanged();
 }
 
@@ -411,6 +484,8 @@ saveForm.addEventListener("submit", async (event) => {
 async function open(id) {
 	const opening = ++openings;
 	calculation?.abort();
+	held = null;
+	preview.remove();
 	suggestions.clear();
 	tourId = null;
 	waypoints = [];

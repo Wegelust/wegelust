@@ -26,6 +26,9 @@ const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
 const SCROLL_PAUSE = 150;
 /** Height of a line for browsers that scroll by lines, in pixels. */
 const SCROLL_LINE = 40;
+/** Of the part of the route that is about to be replaced, and of the preview that replaces it. */
+const FADED_OPACITY = 0.3;
+const PREVIEW_OPACITY = 0.6;
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA 3.0 DE) ${OSM}`;
 const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
@@ -154,6 +157,7 @@ function zoomByPinchingInSafari(map) {
  * Keeps the marker below the pointer while it is held, no matter how the map moves.
  * At the edge of the visible part it moves the map. The closer to the edge and the longer it is held there, the faster.
  * The marker stays visible when the pointer leaves the map.
+ * It fires "move" whenever it gets to another place while it is held, also when only the map moves.
  */
 function makeHoldable(map, marker, insets, hold) {
 	const pin = marker.getElement();
@@ -183,6 +187,7 @@ function makeHoldable(map, marker, insets, hold) {
 	function follow() {
 		mapMoved = true;
 		marker.setLngLat(map.unproject(position));
+		marker.fire("move");
 	}
 
 	function move(start, previous = start) {
@@ -255,6 +260,7 @@ function makeHoldable(map, marker, insets, hold) {
 			position.y = Math.min(Math.max(position.y, area.top + EDGE_MARGIN), area.bottom - EDGE_MARGIN);
 			marker.setLngLat(map.unproject(position));
 		}
+		marker.fire("move");
 		if (!direction.x && !direction.y) {
 			stop();
 		} else if (frame === null) {
@@ -363,7 +369,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "suggestions", "route", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -417,13 +423,22 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				"line-width": ["case", highlighted, 4, 3],
 			},
 		});
+		const routeOpacity = ["case", ["to-boolean", ["get", "faded"]], FADED_OPACITY, 1];
 		map.addLayer({
 			id: "route-outline", type: "line", source: "route", layout,
-			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8) },
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8), "line-opacity": routeOpacity },
 		});
 		map.addLayer({
 			id: "route", type: "line", source: "route", layout,
-			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4) },
+			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": routeOpacity },
+		});
+		map.addLayer({
+			id: "preview-outline", type: "line", source: "preview", layout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8), "line-opacity": PREVIEW_OPACITY },
+		});
+		map.addLayer({
+			id: "preview", type: "line", source: "preview", layout,
+			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": PREVIEW_OPACITY },
 		});
 		map.addLayer({
 			id: "sections-outline", type: "line", source: "sections", layout,
@@ -479,6 +494,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			show("heatmap-outline", satellite || cycleRoutes);
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		/** Shows the route in parts, each with its coordinates and whether it is faded. */
+		setRouteParts: (parts) => setData("route", collection(parts
+			.filter(({ coordinates }) => coordinates.length > 1)
+			.map(({ coordinates, faded }) => ({ ...line(coordinates), properties: { faded } })))),
+		/** The way through a waypoint that is still held. */
+		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setTours: (data) => setData("tours", data ?? collection([])),
 		/** The selected tour is drawn as the route, the others and the heatmap step back behind it. */
 		setSelectedTour: (id, dimmed) => ready.then(() => {

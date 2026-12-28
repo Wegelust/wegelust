@@ -35,6 +35,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Wegpunkte setzen, verschieben und löschen
 - [x] Wegpunkte einfügen, indem die Route an einer beliebigen Stelle gezogen wird
+- [x] Beim Ziehen zeigt eine gedimmte Vorschau die neue Route. Nur die Abschnitte vor und nach dem Wegpunkt werden dafür berechnet.
 - [x] Die Karte bewegt sich mit, wenn ein Wegpunkt an ihrem Rand gehalten wird
 - [x] Scrollen verschiebt die Karte (mit Shift horizontal), auch während ein Wegpunkt gehalten wird. Strg/Cmd + Mausrad und Pinch zoomen.
 - [x] Modi A nach B und Rundkurs
