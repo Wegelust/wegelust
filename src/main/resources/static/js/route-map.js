@@ -169,14 +169,15 @@ function makeHoldable(map, marker, insets, hold) {
 		frame = null;
 	}
 
-	/** The part of the map that is not covered, or all of it if the point is in a gap next to the controls. */
+	/** The part of the map that is not covered, or all of it if the point is in a gap next to the controls or outside of the map. */
 	function visibleArea({ x, y }) {
 		const box = map.getContainer().getBoundingClientRect();
 		const { right, bottom, left } = insets();
 		const area = { left, right: box.width - right, top: 0, bottom: box.height - bottom };
 		const onMap = map.getContainer().contains(document.elementFromPoint(box.left + x, box.top + y));
 		const inGap = onMap && (x < area.left || x > area.right || y > area.bottom);
-		return { onMap, area: inGap ? { left: 0, right: box.width, top: 0, bottom: box.height } : area };
+		const outside = x < 0 || x >= box.width || y < 0 || y >= box.height;
+		return { onMap, area: inGap || outside ? { left: 0, right: box.width, top: 0, bottom: box.height } : area };
 	}
 
 	function follow() {
