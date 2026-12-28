@@ -552,6 +552,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const { clientWidth, clientHeight } = map.getContainer();
 			return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
 		},
+		/** Whether a marker is held with the pointer. */
+		isMarkerHeld: () => hold.active,
 		addMarker(element, lngLat, options = {}) {
 			const marker = new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
 			if (options.draggable) {

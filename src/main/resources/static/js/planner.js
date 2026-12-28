@@ -3,6 +3,7 @@ import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
+import { createHistory } from "./history.js";
 import { cumulativeDistances, indexAt } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -23,6 +24,10 @@ const errorMessage = $("#error");
 const summary = $("#summary");
 const waypointList = $("#waypoints");
 const hint = $("#hint");
+const historyButtons = $("#history");
+const undoButton = $("#undo");
+const redoButton = $("#redo");
+const resetButton = $("#reset");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
@@ -76,6 +81,10 @@ const enteredName = () => saveForm.elements.name.value.trim();
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
 
+const steps = createHistory(showHistory);
+/** What can be undone. While looking for suggestions the route keeps its mode. */
+const routeState = () => ({ waypoints: [...waypoints], mode: suggesting() ? routeMode : mode(), profile: bikeProfile() });
+
 const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
 
 const suggesting = () => mode() === "SUGGESTIONS";
@@ -115,6 +124,7 @@ function modeChanged() {
 	}
 	suggestions.setActive(suggesting(), waypoints[0]);
 	$("#stops").hidden = suggesting();
+	historyButtons.hidden = suggesting();
 	return waypointsChanged();
 }
 
@@ -357,7 +367,65 @@ function replacePreview() {
 	}
 }
 
-async function waypointsChanged() {
+/** Has to be called after every change of the waypoints, the mode or the profile. */
+function waypointsChanged() {
+	// the route is not visible while looking for suggestions, so there is nothing to undo
+	if (!suggesting()) {
+		steps.record(routeState());
+	}
+	return updateRoute();
+}
+
+function showHistory() {
+	undoButton.disabled = !steps.canUndo();
+	redoButton.disabled = !steps.canRedo();
+	resetButton.disabled = !steps.canReset();
+	// a new route has no saved state
+	resetButton.hidden = !tourId;
+}
+
+/** Neither while something is dragged, nor while the route is not visible, loaded or saved. */
+const canChangeStep = () => views.plannerVisible() && !suggesting() && !saving && !panel.inert && !$("#leave").open
+	&& !routeMap.isMarkerHeld() && !waypointList.classList.contains("is-sorting");
+
+function undo() {
+	if (canChangeStep() && steps.canUndo()) {
+		steps.undo();
+		restoreStep();
+	}
+}
+
+function redo() {
+	if (canChangeStep() && steps.canRedo()) {
+		steps.redo();
+		restoreStep();
+	}
+}
+
+function reset() {
+	if (canChangeStep() && steps.canReset()) {
+		steps.reset();
+		restoreStep();
+	}
+}
+
+function restoreStep() {
+	const { state } = steps.current();
+	waypoints = [...state.waypoints];
+	if (!waypoints.includes(marked)) {
+		marked = null;
+	}
+	settings.elements.mode.value = state.mode;
+	routeMode = state.mode;
+	if (state.profile !== bikeProfile()) {
+		selectBikeProfile(state.profile);
+		suggestions.clear();
+	}
+	updateRoute();
+}
+
+/** Shows the route of the current step, which is only calculated if that has not been done before. */
+async function updateRoute() {
 	calculation?.abort();
 	held = null;
 	// what is visible stays until the route arrives
@@ -374,6 +442,14 @@ async function waypointsChanged() {
 		renderWaypoints();
 		return;
 	}
+	const step = steps.current();
+	if (step.route) {
+		delete panel.dataset.loading;
+		showRoute(step.route);
+		preview.remove();
+		renderWaypoints();
+		return;
+	}
 	renderWaypoints();
 	panel.dataset.loading = "";
 	try {
@@ -384,6 +460,7 @@ async function waypointsChanged() {
 		if (current.signal.aborted) {
 			return;
 		}
+		step.route = result;
 		showRoute(result);
 	} catch (error) {
 		if (error.name === "AbortError") {
@@ -436,6 +513,28 @@ settings.addEventListener("change", (event) => {
 	}
 });
 settings.addEventListener("submit", (event) => event.preventDefault());
+
+const isMac = /Mac/.test(navigator.platform);
+undoButton.title = `Rückgängig (${isMac ? "⌘Z" : "Strg+Z"})`;
+redoButton.title = `Wiederholen (${isMac ? "⇧⌘Z" : "Strg+Umschalt+Z"})`;
+undoButton.addEventListener("click", undo);
+redoButton.addEventListener("click", redo);
+resetButton.addEventListener("click", reset);
+document.addEventListener("keydown", (event) => {
+	const key = event.key.toLowerCase();
+	const redoing = (key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey);
+	// text fields have their own history
+	const inTextField = event.target.matches("input:not([type=radio], [type=checkbox])");
+	if (!(event.metaKey || event.ctrlKey) || event.altKey || !(key === "z" || redoing) || inTextField || !views.plannerVisible()) {
+		return;
+	}
+	event.preventDefault();
+	if (redoing) {
+		redo();
+	} else {
+		undo();
+	}
+});
 
 makeSortable(waypointList, ".stop--sortable", moveWaypoint);
 $("#clear").addEventListener("click", () => {
@@ -490,6 +589,7 @@ async function open(id) {
 	tourId = null;
 	waypoints = [];
 	marked = null;
+	steps.start(routeState());
 	let tour = null;
 	let problem = "";
 	if (id) {
@@ -517,6 +617,7 @@ async function open(id) {
 		// browsers may restore the previous choice when the page is reloaded
 		showProfileChoice();
 	}
+	steps.start(routeState());
 	modeChanged();
 	savedState = tour && editorState();
 	if (tour) {
@@ -534,6 +635,7 @@ function close() {
 	tourId = null;
 	waypoints = [];
 	marked = null;
+	steps.start(routeState());
 	suggestions.clear();
 	suggestions.setActive(false);
 	waypointsChanged();

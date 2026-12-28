@@ -276,6 +276,62 @@ a.switch__option {
 	box-shadow: var(--shadow-floating);
 }
 
+/* route-history: next to the navigation, only while planning */
+.route-history {
+	position: absolute;
+	top: var(--gap);
+	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
+	display: flex;
+	height: var(--nav-height);
+	overflow: hidden;
+	border-radius: var(--radius-sign);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+}
+
+.planner:not([data-view="planner"]) .route-history {
+	display: none;
+}
+
+.route-history__button {
+	display: grid;
+	place-items: center;
+	width: 2.75rem;
+	border: 0;
+	background: transparent;
+	color: var(--color-sign-dark);
+	cursor: pointer;
+}
+
+.route-history__button ~ .route-history__button {
+	border-left: 1px solid var(--color-line);
+}
+
+.route-history__button:hover {
+	background: var(--color-ground);
+}
+
+.route-history__button:disabled {
+	background: transparent;
+	color: var(--color-line);
+	cursor: default;
+}
+
+/* the box cuts off what is outside of it */
+.route-history__button:focus-visible {
+	outline-offset: -4px;
+}
+
+.route-history__button svg {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
 .planner__panel {
 	position: absolute;
 	top: calc(var(--gap) + var(--nav-height) + var(--space-2));

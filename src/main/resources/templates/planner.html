@@ -12,6 +12,18 @@
 	<header th:replace="~{fragments/layout :: header(${view})}"></header>
 </div>
 
+<div class="route-history" id="history" role="group" aria-label="Änderungen an der Route">
+	<button class="route-history__button" type="button" id="undo" aria-label="Rückgängig" disabled>
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3.5 3 7.5l4 4M3.5 7.5H12a4.5 4.5 0 0 1 0 9H7"/></svg>
+	</button>
+	<button class="route-history__button" type="button" id="redo" aria-label="Wiederholen" disabled>
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m13 3.5 4 4-4 4M16.5 7.5H8a4.5 4.5 0 0 0 0 9h5"/></svg>
+	</button>
+	<button class="route-history__button" type="button" id="reset" title="Gespeicherte Route wiederherstellen" aria-label="Gespeicherte Route wiederherstellen" disabled hidden>
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3.5v4h4M3.3 7.5a7.25 7.25 0 1 1-.5 3.5M10 6.5v3.8l2.7 1.7"/></svg>
+	</button>
+</div>
+
 <main class="planner__panel" id="tours" tabindex="-1" th:hidden="${view != 'tours'}">
 	<h1 class="visually-hidden">Touren</h1>
 	<p class="message message--error" id="tours-error" role="alert" hidden></p>

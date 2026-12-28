@@ -45,6 +45,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Dauer aus einstellbarer Geschwindigkeit (Standard: Rennrad 25 km/h, Gravel 18 km/h), gemerkt pro Rad
 - [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
+- [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
 
 ### Phase 2: Touren und GPX
