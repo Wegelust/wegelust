@@ -9,6 +9,7 @@ import { createMap } from "./route-map.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
+import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
@@ -21,14 +22,12 @@ const summary = $("#summary");
 const waypointList = $("#waypoints");
 const hint = $("#hint");
 
-let tourId = document.body.dataset.tourId ?? null;
-const existing = tourId ? await loadTour(tourId).catch((error) => {
-	showError(error.message);
-	return null;
-}) : null;
-const imported = existing?.mode === "IMPORTED";
-
-let waypoints = existing?.waypoints ?? [];
+let tourId = null;
+/** An imported tour keeps its line and has no waypoints. */
+let imported = false;
+/** Counts opened tours, to ignore what belongs to a previous one. */
+let openings = 0;
+let waypoints = [];
 let route = null;
 let markers = [];
 /** The waypoint that stays emphasized on the map. */
@@ -43,8 +42,8 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker?.remove();
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
-const poiSearch = createPoiSearch(routeMap, imported ? null : insertPoi);
-setupHeatmap(routeMap);
+const poiSearch = createPoiSearch(routeMap, () => !imported, insertPoi);
+const reloadHeatmap = setupHeatmap(routeMap);
 
 const mode = () => settings.elements.mode.value;
 /** Each kind of bike has its own choice of profiles. */
@@ -187,6 +186,10 @@ function renderWaypoints() {
 	$("#clear").hidden = waypoints.length === 0;
 
 	hint.hidden = waypoints.length > 1;
+	if (imported) {
+		hint.textContent = "Importierte Strecke. Der Verlauf bleibt genau wie in der GPX-Datei.";
+		return;
+	}
 	hint.textContent = waypoints.length === 0
 		? "Klicke auf die Karte, um den Startpunkt zu setzen."
 		: "Klicke auf die Karte, um den nächsten Wegpunkt zu setzen.";
@@ -348,14 +351,18 @@ saveForm.addEventListener("submit", async (event) => {
 	event.preventDefault();
 	const button = saveForm.querySelector("button");
 	const tour = { name: saveForm.elements.name.value, mode: mode(), profile: bikeProfile(), waypoints };
+	const saved = openings;
 	button.disabled = true;
 	try {
+		const id = tourId ?? (await createTour(tour)).id;
 		if (tourId) {
 			await updateTour(tourId, tour);
-		} else {
-			tourId = (await createTour(tour)).id;
-			history.replaceState(null, "", `/touren/${tourId}`);
 		}
+		if (saved !== openings) {
+			return;
+		}
+		tourId = String(id);
+		views.tourSaved();
 		showSaveStatus("Tour gespeichert.");
 		showExport();
 	} catch (error) {
@@ -365,34 +372,75 @@ saveForm.addEventListener("submit", async (event) => {
 	}
 });
 
-if (existing) {
-	saveForm.elements.name.value = existing.name;
-	showRoute(existing);
-	routeMap.fit(existing.coordinates);
-	showExport();
-}
-
-if (imported) {
-	settings.hidden = true;
-	speed.show();
-	hint.textContent = "Importierte Strecke. Der Verlauf bleibt genau wie in der GPX-Datei.";
-} else {
-	if (existing) {
-		settings.elements.mode.value = existing.mode;
-		selectBikeProfile(existing.profile);
-		// also provides the distances of the waypoints
-		waypointsChanged().then(() => route && showExport());
+/**
+ * Shows a saved tour, or starts a new route if there is no id. The settings stay for a new route,
+ * whatever has not been saved is discarded.
+ */
+async function openTour(id) {
+	const opening = ++openings;
+	calculation?.abort();
+	tourId = id ?? null;
+	let tour = null;
+	let problem = "";
+	if (id) {
+		// the previous route must not be saved as this tour
+		panel.inert = true;
+		try {
+			tour = await loadTour(id);
+		} catch (error) {
+			problem = error.message;
+		}
+		if (opening !== openings) {
+			return;
+		}
+	}
+	panel.inert = false;
+	tourId = tour ? id : null;
+	imported = tour?.mode === "IMPORTED";
+	waypoints = tour?.waypoints ?? [];
+	marked = null;
+	settings.hidden = imported;
+	saveForm.elements.name.value = tour?.name ?? "";
+	if (tour) {
+		settings.elements.mode.value = imported ? "A_TO_B" : tour.mode;
+	}
+	if (tour && !imported) {
+		selectBikeProfile(tour.profile);
 	} else {
 		// browsers may restore the previous choice when the page is reloaded
 		showProfileChoice();
-		modeChanged();
 	}
-	routeMap.map.on("click", (event) => {
-		const position = event.lngLat.wrap();
-		if (suggesting()) {
-			suggestions.setStart(position);
+	const finished = modeChanged();
+	if (tour) {
+		showRoute(tour);
+		showDistances();
+		routeMap.fit(tour.coordinates);
+		if (imported) {
+			showExport();
 		} else {
-			addWaypoint(position);
+			finished.then(() => opening === openings && route && showExport());
 		}
-	});
+	}
+	showError(problem);
 }
+
+const views = setupViews({
+	openTour,
+	currentTour: () => tourId,
+	fitRoute: () => route && routeMap.fit(route.coordinates),
+	recordingsChanged: reloadHeatmap,
+});
+
+openTour(document.body.dataset.tourId);
+
+routeMap.map.on("click", (event) => {
+	if (imported || views.toursVisible()) {
+		return;
+	}
+	const position = event.lngLat.wrap();
+	if (suggesting()) {
+		suggestions.setStart(position);
+	} else {
+		addWaypoint(position);
+	}
+});

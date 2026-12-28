@@ -2,7 +2,7 @@ import { loadHeatmap } from "./api.js";
 
 const STORAGE_KEY = "radtour.heatmap";
 
-/** Switches the layer with all rides on and off. */
+/** Switches the layer with all rides on and off. The result reloads it after the recordings have changed. */
 export function setupHeatmap(routeMap) {
 	const toggle = document.querySelector("#heatmap-toggle");
 	const legend = document.querySelector("#heatmap-legend");
@@ -41,4 +41,9 @@ export function setupHeatmap(routeMap) {
 	if (toggle.checked) {
 		update();
 	}
+
+	return () => {
+		data = undefined;
+		update();
+	};
 }

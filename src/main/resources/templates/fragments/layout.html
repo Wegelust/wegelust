@@ -14,10 +14,10 @@
 </head>
 <body>
 <header class="site-header" th:fragment="header(active)">
-	<a class="site-header__brand" th:href="@{/}">Radtour</a>
+	<a class="site-header__brand" th:href="@{/}" data-nav="planner">Radtour</a>
 	<nav class="site-header__nav" aria-label="Hauptnavigation">
-		<a class="site-header__link" th:href="@{/}" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
-		<a class="site-header__link" th:href="@{/touren}" th:attrappend="aria-current=${active == 'tours' ? 'page' : null}">Touren</a>
+		<a class="site-header__link" th:href="@{/}" data-nav="planner" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
+		<a class="site-header__link" th:href="@{/touren}" data-nav="tours" th:attrappend="aria-current=${active == 'tours' ? 'page' : null}">Touren</a>
 	</nav>
 </header>
 </body>

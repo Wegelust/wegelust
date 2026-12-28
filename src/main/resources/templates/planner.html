@@ -1,15 +1,22 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Route planen')}"></head>
-<body class="planner" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : 'Route planen'})}"></head>
+<body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}" th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}" th:data-tour-id="${tourId}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
-	<header th:replace="~{fragments/layout :: header('planner')}"></header>
+	<header th:replace="~{fragments/layout :: header(${view})}"></header>
 </div>
 
-<main class="planner__panel" id="panel">
+<main class="planner__panel" id="tours" tabindex="-1" th:hidden="${view != 'tours'}">
+	<h1 class="visually-hidden">Touren</h1>
+	<p class="message message--error" id="tours-error" role="alert" hidden></p>
+	<div id="tours-content" th:if="${view != 'tours'}"></div>
+	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
+</main>
+
+<main class="planner__panel" id="panel" th:hidden="${view == 'tours'}">
 	<h1 class="visually-hidden">Route planen</h1>
 
 	<p class="message message--error" id="error" role="alert" hidden></p>
@@ -107,7 +114,7 @@
 		<ol class="stops" id="waypoints"></ol>
 	</section>
 
-	<details class="group pois" id="pois" hidden>
+	<details class="group disclosure" id="pois" hidden>
 		<summary class="group__title">Verpflegung an der Route</summary>
 		<form id="poi-form" class="pois__form">
 			<fieldset class="pois__types">
@@ -134,7 +141,7 @@
 		<ol class="pois__list" id="poi-list"></ol>
 	</details>
 
-	<section class="group summary" id="summary" aria-label="Route" hidden>
+	<section class="group group--sticky" id="summary" aria-label="Route" hidden>
 		<dl class="summary__figures" aria-live="polite">
 			<div class="summary__row" id="climb-row"><dt>Stärkste Steigung</dt><dd id="climb"></dd></div>
 			<div class="summary__row"><dt>Länge</dt><dd id="distance"></dd></div>

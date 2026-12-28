@@ -87,6 +87,15 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void showsToursOnTheSamePageAsThePlanner() throws Exception {
+		mvc.perform(get("/touren")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"tours\"")))
+			.andExpect(content().string(containsString("id=\"map\"")))
+			.andExpect(content().string(containsString("Noch keine Tour geplant.")));
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-view=\"planner\"")));
+	}
+
+	@Test
 	void savesLoadsUpdatesExportsAndDeletesTour() throws Exception {
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));

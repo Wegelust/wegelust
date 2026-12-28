@@ -43,8 +43,7 @@ class PageController {
 
 	@GetMapping("/")
 	String planner(Model model) {
-		model.addAttribute("map", properties.map());
-		return "planner";
+		return page("planner", model);
 	}
 
 	@GetMapping("/touren/{id}")
@@ -68,7 +67,14 @@ class PageController {
 	String tours(Model model) {
 		model.addAttribute("tours", tours.findAll());
 		model.addAttribute("recordings", recordings.findAll());
-		return "tours";
+		return page("tours", model);
+	}
+
+	/** Planner and tours are views of the same page, so that the map stays when switching between them. */
+	private String page(String view, Model model) {
+		model.addAttribute("map", properties.map());
+		model.addAttribute("view", view);
+		return "planner";
 	}
 
 	@PostMapping("/touren/import")
