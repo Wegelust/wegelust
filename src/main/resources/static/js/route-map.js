@@ -32,6 +32,9 @@ const SATELLITE_NAMES = {
 	"text-color": "#ffffff", "text-halo-color": "rgba(0, 0, 0, 0.75)", "text-halo-width": 1.5, "text-halo-blur": 0.5,
 };
 
+/** Further out the roads cannot be recognized on a satellite image, and their numbers would belong to nothing. */
+const SATELLITE_ROAD_NUMBERS_MINZOOM = 11;
+
 /** The default map prefers English names. Places without a German one keep their local name. */
 function inGerman(textField) {
 	const replace = (part) => Array.isArray(part) ? part.map(replace) : part === "name_en" ? "name:de" : part;
@@ -81,8 +84,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	/** The layers of the default map. */
 	let standardLayers;
-	/** Names of countries, states and places, part of the default map and also shown on the satellite image. */
-	let placeNames;
+	/** Names of places and roads, part of the default map and also shown on the satellite image. */
+	let sharedNames;
 	/** The satellite image and what is only drawn on top of it. */
 	const satelliteLayers = ["satellite"];
 	const show = (layer, visible) => map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
@@ -97,7 +100,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 		}
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
-		placeNames = layers.filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place" && standardLayers.includes(layer.id));
+		sharedNames = layers.filter((layer) => layer.type === "symbol" && standardLayers.includes(layer.id)
+			&& ["place", "transportation_name"].includes(layer["source-layer"]));
 		// Tiles are only requested while their layer is visible.
 		const addTiles = (id, url, maxzoom, attribution, before) => {
 			map.addSource(id, { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution });
@@ -251,10 +255,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
 			satelliteLayers.forEach((layer) => show(layer, satellite));
-			for (const { id, paint } of placeNames) {
+			for (const { id, paint, minzoom = 0, maxzoom = 24 } of sharedNames) {
 				show(id, true);
-				const colors = satellite ? SATELLITE_NAMES : paint;
-				Object.keys(SATELLITE_NAMES).forEach((property) => map.setPaintProperty(id, property, colors?.[property]));
+				// Road numbers have no color of their own, they are on a sign that is readable everywhere.
+				if (paint?.["text-color"]) {
+					const colors = satellite ? SATELLITE_NAMES : paint;
+					Object.keys(SATELLITE_NAMES).forEach((property) => map.setPaintProperty(id, property, colors[property]));
+				} else {
+					map.setLayerZoomRange(id, satellite ? Math.max(minzoom, SATELLITE_ROAD_NUMBERS_MINZOOM) : minzoom, maxzoom);
+				}
 			}
 			show("hillshading", hillshading);
 			const contourColor = token(satellite ? "--color-contour-satellite" : "--color-contour");
