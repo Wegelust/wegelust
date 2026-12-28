@@ -190,6 +190,9 @@
 }
 
 .switch__options {
+	position: relative;
+	isolation: isolate;
+	anchor-scope: --switch-chosen;
 	display: flex;
 	flex: 1;
 	padding: 2px;
@@ -224,6 +227,12 @@
 	color: var(--color-sign-dark);
 }
 
+@media (prefers-reduced-motion: no-preference) {
+	.switch__option span {
+		transition: color 0.18s;
+	}
+}
+
 a.switch__option {
 	color: inherit;
 	text-decoration: none;
@@ -233,6 +242,31 @@ a.switch__option {
 	box-shadow: 0 0 0 1px var(--color-sign);
 	background: var(--color-surface);
 	color: var(--color-sign-dark);
+}
+
+/* One mark behind all options moves to the chosen one. Browsers without anchors mark the option itself, as above. */
+@supports (anchor-scope: --switch-chosen) {
+	.switch__option input:checked + span, .switch__option[aria-current] span {
+		anchor-name: --switch-chosen;
+		box-shadow: none;
+		background: none;
+	}
+
+	.switch__options::before {
+		content: "";
+		position: absolute;
+		z-index: -1;
+		inset: anchor(--switch-chosen top) anchor(--switch-chosen right) anchor(--switch-chosen bottom) anchor(--switch-chosen left);
+		border-radius: calc(var(--radius-control) - 1px);
+		box-shadow: 0 0 0 1px var(--color-sign);
+		background: var(--color-surface);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.switch__options::before {
+			transition: inset 0.18s ease-out;
+		}
+	}
 }
 
 .switch__option input:focus-visible + span {
