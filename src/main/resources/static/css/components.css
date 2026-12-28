@@ -17,6 +17,8 @@
 }
 
 .site-header__nav {
+	position: relative;
+	anchor-scope: --nav-current;
 	display: flex;
 	gap: var(--space-4);
 }
@@ -27,8 +29,46 @@
 	border-bottom: 2px solid transparent;
 }
 
-.site-header__link:hover, .site-header__link[aria-current] {
+/* weaker than the line below the current page */
+.site-header__link:hover {
+	border-bottom-color: color-mix(in srgb, currentColor 50%, transparent);
+}
+
+.site-header__link[aria-current] {
 	border-bottom-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.site-header__link {
+		transition: border-bottom-color 0.18s;
+	}
+}
+
+/* One line moves to the current page. Browsers without anchors underline the link itself, as above. */
+@supports (anchor-scope: --nav-current) {
+	.site-header__link[aria-current] {
+		anchor-name: --nav-current;
+		border-bottom-color: transparent;
+		/* the line that moves away must not leave another one behind */
+		transition: none;
+	}
+
+	.site-header__nav::before {
+		content: "";
+		position: absolute;
+		right: anchor(--nav-current right);
+		bottom: anchor(--nav-current bottom);
+		left: anchor(--nav-current left);
+		height: 2px;
+		background: currentColor;
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.site-header__nav::before {
+			transition: right 0.18s ease-out, left 0.18s ease-out;
+		}
+	}
 }
 
 /* stands without text, so it is larger than the capitals to be recognized */
