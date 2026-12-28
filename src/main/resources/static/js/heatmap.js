@@ -23,7 +23,7 @@ export function setupHeatmap(routeMap) {
 		note.hidden = false;
 	}
 
-	async function update() {
+	async function update({ fade = true } = {}) {
 		const current = ++updates;
 		const chosen = choice();
 		localStorage.setItem(STORAGE_KEY, chosen);
@@ -50,7 +50,7 @@ export function setupHeatmap(routeMap) {
 			return;
 		}
 		const data = cache.get(chosen);
-		routeMap.setHeatmap(data);
+		routeMap.setHeatmap(data, { fade });
 		if (data.features.length > 0) {
 			legend.hidden = false;
 		} else {
@@ -65,7 +65,7 @@ export function setupHeatmap(routeMap) {
 	if (option) {
 		option.checked = true;
 	}
-	options.addEventListener("change", update);
+	options.addEventListener("change", () => update());
 	popover.addEventListener("toggle", ({ newState }) => {
 		if (newState === "open") {
 			options.querySelector("input:checked").focus();
@@ -93,6 +93,7 @@ export function setupHeatmap(routeMap) {
 
 	return () => {
 		loaded = new Map();
-		update();
+		// most of the lines stay the same
+		update({ fade: false });
 	};
 }

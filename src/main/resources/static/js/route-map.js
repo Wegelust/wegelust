@@ -40,6 +40,11 @@ const SCROLL_LINE = 40;
 /** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
 const FADED_OPACITY = 0.3;
 const PREVIEW_OPACITY = 0.6;
+/** Of the other lines behind a selected tour. */
+const DIMMED_OPACITY = 0.35;
+/** How long the ridden ways take to appear and to disappear, in milliseconds. */
+const HEATMAP_FADE_IN = 400;
+const HEATMAP_FADE_OUT = 150;
 /** Between the middle of a pin and the label next to it, and between that and a line, in pixels. */
 const PIN_RADIUS = 20;
 const LINE_MARGIN = 5;
@@ -409,6 +414,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			id: "heatmap-outline", type: "line", source: "heatmap", layout: { ...layout, visibility: "none" },
 			paint: {
 				"line-color": "#ffffff",
+				"line-opacity": 0,
 				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 2.5, 14, ["+", 6, ["get", "level"]]],
 			},
 		});
@@ -425,6 +431,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 					3, token("--color-heat-3"),
 					token("--color-heat-4"),
 				],
+				"line-opacity": 0,
 				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, ["+", 3, ["get", "level"]]],
 			},
 		});
@@ -509,6 +516,40 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	const setData = (source, data) => ready.then(() => map.getSource(source).setData(data));
 
+	const heatmap = { visible: false, dimmed: false, hiddenAt: 0, changes: 0 };
+
+	function fadeHeatmap(duration) {
+		const opacity = heatmap.dimmed ? DIMMED_OPACITY : 1;
+		for (const [layer, shown] of [["heatmap-outline", 1], ["heatmap", opacity]]) {
+			map.setPaintProperty(layer, "line-opacity-transition", { duration, delay: 0 });
+			map.setPaintProperty(layer, "line-opacity", heatmap.visible ? shown : 0);
+		}
+	}
+
+	/** What is shown so far disappears before the new lines appear. A later change replaces one that is not finished. */
+	async function setHeatmap(data, fade) {
+		const change = ++heatmap.changes;
+		await ready;
+		const animate = fade && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+		if (animate && heatmap.visible) {
+			heatmap.visible = false;
+			heatmap.hiddenAt = performance.now() + HEATMAP_FADE_OUT;
+			fadeHeatmap(HEATMAP_FADE_OUT);
+		}
+		if (animate) {
+			// also if an earlier change has just started to hide the lines
+			await new Promise((resolve) => setTimeout(resolve, Math.max(0, heatmap.hiddenAt - performance.now())));
+		}
+		if (change !== heatmap.changes) {
+			return;
+		}
+		await map.getSource("heatmap").setData(data ?? collection([]));
+		if (change === heatmap.changes) {
+			heatmap.visible = data !== null;
+			fadeHeatmap(animate ? HEATMAP_FADE_IN : 0);
+		}
+	}
+
 	return {
 		map,
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
@@ -555,9 +596,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		setSelectedTour: (id, dimmed) => ready.then(() => {
 			for (const layer of ["tours-outline", "tours"]) {
 				map.setFilter(layer, id === null ? null : ["!=", ["id"], id]);
-				map.setPaintProperty(layer, "line-opacity", dimmed ? 0.35 : 1);
+				map.setPaintProperty(layer, "line-opacity", dimmed ? DIMMED_OPACITY : 1);
 			}
-			map.setPaintProperty("heatmap", "line-opacity", dimmed ? 0.35 : 1);
+			heatmap.dimmed = dimmed;
+			fadeHeatmap(HEATMAP_FADE_IN);
 		}),
 		/** The detours belong to the route, so they have the same color. */
 		setRouteColor: (color) => ready.then(() => {
@@ -587,7 +629,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
 			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
 		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
-		setHeatmap: (data) => setData("heatmap", data ?? collection([])),
+		/** Shows the ridden ways, or hides them with null. */
+		setHeatmap: (data, { fade = true } = {}) => setHeatmap(data, fade),
 		fit(coordinates, { animate = false, maxZoom = 15 } = {}) {
 			const bounds = new maplibregl.LngLatBounds();
 			coordinates.forEach(([lon, lat]) => bounds.extend([lon, lat]));
