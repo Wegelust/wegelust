@@ -12,6 +12,11 @@
 	--color-on-sign: #ffffff;
 	--color-route: #c2187a;
 	--color-suggestion: #a8588a;
+	/* few colors for all tours, blue is left to the heatmap */
+	--color-tour-0: #c2187a;
+	--color-tour-1: #5b35b5;
+	--color-tour-2: #b04a00;
+	--color-tour-3: #00796b;
 	--color-gap: #9a5b00;
 	--color-error: #a3201d;
 

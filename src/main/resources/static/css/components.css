@@ -665,9 +665,24 @@
 	font-size: var(--font-size-m);
 }
 
+/* popups lift off the map like the other controls */
+.planner .maplibregl-popup-content {
+	border-radius: var(--radius-control);
+	box-shadow: var(--shadow-floating);
+}
+
+/* line-name: a tooltip at the pointer */
 .line-name {
 	font: 600 var(--font-size-s) / 1.4 var(--font-family);
 	pointer-events: none;
+}
+
+.planner .line-name .maplibregl-popup-content {
+	padding: 2px var(--space-2);
+}
+
+.line-name .maplibregl-popup-tip {
+	display: none;
 }
 
 /* heatmap-control */
@@ -831,6 +846,18 @@
 
 .tour-list__item + .tour-list__item {
 	border-top: 1px solid var(--color-line);
+}
+
+/* the color of the line on the map */
+.tour-list__item.is-colored .tour-list__name::before {
+	content: "";
+	display: inline-block;
+	width: 1.25rem;
+	height: 5px;
+	margin-right: var(--space-2);
+	border-radius: 3px;
+	background: var(--tour-color);
+	vertical-align: middle;
 }
 
 .tour-list__name[aria-current] {

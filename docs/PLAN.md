@@ -96,6 +96,12 @@ Schritt 4: Hervorheben
 - [x] Hover über Eintrag hebt die Linie hervor und umgekehrt, ohne die Karte zu bewegen. Gilt auch für den Tastaturfokus.
 - [x] Gefahrene Strecken erscheinen nur bei Hover oder Auswahl in der Liste. Für den Überblick ist die Heatmap da.
 
+Schritt 5: Touren unterscheiden
+
+- [x] Vier Farben, verteilt so dass sich Touren auf derselben Straße möglichst unterscheiden. Pläne derselben Tour (zu 80 % gleich) haben dieselbe Farbe.
+- [x] Auf gemeinsamen Straßen liegt die am häufigsten gefahrene Tour oben. Gezählt werden Aufzeichnungen, die mindestens 80 % der Tour abdecken, und weitere Pläne derselben Tour. Bei Gleichstand liegt die kürzere oben.
+- [x] Die Tour unter dem Mauszeiger und die ausgewählte liegen immer ganz oben, in ihrer eigenen Farbe.
+
 ### Später
 
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.

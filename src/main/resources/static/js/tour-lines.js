@@ -1,4 +1,5 @@
 import { loadRecording, loadTour, loadTourLines } from "./api.js";
+import { ROUTE_COLOR, TOUR_COLORS } from "./route-map.js";
 
 const TOUR = /^\/touren\/(\d+)$/;
 /** Recordings are loaded when the pointer rests on one, not for all it passes. */
@@ -25,6 +26,8 @@ export function createTourLines(routeMap, panel, onSelect) {
 	let rest = null;
 
 	const items = () => [...panel.querySelectorAll("[data-path]")];
+	const tour = (path) => tours.find(({ id }) => id === tourId(path));
+	const tourColor = (path) => TOUR_COLORS[tour(path)?.properties.color] ?? ROUTE_COLOR;
 	const tourId = (path) => Number(path?.match(TOUR)?.[1]) || null;
 
 	/** Loads a tour or recording with all its points. */
@@ -48,14 +51,14 @@ export function createTourLines(routeMap, panel, onSelect) {
 			return;
 		}
 		if (tourId(path)) {
-			routeMap.setHighlight(tours.find(({ id }) => id === tourId(path))?.geometry.coordinates);
+			routeMap.setHighlight(tour(path)?.geometry.coordinates, tourColor(path));
 			return;
 		}
 		rest = setTimeout(async () => {
 			// without the line the entry is still emphasized
 			const recording = await load(path).catch(() => null);
 			if (recording && path === highlighted && path !== selected) {
-				routeMap.setHighlight(recording.coordinates);
+				routeMap.setHighlight(recording.coordinates, ROUTE_COLOR);
 			}
 		}, REST_MILLIS);
 	}
@@ -72,6 +75,18 @@ export function createTourLines(routeMap, panel, onSelect) {
 		highlighted = path;
 		items().forEach((item) => item.classList.toggle("is-highlighted", item.dataset.path === path));
 		drawHighlight(path);
+	}
+
+	/** The selected tour keeps its color, also in the list and in the elevation profile. */
+	function showColors() {
+		items().forEach((item) => {
+			const known = Boolean(tour(item.dataset.path));
+			item.classList.toggle("is-colored", known);
+			item.style.setProperty("--tour-color", known ? tourColor(item.dataset.path) : "");
+		});
+		const color = visible ? tourColor(selected) : ROUTE_COLOR;
+		routeMap.setRouteColor(color);
+		document.body.style.setProperty("--color-route", color);
 	}
 
 	function pathAt(point) {
@@ -127,6 +142,7 @@ export function createTourLines(routeMap, panel, onSelect) {
 			if (current === loading) {
 				tours = data.features;
 				routeMap.setTours(data);
+				showColors();
 			}
 		},
 		hide() {
@@ -134,10 +150,12 @@ export function createTourLines(routeMap, panel, onSelect) {
 			loading++;
 			highlight(null);
 			routeMap.setTours(null);
+			showColors();
 		},
 		setSelected(path) {
 			selected = path;
 			routeMap.setSelectedTour(tourId(path), path !== null);
+			showColors();
 			drawHighlight(highlighted);
 		},
 	};

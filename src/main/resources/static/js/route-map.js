@@ -2,9 +2,15 @@ import * as maplibregl from "maplibre-gl";
 
 const VIEW_KEY = "radtour.map-view";
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+export const ROUTE_COLOR = token("--color-route");
+export const TOUR_COLORS = [0, 1, 2, 3].map((index) => token(`--color-tour-${index}`));
+/** Thinner when zoomed out, so that tours close to each other do not become a blot. */
+const lineWidth = (country, region) => ["interpolate", ["linear"], ["zoom"], 5, country, 10, region];
 const collection = (features) => ({ type: "FeatureCollection", features });
 /** How far from a line the pointer may be, in pixels. */
 const REACH = 8;
+/** Lines closer to each other than this are on the same road, in pixels. */
+const SAME_ROAD = 2;
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
 function storedView() {
@@ -69,13 +75,17 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 				"line-width": ["interpolate", ["linear"], ["zoom"], 6, 1.5, 14, ["+", 3, ["get", "level"]]],
 			},
 		});
+		const toursLayout = { ...layout, "line-sort-key": ["get", "order"] };
 		map.addLayer({
-			id: "tours-outline", type: "line", source: "tours", layout,
-			paint: { "line-color": "#ffffff", "line-width": 5 },
+			id: "tours-outline", type: "line", source: "tours", layout: toursLayout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(2.5, 7) },
 		});
 		map.addLayer({
-			id: "tours", type: "line", source: "tours", layout,
-			paint: { "line-color": token("--color-suggestion"), "line-width": 3 },
+			id: "tours", type: "line", source: "tours", layout: toursLayout,
+			paint: {
+				"line-color": ["match", ["get", "color"], ...TOUR_COLORS.flatMap((color, index) => [index, color]), token("--color-route")],
+				"line-width": lineWidth(1.5, 3.5),
+			},
 		});
 		const highlighted = ["get", "highlighted"];
 		map.addLayer({
@@ -93,19 +103,19 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 		});
 		map.addLayer({
 			id: "route-outline", type: "line", source: "route", layout,
-			paint: { "line-color": "#ffffff", "line-width": 8 },
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8) },
 		});
 		map.addLayer({
 			id: "route", type: "line", source: "route", layout,
-			paint: { "line-color": token("--color-route"), "line-width": 4 },
+			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4) },
 		});
 		map.addLayer({
 			id: "highlight-outline", type: "line", source: "highlight", layout,
-			paint: { "line-color": "#ffffff", "line-width": 10 },
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(5.5, 10) },
 		});
 		map.addLayer({
 			id: "highlight", type: "line", source: "highlight", layout,
-			paint: { "line-color": token("--color-route"), "line-width": 6 },
+			paint: { "line-color": ["get", "color"], "line-width": lineWidth(3.5, 6) },
 		});
 		map.addLayer({
 			id: "gaps", type: "line", source: "gaps",
@@ -123,26 +133,27 @@ export function createMap(container, insets, { styleUrl, longitude, latitude, zo
 		setSelectedTour: (id, dimmed) => ready.then(() => {
 			for (const layer of ["tours-outline", "tours"]) {
 				map.setFilter(layer, id === null ? null : ["!=", ["id"], id]);
-				map.setPaintProperty(layer, "line-opacity", dimmed ? 0.6 : 1);
+				map.setPaintProperty(layer, "line-opacity", dimmed ? 0.35 : 1);
 			}
 		}),
-		setHighlight: (coordinates) => setData("highlight", collection(coordinates ? [line(coordinates)] : [])),
-		/** The line next to the point: the id of a tour, "route" or null. */
+		setRouteColor: (color) => ready.then(() => map.setPaintProperty("route", "line-color", color)),
+		setHighlight: (coordinates, color) => setData("highlight",
+			collection(coordinates ? [{ ...line(coordinates), properties: { color } }] : [])),
+		/** The line next to the point: the id of a tour, "route" or null. On a shared road it is the one on top. */
 		lineAt(point) {
 			if (!map.getLayer("gaps")) {
 				return null;
 			}
 			const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
-			let nearest = null;
-			let distance = REACH;
-			for (const feature of map.queryRenderedFeatures(box, { layers: ["tours", "route"] })) {
-				const current = distanceTo(point, feature.geometry, (coordinate) => map.project(coordinate));
-				if (current < distance) {
-					distance = current;
-					nearest = feature.layer.id === "route" ? "route" : feature.id;
-				}
-			}
-			return nearest;
+			const lines = map.queryRenderedFeatures(box, { layers: ["tours", "route"] }).map((feature) => ({
+				id: feature.layer.id === "route" ? "route" : feature.id,
+				order: feature.layer.id === "route" ? Infinity : feature.properties.order,
+				distance: distanceTo(point, feature.geometry, (coordinate) => map.project(coordinate)),
+			}));
+			const nearest = Math.min(REACH, ...lines.map(({ distance }) => distance));
+			return lines
+				.filter(({ distance }) => distance < REACH && distance <= nearest + SAME_ROAD)
+				.reduce((top, current) => (top && top.order >= current.order ? top : current), null)?.id ?? null;
 		},
 		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
 			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),

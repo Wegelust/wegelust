@@ -1,7 +1,6 @@
 package de.radtour.web;
 
 import de.radtour.geo.Coordinate;
-import de.radtour.geo.Geo;
 import de.radtour.heatmap.HeatmapService;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiType;
@@ -14,6 +13,7 @@ import de.radtour.routing.Waypoint;
 import de.radtour.suggestion.Criteria;
 import de.radtour.suggestion.SuggestionService;
 import de.radtour.tour.Tour;
+import de.radtour.tour.TourOverviewService;
 import de.radtour.tour.TourRepository;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -35,25 +35,26 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 @RestController
 @RequestMapping("/api")
 class ApiController {
 
-	/** Lines of tours are only an overview, the selected one is loaded with all its points. */
-	private static final double OVERVIEW_TOLERANCE_METERS = 5;
-
 	private final RouteService routes;
 	private final TourRepository tours;
+	private final TourOverviewService overview;
 	private final RecordingRepository recordings;
 	private final HeatmapService heatmap;
 	private final PoiService pois;
 	private final SuggestionService suggestions;
 
-	ApiController(RouteService routes, TourRepository tours, RecordingRepository recordings,
-				  HeatmapService heatmap, PoiService pois, SuggestionService suggestions) {
+	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
+				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
+				  SuggestionService suggestions) {
 		this.routes = routes;
 		this.tours = tours;
+		this.overview = overview;
 		this.recordings = recordings;
 		this.heatmap = heatmap;
 		this.pois = pois;
@@ -74,15 +75,16 @@ class ApiController {
 			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters());
 	}
 
-	/** The simplified lines of all tours. */
+	/** The simplified lines of all tours, those on top have the highest order. */
 	@GetMapping("/tours/lines")
 	Map<String, Object> tourLines() {
-		List<Map<String, Object>> features = tours.findAllCoordinates().entrySet().stream()
-			.map(tour -> Map.of(
+		List<TourOverviewService.Line> lines = overview.lines();
+		List<Map<String, Object>> features = IntStream.range(0, lines.size())
+			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
-				"id", tour.getKey(),
-				"properties", Map.of(),
-				"geometry", lineString(Geo.simplify(tour.getValue(), OVERVIEW_TOLERANCE_METERS))))
+				"id", lines.get(order).id(),
+				"properties", Map.of("color", lines.get(order).color(), "order", order),
+				"geometry", lineString(lines.get(order).coordinates())))
 			.toList();
 		return Map.of("type", "FeatureCollection", "features", features);
 	}

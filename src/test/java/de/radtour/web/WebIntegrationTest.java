@@ -120,6 +120,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/lines"))
 			.andExpect(jsonPath("$.features", hasSize(1)))
 			.andExpect(jsonPath("$.features[0].id").value(1))
+			.andExpect(jsonPath("$.features[0].properties.color").value(0))
 			.andExpect(jsonPath("$.features[0].geometry.coordinates[1][1]").value(49.1));
 
 		mvc.perform(get("/touren/1/gpx"))
