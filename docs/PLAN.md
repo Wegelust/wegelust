@@ -1,6 +1,6 @@
 # Umsetzungsplan
 
-Stand: 2026-12-28. Grundlage ist die [README](../README.md).
+Stand: 2026-12-29. Grundlage ist die [README](../README.md).
 
 ## Umfang der ersten Lieferung
 
@@ -142,6 +142,88 @@ Schritt 5: Touren unterscheiden
 - [x] Eine GPX-Datei lässt sich jederzeit in das Fenster ziehen. Sie erscheint als Vorschau wie eine geplante Route, mit Steigungen, Höhenprofil und den Orten aus der Datei, und wird als gefahren oder geplant gespeichert. Mehrere Dateien oder Strecken landen ohne Vorschau in der Importliste.
 - [x] Fahrten und Pläne sind verknüpft, wenn sie sich gegenseitig zu 80 % abdecken. Eine Fahrt lässt sich als Plan übernehmen.
 
+### Phase 7: Mehrtagestour (geplant)
+
+Vierter Modus neben „Von A nach B“, „Rundkurs“ und „Auf gut Glück“. Entwürfe liegen auf dem Radtour-Canvas, Seite „Mehrtagestour“.
+
+Entschieden:
+
+- Eine Reise hat Start und Ziel, eine Anzahl Tage und Höchstwerte pro Tag für Länge und Höhenmeter. Ein oder mehrere Ruhetage sind möglich.
+- Die schnellste Route ohne Übernachtungen dient nur zum Vergleich. Dazu kommen drei Varianten mit Übernachtungen, die sich den Höchstwerten annähern und etwas darüber liegen dürfen.
+- Jede Variante hat ein eigenes Ziel und genau eine Route: „Direkt“ (kürzeste), „Flach“ (wenigste Höhenmeter), „Gleichmäßig“ (Tage am ähnlichsten).
+- Berechnet wird immer die ganze Reise. Jeder Tag hat seine eigene Farbe, das GPX enthält die komplette Strecke als einen Track.
+- Qualität geht vor Geschwindigkeit: Eine Reise von 500 km darf etwa 1 Minute rechnen.
+- An jeder Tagesgrenze ist eine Übernachtung Wegpunkt, und mindestens eine weitere liegt im Umkreis von 5 km (Luftlinie).
+
+Vorschläge, die noch geändert werden können:
+
+- Bis 10 % über einem Höchstwert ist erlaubt und wird markiert.
+- Die Anzahl der Tage bleibt fest. Ist schon die schnellste Route dafür zu lang, nennt eine Meldung die passende Anzahl und übernimmt sie auf Klick.
+- Liegen nur die Höhenmeter überall mehr als 10 % darüber, erscheinen die nächstbesten Varianten mit markierter Abweichung.
+- Ist die Strecke kurz, werden die Tage kurz. Umwege, nur um Tage zu füllen, gibt es nicht.
+- Ruhetage zählen zu den Tagen: 6 Tage mit 1 Ruhetag sind 5 Fahrtage. Vorgeschlagen werden sie gleichmäßig verteilt, danach lassen sie sich auf eine andere Übernachtung verschieben.
+- Sind sich zwei Varianten zu ähnlich, erscheinen nur zwei.
+- Rundreisen, bei denen Start und Ziel gleich sind, kommen später. Dafür bräuchte es eine Gesamtlänge.
+
+Schritt 1: Moduswahl mit Icons
+
+- [x] Icon mit kurzem Text darunter (Variante A), der vollständige Name als Tooltip und für Screenreader
+- [ ] „Mehrtägig“ als vierter Punkt erscheint mit Schritt 4, vorher hätte er keine Funktion. Der Platz dafür ist da.
+
+Schritt 2: Tage im Datenmodell
+
+- [ ] `RouteMode.MULTI_DAY`, geroutet wie `A_TO_B`. Stellen, die im Browser auf `A_TO_B` prüfen, fragen stattdessen, ob die Route zum Start zurückführt.
+- [ ] `Waypoint` bekommt `nights`: 0 ohne Übernachtung, 1 mit, jede weitere Nacht ist ein Ruhetag. Die Tage ergeben sich daraus. Wegpunkte sind JSON, ohne Angabe gilt 0.
+- [ ] Die Höchstwerte pro Tag werden mit der Tour gespeichert, damit die Markierungen beim Bearbeiten bleiben (Migration, leer bei allen anderen Touren)
+- [ ] `/api/routes` liefert auch die Höhenmeter jedes Abschnitts zwischen zwei Wegpunkten, daraus entstehen die Werte pro Tag
+
+Schritt 3: Tagesliste und Tagesfarben
+
+- [ ] Die Wegpunkte stehen unter ihrem Tag, mit Länge, Höhenmetern und Dauer. Dazwischen stehen Übernachtung und Ruhetag. Werte über dem Höchstwert sind markiert.
+- [ ] Jeder Tag hat auf der Karte, in der Liste und im Höhenprofil dieselbe Farbe. Die sechs Farben der Vorschläge wiederholen sich bei längeren Reisen, aufeinanderfolgende Tage unterscheiden sich immer.
+- [ ] Die Farben der Steigungen zeigt nur der ausgewählte Tag, umrandet mit seiner Tagesfarbe. Die anderen Tage verblassen.
+- [ ] Auch die Detailansicht unter „Touren“ zeigt die Tage
+- [ ] Setzen, Verschieben, Ziehen, Entfernen und Rückgängig funktionieren wie bisher. Wird eine Übernachtung entfernt, verschmelzen die beiden Tage.
+- [ ] GPX: ein Track über die ganze Strecke, Übernachtungen als einzelne Punkte (`wpt`)
+
+Schritt 4: Varianten berechnen
+
+- [ ] Formular: Start und Ziel auf der Karte, Tage (2 bis 21), davon Ruhetage, Länge und Höhenmeter pro Tag, Arten und Abstand der Übernachtung, Verpflegung
+- [ ] Schnellste Route mit dem schnellen Profil des Rads berechnen, unabhängig von „Wege“. Sie lässt sich nicht übernehmen.
+- [ ] Eigene Suche `TripSearch`: Zwischenpunkte links und rechts der Luftlinie, die besten werden variiert wie bei `LoopSearch`. Die Abschnitte bleiben dadurch kurz. Ähnlichkeit und Entfernen von Stichwegen kommen aus `Candidate`.
+- [ ] Tagesgrenzen so legen, dass kein Tag über den Höchstwerten liegt, und wenn das nicht geht, so wenig wie möglich darüber
+- [ ] Übernachtungen nur rund um die möglichen Tagesgrenzen suchen, mit einer Anfrage für alle Varianten
+- [ ] Hat eine Variante für eine Nacht keine Übernachtung mit Alternative, scheidet sie aus. Bleibt keine übrig, sagt eine Meldung, wo es fehlt. Die Regel wird nie stillschweigend verletzt.
+- [ ] Verpflegung mit `SupplyStops`, danach die Route durch alle Wegpunkte neu berechnen und Höchstwerte und Alternativen noch einmal prüfen
+- [ ] Übersicht: eine Farbe pro Variante, die schnellste Route grau und gepunktet. Tagesfarben erst nach „Zum Planen übernehmen“.
+- [ ] „Andere Variante“ führt ohne neue Berechnung zurück zur Übersicht
+- [ ] Animation während der Berechnung, mit Fortschritt und „Abbrechen“, weil sie bis zu einer Minute dauert
+
+Schritt 5: Tage anpassen
+
+- [ ] „Kürzer“ und „Länger“ am Tag verschieben sein Ende zur vorigen oder nächsten Übernachtung an der Route. Die Knöpfe zeigen vorher Länge und Höhenmeter. Nur der folgende Fahrtag ändert sich mit.
+- [ ] Am letzten Tag verschieben sie seinen Anfang, denn sein Ende ist das Ziel
+- [ ] Tagesgrenze im Höhenprofil ziehen, sie rastet an Übernachtungen ein. Tastatur: Pfeiltasten.
+- [ ] Übernachtung gegen eine Alternative tauschen, Ruhetag verschieben
+- [ ] Jede dieser Änderungen ist ein Schritt für „Rückgängig“
+
+Rechenzeit, gemessen am 29.12.2026 auf dem Entwicklungsrechner für eine Strecke von etwa 300 km:
+
+| Berechnung | Dauer |
+|---|---|
+| Am Stück, `fastbike` | 13 s |
+| Am Stück, `fastbike-lowtraffic` | 16 s |
+| Alternativen von BRouter (`alternativeidx` 1 bis 3), gleichzeitig | 34 s, 51 s, über 70 s |
+| In 8 Abschnitten über Zwischenpunkte, 4 gleichzeitig | 1,1 bis 1,7 s |
+
+Die Alternativen von BRouter sind damit zu langsam, eigene Zwischenpunkte dagegen schnell: fünf Wege hatten 335 bis 399 km und 2171 bis 3559 hm. Die Suche bekommt eine eigene, konfigurierbare Rechenzeit (Standard: 60 s, unabhängig von „Auf gut Glück“) und nutzt sie, um mehr Wege zu vergleichen und die besten weiter zu verbessern.
+
+Offen ist die schnellste Route bei noch längeren Strecken. BRouter bricht nach 60 s ab. Vor Schritt 4 messen, und falls nötig über Zwischenpunkte annähern und als „etwa“ kennzeichnen. Auf dem Synology ist noch nichts gemessen.
+
+Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es nur die schnellste Route, denn die Übernachtungen gehören zu jeder Variante. Ein eigener Overpass (siehe „Später“) wird damit wichtiger.
+
+Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
+
 ### Später
 
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
@@ -155,7 +237,7 @@ Schritt 5: Touren unterscheiden
 - Gespeicherte Touren beim Planen einblenden, als Knopf neben den gefahrenen Strecken.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
 - Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
-- Phase 7: Bikepacking mit Etappen und Übernachtungen.
+- Zu Phase 7: Rundreisen über mehrere Tage.
 
 ## Datenschutz
 
