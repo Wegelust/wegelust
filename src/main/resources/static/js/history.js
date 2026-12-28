@@ -34,10 +34,10 @@ export function createHistory(onChange) {
 			steps = [initial];
 			go(0);
 		},
-		/** Adds a step, unless nothing has changed. */
-		record(state) {
+		/** Adds a step, unless nothing has changed. The route is passed if the change does not affect it. */
+		record(state, route = null) {
 			if (!sameState(state, current().state)) {
-				add({ state, route: null });
+				add({ state, route });
 			}
 		},
 		canUndo: () => position > 0,

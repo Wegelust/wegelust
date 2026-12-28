@@ -583,8 +583,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		createLabel() {
 			return new maplibregl.Popup({ className: "line-name", closeButton: false, closeOnClick: false, offset: 12 });
 		},
-		createPopup(content) {
-			return new maplibregl.Popup({ offset: 18 }).setDOMContent(content);
+		/** Opens a popup next to a highlighted marker. */
+		openPopup(content, lngLat) {
+			return new maplibregl.Popup({ offset: 22 }).setDOMContent(content).setLngLat(lngLat).addTo(map);
 		},
 	};
 }

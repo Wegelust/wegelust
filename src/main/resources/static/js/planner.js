@@ -4,7 +4,7 @@ import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
-import { cumulativeDistances, indexAt } from "./line.js";
+import { cumulativeDistances, distance, indexAt, project } from "./line.js";
 import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createMap } from "./route-map.js";
@@ -34,6 +34,8 @@ let tourId = null;
 /** Counts opened tours, to ignore what belongs to a previous one. */
 let openings = 0;
 let waypoints = [];
+/** Remembered places, which the route does not lead to. */
+let pois = [];
 let route = null;
 let markers = [];
 /** The waypoint that stays emphasized on the map. */
@@ -55,7 +57,7 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker?.remove();
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
-const poiSearch = createPoiSearch(routeMap, insertPoi);
+const poiSearch = createPoiSearch(routeMap, { onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi });
 const preview = createRoutePreview(routeMap, (stops) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {
@@ -74,7 +76,7 @@ setupLayerList();
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
-const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints });
+const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints, pois });
 const editorState = () => JSON.stringify(editedTour(enteredName()));
 const enteredName = () => saveForm.elements.name.value.trim();
 /** Each kind of bike has its own choice of profiles. */
@@ -83,7 +85,9 @@ const bikeProfile = () => profileChoice().value;
 
 const steps = createHistory(showHistory);
 /** What can be undone. While looking for suggestions the route keeps its mode. */
-const routeState = () => ({ waypoints: [...waypoints], mode: suggesting() ? routeMode : mode(), profile: bikeProfile() });
+const routeState = () => ({
+	waypoints: [...waypoints], pois, mode: suggesting() ? routeMode : mode(), profile: bikeProfile(),
+});
 
 const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
 
@@ -414,6 +418,7 @@ function reset() {
 function restoreStep() {
 	const { state } = steps.current();
 	waypoints = [...state.waypoints];
+	pois = state.pois;
 	if (!waypoints.includes(marked)) {
 		marked = null;
 	}
@@ -437,6 +442,7 @@ async function updateRoute() {
 	routeHandle.hide();
 	showError("");
 	showSaveError("");
+	showPois();
 	if (waypoints.length < 2 || suggesting()) {
 		delete panel.dataset.loading;
 		showRoute(null);
@@ -501,8 +507,62 @@ function insertWaypoint(waypoint, distanceFromStart) {
 	waypointsChanged();
 }
 
-function insertPoi(poi) {
-	insertWaypoint({ lon: poi.lon, lat: poi.lat, label: poi.name.slice(0, 200) }, poi.distanceFromStart);
+/** Between the two waypoints where a straight way through the position is the shortest detour. */
+function insertionIndexWithoutRoute(position) {
+	const stops = waypoints.map(({ lon, lat }) => [lon, lat]);
+	if (mode() === "ROUND_TRIP" && stops.length > 1) {
+		stops.push(stops[0]);
+	}
+	let index = stops.length;
+	let shortest = Infinity;
+	for (let i = 1; i < stops.length; i++) {
+		const [before, after] = [stops[i - 1], stops[i]];
+		const detour = distance(before, position) + distance(position, after) - distance(before, after);
+		if (detour < shortest) {
+			shortest = detour;
+			index = i;
+		}
+	}
+	return index;
+}
+
+/** While the route is saved or loaded a change would be lost. */
+const canChangePois = () => views.plannerVisible() && !saving && !panel.inert;
+
+/** The place becomes a waypoint, so it does not have to be remembered any longer. */
+function insertPoi(poi, name) {
+	if (!canChangePois()) {
+		return;
+	}
+	const position = [poi.lon, poi.lat];
+	const current = editableRoute();
+	const index = current
+		? insertionIndex(project(position, current).distanceFromStart)
+		: insertionIndexWithoutRoute(position);
+	waypoints.splice(index, 0, { lon: poi.lon, lat: poi.lat, label: name.slice(0, 200) });
+	pois = pois.filter(({ id }) => id !== poi.id);
+	waypointsChanged();
+}
+
+function rememberPoi({ id, type, name, openingHours, lon, lat }) {
+	changePois([...pois, { id, type, name, openingHours, lon, lat }]);
+}
+
+function forgetPoi(poi) {
+	changePois(pois.filter(({ id }) => id !== poi.id));
+}
+
+/** The route stays the same. */
+function changePois(changed) {
+	if (canChangePois()) {
+		pois = changed;
+		steps.record(routeState(), steps.current().route);
+		showPois();
+	}
+}
+
+function showPois() {
+	poiSearch.setRemembered(suggesting() ? [] : pois);
 }
 
 settings.addEventListener("change", (event) => {
@@ -590,6 +650,7 @@ async function open(id) {
 	suggestions.clear();
 	tourId = null;
 	waypoints = [];
+	pois = [];
 	marked = null;
 	steps.start(routeState());
 	let tour = null;
@@ -608,6 +669,7 @@ async function open(id) {
 	panel.inert = false;
 	tourId = tour ? id : null;
 	waypoints = tour?.waypoints ?? [];
+	pois = tour?.pois ?? [];
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
 	if (tour) {
@@ -636,6 +698,7 @@ function close() {
 	panel.inert = false;
 	tourId = null;
 	waypoints = [];
+	pois = [];
 	marked = null;
 	steps.start(routeState());
 	suggestions.clear();

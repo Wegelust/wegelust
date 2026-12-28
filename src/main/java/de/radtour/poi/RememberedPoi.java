@@ -1,0 +1,19 @@
+package de.radtour.poi;
+
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
+
+/** A place that belongs to a tour, but that the route does not have to pass. */
+public record RememberedPoi(
+	@NotBlank @Size(max = 100) String id,
+	@NotNull PoiType type,
+	@Nullable @Size(max = 255) String name,
+	@Nullable @Size(max = 255) String openingHours,
+	@DecimalMin("-180") @DecimalMax("180") double lon,
+	@DecimalMin("-90") @DecimalMax("90") double lat
+) {
+}

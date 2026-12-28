@@ -266,6 +266,8 @@ a.switch__option {
 .planner__map {
 	position: absolute;
 	inset: 0;
+	/* nothing on the map may be above the controls, not even a highlighted marker */
+	isolation: isolate;
 }
 
 .planner__nav {
@@ -755,12 +757,53 @@ a.switch__option {
 }
 
 .pois__item {
+	position: relative;
 	display: grid;
 	grid-template-columns: 1.75rem minmax(0, 1fr) auto;
 	gap: 0 var(--space-2);
 	align-items: center;
-	padding: var(--space-2) 0;
+	margin: 0 calc(-1 * var(--space-2));
+	padding: var(--space-2);
 	border-bottom: 1px solid var(--color-line);
+}
+
+.pois__item.is-highlighted {
+	background: var(--color-ground);
+}
+
+.pois__item.is-selected {
+	background: var(--color-line);
+}
+
+.pois__item.is-selected :is(.pois__detail, .pois__action) {
+	color: var(--color-text);
+}
+
+/* above the area of the name, which covers the whole item */
+.pois__actions {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	justify-content: end;
+}
+
+.pois__action {
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+
+.pois__action--add {
+	font-size: var(--font-size-l);
+}
+
+.pois__action:hover {
+	color: var(--color-text);
 }
 
 .pois__name {
@@ -769,8 +812,23 @@ a.switch__option {
 	border: 0;
 	background: none;
 	text-align: left;
-	text-decoration: underline;
 	cursor: pointer;
+}
+
+/* the whole item can be clicked */
+.pois__name::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.pois__name:focus-visible {
+	outline: none;
+}
+
+.pois__name:focus-visible::after {
+	outline: 3px solid var(--color-route);
+	outline-offset: -3px;
 }
 
 .pois__km {
@@ -842,6 +900,35 @@ a.switch__option {
 	background: var(--color-surface);
 }
 
+.marker--poi.marker--highlighted {
+	width: 2.25rem;
+	height: 2.25rem;
+	border-width: 3px;
+	box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.marker--poi.marker--selected {
+	border-color: var(--color-sign-dark);
+	box-shadow: 0 0 0 4px var(--color-sign-dark);
+}
+
+/* a badge, because the icons are hard to recognize on a dark background */
+.marker--remembered::after {
+	content: "✓";
+	position: absolute;
+	top: -0.5rem;
+	right: -0.5rem;
+	display: grid;
+	place-items: center;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-size: 0.625rem;
+	line-height: 1;
+}
+
 .marker--pause {
 	width: 1.375rem;
 	height: 1.375rem;
@@ -869,6 +956,11 @@ a.switch__option {
 	gap: var(--space-1);
 	justify-items: start;
 	font: var(--font-size-s) / 1.4 var(--font-family);
+}
+
+.poi-popup .button {
+	width: 100%;
+	margin-top: var(--space-1);
 }
 
 .poi-popup__name {

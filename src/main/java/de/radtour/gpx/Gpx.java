@@ -142,8 +142,11 @@ public final class Gpx {
 		}
 	}
 
-	/** Writes a track, which Garmin devices follow exactly instead of calculating their own route. */
-	public static byte[] write(String name, List<Coordinate> coordinates) {
+	/**
+	 * Writes a track, which Garmin devices follow exactly instead of calculating their own route.
+	 * The places are not part of it.
+	 */
+	public static byte[] write(String name, List<Coordinate> coordinates, List<GpxPlace> places) {
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		try {
 			XMLStreamWriter writer = XMLOutputFactory.newDefaultFactory()
@@ -153,19 +156,19 @@ public final class Gpx {
 			writer.writeDefaultNamespace(NAMESPACE);
 			writer.writeAttribute("version", "1.1");
 			writer.writeAttribute("creator", "Radtour");
+			// GPX requires them to be before the track
+			for (GpxPlace place : places) {
+				writePlace(writer, place);
+			}
 			writer.writeStartElement("trk");
-			writer.writeStartElement("name");
-			writer.writeCharacters(name);
-			writer.writeEndElement();
+			writeText(writer, "name", name);
 			writer.writeStartElement("trkseg");
 			for (Coordinate coordinate : coordinates) {
 				writer.writeStartElement("trkpt");
 				writer.writeAttribute("lat", Double.toString(coordinate.lat()));
 				writer.writeAttribute("lon", Double.toString(coordinate.lon()));
 				if (coordinate.elevation() != null) {
-					writer.writeStartElement("ele");
-					writer.writeCharacters(coordinate.elevation().toString());
-					writer.writeEndElement();
+					writeText(writer, "ele", coordinate.elevation().toString());
 				}
 				writer.writeEndElement();
 			}
@@ -178,5 +181,24 @@ public final class Gpx {
 		} catch (XMLStreamException e) {
 			throw new IllegalStateException("Could not write GPX", e);
 		}
+	}
+
+	/** GPX also defines the order of the elements. */
+	private static void writePlace(XMLStreamWriter writer, GpxPlace place) throws XMLStreamException {
+		writer.writeStartElement("wpt");
+		writer.writeAttribute("lat", Double.toString(place.position().lat()));
+		writer.writeAttribute("lon", Double.toString(place.position().lon()));
+		writeText(writer, "name", place.name());
+		if (place.description() != null) {
+			writeText(writer, "desc", place.description());
+		}
+		writeText(writer, "sym", place.symbol());
+		writer.writeEndElement();
+	}
+
+	private static void writeText(XMLStreamWriter writer, String element, String text) throws XMLStreamException {
+		writer.writeStartElement(element);
+		writer.writeCharacters(text);
+		writer.writeEndElement();
 	}
 }

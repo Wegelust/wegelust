@@ -2,6 +2,7 @@ package de.radtour.tour;
 
 import de.radtour.geo.Coordinate;
 import de.radtour.geo.CoordinateJson;
+import de.radtour.poi.RememberedPoi;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
@@ -46,6 +47,7 @@ public class TourRepository {
 				RouteMode.valueOf(rs.getString("mode")),
 				rs.getString("profile") == null ? null : BikeProfile.valueOf(rs.getString("profile")),
 				Arrays.asList(mapper.readValue(rs.getString("waypoints"), Waypoint[].class)),
+				Arrays.asList(mapper.readValue(rs.getString("pois"), RememberedPoi[].class)),
 				coordinateJson.read(rs.getString("coordinates")),
 				rs.getDouble("distance_meters"),
 				rs.getDouble("ascent_meters")))
@@ -62,15 +64,18 @@ public class TourRepository {
 		return lines;
 	}
 
-	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints, Route route) {
+	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
+					   List<RememberedPoi> pois, Route route) {
 		return jdbc.sql("""
-				insert into tour (name, mode, profile, waypoints, coordinates, distance_meters, ascent_meters)
-				values (:name, :mode, :profile, :waypoints::jsonb, :coordinates::jsonb, :distance, :ascent)
+				insert into tour (name, mode, profile, waypoints, pois, coordinates, distance_meters, ascent_meters)
+				values (:name, :mode, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
+				  :ascent)
 				returning id""")
 			.param("name", name)
 			.param("mode", mode.name())
 			.param("profile", profile.name())
 			.param("waypoints", mapper.writeValueAsString(waypoints))
+			.param("pois", mapper.writeValueAsString(pois))
 			.param("coordinates", coordinateJson.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
@@ -78,10 +83,11 @@ public class TourRepository {
 			.single();
 	}
 
-	public void update(long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints, Route route) {
+	public void update(long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
+					   List<RememberedPoi> pois, Route route) {
 		jdbc.sql("""
 				update tour set name = :name, mode = :mode, profile = :profile, waypoints = :waypoints::jsonb,
-				  coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				  pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  updated_at = now()
 				where id = :id""")
 			.param("id", id)
@@ -89,6 +95,7 @@ public class TourRepository {
 			.param("mode", mode.name())
 			.param("profile", profile.name())
 			.param("waypoints", mapper.writeValueAsString(waypoints))
+			.param("pois", mapper.writeValueAsString(pois))
 			.param("coordinates", coordinateJson.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())

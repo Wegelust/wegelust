@@ -64,9 +64,22 @@ class GpxTest {
 	void writtenFileCanBeReadAgain() {
 		List<Coordinate> line = List.of(new Coordinate(8.1, 49.1, 110.5), new Coordinate(8.2, 49.2));
 
-		byte[] gpx = Gpx.write("Käse & <Brot>", line);
+		byte[] gpx = Gpx.write("Käse & <Brot>", line, List.of());
 
 		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).containsExactly(new GpxTrack("Käse & <Brot>", line, Arrays.asList(null, null)));
+	}
+
+	@Test
+	void writesPlacesBeforeTheTrack() {
+		List<Coordinate> line = List.of(new Coordinate(8.1, 49.1), new Coordinate(8.2, 49.2));
+
+		byte[] gpx = Gpx.write("Runde", line, List.of(
+			new GpxPlace("Brot & Butter", "Bäckerei, Mo-Fr 06:00-18:00", "Restaurant", new Coordinate(8.15, 49.15))));
+
+		assertThat(new String(gpx, StandardCharsets.UTF_8)).contains("<wpt lat=\"49.15\" lon=\"8.15\">"
+			+ "<name>Brot &amp; Butter</name><desc>Bäckerei, Mo-Fr 06:00-18:00</desc><sym>Restaurant</sym></wpt><trk>");
+		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).singleElement()
+			.satisfies(track -> assertThat(track.coordinates()).isEqualTo(line));
 	}
 
 	private static List<GpxTrack> read(String xml) {

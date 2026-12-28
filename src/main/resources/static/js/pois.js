@@ -1,6 +1,6 @@
 import { findPois } from "./api.js";
 import { formatKilometers, formatMeters } from "./format.js";
-import { indexAt } from "./line.js";
+import { indexAt, project } from "./line.js";
 
 const TYPES = {
 	SUPERMARKET: { label: "Supermarkt", icon: "🛒" },
@@ -18,18 +18,44 @@ function element(name, className, text) {
 	return result;
 }
 
-/** Search for places along the route. `onAdd` receives a place that should become a waypoint. */
-export function createPoiSearch(routeMap, onAdd) {
+const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+
+function iconButton(symbol, title, onClick) {
+	const button = element("button", "pois__action", symbol);
+	button.type = "button";
+	button.title = title;
+	button.setAttribute("aria-label", title);
+	button.addEventListener("click", onClick);
+	return button;
+}
+
+/**
+ * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
+ * `onAdd` receives a place that should become a waypoint, and its name.
+ * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
+ */
+export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 	const section = document.querySelector("#pois");
 	const form = document.querySelector("#poi-form");
 	const button = form.querySelector("button");
 	const status = document.querySelector("#poi-status");
 	const list = document.querySelector("#poi-list");
 	const gapList = document.querySelector("#poi-gaps");
+	const rememberedSection = document.querySelector("#remembered");
+	const rememberedList = document.querySelector("#remembered-list");
 
 	let route = null;
-	let markers = [];
 	let search = null;
+	let found = [];
+	let remembered = [];
+	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
+	const markers = new Map();
+	/** The only open popup, with the id of its place. */
+	let opened = null;
+	/** The id of the place below the pointer. */
+	let hovered = null;
+
+	const isRemembered = ({ id }) => remembered.some((poi) => poi.id === id);
 
 	function showStatus(message, isError = false) {
 		status.textContent = message;
@@ -37,59 +63,184 @@ export function createPoiSearch(routeMap, onAdd) {
 		status.hidden = !message;
 	}
 
-	function clear() {
-		search?.abort();
-		markers.forEach((marker) => marker.remove());
-		markers = [];
-		list.replaceChildren();
-		gapList.replaceChildren();
-		routeMap.setGaps([]);
-		showStatus("");
+	/** Emphasizes the place with the open popup and, less strongly, the hovered one. On the map and in the lists. */
+	function showEmphasis() {
+		const isSelected = (id) => id === opened?.id;
+		markers.forEach((marker, id) => {
+			const { classList } = marker.getElement();
+			classList.toggle("marker--highlighted", id === hovered || isSelected(id));
+			classList.toggle("marker--selected", isSelected(id));
+		});
+		for (const item of [...list.children, ...rememberedList.children]) {
+			const { id } = item.dataset;
+			item.classList.toggle("is-highlighted", id === hovered);
+			item.classList.toggle("is-selected", isSelected(id));
+		}
 	}
 
-	function addPoi(poi) {
-		const { label, icon } = TYPES[poi.type];
-		const name = poi.name ?? label;
+	function hover(id) {
+		hovered = id;
+		showEmphasis();
+	}
 
-		const popup = element("div", "poi-popup");
-		popup.append(element("strong", "poi-popup__name", name), element("span", "", label));
+	function emphasizeOnHover(target, id) {
+		for (const event of ["mouseenter", "focusin"]) {
+			target.addEventListener(event, () => hover(id));
+		}
+		for (const event of ["mouseleave", "focusout"]) {
+			target.addEventListener(event, () => hover(null));
+		}
+	}
+
+	function closePopup() {
+		opened?.popup.remove();
+	}
+
+	function showRememberButton() {
+		if (opened) {
+			opened.rememberButton.textContent = isRemembered(opened) ? "Nicht mehr vormerken" : "Vormerken";
+		}
+	}
+
+	function openPopup(poi) {
+		closePopup();
+		const { label } = TYPES[poi.type];
+		const content = element("div", "poi-popup");
+		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", label));
 		if (poi.openingHours) {
-			popup.append(element("span", "", poi.openingHours));
+			content.append(element("span", "", poi.openingHours));
 		}
 		const add = element("button", "button", "Zur Route hinzufügen");
 		add.type = "button";
-		add.addEventListener("click", () => onAdd({ ...poi, name }));
-		popup.append(add);
+		add.addEventListener("click", () => {
+			closePopup();
+			onAdd(poi, nameOf(poi));
+		});
+		const rememberButton = element("button", "button button--outline");
+		rememberButton.type = "button";
+		rememberButton.addEventListener("click", () => (isRemembered(poi) ? onForget : onRemember)(poi));
+		content.append(add, rememberButton);
 
-		const pin = element("div", "marker marker--poi", icon);
-		const marker = routeMap.addMarker(pin, [poi.lon, poi.lat]).setPopup(routeMap.createPopup(popup));
-		pin.setAttribute("aria-label", `${label}: ${name}`);
+		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
+		opened = { id: poi.id, popup, rememberButton };
+		popup.on("close", () => {
+			opened = null;
+			showEmphasis();
+		});
+		showRememberButton();
+		showEmphasis();
+	}
+
+	function createMarker(poi) {
+		const pin = element("div", "marker marker--poi", TYPES[poi.type].icon);
+		const marker = routeMap.addMarker(pin, [poi.lon, poi.lat]);
+		pin.tabIndex = 0;
+		pin.setAttribute("role", "button");
+		pin.setAttribute("aria-label", `${TYPES[poi.type].label}: ${nameOf(poi)}`);
+		const toggle = () => (opened?.id === poi.id ? closePopup() : openPopup(poi));
 		// the click must not set a waypoint as well
 		pin.addEventListener("click", (event) => {
 			event.stopPropagation();
-			marker.togglePopup();
+			toggle();
 		});
-		markers.push(marker);
+		pin.addEventListener("keydown", (event) => {
+			if (event.key === "Enter" || event.key === " ") {
+				event.preventDefault();
+				toggle();
+			}
+		});
+		emphasizeOnHover(pin, poi.id);
+		return marker;
+	}
 
+	function createItem(poi, { distanceToRoute, distanceFromStart, area = false }, actions = []) {
+		const { label, icon } = TYPES[poi.type];
 		const item = element("li", "pois__item");
-		const link = element("button", "pois__name", name);
+		item.dataset.id = poi.id;
+		const link = element("button", "pois__name", nameOf(poi));
 		link.type = "button";
 		link.addEventListener("click", () => {
-			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
-			if (!marker.getPopup().isOpen()) {
-				marker.togglePopup();
+			if (opened?.id === poi.id) {
+				closePopup();
+				return;
 			}
+			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
+			openPopup(poi);
 		});
 		const symbol = element("span", "", icon);
 		symbol.setAttribute("aria-hidden", "true");
-		const distance = `${poi.area ? "etwa " : ""}${formatMeters(poi.distanceToRoute)} entfernt`;
+		const distance = distanceToRoute === undefined ? "" : `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 		item.append(
 			symbol,
 			link,
-			element("span", "pois__km", formatKilometers(poi.distanceFromStart)),
+			element("span", "pois__km", distanceFromStart === undefined ? "" : formatKilometers(distanceFromStart)),
 			element("span", "pois__detail", [label, distance, poi.openingHours].filter(Boolean).join(", ")),
 		);
-		list.append(item);
+		if (actions.length > 0) {
+			const group = element("span", "pois__actions");
+			group.append(...actions);
+			item.append(group);
+		}
+		emphasizeOnHover(item, poi.id);
+		return item;
+	}
+
+	function createRememberedItem({ poi, place }) {
+		const name = nameOf(poi);
+		const add = iconButton("+", `${name} zur Route hinzufügen`, () => {
+			closePopup();
+			onAdd(poi, name);
+		});
+		add.classList.add("pois__action--add");
+		return createItem(poi, place, [
+			add,
+			iconButton("✕", `${name} nicht mehr vormerken`, () => onForget(poi)),
+		]);
+	}
+
+	/** Has to be called whenever the found or remembered places change, or the route. */
+	function showPlaces() {
+		const places = new Map([...found, ...remembered].map((poi) => [poi.id, poi]));
+		markers.forEach((marker, id) => {
+			if (!places.has(id)) {
+				marker.remove();
+				markers.delete(id);
+			}
+		});
+		places.forEach((poi, id) => {
+			if (!markers.has(id)) {
+				markers.set(id, createMarker(poi));
+			}
+			markers.get(id).getElement().classList.toggle("marker--remembered", isRemembered(poi));
+		});
+		if (opened && !places.has(opened.id)) {
+			closePopup();
+		}
+		// what has been removed does not tell that the pointer has left it
+		hovered = null;
+
+		list.replaceChildren(...found.map((poi) => createItem(poi, poi)));
+		const located = remembered.map((poi) => {
+			const { distance, distanceFromStart } = route ? project([poi.lon, poi.lat], route) : {};
+			return { poi, place: { distanceToRoute: distance, distanceFromStart } };
+		});
+		if (route) {
+			located.sort((a, b) => a.place.distanceFromStart - b.place.distanceFromStart);
+		}
+		rememberedList.replaceChildren(...located.map(createRememberedItem));
+		rememberedSection.hidden = remembered.length === 0;
+		showRememberButton();
+		showEmphasis();
+	}
+
+	/** Remembered places stay. */
+	function clearSearch() {
+		search?.abort();
+		found = [];
+		gapList.replaceChildren();
+		routeMap.setGaps([]);
+		showStatus("");
+		showPlaces();
 	}
 
 	function addGap({ from, to }) {
@@ -98,11 +249,19 @@ export function createPoiSearch(routeMap, onAdd) {
 		);
 	}
 
+	document.addEventListener("keydown", (event) => {
+		// the key may also close a dialog or cancel sorting the waypoints
+		if (event.key === "Escape" && opened && !event.defaultPrevented && !document.querySelector("dialog[open], .is-sorting")) {
+			event.preventDefault();
+			closePopup();
+		}
+	});
+
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const data = new FormData(form);
 		const types = data.getAll("types");
-		clear();
+		clearSearch();
 		if (types.length === 0) {
 			showStatus("Wähle mindestens eine Art aus.", true);
 			return;
@@ -133,7 +292,8 @@ export function createPoiSearch(routeMap, onAdd) {
 					searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),
 				).filter((line) => line.length > 1),
 			);
-			result.pois.forEach(addPoi);
+			found = result.pois;
+			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
 				showStatus(error.message, true);
@@ -148,10 +308,18 @@ export function createPoiSearch(routeMap, onAdd) {
 	return {
 		/** Results belong to one route and are discarded when it changes. */
 		setRoute(newRoute) {
+			const unchanged = route && route.coordinates === newRoute?.coordinates;
 			route = newRoute;
-			clear();
+			if (unchanged) {
+				return;
+			}
+			clearSearch();
 			button.disabled = false;
 			section.hidden = !route;
+		},
+		setRemembered(pois) {
+			remembered = pois;
+			showPlaces();
 		},
 	};
 }

@@ -6,6 +6,7 @@ import de.radtour.geo.Coordinate;
 import de.radtour.heatmap.HeatmapService;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiType;
+import de.radtour.poi.RememberedPoi;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.recording.RecordingSummary;
 import de.radtour.routing.BikeProfile;
@@ -82,7 +83,7 @@ class ApiController {
 	TourResponse tour(@PathVariable long id) {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
-			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			tour.pois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
 			steepest(tour.coordinates()));
 	}
 
@@ -135,7 +136,7 @@ class ApiController {
 	Map<String, Long> create(@Valid @RequestBody TourRequest request) {
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), route));
+			request.waypoints(), request.pois(), route));
 	}
 
 	@PutMapping("/tours/{id}")
@@ -145,7 +146,8 @@ class ApiController {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
-		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(), route);
+		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
+			request.pois(), route);
 		return Map.of("id", id);
 	}
 
@@ -222,12 +224,13 @@ class ApiController {
 	}
 
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
-					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints) {
+					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints,
+					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois) {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-						List<double[]> coordinates, double distanceMeters, double ascentMeters,
-						@Nullable Climb steepest) {
+						List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
+						double ascentMeters, @Nullable Climb steepest) {
 	}
 
 	record RecordingResponse(List<double[]> coordinates) {

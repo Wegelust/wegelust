@@ -8,6 +8,8 @@ import de.radtour.gpx.Gpx;
 import de.radtour.gpx.GpxImportService;
 import de.radtour.gpx.GpxImportService.ImportResult;
 import de.radtour.gpx.GpxImportService.ImportType;
+import de.radtour.gpx.GpxPlace;
+import de.radtour.poi.RememberedPoi;
 import de.radtour.recording.Recording;
 import de.radtour.recording.RecordingRepository;
 import de.radtour.routing.RouteMode;
@@ -70,7 +72,27 @@ class PageController {
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@PathVariable long id) {
 		Tour tour = find(id);
-		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates()));
+		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(),
+			tour.pois().stream().map(PageController::toPlace).toList()));
+	}
+
+	private static GpxPlace toPlace(RememberedPoi poi) {
+		String label = switch (poi.type()) {
+			case SUPERMARKET -> "Supermarkt";
+			case BAKERY -> "Bäckerei";
+			case FUEL -> "Tankstelle";
+			case CEMETERY -> "Friedhof";
+		};
+		String symbol = switch (poi.type()) {
+			case SUPERMARKET -> "Shopping Center";
+			case BAKERY -> "Restaurant";
+			case FUEL -> "Gas Station";
+			// they are of interest because of their water
+			case CEMETERY -> "Drinking Water";
+		};
+		return new GpxPlace(poi.name() == null ? label : poi.name(),
+			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbol,
+			new Coordinate(poi.lon(), poi.lat()));
 	}
 
 	/** The uploaded file, because it contains more than Radtour reads from it. */
@@ -78,7 +100,7 @@ class PageController {
 	ResponseEntity<byte[]> exportRecording(@PathVariable long id) {
 		Recording recording = findRecording(id);
 		return download(recording.name(), recordings.findGpx(id)
-			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates())));
+			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), List.of())));
 	}
 
 	private static ResponseEntity<byte[]> download(String name, byte[] gpx) {

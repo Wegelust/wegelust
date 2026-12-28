@@ -49,7 +49,8 @@ class WebIntegrationTest {
 
 	private static final String TOUR = """
 		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
-		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}]}""";
+		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}],
+		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null, "lon": 8.01, "lat": 49.05}]}""";
 
 	private static final String SUGGESTION_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
@@ -134,6 +135,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/1"))
 			.andExpect(jsonPath("$.name").value("Albtal"))
 			.andExpect(jsonPath("$.waypoints[1].label").value("Bäcker"))
+			.andExpect(jsonPath("$.pois[0].id").value("node/1"))
 			.andExpect(jsonPath("$.coordinates", hasSize(2)));
 
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal: Runde", "ROUND_TRIP")))
@@ -156,7 +158,8 @@ class WebIntegrationTest {
 
 		mvc.perform(get("/touren/1/gpx"))
 			.andExpect(header().string("Content-Disposition", containsString("Albtal_")))
-			.andExpect(content().string(containsString("<trkpt lat=\"49.1\" lon=\"8.0\"")));
+			.andExpect(content().string(containsString("<trkpt lat=\"49.1\" lon=\"8.0\"")))
+			.andExpect(content().string(containsString("<wpt lat=\"49.05\" lon=\"8.01\"><name>Friedhof</name>")));
 
 		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
 		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
