@@ -43,6 +43,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Gravel: mehr Schotter (Standard) oder schnell
 - [x] Distanz, Höhenmeter und Höhenprofil
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
+- [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
 - [x] Dauer aus einstellbarer Geschwindigkeit (Standard: Rennrad 25 km/h, Gravel 18 km/h), gemerkt pro Rad
 - [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
 - [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.

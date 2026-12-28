@@ -4,6 +4,7 @@ import de.radtour.geo.Coordinate;
 import de.radtour.geo.Geo;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 
@@ -17,6 +18,8 @@ public final class ElevationProfile {
 	private static final double STILL_STEEP = 0.7;
 	/** A climb ends after losing this many meters compared to its minimum gradient. Short flat parts do not divide it. */
 	private static final double TOLERATED_LOSS = 10;
+	/** From these gradients on a slope has the levels 1, 2 and 3. */
+	private static final double[] SLOPE_LEVELS = {0.03, 0.06, 0.1};
 
 	/** Empty if the route has no elevation. */
 	private final double[] elevations;
@@ -109,6 +112,94 @@ public final class ElevationProfile {
 		}
 		addIfLongEnough(climbs, from, top, minLengthMeters);
 		return climbs;
+	}
+
+	/**
+	 * The whole route divided by how steep it goes up, without gaps. Each part has at least 200 m, unless the route is
+	 * shorter. Empty if the route has no elevation.
+	 */
+	public List<Slope> slopes() {
+		if (elevations.length < 2) {
+			return List.of();
+		}
+		int half = WINDOW / STEP / 2;
+		int last = elevations.length - 1;
+		int[] levels = new int[last];
+		for (int i = 0; i < last; i++) {
+			// the window is around the middle of the step
+			double gradient = gradient(Math.max(i + 1 - half, 0), Math.min(i + half, last));
+			levels[i] = (int) Arrays.stream(SLOPE_LEVELS).filter(limit -> gradient >= limit).count();
+		}
+		widenRamps(levels);
+		List<Slope> slopes = new ArrayList<>();
+		for (int i = 0; i < last; i++) {
+			slopes.add(new Slope(i * STEP, (i + 1) * STEP, levels[i]));
+		}
+		mergeEqual(slopes);
+		mergeShort(slopes);
+		return List.copyOf(slopes);
+	}
+
+	/** A short part that is steeper than those around it gets the length its gradient was measured on, to not get lost. */
+	private static void widenRamps(int[] levels) {
+		int size = WINDOW / STEP;
+		int[] original = levels.clone();
+		int from = 0;
+		for (int to = 1; to <= original.length; to++) {
+			if (to < original.length && original[to] == original[from]) {
+				continue;
+			}
+			int level = original[from];
+			boolean steeper = (from == 0 || original[from - 1] < level) && (to == original.length || original[to] < level);
+			if (steeper && to - from < size) {
+				int start = Math.max(Math.min((from + to - size) / 2, original.length - size), 0);
+				for (int i = start; i < Math.min(start + size, original.length); i++) {
+					levels[i] = Math.max(levels[i], level);
+				}
+			}
+			from = to;
+		}
+	}
+
+	private static void mergeEqual(List<Slope> slopes) {
+		for (int i = slopes.size() - 1; i > 0; i--) {
+			if (slopes.get(i).level() == slopes.get(i - 1).level()) {
+				Slope removed = slopes.remove(i);
+				slopes.set(i - 1, new Slope(slopes.get(i - 1).fromMeters(), removed.toMeters(), removed.level()));
+			}
+		}
+	}
+
+	/** The shortest part gets the level of the neighbor that is most similar, until all of them are long enough. */
+	private static void mergeShort(List<Slope> slopes) {
+		while (slopes.size() > 1) {
+			int shortest = 0;
+			for (int i = 1; i < slopes.size(); i++) {
+				if (length(slopes.get(i)) < length(slopes.get(shortest))) {
+					shortest = i;
+				}
+			}
+			Slope slope = slopes.get(shortest);
+			if (length(slope) >= WINDOW) {
+				return;
+			}
+			int level;
+			if (shortest == 0) {
+				level = slopes.get(1).level();
+			} else if (shortest == slopes.size() - 1) {
+				level = slopes.get(shortest - 1).level();
+			} else {
+				int before = slopes.get(shortest - 1).level();
+				int after = slopes.get(shortest + 1).level();
+				level = Math.abs(before - slope.level()) <= Math.abs(after - slope.level()) ? before : after;
+			}
+			slopes.set(shortest, new Slope(slope.fromMeters(), slope.toMeters(), level));
+			mergeEqual(slopes);
+		}
+	}
+
+	private static double length(Slope slope) {
+		return slope.toMeters() - slope.fromMeters();
 	}
 
 	private double aboveRamp(int index, double gradient) {

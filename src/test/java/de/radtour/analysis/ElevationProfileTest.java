@@ -51,11 +51,40 @@ class ElevationProfileTest {
 	}
 
 	@Test
+	void dividesTheRouteByHowSteepItGoesUp() {
+		List<Slope> slopes = profile(1000, 0, 1000, 45, 1000, 80, 1000, 130, 1000, -80).slopes();
+
+		assertThat(slopes).extracting(Slope::level).containsExactly(0, 1, 2, 3, 0);
+		assertThat(slopes.getFirst().fromMeters()).isZero();
+		assertThat(slopes.getLast().toMeters()).isCloseTo(5000, within(25.0));
+		for (int i = 1; i < slopes.size(); i++) {
+			assertThat(slopes.get(i).fromMeters()).isEqualTo(slopes.get(i - 1).toMeters())
+				.isCloseTo(i * 1000, within(100.0));
+		}
+	}
+
+	@Test
+	void slopesAreNotDividedByShortChanges() {
+		assertThat(profile(1000, 45, 100, 0, 1000, 45).slopes()).extracting(Slope::level).containsExactly(1);
+		assertThat(profile(1000, 0, 50, 4, 1000, 0).slopes()).extracting(Slope::level).containsExactly(0);
+	}
+
+	@Test
+	void slopesContainAShortSteepRamp() {
+		List<Slope> slopes = profile(1000, 0, 300, 33, 1000, 0).slopes();
+
+		assertThat(slopes).extracting(Slope::level).containsExactly(0, 3, 0);
+		assertThat(slopes.get(1).fromMeters()).isCloseTo(1000, within(100.0));
+		assertThat(slopes.get(1).toMeters()).isCloseTo(1300, within(100.0));
+	}
+
+	@Test
 	void nothingWithoutElevation() {
 		ElevationProfile profile = ElevationProfile.of(List.of(new Coordinate(8, 49, 100.0), new Coordinate(8, 49.1)));
 
 		assertThat(profile.steepest()).isEmpty();
 		assertThat(profile.climbs(500, 0.03)).isEmpty();
+		assertThat(profile.slopes()).isEmpty();
 	}
 
 	/** @param parts length of each part, followed by the meters it goes up */

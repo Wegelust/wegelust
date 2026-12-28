@@ -5,8 +5,16 @@ const VIEW_KEY = "radtour.map-view";
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const ROUTE_COLOR = token("--color-route");
 export const TOUR_COLORS = [0, 1, 2, 3].map((index) => token(`--color-tour-${index}`));
+/** The route is wider while it is planned, to recognize the colors of its slopes. */
+const PLANNED_WIDTH = { outline: [5.5, 10], line: [3.5, 6] };
 /** Thinner when zoomed out, so that tours close to each other do not become a blot. */
 const lineWidth = (country, region) => ["interpolate", ["linear"], ["zoom"], 5, country, 10, region];
+const SLOPE_COLORS = [1, 2, 3].map((level) => token(`--color-slope-${level}`));
+/** Without it, the color between flat and the first level would look like the second one. */
+const SLOPE_START = token("--color-slope-start");
+/** Flat and downhill parts have the color of the route. */
+const slopeColor = (color) => ["interpolate", ["linear"], ["coalesce", ["get", "slope"], 0],
+	0, color, 0.5, SLOPE_START, ...SLOPE_COLORS.flatMap((slope, index) => [index + 1, slope])];
 const collection = (features) => ({ type: "FeatureCollection", features });
 /** How far from a line the pointer may be, in pixels. */
 const REACH = 8;
@@ -24,6 +32,9 @@ const EDGE_FULL_SPEED = { far: { zoom: 8, speed: 500 }, near: { zoom: 14, speed:
 const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
 /** A mouse wheel or trackpad may still turn for a moment. A longer pause than this ends that, in milliseconds. */
 const SCROLL_PAUSE = 150;
+/** Length of the equator in meters, and its width on the map with zoom 0 in pixels. */
+const EQUATOR = 40_075_017;
+const WORLD_SIZE = 512;
 /** Height of a line for browsers that scroll by lines, in pixels. */
 const SCROLL_LINE = 40;
 /** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
@@ -455,21 +466,24 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": detourOpacity, "line-dasharray": [2, 1.5] },
 		});
 		const routeOpacity = ["case", ["to-boolean", ["get", "faded"]], FADED_OPACITY, 1];
+		// only the planned route has slopes, the uphill ones stay visible where it uses a road in both directions
+		const routeLayout = { ...layout, "line-sort-key": ["coalesce", ["get", "slope"], 0] };
+		const routeWidth = (planned, other) => lineWidth(...planned.map((width, index) => ["case", ["has", "slope"], width, other[index]]));
 		map.addLayer({
-			id: "route-outline", type: "line", source: "route", layout,
-			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8), "line-opacity": routeOpacity },
+			id: "route-outline", type: "line", source: "route", layout: routeLayout,
+			paint: { "line-color": "#ffffff", "line-width": routeWidth(PLANNED_WIDTH.outline, [4.5, 8]), "line-opacity": routeOpacity },
 		});
 		map.addLayer({
-			id: "route", type: "line", source: "route", layout,
-			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": routeOpacity },
+			id: "route", type: "line", source: "route", layout: routeLayout,
+			paint: { "line-color": slopeColor(token("--color-route")), "line-width": routeWidth(PLANNED_WIDTH.line, [2.5, 4]), "line-opacity": routeOpacity },
 		});
 		map.addLayer({
 			id: "preview-outline", type: "line", source: "preview", layout,
-			paint: { "line-color": "#ffffff", "line-width": lineWidth(4.5, 8), "line-opacity": PREVIEW_OPACITY },
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(...PLANNED_WIDTH.outline), "line-opacity": PREVIEW_OPACITY },
 		});
 		map.addLayer({
 			id: "preview", type: "line", source: "preview", layout,
-			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4), "line-opacity": PREVIEW_OPACITY },
+			paint: { "line-color": token("--color-route"), "line-width": lineWidth(...PLANNED_WIDTH.line), "line-opacity": PREVIEW_OPACITY },
 		});
 		map.addLayer({
 			id: "sections-outline", type: "line", source: "sections", layout,
@@ -525,10 +539,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			show("heatmap-outline", satellite || cycleRoutes);
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
-		/** Shows the route in parts, each with its coordinates and whether it is faded. */
+		/** Shows the route in parts, each with its coordinates, whether it is faded and the level of its slope, which may be in between two. */
 		setRouteParts: (parts) => setData("route", collection(parts
 			.filter(({ coordinates }) => coordinates.length > 1)
-			.map(({ coordinates, faded }) => ({ ...line(coordinates), properties: { faded } })))),
+			.map(({ coordinates, faded, slope }) => ({ ...line(coordinates), properties: { faded: Boolean(faded), slope } })))),
+		metersPerPixel: () => EQUATOR * Math.cos((map.getCenter().lat * Math.PI) / 180) / (WORLD_SIZE * 2 ** map.getZoom()),
 		/** The way through a waypoint that is still held. */
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** The ways through remembered places in parts, each with its coordinates and whether it is highlighted. */
@@ -544,7 +559,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 			map.setPaintProperty("heatmap", "line-opacity", dimmed ? 0.35 : 1);
 		}),
-		setRouteColor: (color) => ready.then(() => map.setPaintProperty("route", "line-color", color)),
+		setRouteColor: (color) => ready.then(() => map.setPaintProperty("route", "line-color", slopeColor(color))),
 		setHighlight: (coordinates, color) => setData("highlight",
 			collection(coordinates ? [{ ...line(coordinates), properties: { color } }] : [])),
 		/** Emphasizes parts of the route, independent of a highlighted tour. */

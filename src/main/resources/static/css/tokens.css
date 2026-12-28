@@ -11,6 +11,11 @@
 	--color-sign-dark: #00523a;
 	--color-on-sign: #ffffff;
 	--color-route: #c2187a;
+	/* uphill parts of the route, the darker the steeper */
+	--color-slope-start: #f0938c;
+	--color-slope-1: #f5a800;
+	--color-slope-2: #e65c00;
+	--color-slope-3: #6b1200;
 	--color-suggestion: #a8588a;
 	/* few colors for all tours, blue is left to the heatmap */
 	--color-tour-0: #c2187a;

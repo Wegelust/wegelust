@@ -20,6 +20,12 @@ export function cumulativeDistances(coordinates) {
 
 /** Index of the coordinate closest to the given distance from the start. */
 export function indexAt(distances, meters) {
+	const index = firstFrom(distances, meters);
+	return index > 0 && meters - distances[index - 1] < distances[index] - meters ? index - 1 : index;
+}
+
+/** Index of the first coordinate that is at least the given distance from the start. */
+function firstFrom(distances, meters) {
 	let low = 0;
 	let high = distances.length - 1;
 	while (low < high) {
@@ -30,7 +36,21 @@ export function indexAt(distances, meters) {
 			high = middle;
 		}
 	}
-	return low > 0 && meters - distances[low - 1] < distances[low] - meters ? low - 1 : low;
+	return low;
+}
+
+/** The part of the line between two distances from the start. Both ends may be between coordinates. */
+export function part({ coordinates, distances }, from, to) {
+	const at = (next, meters) => {
+		if (next === 0 || distances[next] <= meters) {
+			return coordinates[next];
+		}
+		const share = (meters - distances[next - 1]) / (distances[next] - distances[next - 1]);
+		return coordinates[next - 1].map((value, axis) => value + share * (coordinates[next][axis] - value));
+	};
+	const start = firstFrom(distances, from);
+	const end = firstFrom(distances, to);
+	return [at(start, from), ...coordinates.slice(start, end), at(end, to)];
 }
 
 /** The place on the line closest to the coordinate: how far away it is, and how far from the start. */

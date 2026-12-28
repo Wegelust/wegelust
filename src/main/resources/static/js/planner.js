@@ -11,6 +11,7 @@ import { createPoiSearch } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createMap } from "./route-map.js";
 import { createRoutePreview } from "./route-preview.js";
+import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
@@ -303,6 +304,17 @@ function showDistances() {
 	});
 }
 
+/** Shows the route in the color of its slopes. */
+function drawSlopes() {
+	const slopes = route?.slopes ?? [];
+	$("#slopes").hidden = slopes.length === 0;
+	if (slopes.length === 0) {
+		routeMap.setRoute(route?.coordinates ?? []);
+		return;
+	}
+	routeMap.setRouteParts(blendSlopes(route, routeMap.metersPerPixel()));
+}
+
 /** Shows a line on the map with its elevation. */
 function drawRoute(newRoute) {
 	route = newRoute && { ...newRoute, distances: cumulativeDistances(newRoute.coordinates) };
@@ -313,6 +325,7 @@ function drawRoute(newRoute) {
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute);
+	drawSlopes();
 	poiSearch.setRoute(route);
 	summary.hidden = !route;
 	if (!route) {
@@ -367,13 +380,14 @@ function fadeLegs(legs) {
 	routeMap.setRouteParts(ends.slice(1).map((end, leg) => ({
 		coordinates: route.coordinates.slice(ends[leg], end + 1),
 		faded: legs.includes(leg),
+		slope: 0,
 	})));
 }
 
 function removePreview() {
 	held = null;
 	preview.remove();
-	routeMap.setRoute(route?.coordinates ?? []);
+	drawSlopes();
 }
 
 /** Shows how the route would run through each remembered place, if only that was added, and what that costs. */
@@ -764,6 +778,13 @@ const views = setupViews({
 	},
 	deselectPlace: detail.deselect,
 	recordingsChanged: reloadHeatmap,
+});
+
+// how long the colors blend depends on the zoom
+routeMap.map.on("zoomend", () => {
+	if (views.plannerVisible() && !held) {
+		drawSlopes();
+	}
 });
 
 routeMap.map.on("click", (event) => {
