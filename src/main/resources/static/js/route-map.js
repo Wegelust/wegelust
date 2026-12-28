@@ -29,6 +29,9 @@ const SCROLL_LINE = 40;
 /** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
 const FADED_OPACITY = 0.3;
 const PREVIEW_OPACITY = 0.6;
+/** Between the middle of a pin and the label next to it, and between that and a line, in pixels. */
+const PIN_RADIUS = 20;
+const LINE_MARGIN = 5;
 const OSM = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
 const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a> (CC BY-SA 3.0 DE) ${OSM}`;
 const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
@@ -72,6 +75,23 @@ function storedView() {
 	} catch {
 		return null;
 	}
+}
+
+/** How many pixels of the line between two points are in the box. */
+function lengthInBox(a, b, { left, right, top, bottom }) {
+	if (Math.max(a.x, b.x) < left || Math.min(a.x, b.x) > right || Math.max(a.y, b.y) < top || Math.min(a.y, b.y) > bottom) {
+		return 0;
+	}
+	// the shares of the line where it enters and leaves the box
+	let [start, end] = [0, 1];
+	for (const [from, to, low, high] of [[a.x, b.x, left, right], [a.y, b.y, top, bottom]]) {
+		if (from !== to) {
+			const [t1, t2] = [(low - from) / (to - from), (high - from) / (to - from)];
+			start = Math.max(start, Math.min(t1, t2));
+			end = Math.min(end, Math.max(t1, t2));
+		}
+	}
+	return Math.max(end - start, 0) * Math.hypot(b.x - a.x, b.y - a.y);
 }
 
 /** Distance in pixels between a point and a rendered line. */
@@ -566,6 +586,33 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const { top, right, bottom, left } = insets();
 			const { clientWidth, clientHeight } = map.getContainer();
 			return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
+		},
+		/** Moves each label to the side of its pin where it covers no other pin or label, and as little of the lines as possible. */
+		placeBesidePins(labels, pins, lines) {
+			const sections = lines.map((coordinates) => coordinates.map(([lon, lat]) => map.project([lon, lat])));
+			const boxAround = ({ x, y }, width, height) =>
+				({ left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 });
+			const overlap = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+			const occupied = pins.map((pin) => boxAround(map.project(pin), 2 * PIN_RADIUS - 2, 2 * PIN_RADIUS - 2));
+			for (const label of labels) {
+				const { offsetWidth: width, offsetHeight: height } = label.getElement();
+				const pin = map.project(label.getLngLat());
+				const [besides, above] = [PIN_RADIUS + width / 2, PIN_RADIUS + height / 2];
+				const best = [[besides, 0], [-besides, 0], [0, above], [0, -above]].map((offset) => {
+					const middle = { x: pin.x + offset[0], y: pin.y + offset[1] };
+					const box = boxAround(middle, width, height);
+					const nearby = boxAround(middle, width + 2 * LINE_MARGIN, height + 2 * LINE_MARGIN);
+					let covered = 0;
+					for (const points of sections) {
+						for (let i = 1; i < points.length; i++) {
+							covered += lengthInBox(points[i - 1], points[i], nearby);
+						}
+					}
+					return { offset, box, cost: covered + 1000 * occupied.filter((other) => overlap(box, other)).length };
+				}).reduce((a, b) => (b.cost < a.cost ? b : a));
+				label.setOffset(best.offset);
+				occupied.push(best.box);
+			}
 		},
 		/** Whether a marker is held with the pointer. */
 		isMarkerHeld: () => hold.active,

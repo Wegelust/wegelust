@@ -1084,6 +1084,23 @@ a.switch__option {
 	box-shadow: var(--shadow-floating);
 }
 
+/* detour-label: next to the pin of a remembered place */
+.detour-label {
+	padding: 0 var(--space-2);
+	border: 1px solid var(--color-route);
+	border-radius: var(--radius-control);
+	background: var(--color-surface);
+	color: var(--color-route);
+	font: 600 var(--font-size-s) / 1.4 var(--font-family);
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+.detour-label--highlighted {
+	background: var(--color-route);
+	color: var(--color-surface);
+}
+
 /* line-name: a tooltip at the pointer */
 .line-name {
 	font: 600 var(--font-size-s) / 1.4 var(--font-family);

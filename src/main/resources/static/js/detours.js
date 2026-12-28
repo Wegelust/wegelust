@@ -1,3 +1,5 @@
+import { formatAscent, formatKilometers, formatMeters } from "./format.js";
+
 /**
  * The parts of the line that are not drawn yet, in either direction. They are added to `drawn`.
  * The way back is often the same as the way there, and the dashes of one would fill the gaps of the other.
@@ -24,39 +26,97 @@ function undrawnParts(coordinates, drawn) {
 	return parts;
 }
 
+/** With a sign, because a detour may also be shorter or less hilly than the route. */
+function formatDifference(value, format) {
+	const sign = value > 0 ? "+" : value < 0 ? "\u2212" : "\u00b1";
+	return `${sign}${format(Math.abs(value))}`;
+}
+
+function describeDetour(way, replaced) {
+	const meters = Math.round((way.distanceMeters - replaced.distanceMeters) / 10) * 10;
+	const ascent = Math.round(way.ascentMeters - replaced.ascentMeters);
+	return [
+		formatDifference(meters, Math.abs(meters) < 1000 ? formatMeters : formatKilometers),
+		formatDifference(ascent, formatAscent),
+	].join(", ");
+}
+
 /**
- * Shows on the map how the route would run through each remembered place.
+ * Shows on the map how the route would run through each remembered place, and how much longer and hillier it would be.
  * `calculate` receives the request for a route and returns it.
  */
 export function createDetours(routeMap, calculate) {
-	/** What should be visible: the id of each place, the request for the way through it, and a key for that. */
+	/** What should be visible: each place with the key of the way through it, and that of the part of the route it replaces. */
 	let wanted = [];
-	/** The coordinates of the calculated ways by their key. */
+	/** The requests for the ways by their key. */
+	let requests = new Map();
+	/** The calculated ways by their key. */
 	const known = new Map();
 	/** The keys of those without a way. */
 	const failed = new Set();
+	let routeCoordinates = [];
 	let highlighted = null;
 	let running = false;
+	/** What is written next to the pins, as markers by the id of their place. */
+	const labels = new Map();
 
-	function draw() {
+	const isHighlighted = ({ id }) => id === highlighted;
+
+	function drawLines() {
 		const drawn = new Set();
-		const isHighlighted = ({ id }) => id === highlighted;
 		// the highlighted one comes first, so that it is complete where others share the same road
-		routeMap.setDetours(wanted.filter(({ key }) => known.has(key))
+		routeMap.setDetours(wanted.filter(({ way }) => known.has(way))
 			.sort((a, b) => isHighlighted(b) - isHighlighted(a))
-			.flatMap((place) => undrawnParts(known.get(place.key), drawn)
+			.flatMap((place) => undrawnParts(known.get(place.way).coordinates, drawn)
 				.map((coordinates) => ({ coordinates, highlighted: isHighlighted(place) }))));
+	}
+
+	function drawLabels() {
+		const labelled = wanted.filter(({ way, replaced }) => known.has(way) && known.has(replaced));
+		const ids = new Set(labelled.map(({ id }) => id));
+		labels.forEach((marker, id) => {
+			if (!ids.has(id)) {
+				marker.remove();
+				labels.delete(id);
+			}
+		});
+		for (const { id, position, way, replaced } of labelled) {
+			if (!labels.has(id)) {
+				const element = document.createElement("div");
+				element.className = "detour-label";
+				labels.set(id, routeMap.addMarker(element, position));
+			}
+			labels.get(id).getElement().textContent = describeDetour(known.get(way), known.get(replaced));
+		}
+		highlightLabels();
+		placeLabels();
+	}
+
+	function highlightLabels() {
+		labels.forEach((marker, id) => marker.getElement().classList.toggle("detour-label--highlighted", id === highlighted));
+	}
+
+	/** Which side of the pin is free depends on the zoom. */
+	function placeLabels() {
+		if (labels.size === 0) {
+			return;
+		}
+		const drawn = new Set();
+		const lines = [routeCoordinates, ...wanted.filter(({ way }) => known.has(way)).map(({ way }) => known.get(way).coordinates)]
+			.flatMap((coordinates) => undrawnParts(coordinates, drawn));
+		routeMap.placeBesidePins([...labels.values()], wanted.map(({ position }) => position), lines);
 	}
 
 	/** One after the other, so that the route itself does not have to wait for all of them. */
 	async function run() {
 		running = true;
 		let next;
-		while ((next = wanted.find(({ key }) => !known.has(key) && !failed.has(key)))) {
-			const { key, request } = next;
+		while ((next = [...requests].find(([key]) => !known.has(key) && !failed.has(key)))) {
+			const [key, request] = next;
 			try {
-				known.set(key, (await calculate(request)).coordinates);
-				draw();
+				known.set(key, await calculate(request));
+				drawLines();
+				drawLabels();
 			} catch {
 				// it is tried again after the next change
 				failed.add(key);
@@ -65,14 +125,26 @@ export function createDetours(routeMap, calculate) {
 		running = false;
 	}
 
+	routeMap.map.on("moveend", placeLabels);
+
 	return {
-		/** Receives the id of each place and the request for the way through it. Only what has changed is calculated. */
-		show(places) {
-			wanted = places.map(({ id, request }) => ({ id, request, key: JSON.stringify(request) }));
-			const keys = new Set(wanted.map(({ key }) => key));
-			[...known.keys()].filter((key) => !keys.has(key)).forEach((key) => known.delete(key));
+		/**
+		 * Receives the coordinates of the route, and for each place its id, its position, and the requests for the `way` through it
+		 * and for the part of the route that is `replaced` by that. Only what has changed is calculated.
+		 */
+		show(coordinates, places) {
+			routeCoordinates = coordinates;
+			requests = new Map();
+			const keyOf = (request) => {
+				const key = JSON.stringify(request);
+				requests.set(key, request);
+				return key;
+			};
+			wanted = places.map(({ id, position, way, replaced }) => ({ id, position, way: keyOf(way), replaced: keyOf(replaced) }));
+			[...known.keys()].filter((key) => !requests.has(key)).forEach((key) => known.delete(key));
 			failed.clear();
-			draw();
+			drawLines();
+			drawLabels();
 			if (!running) {
 				run();
 			}
@@ -80,7 +152,8 @@ export function createDetours(routeMap, calculate) {
 		/** Emphasizes the way through one place, or none if the id is null. */
 		highlight(id) {
 			highlighted = id;
-			draw();
+			drawLines();
+			highlightLabels();
 		},
 	};
 }

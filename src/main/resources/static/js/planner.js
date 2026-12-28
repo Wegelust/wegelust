@@ -376,16 +376,20 @@ function removePreview() {
 	routeMap.setRoute(route?.coordinates ?? []);
 }
 
-/** Shows how the route would run through each remembered place, if only that was added. */
+/** Shows how the route would run through each remembered place, if only that was added, and what that costs. */
 function showDetours() {
 	// what is visible stays until the route arrives
 	if ("loading" in panel.dataset) {
 		return;
 	}
-	detours.show(!route?.waypointDistances || suggesting() ? [] : pois.map((poi) => {
+	const request = (stops) => ({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() });
+	detours.show(route?.coordinates ?? [], !route?.waypointDistances || suggesting() ? [] : pois.map((poi) => {
 		const index = poiIndex(poi);
 		const stops = waypoints.toSpliced(index, 0, { lon: poi.lon, lat: poi.lat, label: null });
-		return { id: poi.id, request: { waypoints: stopsAround(stops, index), mode: "A_TO_B", profile: bikeProfile() } };
+		const [before, place, after] = stopsAround(stops, index);
+		return {
+			id: poi.id, position: [poi.lon, poi.lat], way: request([before, place, after]), replaced: request([before, after]),
+		};
 	}));
 }
 
