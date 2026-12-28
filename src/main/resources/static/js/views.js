@@ -1,12 +1,16 @@
 import { createTourLines } from "./tour-lines.js";
 
 const TOURS = "/touren";
-const TITLES = { planner: "Route planen", tours: "Touren" };
+const IMPORT = "/import";
+const TITLES = { planner: "Route planen", tours: "Touren", import: "GPX importieren" };
 
 /** The view, and the tour to edit, that belong to a path, or null if it is not one of the views. */
 function parse(path) {
 	if (path === "/") {
 		return { path, view: "planner", id: null };
+	}
+	if (path === IMPORT) {
+		return { path, view: "import", id: null };
 	}
 	if (/^\/aufzeichnungen\/\d+$/.test(path)) {
 		return { path, view: "tours", id: null };
@@ -16,13 +20,18 @@ function parse(path) {
 }
 
 /**
- * Planner and tours are views of one page. Links and forms are handled here instead of by the browser,
+ * Planner, tours and import are views of one page. Links and forms are handled here instead of by the browser,
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
 export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
-	const panels = { planner: document.querySelector("#panel"), tours: document.querySelector("#tours") };
+	const panels = {
+		planner: document.querySelector("#panel"),
+		tours: document.querySelector("#tours"),
+		import: document.querySelector("#import"),
+	};
 	const errorMessage = document.querySelector("#tours-error");
+	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");
 	const dialogForm = document.querySelector("#leave-form");
 	const dialogError = document.querySelector("#leave-error");
@@ -64,12 +73,15 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 		}
 	}
 
-	/** Loads the list of tours. A form that is sent answers with the changed list. False if that failed. */
-	async function loadTours(url, options = {}) {
+	/**
+	 * Loads the list of tours. A form that is sent answers with the changed list. False if that failed,
+	 * the reason is shown in `errorElement`.
+	 */
+	async function loadTours(url, options = {}, errorElement = errorMessage) {
 		request?.abort();
 		const controller = new AbortController();
 		request = controller;
-		showError(errorMessage, "");
+		showError(errorElement, "");
 		try {
 			const response = await fetch(url, { cache: "no-store", ...options, signal: options.method ? undefined : controller.signal });
 			if (!response.ok) {
@@ -81,7 +93,7 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 			return true;
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showError(errorMessage, error instanceof TypeError
+				showError(errorElement, error instanceof TypeError
 					? "Radtour ist nicht erreichbar. Läuft die Anwendung noch?"
 					: error.message);
 			}
@@ -130,7 +142,8 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 		}
 	}
 
-	async function open(target) {
+	/** With `listLoaded` the list of tours is already up to date. */
+	async function open(target, listLoaded = false) {
 		const navigation = ++navigations;
 		current = target;
 		if (target.view === "planner") {
@@ -139,13 +152,20 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 			planner.open(target.id);
 			return;
 		}
+		if (target.view === "import") {
+			lines.hide();
+			planner.close();
+			showError(importError, "");
+			show("import");
+			return;
+		}
 		if (toursVisible()) {
 			showError(errorMessage, "");
 			select(target, navigation, true);
 			return;
 		}
 		// the panel appears together with its content
-		const loaded = await loadTours(TOURS);
+		const loaded = listLoaded || await loadTours(TOURS);
 		if (navigation !== navigations) {
 			return;
 		}
@@ -209,7 +229,7 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 	}
 
 	dialog.addEventListener("close", () => {
-		if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view === "planner")) {
+		if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view !== "tours")) {
 			goToPending();
 		} else if (dialog.returnValue === "saved") {
 			goToSavedTour();
@@ -296,8 +316,30 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 			history.replaceState(null, "", TOURS);
 			open(parse(TOURS));
 		}
-		if (path === `${TOURS}/import` || path.startsWith("/aufzeichnungen/")) {
+		if (path.startsWith("/aufzeichnungen/")) {
 			recordingsChanged();
+		}
+	});
+
+	/** The list of tours tells what has been imported. */
+	panels.import.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		const form = event.target;
+		const button = form.querySelector("[type=submit]");
+		const body = new FormData(form);
+		button.disabled = true;
+		const done = await loadTours(form.action, { method: "POST", body }, importError);
+		button.disabled = false;
+		if (!done) {
+			return;
+		}
+		form.reset();
+		recordingsChanged();
+		if (current.view === "import") {
+			history.pushState(null, "", TOURS);
+			open(parse(TOURS), true);
+		} else if (toursVisible()) {
+			showLines();
 		}
 	});
 
@@ -308,5 +350,5 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 		open(current);
 	}
 
-	return { toursVisible, tourSaved };
+	return { plannerVisible: () => document.body.dataset.view === "planner", tourSaved };
 }

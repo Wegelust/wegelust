@@ -105,6 +105,14 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void showsImportOnTheSamePageAsThePlanner() throws Exception {
+		mvc.perform(get("/import")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"import\"")))
+			.andExpect(content().string(containsString("<title>GPX importieren")))
+			.andExpect(content().string(containsString("action=\"/touren/import\"")));
+	}
+
+	@Test
 	void savesLoadsUpdatesExportsAndDeletesTour() throws Exception {
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));

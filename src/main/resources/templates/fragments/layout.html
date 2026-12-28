@@ -18,6 +18,12 @@
 	<nav class="site-header__nav" aria-label="Hauptnavigation">
 		<a class="site-header__link" th:href="@{/}" data-nav="planner" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
 		<a class="site-header__link" th:href="@{/touren}" data-nav="tours" th:attrappend="aria-current=${active == 'tours' ? 'page' : null}">Touren</a>
+		<a class="site-header__link" th:href="@{/import}" data-nav="import" th:attrappend="aria-current=${active == 'import' ? 'page' : null}"
+		   title="GPX importieren">
+			<svg class="site-header__icon" viewBox="0 0 16 16">
+				<path d="M8 1.5v8.5M4.5 6.5 8 10l3.5-3.5M1.5 10.5v4h13v-4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+			</svg>GPX
+		</a>
 	</nav>
 </header>
 </body>

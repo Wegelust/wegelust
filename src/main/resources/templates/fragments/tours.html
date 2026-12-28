@@ -47,7 +47,7 @@
 		<div class="group__head">
 			<h2 class="group__title" id="ridden">Gefahren</h2>
 		</div>
-		<p class="hint" th:if="${#lists.isEmpty(recordings)}">Noch keine Aufzeichnungen. Importiere GPX-Dateien, um gefahrene Strecken auf der Karte zu sehen.</p>
+		<p class="hint" th:if="${#lists.isEmpty(recordings)}">Noch keine Aufzeichnungen. <a th:href="@{/import}">Importiere GPX-Dateien</a>, um gefahrene Strecken auf der Karte zu sehen.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(recordings)}">
 			<li class="tour-list__item" th:each="recording : ${recordings}" th:data-path="@{/aufzeichnungen/{id}(id=${recording.id})}">
 				<a class="tour-list__name" th:href="@{/aufzeichnungen/{id}(id=${recording.id})}" th:text="${recording.name}"></a>
@@ -64,24 +64,6 @@
 			</li>
 		</ul>
 	</section>
-
-	<details class="group group--sticky disclosure" th:open="${#lists.isEmpty(tours) and #lists.isEmpty(recordings)}">
-		<summary class="group__title">GPX importieren</summary>
-		<form class="import" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
-			<label class="field">
-				<span class="field__label">Dateien (mehrere möglich)</span>
-				<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
-			</label>
-			<fieldset class="switch switch--row">
-				<legend class="switch__legend">Strecken</legend>
-				<div class="switch__options">
-					<label class="switch__option"><input type="radio" name="type" value="RIDDEN" checked><span>Gefahren</span></label>
-					<label class="switch__option"><input type="radio" name="type" value="PLANNED"><span>Geplant</span></label>
-				</div>
-			</fieldset>
-			<button class="button" type="submit">Importieren</button>
-		</form>
-	</details>
 </div>
 </body>
 </html>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${map.satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
@@ -19,7 +19,26 @@
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
 
-<main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view == 'tours'}">
+<main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
+	<form class="group" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
+		<h1 class="group__title">GPX importieren</h1>
+		<p class="message message--error" id="import-error" role="alert" hidden></p>
+		<label class="field">
+			<span class="field__label">Dateien (mehrere möglich)</span>
+			<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
+		</label>
+		<fieldset class="switch switch--row">
+			<legend class="switch__legend">Strecken</legend>
+			<div class="switch__options">
+				<label class="switch__option"><input type="radio" name="type" value="RIDDEN" checked><span>Gefahren</span></label>
+				<label class="switch__option"><input type="radio" name="type" value="PLANNED"><span>Geplant</span></label>
+			</div>
+		</fieldset>
+		<button class="button" type="submit">Importieren</button>
+	</form>
+</main>
+
+<main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view != 'planner'}">
 	<h1 class="visually-hidden">Route planen</h1>
 
 	<p class="message message--error" id="error" role="alert" hidden></p>

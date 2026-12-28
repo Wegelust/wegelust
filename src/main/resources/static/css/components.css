@@ -31,6 +31,14 @@
 	border-bottom-color: currentColor;
 }
 
+/* as tall as the capitals next to it */
+.site-header__icon {
+	width: 0.7em;
+	height: 0.7em;
+	margin-right: var(--space-1);
+	vertical-align: baseline;
+}
+
 .site-header :focus-visible {
 	outline-color: var(--color-on-sign);
 }
@@ -902,10 +910,4 @@
 	/* the text of the first button lines up with the name */
 	margin-left: calc(-1 * var(--space-2) - 2px);
 	font-size: var(--font-size-s);
-}
-
-/* import */
-.import {
-	display: grid;
-	gap: var(--space-3);
 }

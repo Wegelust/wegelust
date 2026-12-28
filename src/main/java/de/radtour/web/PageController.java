@@ -85,7 +85,12 @@ class PageController {
 		return tours(model);
 	}
 
-	/** Planner and tours are views of the same page, so that the map stays when switching between them. */
+	@GetMapping("/import")
+	String importForm(Model model) {
+		return page("import", model);
+	}
+
+	/** Planner, tours and import are views of the same page, so that the map stays when switching between them. */
 	private String page(String view, Model model) {
 		model.addAttribute("map", properties.map());
 		model.addAttribute("view", view);

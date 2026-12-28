@@ -475,7 +475,7 @@ const views = setupViews({
 });
 
 routeMap.map.on("click", (event) => {
-	if (imported || saving || views.toursVisible()) {
+	if (imported || saving || !views.plannerVisible()) {
 		return;
 	}
 	const position = event.lngLat.wrap();
