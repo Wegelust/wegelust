@@ -18,8 +18,18 @@
 			</fieldset>
 			<fieldset class="switch">
 				<legend class="switch__legend">Rad</legend>
-				<label class="switch__option"><input type="radio" name="profile" value="GRAVEL" checked><span>Gravel</span></label>
-				<label class="switch__option"><input type="radio" name="profile" value="ROAD"><span>Rennrad</span></label>
+				<label class="switch__option"><input type="radio" name="bike" value="ROAD" checked><span>Rennrad</span></label>
+				<label class="switch__option"><input type="radio" name="bike" value="GRAVEL"><span>Gravel</span></label>
+			</fieldset>
+			<fieldset class="switch" data-bike="ROAD">
+				<legend class="switch__legend">Wege</legend>
+				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_QUIET" checked><span>Ruhig</span></label>
+				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_FAST"><span>Schnell</span></label>
+			</fieldset>
+			<fieldset class="switch" data-bike="GRAVEL" hidden>
+				<legend class="switch__legend">Wege</legend>
+				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_UNPAVED" checked><span>Mehr Schotter</span></label>
+				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_FAST"><span>Schnell</span></label>
 			</fieldset>
 		</form>
 

@@ -46,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class WebIntegrationTest {
 
 	private static final String TOUR = """
-		{"name": "%s", "mode": "%s", "profile": "GRAVEL",
+		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "label": "Bäcker"}]}""";
 
 	private static final String GPX = """

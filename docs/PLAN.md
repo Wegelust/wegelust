@@ -33,7 +33,8 @@ Phasen 0 bis 4. Die Phasen 5 bis 7 folgen später, ihre Anforderungen werden vor
 
 - [x] Wegpunkte setzen, verschieben und löschen
 - [x] Modi A nach B und Rundkurs
-- [x] Profile Rennrad und Gravel
+- [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
+- [x] Gravel: mehr Schotter (Standard) oder schnell
 - [x] Distanz, Höhenmeter und Höhenprofil
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
 

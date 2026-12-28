@@ -46,8 +46,7 @@ class BRouterClient implements RoutingProvider {
 		String lonlats = String.format(Locale.ROOT, "%.6f,%.6f|%.6f,%.6f", from.lon(), from.lat(), to.lon(), to.lat());
 		try {
 			String body = client.get()
-				.uri("/brouter?lonlats={lonlats}&profile={profile}&alternativeidx=0&format=geojson",
-					lonlats, profileName(profile))
+				.uri("/brouter?lonlats={lonlats}&alternativeidx=0&format=geojson&" + profileParameters(profile), lonlats)
 				.retrieve()
 				.body(String.class);
 			return parse(body);
@@ -59,10 +58,13 @@ class BRouterClient implements RoutingProvider {
 		}
 	}
 
-	private static String profileName(BikeProfile profile) {
+	/** Settings of a BRouter profile can be overridden with parameters named profile:setting. */
+	private static String profileParameters(BikeProfile profile) {
 		return switch (profile) {
-			case ROAD -> "fastbike";
-			case GRAVEL -> "gravel";
+			case ROAD_QUIET -> "profile=fastbike-lowtraffic";
+			case ROAD_FAST -> "profile=fastbike";
+			case GRAVEL_UNPAVED -> "profile=gravel&profile:prefer_unpaved_paths=1";
+			case GRAVEL_FAST -> "profile=gravel";
 		};
 	}
 

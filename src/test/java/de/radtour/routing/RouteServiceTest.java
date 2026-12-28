@@ -25,7 +25,7 @@ class RouteServiceTest {
 
 	@Test
 	void joinsLegsWithoutRepeatingWaypoints() {
-		Route route = service.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.GRAVEL);
+		Route route = service.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST);
 
 		assertThat(route.coordinates())
 			.containsExactly(new Coordinate(8, 49), new Coordinate(8, 49.1), new Coordinate(8.1, 49.1));
@@ -35,7 +35,7 @@ class RouteServiceTest {
 
 	@Test
 	void roundTripReturnsToStart() {
-		Route route = service.calculate(List.of(A, B), RouteMode.ROUND_TRIP, BikeProfile.ROAD);
+		Route route = service.calculate(List.of(A, B), RouteMode.ROUND_TRIP, BikeProfile.ROAD_QUIET);
 
 		assertThat(route.coordinates()).startsWith(new Coordinate(8, 49)).endsWith(new Coordinate(8, 49));
 		assertThat(route.waypointDistances()).hasSize(3);
@@ -43,7 +43,7 @@ class RouteServiceTest {
 
 	@Test
 	void needsTwoWaypoints() {
-		assertThatThrownBy(() -> service.calculate(List.of(A), RouteMode.ROUND_TRIP, BikeProfile.ROAD))
+		assertThatThrownBy(() -> service.calculate(List.of(A), RouteMode.ROUND_TRIP, BikeProfile.ROAD_QUIET))
 			.isInstanceOf(RoutingException.class);
 	}
 
@@ -52,7 +52,7 @@ class RouteServiceTest {
 		RouteService failing = new RouteService((_, _, _) -> {
 			throw RoutingException.noRoute("Kein Weg");
 		});
-		assertThatThrownBy(() -> failing.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD))
+		assertThatThrownBy(() -> failing.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET))
 			.isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
 		failing.shutdown();
 	}

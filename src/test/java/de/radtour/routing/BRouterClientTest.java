@@ -47,12 +47,24 @@ class BRouterClientTest {
 			  "properties": {"track-length": "6427", "filtered ascend": "7"},
 			  "geometry": {"type": "LineString", "coordinates": [[8.403834, 49.006925, 115.0], [8.47582, 49.483901, 122.0]]}}]}""");
 
-		RoutingProvider.Leg leg = client.route(FROM, TO, BikeProfile.ROAD);
+		RoutingProvider.Leg leg = client.route(FROM, TO, BikeProfile.ROAD_QUIET);
 
 		assertThat(leg.ascentMeters()).isEqualTo(7);
 		assertThat(leg.coordinates()).containsExactly(
 			new Coordinate(8.403834, 49.006925, 115.0), new Coordinate(8.47582, 49.483901, 122.0));
-		assertThat(query).contains("lonlats=8.403700,49.006900|8.475800,49.483900", "profile=fastbike");
+		assertThat(query).contains("lonlats=8.403700,49.006900|8.475800,49.483900", "profile=fastbike-lowtraffic");
+	}
+
+	@Test
+	void prefersUnpavedWaysForGravel() {
+		respond(200, """
+			{"features": [{"properties": {}, "geometry": {"coordinates": [[8.4, 49.0], [8.5, 49.0]]}}]}""");
+
+		client.route(FROM, TO, BikeProfile.GRAVEL_UNPAVED);
+		assertThat(query).endsWith("&profile=gravel&profile:prefer_unpaved_paths=1");
+
+		client.route(FROM, TO, BikeProfile.GRAVEL_FAST);
+		assertThat(query).endsWith("&profile=gravel");
 	}
 
 	@Test
@@ -60,7 +72,7 @@ class BRouterClientTest {
 		respond(400, "datafile E0_N45.rd5 not found\n");
 
 		assertThatExceptionOfType(RoutingException.class)
-			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL))
+			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL_FAST))
 			.withMessageEndingWith("scripts/download-segments.sh E0_N45")
 			.matches(e -> !e.isServiceUnavailable());
 	}
@@ -70,7 +82,7 @@ class BRouterClientTest {
 		server.stop(0);
 
 		assertThatExceptionOfType(RoutingException.class)
-			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL))
+			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL_FAST))
 			.matches(RoutingException::isServiceUnavailable);
 	}
 

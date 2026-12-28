@@ -40,6 +40,21 @@ const poiSearch = createPoiSearch(routeMap, imported ? null : insertPoi);
 setupHeatmap(routeMap);
 
 const mode = () => settings.elements.mode.value;
+/** Each kind of bike has its own choice of profiles. */
+const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
+const bikeProfile = () => profileChoice().value;
+
+function showProfileChoice() {
+	settings.querySelectorAll("[data-bike]").forEach((choice) => {
+		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
+	});
+}
+
+function selectBikeProfile(profile) {
+	settings.elements.bike.value = profile.split("_")[0];
+	profileChoice().value = profile;
+	showProfileChoice();
+}
 
 function showError(message) {
 	errorMessage.textContent = message;
@@ -147,7 +162,7 @@ async function waypointsChanged() {
 	figures.dataset.loading = "";
 	try {
 		const result = await calculateRoute(
-			{ waypoints, mode: mode(), profile: settings.elements.profile.value },
+			{ waypoints, mode: mode(), profile: bikeProfile() },
 			current.signal,
 		);
 		if (current.signal.aborted) {
@@ -184,7 +199,10 @@ function showExport() {
 	exportLink.hidden = false;
 }
 
-settings.addEventListener("change", waypointsChanged);
+settings.addEventListener("change", () => {
+	showProfileChoice();
+	waypointsChanged();
+});
 settings.addEventListener("submit", (event) => event.preventDefault());
 
 $("#add-center").addEventListener("click", () => addWaypoint(routeMap.map.getCenter().wrap()));
@@ -197,7 +215,7 @@ saveForm.addEventListener("submit", async (event) => {
 	event.preventDefault();
 	const button = saveForm.querySelector("button");
 	const name = saveForm.elements.name.value;
-	const tour = { name, mode: mode(), profile: settings.elements.profile.value, waypoints };
+	const tour = { name, mode: mode(), profile: bikeProfile(), waypoints };
 	button.disabled = true;
 	try {
 		if (tourId) {
@@ -231,10 +249,12 @@ if (imported) {
 } else {
 	if (existing) {
 		settings.elements.mode.value = existing.mode;
-		settings.elements.profile.value = existing.profile;
+		selectBikeProfile(existing.profile);
 		// also provides the distances of the waypoints
 		waypointsChanged().then(() => route && showExport());
 	} else {
+		// browsers may restore the previous choice when the page is reloaded
+		showProfileChoice();
 		renderWaypoints();
 	}
 	routeMap.map.on("click", (event) => addWaypoint(event.lngLat.wrap()));
