@@ -28,7 +28,7 @@ export function setupHeatmap(routeMap) {
 			return;
 		}
 		if (data.features.length === 0) {
-			note.textContent = "Noch keine Aufzeichnungen. Importiere GPX-Dateien unter „Touren“.";
+			note.textContent = "Noch keine Aufzeichnungen. Importiere GPX-Dateien unter „GPX“.";
 			note.hidden = false;
 		} else {
 			legend.hidden = false;

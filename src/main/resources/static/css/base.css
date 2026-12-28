@@ -15,7 +15,7 @@ body {
 	line-height: 1.4;
 }
 
-h1, h2, p, ol, ul, dl, dd, fieldset {
+h1, h2, h3, p, ol, ul, dl, dd, fieldset {
 	margin: 0;
 	padding: 0;
 }

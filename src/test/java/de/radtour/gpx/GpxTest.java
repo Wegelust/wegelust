@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -27,8 +28,10 @@ class GpxTest {
 			  </trk>
 			</gpx>""");
 
-		assertThat(tracks).containsExactly(new GpxTrack("Feierabendrunde", Instant.parse("2026-05-01T17:00:00Z"),
-			List.of(new Coordinate(8.1, 49.1, 110.5), new Coordinate(8.2, 49.2))));
+		assertThat(tracks).containsExactly(new GpxTrack("Feierabendrunde",
+			List.of(new Coordinate(8.1, 49.1, 110.5), new Coordinate(8.2, 49.2)),
+			Arrays.asList(Instant.parse("2026-05-01T17:00:00Z"), null)));
+		assertThat(tracks.getFirst().startedAt()).isEqualTo("2026-05-01T17:00:00Z");
 	}
 
 	@Test
@@ -63,7 +66,7 @@ class GpxTest {
 
 		byte[] gpx = Gpx.write("Käse & <Brot>", line);
 
-		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).containsExactly(new GpxTrack("Käse & <Brot>", null, line));
+		assertThat(Gpx.read(new ByteArrayInputStream(gpx))).containsExactly(new GpxTrack("Käse & <Brot>", line, Arrays.asList(null, null)));
 	}
 
 	private static List<GpxTrack> read(String xml) {

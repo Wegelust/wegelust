@@ -113,7 +113,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "suggestions", "route", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "route", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -176,6 +176,14 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "line-color": token("--color-route"), "line-width": lineWidth(2.5, 4) },
 		});
 		map.addLayer({
+			id: "sections-outline", type: "line", source: "sections", layout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(5.5, 10) },
+		});
+		map.addLayer({
+			id: "sections", type: "line", source: "sections", layout,
+			paint: { "line-color": token("--color-text"), "line-width": lineWidth(3.5, 6) },
+		});
+		map.addLayer({
 			id: "highlight-outline", type: "line", source: "highlight", layout,
 			paint: { "line-color": "#ffffff", "line-width": lineWidth(5.5, 10) },
 		});
@@ -210,16 +218,19 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setTours: (data) => setData("tours", data ?? collection([])),
-		/** The selected tour is drawn as the route, the others step back behind it. */
+		/** The selected tour is drawn as the route, the others and the heatmap step back behind it. */
 		setSelectedTour: (id, dimmed) => ready.then(() => {
 			for (const layer of ["tours-outline", "tours"]) {
 				map.setFilter(layer, id === null ? null : ["!=", ["id"], id]);
 				map.setPaintProperty(layer, "line-opacity", dimmed ? 0.35 : 1);
 			}
+			map.setPaintProperty("heatmap", "line-opacity", dimmed ? 0.35 : 1);
 		}),
 		setRouteColor: (color) => ready.then(() => map.setPaintProperty("route", "line-color", color)),
 		setHighlight: (coordinates, color) => setData("highlight",
 			collection(coordinates ? [{ ...line(coordinates), properties: { color } }] : [])),
+		/** Emphasizes parts of the route, independent of a highlighted tour. */
+		setSections: (lines) => setData("sections", collection(lines.map(line))),
 		/** The line next to the point: the id of a tour, "route" or null. On a shared road it is the one on top. */
 		lineAt(point) {
 			if (!map.getLayer("gaps")) {
@@ -240,12 +251,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
 		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
 		setHeatmap: (data) => setData("heatmap", data ?? collection([])),
-		fit(coordinates, { animate = false } = {}) {
+		fit(coordinates, { animate = false, maxZoom = 15 } = {}) {
 			const bounds = new maplibregl.LngLatBounds();
 			coordinates.forEach(([lon, lat]) => bounds.extend([lon, lat]));
 			const { top, right, bottom, left } = insets();
 			const padding = { top: top + 40, right: right + 40, bottom: bottom + 40, left: left + 40 };
-			map.fitBounds(bounds, { padding, maxZoom: 15, animate, duration: 600 });
+			map.fitBounds(bounds, { padding, maxZoom, animate, duration: 600 });
 		},
 		/** Moves the place to the middle of the part of the map that is not covered. */
 		focus(lngLat, zoom = map.getZoom()) {
@@ -260,6 +271,24 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		},
 		addMarker(element, lngLat, options = {}) {
 			return new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
+		},
+		/** A button below those for zooming. The result shows or hides it. */
+		addButton(title, icon, onClick) {
+			const container = document.createElement("div");
+			container.className = "maplibregl-ctrl maplibregl-ctrl-group";
+			container.hidden = true;
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "map-button";
+			button.title = title;
+			button.setAttribute("aria-label", title);
+			button.innerHTML = icon;
+			button.addEventListener("click", onClick);
+			container.append(button);
+			map.addControl({ onAdd: () => container, onRemove: () => container.remove() }, "top-right");
+			return (visible) => {
+				container.hidden = !visible;
+			};
 		},
 		/** A name next to the pointer. */
 		createLabel() {

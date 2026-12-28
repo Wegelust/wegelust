@@ -61,12 +61,13 @@ public final class Gpx {
 		throws XMLStreamException {
 
 		String name = null;
-		Instant startedAt = null;
 		List<Coordinate> coordinates = new ArrayList<>();
+		List<@Nullable Instant> times = new ArrayList<>();
 
 		double lon = 0;
 		double lat = 0;
 		Double elevation = null;
+		Instant time = null;
 		boolean inPoint = false;
 
 		while (reader.hasNext()) {
@@ -76,14 +77,15 @@ public final class Gpx {
 				if (element.equals(pointElement)) {
 					inPoint = true;
 					elevation = null;
+					time = null;
 					lon = coordinateAttribute(reader, "lon");
 					lat = coordinateAttribute(reader, "lat");
 				} else if (element.equals("extensions")) {
 					skip(reader);
 				} else if (inPoint && element.equals("ele")) {
 					elevation = parseElevation(reader.getElementText());
-				} else if (inPoint && element.equals("time") && startedAt == null) {
-					startedAt = parseTime(reader.getElementText());
+				} else if (inPoint && element.equals("time")) {
+					time = parseTime(reader.getElementText());
 				} else if (!inPoint && element.equals("name") && name == null) {
 					name = reader.getElementText().strip();
 				}
@@ -94,12 +96,13 @@ public final class Gpx {
 						throw new IllegalArgumentException("Coordinate out of range");
 					}
 					coordinates.add(new Coordinate(lon, lat, elevation));
+					times.add(time);
 				} else if (reader.getLocalName().equals(trackElement)) {
 					break;
 				}
 			}
 		}
-		return new GpxTrack(name, startedAt, coordinates);
+		return new GpxTrack(name, coordinates, times);
 	}
 
 	private static double coordinateAttribute(XMLStreamReader reader, String attribute) {

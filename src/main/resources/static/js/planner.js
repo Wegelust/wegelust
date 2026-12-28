@@ -1,6 +1,5 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap } from "./base-map.js";
-import { steepestClimb } from "./climb.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
@@ -10,6 +9,7 @@ import { createMap } from "./route-map.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { createSuggestions } from "./suggestions.js";
+import { createTourDetail } from "./tour-detail.js";
 import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -24,8 +24,6 @@ const hint = $("#hint");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
-/** An imported tour keeps its line and has no waypoints. */
-let imported = false;
 /** Counts opened tours, to ignore what belongs to a previous one. */
 let openings = 0;
 let waypoints = [];
@@ -48,13 +46,14 @@ const profile = createElevationProfile($("#profile"), (index) => {
 	positionMarker?.remove();
 	positionMarker = index === null ? null : routeMap.addMarker(position, route.coordinates[index].slice(0, 2));
 });
-const poiSearch = createPoiSearch(routeMap, () => !imported, insertPoi);
+const poiSearch = createPoiSearch(routeMap, insertPoi);
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
+const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({ name, mode: routeMode, profile: bikeProfile(), waypoints });
-const editorState = () => JSON.stringify(imported ? enteredName() : editedTour(enteredName()));
+const editorState = () => JSON.stringify(editedTour(enteredName()));
 const enteredName = () => saveForm.elements.name.value.trim();
 /** Each kind of bike has its own choice of profiles. */
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
@@ -198,10 +197,6 @@ function renderWaypoints() {
 	$("#clear").hidden = waypoints.length === 0;
 
 	hint.hidden = waypoints.length > 1;
-	if (imported) {
-		hint.textContent = "Importierte Strecke. Der Verlauf bleibt genau wie in der GPX-Datei.";
-		return;
-	}
 	hint.textContent = waypoints.length === 0
 		? "Klicke auf die Karte, um den Startpunkt zu setzen."
 		: "Klicke auf die Karte, um den nächsten Wegpunkt zu setzen.";
@@ -278,12 +273,13 @@ function showRoute(newRoute) {
 	}
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
-	const climb = steepestClimb(route.coordinates, route.distances);
+	const climb = route.steepest;
 	$("#climb-row").hidden = !climb;
 	if (climb) {
+		const length = climb.toMeters - climb.fromMeters;
 		$("#climb").textContent = climb.gradient < 0.01
 			? "unter 1 %"
-			: `${formatGradient(climb.gradient)} auf ${climb.length < 1000 ? formatMeters(climb.length) : formatKilometers(climb.length)}`;
+			: `${formatGradient(climb.gradient)} auf ${length < 1000 ? formatMeters(length) : formatKilometers(length)}`;
 	}
 	showDuration();
 }
@@ -402,7 +398,6 @@ async function open(id) {
 	calculation?.abort();
 	suggestions.clear();
 	tourId = null;
-	imported = false;
 	waypoints = [];
 	marked = null;
 	let tour = null;
@@ -420,15 +415,13 @@ async function open(id) {
 	}
 	panel.inert = false;
 	tourId = tour ? id : null;
-	imported = tour?.mode === "IMPORTED";
 	waypoints = tour?.waypoints ?? [];
-	settings.hidden = imported;
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
 	if (tour) {
-		settings.elements.mode.value = imported ? "A_TO_B" : tour.mode;
+		settings.elements.mode.value = tour.mode;
 	}
-	if (tour && !imported) {
+	if (tour) {
 		selectBikeProfile(tour.profile);
 	} else {
 		// browsers may restore the previous choice when the page is reloaded
@@ -449,7 +442,6 @@ function close() {
 	openings++;
 	panel.inert = false;
 	tourId = null;
-	imported = false;
 	waypoints = [];
 	marked = null;
 	suggestions.clear();
@@ -459,23 +451,26 @@ function close() {
 
 /** Less than two waypoints are not a route yet, so there is nothing to lose. */
 function hasUnsavedChanges() {
-	return (imported || waypoints.length > 1) && editorState() !== savedState;
+	return waypoints.length > 1 && editorState() !== savedState;
 }
 
 const views = setupViews({
 	routeMap,
 	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
 	showTour(tour, animate) {
+		detail.show(null);
 		drawRoute(tour);
+		detail.show(route);
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 		}
 	},
+	deselectPlace: detail.deselect,
 	recordingsChanged: reloadHeatmap,
 });
 
 routeMap.map.on("click", (event) => {
-	if (imported || saving || !views.plannerVisible()) {
+	if (saving || !views.plannerVisible()) {
 		return;
 	}
 	const position = event.lngLat.wrap();

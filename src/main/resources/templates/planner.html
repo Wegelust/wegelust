@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${map.satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
@@ -27,14 +27,56 @@
 			<span class="field__label">Dateien (mehrere möglich)</span>
 			<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
 		</label>
-		<fieldset class="switch switch--row">
-			<legend class="switch__legend">Strecken</legend>
-			<div class="switch__options">
-				<label class="switch__option"><input type="radio" name="type" value="RIDDEN" checked><span>Gefahren</span></label>
-				<label class="switch__option"><input type="radio" name="type" value="PLANNED"><span>Geplant</span></label>
-			</div>
+		<fieldset class="import-files" id="import-files" hidden>
+			<legend class="visually-hidden">Was ist in den Dateien?</legend>
+			<p class="hint">Dateien mit Zeiten gelten als gefahren. Stimmt das nicht, ändere es hier.</p>
+			<ul class="import-files__list" id="import-list"></ul>
 		</fieldset>
 		<button class="button" type="submit">Importieren</button>
+	</form>
+</main>
+
+<main class="planner__panel" id="preferences" tabindex="-1" th:hidden="${view != 'settings'}">
+	<form id="preferences-form">
+		<div class="group">
+			<h1 class="group__title">Einstellungen</h1>
+			<p class="hint">Gilt für alle Touren, auch für bereits importierte.</p>
+		</div>
+		<section class="group" aria-labelledby="preferences-pause">
+			<h2 class="group__title" id="preferences-pause">Pausen</h2>
+			<p class="hint">Kürzere Stopps, zum Beispiel an Ampeln, zählen nur zur Standzeit.</p>
+			<div class="measure">
+				<label class="measure__label" for="pause-minutes">Pause ab</label>
+				<input class="field__input measure__input" id="pause-minutes" type="number" name="pauseMinutes" min="1" max="120" required
+					   autocomplete="off" th:value="${settings.pauseMinutes}" th:data-default="${defaults.pauseMinutes}">
+				<span class="measure__unit">min</span>
+			</div>
+		</section>
+		<section class="group" aria-labelledby="preferences-climb">
+			<h2 class="group__title" id="preferences-climb">Anstiege</h2>
+			<p class="hint">Kurze flache Stücke unterbrechen einen Anstieg nicht.</p>
+			<div class="measure">
+				<label class="measure__label" for="climb-length">Länge ab</label>
+				<input class="field__input measure__input" id="climb-length" type="number" name="climbMinLengthMeters" min="200" max="10000" step="50" required
+					   autocomplete="off" th:value="${settings.climbMinLengthMeters}" th:data-default="${defaults.climbMinLengthMeters}">
+				<span class="measure__unit">m</span>
+			</div>
+			<div class="measure">
+				<label class="measure__label" for="climb-gradient">Steigung im Schnitt ab</label>
+				<input class="field__input measure__input" id="climb-gradient" type="number" name="climbMinGradientPercent" min="1" max="20" step="0.5" required
+					   autocomplete="off" th:value="${settings.climbMinGradientPercent % 1 == 0 ? settings.climbMinGradientPercent.intValue() : settings.climbMinGradientPercent}"
+					   th:data-default="${defaults.climbMinGradientPercent.intValue()}">
+				<span class="measure__unit">%</span>
+			</div>
+		</section>
+		<div class="group">
+			<p class="message" id="preferences-status" role="status" hidden></p>
+			<p class="message message--error" id="preferences-error" role="alert" hidden></p>
+			<div class="dialog__actions">
+				<button class="button" type="submit">Speichern</button>
+				<button class="button button--quiet" type="button" id="preferences-defaults">Standardwerte</button>
+			</div>
+		</div>
 	</form>
 </main>
 

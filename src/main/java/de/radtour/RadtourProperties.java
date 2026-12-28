@@ -4,9 +4,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.net.URI;
 import java.time.Duration;
+import java.time.ZoneId;
 
+/** @param timeZone GPX files contain times in UTC, they are shown in this zone */
 @ConfigurationProperties("radtour")
-public record RadtourProperties(Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
+public record RadtourProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
 
 	/** The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs. */
 	public record Map(URI styleUrl, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,

@@ -82,6 +82,8 @@ docker compose up -d
 
 Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
 
+Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `RADTOUR_TIME_ZONE` (Standard: `Europe/Berlin`).
+
 #### Rechenzeit für „Auf gut Glück“
 
 Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.

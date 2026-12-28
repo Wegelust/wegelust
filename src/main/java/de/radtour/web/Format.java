@@ -1,0 +1,102 @@
+package de.radtour.web;
+
+import de.radtour.RadtourProperties;
+import org.springframework.stereotype.Component;
+
+import java.math.RoundingMode;
+import java.text.NumberFormat;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.Locale;
+
+/** Formats values for the templates in the same way as format.js does for the scripts. */
+@Component("format")
+public class Format {
+
+	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EE, dd.MM.yyyy", Locale.GERMAN);
+	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EE, dd.MM.", Locale.GERMAN);
+	private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN);
+	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN);
+
+	private final ZoneId zone;
+
+	Format(RadtourProperties properties) {
+		this.zone = properties.timeZone();
+	}
+
+	public String kilometers(double meters) {
+		return number(meters / 1000, 1) + " km";
+	}
+
+	public String meters(double meters) {
+		return number(meters, 0) + " m";
+	}
+
+	/** Meters as long as they are easier to read. */
+	public String length(double meters) {
+		return meters < 1000 ? meters(meters) : kilometers(meters);
+	}
+
+	/** Where something is, for example "km 21". */
+	public String position(double meters) {
+		return "km " + number(meters / 1000, 0);
+	}
+
+	public String ascent(double meters) {
+		return number(meters, 0) + " hm";
+	}
+
+	public String gradient(double gradient) {
+		return gradient < 0.01 ? "unter 1 %" : number(gradient * 100, 0) + " %";
+	}
+
+	/** A value the user has entered, with a decimal only if there is one. */
+	public String percent(double percent) {
+		return number(percent, percent % 1 == 0 ? 0 : 1) + " %";
+	}
+
+	public String speed(double kilometersPerHour) {
+		return number(kilometersPerHour, 1) + " km/h";
+	}
+
+	public String duration(Duration duration) {
+		long minutes = Math.round(duration.toSeconds() / 60.0);
+		return minutes < 60 ? minutes + " min" : "%d h %02d min".formatted(minutes / 60, minutes % 60);
+	}
+
+	public String duration(long seconds) {
+		return duration(Duration.ofSeconds(seconds));
+	}
+
+	public String date(Instant instant) {
+		return DATE.format(instant.atZone(zone));
+	}
+
+	public String day(OffsetDateTime time) {
+		return DAY.format(time.atZoneSameInstant(zone));
+	}
+
+	public String date(OffsetDateTime time) {
+		return date(time.toInstant());
+	}
+
+	public String time(Instant instant) {
+		return TIME.format(instant.atZone(zone));
+	}
+
+	public String month(YearMonth month) {
+		return MONTH.format(month);
+	}
+
+	private static String number(double value, int decimals) {
+		NumberFormat format = NumberFormat.getInstance(Locale.GERMANY);
+		format.setMinimumFractionDigits(decimals);
+		format.setMaximumFractionDigits(decimals);
+		format.setRoundingMode(RoundingMode.HALF_UP);
+		return format.format(value);
+	}
+}

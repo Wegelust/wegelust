@@ -37,14 +37,14 @@ public class HeatmapService {
 
 	public synchronized List<Section> sections() {
 		if (cache == null) {
-			cache = calculate(recordings.findAllCoordinates());
+			cache = calculate(List.copyOf(recordings.findAllCoordinates().values()));
 		}
 		return cache;
 	}
 
 	public synchronized RiddenWays riddenWays() {
 		if (riddenWays == null) {
-			riddenWays = RiddenWays.of(recordings.findAllCoordinates());
+			riddenWays = RiddenWays.of(List.copyOf(recordings.findAllCoordinates().values()));
 		}
 		return riddenWays;
 	}

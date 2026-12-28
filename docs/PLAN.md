@@ -90,12 +90,12 @@ Schritt 2: Planen verlassen
 Schritt 3: Touren auf der Karte
 
 - [x] Alle geplanten Touren als Linien, soweit der Ausschnitt sie zeigt
-- [x] Klick auf Linie oder Eintrag wählt die Tour aus und richtet die Karte aus, die anderen bleiben blasser sichtbar. Klick ins Leere wählt ab.
+- [x] Klick auf Linie oder Eintrag wählt die Tour aus. Inzwischen sind Vorschau und Auswahl getrennt, siehe unten.
 
 Schritt 4: Hervorheben
 
 - [x] Hover über Eintrag hebt die Linie hervor und umgekehrt, ohne die Karte zu bewegen. Gilt auch für den Tastaturfokus.
-- [x] Gefahrene Strecken erscheinen nur bei Hover oder Auswahl in der Liste. Für den Überblick ist die Heatmap da.
+- [x] Gefahrene Strecken erscheinen bei Hover oder Auswahl in der Liste. Inzwischen haben sie eigene Linien, siehe unten.
 
 Schritt 5: Touren unterscheiden
 
@@ -103,8 +103,23 @@ Schritt 5: Touren unterscheiden
 - [x] Auf gemeinsamen Straßen liegt die am häufigsten gefahrene Tour oben. Gezählt werden Aufzeichnungen, die mindestens 80 % der Tour abdecken, und weitere Pläne derselben Tour. Bei Gleichstand liegt die kürzere oben.
 - [x] Die Tour unter dem Mauszeiger und die ausgewählte liegen immer ganz oben, in ihrer eigenen Farbe.
 
+### Touren unterscheiden und im Detail ansehen
+
+- [x] Geplante (`/touren`) und gefahrene Touren (`/aufzeichnungen`) sind getrennte Listen mit Umschalter und Suche. Die Karte zeigt die Linien der jeweiligen Liste.
+- [x] Fahrten auf derselben Strecke (zu 80 % gleich) teilen sich Linie und Farbe. Ein Klick darauf reduziert die Liste auf diese Fahrten.
+- [x] Klick auf eine Linie hebt sie und ihren Eintrag nur hervor (Vorschau), die Liste und die anderen Linien bleiben. Die Karte zeigt dabei die ganze Tour. Klick ins Leere oder Esc schließt die Vorschau, der Ausschnitt bleibt.
+- [x] Auswahl in der Liste zeigt nur diese Tour. Ein Klick auf die Karte beendet das nicht, er wählt höchstens den Anstieg oder die Pause ab, ohne die Karte zu bewegen. „Ganze Tour zeigen“ bei den Zoom-Knöpfen richtet die Karte wieder aus.
+- [x] Gefahrene Touren nach Monat mit Summen
+- [x] Die Detailansicht ersetzt die Liste im Panel. Sie ist der Platz für spätere Bilder, POIs und Kommentare.
+- [x] Fahrzeit, Standzeit, Reisezeit, Schnitt und Pausen, falls das GPX Zeiten enthält
+- [x] Anstiege und steilste Stelle, auch für Pläne. Auswahl zeigt sie auf der Karte und im Höhenprofil.
+- [x] Einstellungen: ab wann ein Stopp eine Pause und eine Steigung ein Anstieg ist. Berechnet wird beim Anzeigen, deshalb gelten sie auch für vorhandene Touren.
+- [x] Import schlägt pro Datei gefahren oder geplant vor, erkannt an den Zeiten. Die Originaldatei bleibt gespeichert.
+- [x] Fahrten und Pläne sind verknüpft, wenn sie sich gegenseitig zu 80 % abdecken. Eine Fahrt lässt sich als Plan übernehmen.
+
 ### Später
 
+- Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt.
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.

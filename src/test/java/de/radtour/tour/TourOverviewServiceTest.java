@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 class TourOverviewServiceTest {
 
@@ -55,6 +56,19 @@ class TourOverviewServiceTest {
 		Map<Long, Integer> before = colors(TourOverviewService.calculate(tours(SHORT, LONG), List.of()));
 
 		assertThat(colors(TourOverviewService.calculate(tours(SHORT, LONG, NORTH), List.of()))).containsAllEntriesOf(before);
+	}
+
+	@Test
+	void rideBelongsToATourOnlyIfBothCoverEachOther() {
+		assertThat(TourOverviewService.match(tours(SHORT, LONG, NORTH), Map.of(7L, LONG, 8L, SHORT)))
+			.isEqualTo(Map.of(1L, List.of(8L), 2L, List.of(7L)));
+	}
+
+	@Test
+	void ridesAlongTheSameWayShareALine() {
+		assertThat(TourOverviewService.groupRides(tours(NORTH, SHORT, NORTH, LONG, SHORT)))
+			.extracting(ride -> ride.line().id(), TourOverviewService.RideLine::rides)
+			.containsExactlyInAnyOrder(tuple(1L, List.of(1L, 3L)), tuple(2L, List.of(2L, 5L)), tuple(4L, List.of(4L)));
 	}
 
 	private static Map<Long, Integer> colors(List<Line> lines) {

@@ -27,6 +27,9 @@ export function createElevationProfile(container, onHover) {
 	let coordinates = [];
 	let distances = [];
 	let active = null;
+	let climbs = [];
+	let pauses = [];
+	let emphasized = [];
 
 	function select(index, crosshair, readout, x) {
 		active = index;
@@ -84,6 +87,11 @@ export function createElevationProfile(container, onHover) {
 			chart.append(svg("text", { class: "profile__label", x: x(meters), y: height - 6, "text-anchor": "middle" }, formatKilometersShort(meters)));
 		}
 
+		const band = ({ from, to }, name) =>
+			svg("rect", { class: name, x: x(from), y: MARGIN.top, width: Math.max(x(to) - x(from), 2), height: bottom - MARGIN.top });
+		chart.append(...climbs.map((climb) => band(climb, "profile__climb")));
+		chart.append(...emphasized.filter(({ at }) => at === undefined).map((section) => band(section, "profile__emphasis")));
+
 		// more points than pixels are not visible
 		const every = Math.max(1, Math.floor(coordinates.length / (width * 2)));
 		const points = [];
@@ -96,6 +104,11 @@ export function createElevationProfile(container, onHover) {
 			svg("path", { class: "profile__area", d: `${path}L${right},${bottom}L${MARGIN.left},${bottom}Z` }),
 			svg("path", { class: "profile__line", d: path }),
 		);
+
+		pauses.forEach((at) => {
+			const name = emphasized.some((place) => place.at === at) ? "profile__pause profile__pause--emphasized" : "profile__pause";
+			chart.append(svg("line", { class: name, x1: x(at), x2: x(at), y1: MARGIN.top, y2: bottom }));
+		});
 
 		const crosshair = svg("line", { class: "profile__crosshair", y1: MARGIN.top, y2: bottom, hidden: "" });
 		chart.append(crosshair);
@@ -134,9 +147,23 @@ export function createElevationProfile(container, onHover) {
 			coordinates = newCoordinates;
 			distances = newDistances;
 			active = null;
+			climbs = [];
+			pauses = [];
+			emphasized = [];
 			onHover(null);
 			container.hidden =
 				coordinates.length < 2 || distances.at(-1) === 0 || coordinates.some((coordinate) => coordinate.length < 3);
+			render();
+		},
+		/** Marks climbs, with the distances `from` and `to`, and pauses, by their distance. */
+		setPlaces(newClimbs, newPauses) {
+			climbs = newClimbs;
+			pauses = newPauses;
+			render();
+		},
+		/** Points out sections with `from` and `to`, and pauses `at` a distance. An empty list stops that. */
+		emphasize(places) {
+			emphasized = places;
 			render();
 		},
 	};

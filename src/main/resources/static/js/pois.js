@@ -18,8 +18,8 @@ function element(name, className, text) {
 	return result;
 }
 
-/** Search for places along the route. `onAdd` receives a place that should become a waypoint, if `canAdd`. */
-export function createPoiSearch(routeMap, canAdd, onAdd) {
+/** Search for places along the route. `onAdd` receives a place that should become a waypoint. */
+export function createPoiSearch(routeMap, onAdd) {
 	const section = document.querySelector("#pois");
 	const form = document.querySelector("#poi-form");
 	const button = form.querySelector("button");
@@ -56,12 +56,10 @@ export function createPoiSearch(routeMap, canAdd, onAdd) {
 		if (poi.openingHours) {
 			popup.append(element("span", "", poi.openingHours));
 		}
-		if (canAdd()) {
-			const add = element("button", "button", "Zur Route hinzufügen");
-			add.type = "button";
-			add.addEventListener("click", () => onAdd({ ...poi, name }));
-			popup.append(add);
-		}
+		const add = element("button", "button", "Zur Route hinzufügen");
+		add.type = "button";
+		add.addEventListener("click", () => onAdd({ ...poi, name }));
+		popup.append(add);
 
 		const pin = element("div", "marker marker--poi", icon);
 		const marker = routeMap.addMarker(pin, [poi.lon, poi.lat]).setPopup(routeMap.createPopup(popup));

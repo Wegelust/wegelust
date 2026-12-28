@@ -1,0 +1,129 @@
+import { formatDuration } from "./format.js";
+import { indexAt } from "./line.js";
+import { rememberedSpeed } from "./speed.js";
+
+/** Close enough to follow a short climb, but its surroundings stay visible. Longer ones are shown from further away. */
+const PLACE_ZOOM = 14;
+/** The corners of a frame around a route. */
+const FIT_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+	<path d="M2 6V2h4M14 2h4v4M18 14v4h-4M6 18H2v-4"/><path d="M6 13c1-6 3 0 4-3s2-4 4-3"/>
+</svg>`;
+
+/**
+ * Connects the pauses and climbs of the selected tour in the panel with the map and the elevation profile.
+ * They are read from the panel, which has them as distances from the start.
+ */
+export function createTourDetail(routeMap, profile, panel) {
+	let route = null;
+	let pauses = [];
+	/** The place that was clicked stays emphasized until it is clicked again. */
+	let pinned = null;
+	let hovered = null;
+
+	const coordinateAt = (meters) => route.coordinates[indexAt(route.distances, meters)].slice(0, 2);
+	const range = ({ dataset }) => ({ from: Number(dataset.from), to: Number(dataset.to) });
+
+	function section(place) {
+		const { from, to } = range(place);
+		return route.coordinates.slice(indexAt(route.distances, from), indexAt(route.distances, to) + 1);
+	}
+
+	/** Emphasizes the pinned place, and the one that is hovered. */
+	function showEmphasis() {
+		const places = [...new Set([pinned, hovered])].filter(Boolean);
+		pauses.forEach(({ marker, item }) => marker.getElement().classList.toggle("marker--highlighted", places.includes(item)));
+		routeMap.setSections(places.filter(({ dataset }) => dataset.from).map(section));
+		profile.emphasize(places.map((place) => (place.dataset.from ? range(place) : { at: Number(place.dataset.at) })));
+	}
+
+	function hover(place) {
+		if (place !== hovered) {
+			hovered = place;
+			showEmphasis();
+		}
+	}
+
+	const fitRoute = () => routeMap.fit(route.coordinates, { animate: true });
+	const showFitButton = routeMap.addButton("Ganze Tour zeigen", FIT_ICON, fitRoute);
+
+	/** Ends the selection of a place without moving the map. False if none was selected. */
+	function deselect() {
+		if (!pinned) {
+			return false;
+		}
+		pinned = null;
+		// the pointer may still be there, but the place should look deselected
+		hovered = null;
+		panel.querySelectorAll(".place[aria-pressed]").forEach((item) => item.setAttribute("aria-pressed", false));
+		showEmphasis();
+		return true;
+	}
+
+	/** Moves the map to the place, or back to the whole route if it was selected before. */
+	function pin(place) {
+		if (pinned === place) {
+			deselect();
+			fitRoute();
+			return;
+		}
+		pinned = place;
+		panel.querySelectorAll(".place").forEach((item) => item.setAttribute("aria-pressed", item === pinned));
+		showEmphasis();
+		const coordinates = place.dataset.from ? section(place) : [coordinateAt(Number(place.dataset.at))];
+		routeMap.fit(coordinates, { animate: true, maxZoom: PLACE_ZOOM });
+	}
+
+	const placeOf = ({ target }) => (route && target.closest(".place")) || null;
+	for (const event of ["mouseover", "focusin"]) {
+		panel.addEventListener(event, (e) => hover(placeOf(e)));
+	}
+	panel.addEventListener("mouseleave", () => hover(null));
+	panel.addEventListener("focusout", ({ relatedTarget }) => {
+		if (!panel.contains(relatedTarget)) {
+			hover(null);
+		}
+	});
+	panel.addEventListener("click", (event) => {
+		const place = placeOf(event);
+		if (place) {
+			pin(place);
+		}
+	});
+
+	function showEstimate() {
+		const estimate = panel.querySelector("#estimate");
+		if (estimate) {
+			const speed = rememberedSpeed(estimate.dataset.bike);
+			estimate.querySelector("dt").textContent = `Bei ${speed.toLocaleString("de-DE")} km/h`;
+			estimate.querySelector("dd").textContent = formatDuration(Number(estimate.dataset.meters) / 1000 / speed);
+			estimate.hidden = false;
+		}
+	}
+
+	return {
+		deselect,
+		/** Has to be called after the panel has changed. Null removes everything from the map. */
+		show(newRoute) {
+			pinned = null;
+			hovered = null;
+			showEmphasis();
+			pauses.forEach(({ marker }) => marker.remove());
+			pauses = [];
+			route = newRoute;
+			showFitButton(Boolean(route));
+			if (!route) {
+				profile.setPlaces([], []);
+				return;
+			}
+			pauses = [...panel.querySelectorAll("[data-at]")].map((item) => {
+				const pin = document.createElement("div");
+				pin.className = "marker marker--pause";
+				pin.title = item.dataset.label;
+				return { item, marker: routeMap.addMarker(pin, coordinateAt(Number(item.dataset.at))) };
+			});
+			profile.setPlaces([...panel.querySelectorAll("[data-climb]")].map(range),
+				pauses.map(({ item }) => Number(item.dataset.at)));
+			showEstimate();
+		},
+	};
+}

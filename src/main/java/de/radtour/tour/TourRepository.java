@@ -102,18 +102,28 @@ public class TourRepository {
 			.update();
 	}
 
-	/** @return false if the same route has been imported before */
-	public boolean insertImported(String name, List<Coordinate> coordinates, double distance, double ascent, String hash) {
+	/** @return the id, or empty if the same route has been imported before */
+	public Optional<Long> insertImported(String name, List<Coordinate> coordinates, double distance, double ascent,
+										 String hash) {
 		return jdbc.sql("""
 				insert into tour (name, mode, waypoints, coordinates, distance_meters, ascent_meters, content_hash)
 				values (:name, 'IMPORTED', '[]'::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
-				on conflict (content_hash) do nothing""")
+				on conflict (content_hash) do nothing
+				returning id""")
 			.param("name", name)
 			.param("coordinates", coordinateJson.write(coordinates))
 			.param("distance", distance)
 			.param("ascent", ascent)
 			.param("hash", hash)
-			.update() == 1;
+			.query(Long.class)
+			.optional();
+	}
+
+	public Optional<Long> findImported(String hash) {
+		return jdbc.sql("select id from tour where content_hash = :hash")
+			.param("hash", hash)
+			.query(Long.class)
+			.optional();
 	}
 
 	public void delete(long id) {

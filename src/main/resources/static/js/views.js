@@ -1,34 +1,41 @@
+import { setupImportFiles } from "./import-files.js";
+import { setupPreferences } from "./preferences.js";
 import { createTourLines } from "./tour-lines.js";
 
-const TOURS = "/touren";
-const IMPORT = "/import";
-const TITLES = { planner: "Route planen", tours: "Touren", import: "GPX importieren" };
+const TITLES = { planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen" };
+const VIEWS = { "/": "planner", "/import": "import", "/einstellungen": "settings" };
+/** There is a list of planned and one of ridden tours. */
+const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
-/** The view, and the tour to edit, that belong to a path, or null if it is not one of the views. */
+/**
+ * The view that belongs to a path, or null if it is not one of the views. The planner may have the `id` of the tour
+ * to edit. Tours have the `kind` of their list, and `selected` tells whether the path is one of them.
+ */
 function parse(path) {
-	if (path === "/") {
-		return { path, view: "planner", id: null };
+	if (VIEWS[path]) {
+		return { path, view: VIEWS[path], id: null };
 	}
-	if (path === IMPORT) {
-		return { path, view: "import", id: null };
+	const edited = path.match(/^\/touren\/(\d+)\/bearbeiten$/);
+	if (edited) {
+		return { path, view: "planner", id: edited[1] };
 	}
-	if (/^\/aufzeichnungen\/\d+$/.test(path)) {
-		return { path, view: "tours", id: null };
-	}
-	const match = path.match(/^\/touren(?:\/(\d+)(\/bearbeiten)?)?$/);
-	return match && { path, view: match[2] ? "planner" : "tours", id: match[1] ?? null };
+	const match = path.match(/^(\/touren|\/aufzeichnungen)(\/\d+)?$/);
+	return match && {
+		path, view: "tours", id: null, kind: match[1] === LISTS.ridden ? "ridden" : "planned", selected: Boolean(match[2]),
+	};
 }
 
 /**
- * Planner, tours and import are views of one page. Links and forms are handled here instead of by the browser,
+ * Planner, tours, import and settings are views of one page. Links and forms are handled here instead of by the browser,
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, deselectPlace, recordingsChanged }) {
 	const panels = {
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
+		settings: document.querySelector("#preferences"),
 	};
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
@@ -36,15 +43,22 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 	const dialogForm = document.querySelector("#leave-form");
 	const dialogError = document.querySelector("#leave-error");
 	const toursVisible = () => document.body.dataset.view === "tours";
-	const lines = createTourLines(routeMap, panels.tours, (path) => navigate(parse(path ?? TOURS), true));
+	const lines = createTourLines(routeMap, panels.tours, { onPreview: showPreviewed, onBackground: deselectPlace });
+	const importFiles = setupImportFiles(panels.import.querySelector("form"));
+	const preferences = setupPreferences();
 
 	let current = parse(location.pathname);
+	/** What the panel of the tours contains. */
+	let content = current.view === "tours" ? current.path : null;
+	/** The paths of the only rides in the list, after their common line has been clicked. Null for all. */
+	let group = null;
+	/** Search, group and scroll position of the lists, to find them unchanged after looking at a tour. */
+	const listStates = {};
 	/** Where to go once the dialog is answered. */
 	let pending = null;
 	let savedId = null;
 	/** Counts navigations, to ignore answers that belong to a previous one. */
 	let navigations = 0;
-	let request = null;
 
 	const unsaved = () => current.view === "planner" && planner.hasUnsavedChanges();
 
@@ -74,61 +88,113 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 	}
 
 	/**
-	 * Loads the list of tours. A form that is sent answers with the changed list. False if that failed,
+	 * Loads the panel of the tours. A form that is sent answers with what is to be shown next. Null if that failed,
 	 * the reason is shown in `errorElement`.
 	 */
-	async function loadTours(url, options = {}, errorElement = errorMessage) {
-		request?.abort();
-		const controller = new AbortController();
-		request = controller;
-		showError(errorElement, "");
+	async function load(url, options = {}, errorElement = errorMessage) {
 		try {
-			const response = await fetch(url, { cache: "no-store", ...options, signal: options.method ? undefined : controller.signal });
+			const response = await fetch(url, { cache: "no-store", ...options });
+			if (response.status === 404) {
+				throw new Error("Diese Strecke gibt es nicht mehr.");
+			}
 			if (!response.ok) {
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
-			document.querySelector("#tours-content").replaceWith(page.querySelector("#tours-content"));
-			markSelected();
-			return true;
+			return { path: new URL(response.url).pathname, element: page.querySelector("#tours-content") };
 		} catch (error) {
-			if (error.name !== "AbortError") {
-				showError(errorElement, error instanceof TypeError
-					? "Radtour ist nicht erreichbar. Läuft die Anwendung noch?"
-					: error.message);
-			}
-			return false;
+			showError(errorElement, error instanceof TypeError
+				? "Radtour ist nicht erreichbar. Läuft die Anwendung noch?"
+				: error.message);
+			return null;
 		}
 	}
 
-	/** The result is the selected entry of the list, if there is one. */
-	function markSelected() {
-		let selected = null;
-		panels.tours.querySelectorAll("[data-path]").forEach((item) => {
-			const name = item.querySelector(".tour-list__name");
-			if (item.dataset.path === current.path) {
-				name.setAttribute("aria-current", "true");
-				selected = item;
-			} else {
-				name.removeAttribute("aria-current");
-			}
+	const searchInput = () => panels.tours.querySelector("#tour-search");
+
+	function rememberList() {
+		if (Object.values(LISTS).includes(content) && toursVisible()) {
+			listStates[content] = { search: searchInput()?.value ?? "", group, scroll: panels.tours.scrollTop };
+		}
+	}
+
+	function showContent({ path, element }) {
+		const hadFocus = panels.tours.contains(document.activeElement);
+		document.querySelector("#tours-content").replaceWith(element);
+		content = path;
+		if (hadFocus) {
+			// what had the focus is gone
+			panels.tours.focus({ preventScroll: true });
+		}
+	}
+
+	/** Has to be called when the panel is visible, otherwise it can not be scrolled. */
+	function restoreList() {
+		const state = listStates[content];
+		if (searchInput()) {
+			searchInput().value = state?.search ?? "";
+		}
+		setGroup(state?.group ?? null);
+		panels.tours.scrollTop = state?.scroll ?? 0;
+	}
+
+	/** Reduces the list to the given rides. */
+	function setGroup(paths) {
+		const existing = [...panels.tours.querySelectorAll("#tours-content [data-path]")].map(({ dataset }) => dataset.path);
+		const left = paths?.filter((path) => existing.includes(path)) ?? [];
+		const bar = panels.tours.querySelector("#tour-group");
+		group = bar && left.length > 0 ? left : null;
+		if (bar) {
+			bar.hidden = !group;
+			bar.querySelector("#tour-group-count").textContent = group
+				? `${group.length === 1 ? "1 Fahrt" : `${group.length} Fahrten`} auf dieser Strecke` : "";
+			filterList();
+		}
+	}
+
+	/** Hides the tours with other names or of another group, and months without any tour that is left. */
+	function filterList() {
+		const text = (searchInput()?.value ?? "").trim().toLocaleLowerCase("de");
+		const items = [...panels.tours.querySelectorAll("[data-path]")];
+		items.forEach((item) => {
+			const name = item.querySelector(".tour-list__name").textContent.toLocaleLowerCase("de");
+			item.hidden = !name.includes(text) || Boolean(group && !group.includes(item.dataset.path));
 		});
-		return selected;
+		panels.tours.querySelectorAll(".ride-month").forEach((month) => {
+			month.hidden = !month.querySelector("[data-path]:not([hidden])");
+		});
+		panels.tours.querySelector("#tour-search-empty").hidden = items.length === 0 || items.some((item) => !item.hidden);
 	}
 
-	async function select({ path }, navigation, animate) {
-		const item = markSelected();
-		lines.setSelected(item && path);
-		if (path === TOURS) {
-			showTour(null);
+	/** Shows the entries of the tours that are previewed on the map, or all if there are none. */
+	function showPreviewed(paths) {
+		setGroup(paths.length > 1 ? paths : null);
+		const entry = () => panels.tours.querySelector(`[data-path="${paths[0]}"]`);
+		if (paths.length === 0) {
 			return;
 		}
-		if (!item) {
+		if (entry().hidden || paths.length > 1) {
+			if (searchInput()) {
+				searchInput().value = "";
+			}
+			filterList();
+		}
+		if (paths.length > 1) {
+			panels.tours.scrollTop = 0;
+		} else {
+			const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+			entry().scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+		}
+	}
+
+	/** Shows the selected tour on the map. */
+	async function select({ path, selected }, navigation, animate) {
+		lines.setSelected(selected ? path : null);
+		if (!selected) {
 			showTour(null);
-			showError(errorMessage, "Diese Strecke gibt es nicht mehr.");
+			lines.showGroup(group?.[0] ?? null);
 			return;
 		}
-		item.scrollIntoView({ block: "nearest" });
 		try {
 			const tour = await lines.load(path);
 			if (navigation === navigations) {
@@ -142,44 +208,58 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 		}
 	}
 
-	/** With `listLoaded` the list of tours is already up to date. */
-	async function open(target, listLoaded = false) {
+	/** With `loaded` the panel of the tours has already been loaded. */
+	async function open(target, loaded = null) {
 		const navigation = ++navigations;
+		rememberList();
 		current = target;
-		if (target.view === "planner") {
+		if (target.view !== "tours") {
 			lines.hide();
-			show("planner");
-			planner.open(target.id);
-			return;
-		}
-		if (target.view === "import") {
-			lines.hide();
+			showTour(null);
+			if (target.view === "planner") {
+				show("planner");
+				planner.open(target.id);
+				return;
+			}
 			planner.close();
 			showError(importError, "");
-			show("import");
+			if (target.view === "settings") {
+				preferences.open();
+			}
+			show(target.view);
 			return;
 		}
-		if (toursVisible()) {
-			showError(errorMessage, "");
-			select(target, navigation, true);
-			return;
-		}
+		showError(errorMessage, "");
 		// the panel appears together with its content
-		const loaded = listLoaded || await loadTours(TOURS);
+		const next = loaded ?? await load(target.path);
 		if (navigation !== navigations) {
 			return;
 		}
-		planner.close();
-		show("tours");
-		if (loaded) {
-			showLines();
-			select(target, navigation, false);
+		const wasVisible = toursVisible();
+		if (!wasVisible) {
+			planner.close();
 		}
+		if (next) {
+			showContent(next);
+		}
+		show("tours");
+		if (next) {
+			restoreList();
+			showTours(target, navigation, wasVisible);
+		} else {
+			lines.setSelected(null);
+			showTour(null);
+		}
+	}
+
+	function showTours(target, navigation, animate) {
+		showLines();
+		select(target, navigation, animate);
 	}
 
 	async function showLines() {
 		try {
-			await lines.show();
+			await lines.show(current.kind);
 		} catch (error) {
 			showError(errorMessage, error.message);
 		}
@@ -195,7 +275,7 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 
 	/** The saved tour takes the place of the planner in the history. */
 	function goToSavedTour() {
-		const path = `${TOURS}/${savedId}`;
+		const path = `${LISTS.planned}/${savedId}`;
 		history.replaceState(null, "", path);
 		open(parse(path));
 	}
@@ -290,62 +370,77 @@ export function setupViews({ routeMap, planner, showTour, recordingsChanged }) {
 		}
 	});
 
-	panels.tours.addEventListener("submit", async (event) => {
-		event.preventDefault();
-		const form = event.target;
-		if (form.dataset.confirm && !confirm(form.dataset.confirm)) {
+	panels.tours.addEventListener("input", ({ target }) => target === searchInput() && filterList());
+	panels.tours.addEventListener("click", ({ target }) => {
+		if (target.closest("#tour-group-clear")) {
+			lines.closePreview();
+		}
+	});
+	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || event.defaultPrevented || dialog.open || !toursVisible() || event.target.matches("input")) {
 			return;
 		}
-		const path = new URL(form.action).pathname;
-		const button = form.querySelector("[type=submit]");
-		const body = new FormData(form);
-		button.disabled = true;
-		const done = await loadTours(form.action, { method: "POST", body });
-		button.disabled = false;
-		if (!done) {
-			return;
-		}
-		if (toursVisible()) {
-			// the button that had the focus is gone
-			panels.tours.focus({ preventScroll: true });
-		}
-		if (toursVisible()) {
-			showLines();
-		}
-		if (path === `${current.path}/delete`) {
-			history.replaceState(null, "", TOURS);
-			open(parse(TOURS));
-		}
-		if (path.startsWith("/aufzeichnungen/")) {
-			recordingsChanged();
+		if (!current.selected) {
+			lines.closePreview();
+		} else if (!deselectPlace()) {
+			navigate(parse(LISTS[current.kind]), true);
 		}
 	});
 
-	/** The list of tours tells what has been imported. */
+	// toggle events do not bubble
+	panels.tours.addEventListener("toggle", ({ target }) => {
+		if (target.open) {
+			target.scrollIntoView({ block: "nearest" });
+			target.querySelector("input").select();
+		}
+	}, true);
+
+	/** Sends a form and shows the answer, unless something else has been opened in the meantime. */
+	async function sendForm(form, body, errorElement, replaceHistory) {
+		const navigation = navigations;
+		const button = form.querySelector("[type=submit]");
+		button.disabled = true;
+		showError(errorElement, "");
+		const answer = await load(form.action, { method: "POST", body }, errorElement);
+		button.disabled = false;
+		if (!answer) {
+			return false;
+		}
+		recordingsChanged();
+		if (navigation === navigations) {
+			if (replaceHistory || answer.path === location.pathname) {
+				history.replaceState(null, "", answer.path);
+			} else {
+				history.pushState(null, "", answer.path);
+			}
+			open(parse(answer.path), answer);
+		}
+		return true;
+	}
+
+	panels.tours.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const form = event.target;
+		if (!form.dataset.confirm || confirm(form.dataset.confirm)) {
+			// a deleted tour can not be opened again with the back button
+			sendForm(form, new FormData(form), errorMessage, Boolean(form.dataset.confirm));
+		}
+	});
+
+	/** The answer is the imported tour, or a list that tells what has been imported. */
 	panels.import.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const form = event.target;
-		const button = form.querySelector("[type=submit]");
-		const body = new FormData(form);
-		button.disabled = true;
-		const done = await loadTours(form.action, { method: "POST", body }, importError);
-		button.disabled = false;
-		if (!done) {
-			return;
-		}
-		form.reset();
-		recordingsChanged();
-		if (current.view === "import") {
-			history.pushState(null, "", TOURS);
-			open(parse(TOURS), true);
-		} else if (toursVisible()) {
-			showLines();
+		// what is new has to be visible
+		Object.values(LISTS).forEach((list) => delete listStates[list]);
+		if (await sendForm(form, importFiles.body(), importError, false)) {
+			form.reset();
 		}
 	});
 
 	if (toursVisible()) {
-		showLines();
-		select(current, ++navigations, false);
+		showTours(current, ++navigations, false);
 	} else {
 		open(current);
 	}

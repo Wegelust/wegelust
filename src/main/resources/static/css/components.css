@@ -39,6 +39,14 @@
 	vertical-align: baseline;
 }
 
+/* without text next to it, the icon has to be larger to be recognized */
+.site-header__icon--alone {
+	width: 1.1em;
+	height: 1.1em;
+	margin: 0;
+	vertical-align: -0.15em;
+}
+
 .site-header :focus-visible {
 	outline-color: var(--color-on-sign);
 }
@@ -67,6 +75,15 @@
 	cursor: progress;
 }
 
+.button--outline {
+	background: transparent;
+	color: var(--color-sign-dark);
+}
+
+.button--outline:hover {
+	background: var(--color-ground);
+}
+
 .button--quiet {
 	padding: var(--space-1) var(--space-2);
 	border-color: transparent;
@@ -77,6 +94,14 @@
 .button--quiet:hover {
 	border-color: var(--color-sign);
 	background: transparent;
+}
+
+.button--danger {
+	color: var(--color-error);
+}
+
+.button--danger:hover {
+	border-color: var(--color-error);
 }
 
 /* field */
@@ -178,7 +203,12 @@
 	color: var(--color-sign-dark);
 }
 
-.switch__option input:checked + span {
+a.switch__option {
+	color: inherit;
+	text-decoration: none;
+}
+
+.switch__option input:checked + span, .switch__option[aria-current] span {
 	box-shadow: 0 0 0 1px var(--color-sign);
 	background: var(--color-surface);
 	color: var(--color-sign-dark);
@@ -299,6 +329,7 @@
 
 .hint {
 	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
 }
 
 /* stops: the waypoints, with distances on the right as on a cycle route sign */
@@ -656,6 +687,22 @@
 	cursor: pointer;
 }
 
+.marker--pause {
+	width: 1.375rem;
+	height: 1.375rem;
+	border-color: var(--color-text);
+	/* two bars */
+	background: linear-gradient(90deg, transparent 32%, var(--color-text) 32% 44%, transparent 44% 56%, var(--color-text) 56% 68%, transparent 68%)
+		center / 100% 50% no-repeat var(--color-surface);
+	cursor: inherit;
+}
+
+.marker--pause.marker--highlighted {
+	width: 2.25rem;
+	height: 2.25rem;
+	box-shadow: 0 0 0 3px var(--color-surface);
+}
+
 .marker--position {
 	width: 1rem;
 	height: 1rem;
@@ -691,6 +738,17 @@
 
 .line-name .maplibregl-popup-tip {
 	display: none;
+}
+
+/* map-button: looks like the buttons for zooming */
+.map-button {
+	display: grid;
+	place-items: center;
+}
+
+.map-button svg {
+	width: 1.125rem;
+	height: 1.125rem;
 }
 
 /* map-control */
@@ -757,6 +815,27 @@
 	stroke: var(--color-route);
 	stroke-width: 2;
 	stroke-linejoin: round;
+}
+
+.profile__climb {
+	fill: var(--color-text);
+	fill-opacity: 0.07;
+}
+
+.profile__emphasis {
+	fill: var(--color-text);
+	fill-opacity: 0.22;
+}
+
+.profile__pause {
+	stroke: var(--color-text);
+	stroke-width: 2;
+	stroke-dasharray: 3 3;
+}
+
+.profile__pause--emphasized {
+	stroke-width: 4;
+	stroke-dasharray: none;
 }
 
 .profile__grid {
@@ -853,7 +932,12 @@
 	padding: var(--space-2) 0;
 }
 
-.tour-list__item + .tour-list__item {
+/* scrolling to an entry leaves the ones before it visible, the first of them cut off to show that there are more */
+.tour-list__item {
+	scroll-margin-top: 6rem;
+}
+
+.tour-list__item:not([hidden]) ~ .tour-list__item {
 	border-top: 1px solid var(--color-line);
 }
 
@@ -869,20 +953,11 @@
 	vertical-align: middle;
 }
 
-.tour-list__name[aria-current] {
-	color: var(--color-route);
-}
-
 /* also reaches the edge of the panel, so that the highlight is not cut off next to the text */
-.tour-list__item.is-highlighted {
+.tour-list__item.is-highlighted, .tour-list__item.is-previewed {
 	box-shadow: 0 0 0 100vmax var(--color-ground);
 	clip-path: inset(0 calc(-1 * var(--space-4)));
 	background: var(--color-ground);
-}
-
-/* only the selected one offers its actions */
-.tour-list__item:not(:has([aria-current])) .tour-list__actions {
-	display: none;
 }
 
 .tour-list__name {
@@ -904,10 +979,219 @@
 	font-variant-numeric: tabular-nums;
 }
 
-.tour-list__actions {
+.tour-group {
 	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-right: calc(-1 * var(--space-2));
+}
+
+.badge {
+	padding: 0 var(--space-1);
+	border-radius: var(--radius-control);
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-weight: 600;
+}
+
+/* ride-month: the sums line up with the distances below */
+.ride-month {
+	gap: 0;
+}
+
+.ride-month__head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+}
+
+.ride-month__sum {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	font-variant-numeric: tabular-nums;
+}
+
+/* the sum would not match the rides that are left by a search */
+.ride-month:has(.tour-list__item[hidden]) .ride-month__sum {
+	display: none;
+}
+
+/* tour-detail: as high as the window, what is rarely needed is at the bottom */
+@media (width > 48rem) {
+	.planner__panel:has(.tour-detail) {
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+	}
+}
+
+.planner__panel:has(.tour-detail) > #tours-content, .tour-detail {
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+}
+
+/* tour-head */
+.tour-head__back {
+	justify-self: start;
+	font-size: var(--font-size-s);
+}
+
+.tour-head__name {
+	overflow-wrap: anywhere;
+}
+
+.tour-head .hint {
+	margin-top: calc(-1 * var(--space-2));
+}
+
+.tour-head__edit {
+	justify-self: start;
+}
+
+/* figures: the most important numbers of a tour */
+.figures {
+	display: flex;
+	justify-content: space-between;
+	gap: var(--space-3);
+}
+
+.figures__item dt {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.figures__item dd {
+	font-size: var(--font-size-l);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+/* timeline: riding and pauses in the order of the ride */
+.timeline {
+	display: flex;
+	gap: 2px;
+	height: 0.875rem;
+}
+
+.timeline__part {
+	flex: 1 0 2px;
+	background: var(--color-sign);
+}
+
+.timeline__part--pause {
+	background: var(--color-line);
+}
+
+.key {
+	width: 0.75rem;
+	height: 0.75rem;
+	background: var(--color-sign);
+}
+
+.key--pause {
+	background: var(--color-line);
+}
+
+.key--none {
+	background: none;
+}
+
+/* place: a pause or climb, which can be found on the map */
+.places {
+	list-style: none;
+}
+
+.place {
+	display: grid;
+	grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+	align-items: baseline;
+	gap: var(--space-2);
+	width: calc(100% + 2 * var(--space-2));
+	margin: 0 calc(-1 * var(--space-2));
+	padding: var(--space-1) var(--space-2);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	text-align: left;
+	font-variant-numeric: tabular-nums;
+	cursor: pointer;
+}
+
+.place:hover, .place[aria-pressed="true"] {
+	background: var(--color-ground);
+}
+
+.place[aria-pressed="true"] {
+	box-shadow: inset 0 0 0 1px var(--color-sign);
+}
+
+.place__name {
+	font-weight: 600;
+}
+
+.place__detail {
+	color: var(--color-text-muted);
+}
+
+/* manage: what is rarely needed */
+.manage {
+	grid-template-columns: 1fr auto;
+	align-items: start;
+	margin-top: auto;
+}
+
+.manage__download {
 	grid-column: 1 / -1;
-	/* the text of the first button lines up with the name */
+	text-align: center;
+}
+
+/* the text lines up with the content above */
+.manage__rename > summary {
 	margin-left: calc(-1 * var(--space-2) - 2px);
+}
+
+.manage__delete {
+	margin-right: calc(-1 * var(--space-2) - 2px);
+}
+
+.manage__rename > summary {
+	list-style: none;
+}
+
+.manage__rename > summary::-webkit-details-marker {
+	display: none;
+}
+
+/* the form needs the whole width */
+.manage__rename[open] {
+	grid-column: 1 / -1;
+}
+
+.manage__rename[open] > .save {
+	margin-top: var(--space-2);
+}
+
+/* import-files */
+.import-files, .import-files__list {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.import-files__list {
+	overflow-y: auto;
+	max-height: 40dvh;
+	padding: 3px;
+	list-style: none;
+}
+
+.import-files__item {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.import-files__name {
+	overflow-wrap: anywhere;
 	font-size: var(--font-size-s);
 }

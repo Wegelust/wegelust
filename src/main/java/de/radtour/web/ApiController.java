@@ -1,20 +1,26 @@
 package de.radtour.web;
 
+import de.radtour.analysis.Climb;
+import de.radtour.analysis.ElevationProfile;
 import de.radtour.geo.Coordinate;
 import de.radtour.heatmap.HeatmapService;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiType;
 import de.radtour.recording.RecordingRepository;
+import de.radtour.recording.RecordingSummary;
 import de.radtour.routing.BikeProfile;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
 import de.radtour.routing.Waypoint;
+import de.radtour.settings.Settings;
+import de.radtour.settings.SettingsRepository;
 import de.radtour.suggestion.Criteria;
 import de.radtour.suggestion.SuggestionService;
 import de.radtour.tour.Tour;
 import de.radtour.tour.TourOverviewService;
 import de.radtour.tour.TourRepository;
+import de.radtour.tour.TourSummary;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -37,6 +43,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+import static java.util.stream.Collectors.toMap;
+
 @RestController
 @RequestMapping("/api")
 class ApiController {
@@ -48,10 +56,11 @@ class ApiController {
 	private final HeatmapService heatmap;
 	private final PoiService pois;
 	private final SuggestionService suggestions;
+	private final SettingsRepository settings;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
-				  SuggestionService suggestions) {
+				  SuggestionService suggestions, SettingsRepository settings) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -59,40 +68,67 @@ class ApiController {
 		this.heatmap = heatmap;
 		this.pois = pois;
 		this.suggestions = suggestions;
+		this.settings = settings;
 	}
 
 	@PostMapping("/routes")
 	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
-			route.waypointDistances());
+			route.waypointDistances(), steepest(route.coordinates()));
 	}
 
 	@GetMapping("/tours/{id}")
 	TourResponse tour(@PathVariable long id) {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
-			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters());
+			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			steepest(tour.coordinates()));
 	}
 
 	/** The simplified lines of all tours, those on top have the highest order. */
 	@GetMapping("/tours/lines")
 	Map<String, Object> tourLines() {
 		List<TourOverviewService.Line> lines = overview.lines();
+		Map<Long, String> names = tours.findAll().stream().collect(toMap(TourSummary::id, TourSummary::name));
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
 				"id", lines.get(order).id(),
-				"properties", Map.of("color", lines.get(order).color(), "order", order),
+				"properties", Map.of("color", lines.get(order).color(), "order", order,
+					"name", names.getOrDefault(lines.get(order).id(), "")),
 				"geometry", lineString(lines.get(order).coordinates())))
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	/** The simplified lines of all rides, only one for those along the same way. The newest ride comes first. */
+	@GetMapping("/recordings/lines")
+	Map<String, Object> recordingLines() {
+		List<RecordingSummary> summaries = recordings.findAll();
+		List<TourOverviewService.RideLine> lines = overview.rideLines();
+		List<Map<String, Object>> features = IntStream.range(0, lines.size())
+			.<Map<String, Object>>mapToObj(order -> {
+				TourOverviewService.Line line = lines.get(order).line();
+				List<RecordingSummary> rides = summaries.stream()
+					.filter(ride -> lines.get(order).rides().contains(ride.id()))
+					.toList();
+				return Map.of(
+					"type", "Feature",
+					"id", line.id(),
+					"properties", Map.of("color", line.color(), "order", order,
+						"name", rides.isEmpty() ? "" : rides.getFirst().name(),
+						"rides", rides.stream().map(RecordingSummary::id).toList()),
+					"geometry", lineString(line.coordinates()));
+			})
 			.toList();
 		return Map.of("type", "FeatureCollection", "features", features);
 	}
 
 	@GetMapping("/recordings/{id}")
 	RecordingResponse recording(@PathVariable long id) {
-		return new RecordingResponse(toArrays(recordings.findCoordinates(id)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))));
+		return new RecordingResponse(toArrays(recordings.findById(id)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
 	}
 
 	@PostMapping("/tours")
@@ -106,12 +142,17 @@ class ApiController {
 	Map<String, Long> update(@PathVariable long id, @Valid @RequestBody TourRequest request) {
 		Tour tour = find(id);
 		if (tour.mode() == RouteMode.IMPORTED) {
-			tours.rename(id, request.name().strip());
-		} else {
-			Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
-			tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(), route);
+			throw new IllegalArgumentException("An imported route can not be changed");
 		}
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(), route);
 		return Map.of("id", id);
+	}
+
+	@PutMapping("/settings")
+	Settings updateSettings(@Valid @RequestBody Settings request) {
+		settings.update(request);
+		return request;
 	}
 
 	@GetMapping("/heatmap")
@@ -149,6 +190,10 @@ class ApiController {
 			.toList());
 	}
 
+	private static @Nullable Climb steepest(List<Coordinate> line) {
+		return ElevationProfile.of(line).steepest().orElse(null);
+	}
+
 	private Tour find(long id) {
 		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
@@ -173,7 +218,7 @@ class ApiController {
 	}
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
-						 List<Double> waypointDistances) {
+						 List<Double> waypointDistances, @Nullable Climb steepest) {
 	}
 
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
@@ -181,7 +226,8 @@ class ApiController {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-						List<double[]> coordinates, double distanceMeters, double ascentMeters) {
+						List<double[]> coordinates, double distanceMeters, double ascentMeters,
+						@Nullable Climb steepest) {
 	}
 
 	record RecordingResponse(List<double[]> coordinates) {

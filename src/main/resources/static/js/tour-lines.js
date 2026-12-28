@@ -1,24 +1,37 @@
-import { loadRecording, loadTour, loadTourLines } from "./api.js";
+import { loadRecording, loadRecordingLines, loadTour, loadTourLines } from "./api.js";
 import { ROUTE_COLOR, TOUR_COLORS } from "./route-map.js";
 
 const TOUR = /^\/touren\/(\d+)$/;
-/** Recordings are loaded when the pointer rests on one, not for all it passes. */
+/** Tours without a line on the map are loaded when the pointer rests on one, not for all it passes. */
 const REST_MILLIS = 80;
 
+const toLine = (paths) => ({ id, properties, geometry }) => ({
+	id, name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
+});
+/** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
+const KINDS = {
+	planned: { load: loadTourLines, toLine: toLine((id) => [`/touren/${id}`]) },
+	ridden: { load: loadRecordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)) },
+};
+
 /**
- * Shows all tours on the map and connects them with the list in the panel. Hovering or focusing one side
- * emphasizes the other one, without moving the map. Recordings only appear on the map while they are
- * emphasized in the list. Lines are identified by the path of their entry.
+ * Shows all tours of a list on the map and connects them with the list in the panel. Hovering or focusing one side
+ * emphasizes the other one, without moving the map. Tours are identified by the path of their entry.
  *
- * `onSelect` receives the path of the line that was clicked on the map, or null to clear the selection.
+ * There are two ways to look at a tour. Clicking its line opens a preview: it is emphasized, while the list and the
+ * other lines stay. The map moves to the whole line, and stays there when the preview is closed. `onPreview` receives the paths of the entries that belong to it, none after it was closed.
+ * Selecting a tour shows nothing but this one. Clicks on the map do not end that, they are passed to `onBackground`.
  */
-export function createTourLines(routeMap, panel, onSelect) {
+export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	const { map } = routeMap;
 	const label = routeMap.createLabel();
 	const recordings = new Map();
 	let visible = false;
-	let tours = [];
+	let data = null;
+	let lines = [];
 	let selected = null;
+	/** One of the tours whose line is previewed. */
+	let preview = null;
 	let highlighted = null;
 	/** Whether the pointer on the map caused the highlight. */
 	let fromMap = false;
@@ -26,14 +39,15 @@ export function createTourLines(routeMap, panel, onSelect) {
 	let rest = null;
 
 	const items = () => [...panel.querySelectorAll("[data-path]")];
-	const tour = (path) => tours.find(({ id }) => id === tourId(path));
-	const tourColor = (path) => TOUR_COLORS[tour(path)?.properties.color] ?? ROUTE_COLOR;
-	const tourId = (path) => Number(path?.match(TOUR)?.[1]) || null;
+	const lineOf = (path) => lines.find(({ paths }) => paths.includes(path));
+	/** The line that is drawn as the route, in front of the others. */
+	const activeLine = () => lineOf(selected ?? preview);
 
 	/** Loads a tour or recording with all its points. */
 	function load(path) {
-		if (tourId(path)) {
-			return loadTour(tourId(path));
+		const tour = path.match(TOUR);
+		if (tour) {
+			return loadTour(tour[1]);
 		}
 		if (!recordings.has(path)) {
 			const recording = loadRecording(path.split("/").at(-1));
@@ -46,67 +60,98 @@ export function createTourLines(routeMap, panel, onSelect) {
 	function drawHighlight(path) {
 		clearTimeout(rest);
 		routeMap.setHighlight(null);
-		// the selected one is already emphasized
 		if (!path || path === selected) {
 			return;
 		}
-		if (tourId(path)) {
-			routeMap.setHighlight(tour(path)?.geometry.coordinates, tourColor(path));
+		const line = lineOf(path);
+		if (line) {
+			// the active one is already emphasized
+			if (line !== activeLine()) {
+				routeMap.setHighlight(line.coordinates, line.color);
+			}
 			return;
 		}
 		rest = setTimeout(async () => {
 			// without the line the entry is still emphasized
-			const recording = await load(path).catch(() => null);
-			if (recording && path === highlighted && path !== selected) {
-				routeMap.setHighlight(recording.coordinates, ROUTE_COLOR);
+			const tour = await load(path).catch(() => null);
+			if (tour && path === highlighted && path !== selected) {
+				routeMap.setHighlight(tour.coordinates, ROUTE_COLOR);
 			}
 		}, REST_MILLIS);
 	}
 
 	function highlight(path, onMap = false) {
+		const changed = path !== highlighted || (onMap && path !== null) !== fromMap;
 		fromMap = onMap && path !== null;
 		if (!fromMap) {
 			label.remove();
 			map.getCanvas().style.cursor = "";
 		}
-		if (path === highlighted) {
+		if (!changed) {
 			return;
 		}
 		highlighted = path;
-		items().forEach((item) => item.classList.toggle("is-highlighted", item.dataset.path === path));
+		const paths = fromMap ? lineOf(path).paths : [path];
+		items().forEach((item) => item.classList.toggle("is-highlighted", paths.includes(item.dataset.path)));
 		drawHighlight(path);
 	}
 
-	/** The selected tour keeps its color, also in the list and in the elevation profile. */
+	/** The active line keeps its color, also in the list and in the elevation profile. */
 	function showColors() {
 		items().forEach((item) => {
-			const known = Boolean(tour(item.dataset.path));
-			item.classList.toggle("is-colored", known);
-			item.style.setProperty("--tour-color", known ? tourColor(item.dataset.path) : "");
+			const line = lineOf(item.dataset.path);
+			item.classList.toggle("is-colored", Boolean(line));
+			item.style.setProperty("--tour-color", line?.color ?? "");
 		});
-		const color = visible ? tourColor(selected) : ROUTE_COLOR;
+		const color = activeLine()?.color ?? ROUTE_COLOR;
 		routeMap.setRouteColor(color);
 		document.body.style.setProperty("--color-route", color);
 	}
 
-	function pathAt(point) {
-		const line = routeMap.lineAt(point);
-		return line === "route" ? selected : line && `/touren/${line}`;
+	function showActive() {
+		const line = activeLine();
+		routeMap.setSelectedTour(line?.id ?? null, Boolean(selected ?? preview));
+		if (!selected) {
+			routeMap.setRoute(line?.coordinates ?? []);
+		}
+		// the selected tour is the only one
+		routeMap.setTours(selected ? null : data);
+		items().forEach((item) =>
+			item.classList.toggle("is-previewed", Boolean(preview && line?.paths.length === 1 && line.paths[0] === item.dataset.path)));
+		showColors();
+		drawHighlight(highlighted);
+	}
+
+	function setPreview(path) {
+		preview = path;
+		showActive();
+	}
+
+	function closePreview() {
+		if (preview) {
+			setPreview(null);
+			onPreview([]);
+		}
+	}
+
+	function lineAt(point) {
+		const id = routeMap.lineAt(point);
+		return id === "route" ? activeLine() : lines.find((line) => line.id === id);
 	}
 
 	map.on("mousemove", ({ point, lngLat }) => {
 		if (!visible || map.isMoving()) {
 			return;
 		}
-		const path = pathAt(point);
-		const item = items().find(({ dataset }) => dataset.path === path);
-		if (!item) {
+		const line = lineAt(point);
+		if (!line || line === activeLine()) {
 			highlight(null);
 			return;
 		}
-		highlight(path, true);
+		highlight(line.paths[0], true);
 		map.getCanvas().style.cursor = "pointer";
-		label.setLngLat(lngLat).setText(item.querySelector(".tour-list__name").textContent).addTo(map);
+		const count = line.paths.length;
+		label.setLngLat(lngLat).setText(count > 1 ? `${line.name} (${count} Fahrten)` : line.name).addTo(map);
 	});
 	for (const event of ["mouseout", "movestart"]) {
 		map.on(event, () => fromMap && highlight(null));
@@ -115,9 +160,19 @@ export function createTourLines(routeMap, panel, onSelect) {
 		if (!visible) {
 			return;
 		}
-		const path = pathAt(point);
-		if (path || selected) {
-			onSelect(path);
+		if (selected) {
+			onBackground();
+			return;
+		}
+		const line = lineAt(point);
+		if (!line) {
+			closePreview();
+		} else if (line !== activeLine()) {
+			// first the list, because it may have been reduced to other tours
+			highlight(null);
+			onPreview(line.paths);
+			setPreview(line.paths[0]);
+			routeMap.fit(line.coordinates, { animate: true });
 		}
 	});
 
@@ -133,30 +188,33 @@ export function createTourLines(routeMap, panel, onSelect) {
 
 	return {
 		load,
-		/** Shows the current tours. Has to be called again after they have changed. */
-		async show() {
+		/** Shows the current "planned" or "ridden" tours. Has to be called again after they have changed. */
+		async show(kind) {
 			visible = true;
 			highlight(null);
 			const current = ++loading;
-			const data = await loadTourLines();
+			const loaded = await KINDS[kind].load();
 			if (current === loading) {
-				tours = data.features;
-				routeMap.setTours(data);
-				showColors();
+				data = loaded;
+				lines = data.features.map(KINDS[kind].toLine);
+				showActive();
 			}
 		},
 		hide() {
 			visible = false;
 			loading++;
 			highlight(null);
-			routeMap.setTours(null);
-			showColors();
+			data = null;
+			lines = [];
+			selected = null;
+			setPreview(null);
 		},
 		setSelected(path) {
 			selected = path;
-			routeMap.setSelectedTour(tourId(path), path !== null);
-			showColors();
-			drawHighlight(highlighted);
+			setPreview(null);
 		},
+		closePreview,
+		/** Emphasizes the line of a ride again, while the list only contains those along the same way. */
+		showGroup: (path) => setPreview(path),
 	};
 }
