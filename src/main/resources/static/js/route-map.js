@@ -27,6 +27,11 @@ const BORDERS = [
 ];
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
+/** Dark names with a light halo would be hard to read on a satellite image. */
+const SATELLITE_NAMES = {
+	"text-color": "#ffffff", "text-halo-color": "rgba(0, 0, 0, 0.75)", "text-halo-width": 1.5, "text-halo-blur": 0.5,
+};
+
 /** The default map prefers English names. Places without a German one keep their local name. */
 function inGerman(textField) {
 	const replace = (part) => Array.isArray(part) ? part.map(replace) : part === "name_en" ? "name:de" : part;
@@ -76,6 +81,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	/** The layers of the default map. */
 	let standardLayers;
+	/** Names of countries, states and places, part of the default map and also shown on the satellite image. */
+	let placeNames;
 	/** The satellite image and what is only drawn on top of it. */
 	const satelliteLayers = ["satellite"];
 	const show = (layer, visible) => map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
@@ -90,6 +97,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 		}
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
+		placeNames = layers.filter((layer) => layer.type === "symbol" && layer["source-layer"] === "place" && standardLayers.includes(layer.id));
 		// Tiles are only requested while their layer is visible.
 		const addTiles = (id, url, maxzoom, attribution, before) => {
 			map.addSource(id, { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution });
@@ -243,6 +251,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
 			satelliteLayers.forEach((layer) => show(layer, satellite));
+			for (const { id, paint } of placeNames) {
+				show(id, true);
+				const colors = satellite ? SATELLITE_NAMES : paint;
+				Object.keys(SATELLITE_NAMES).forEach((property) => map.setPaintProperty(id, property, colors?.[property]));
+			}
 			show("hillshading", hillshading);
 			const contourColor = token(satellite ? "--color-contour-satellite" : "--color-contour");
 			show("contours", contours);
