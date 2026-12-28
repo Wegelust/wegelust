@@ -90,6 +90,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
+- [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
 ### Touren anschauen und Route planen trennen
 

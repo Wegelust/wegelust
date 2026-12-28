@@ -5,6 +5,8 @@ const VIEW_KEY = "radtour.map-view";
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 export const ROUTE_COLOR = token("--color-route");
 export const TOUR_COLORS = [0, 1, 2, 3].map((index) => token(`--color-tour-${index}`));
+/** Of the lines that are drawn while round trips are calculated. */
+export const SEARCH_COLORS = [1, 2, 3, 4, 5].map((index) => token(`--color-search-${index}`));
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
 const PLANNED_WIDTH = { outline: [5.5, 10], line: [3.5, 6] };
 /** Thinner when zoomed out, so that tours close to each other do not become a blot. */
@@ -482,6 +484,17 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				"line-width": ["case", highlighted, 4, 3],
 			},
 		});
+		// each line has its own source, because its gradient is the same for all lines of a layer
+		SEARCH_COLORS.forEach((_, index) => {
+			const id = `search-${index}`;
+			map.addSource(id, { type: "geojson", data: collection([]), lineMetrics: true });
+			const invisible = ["interpolate", ["linear"], ["line-progress"], 0, "#ffffff00", 1, "#ffffff00"];
+			map.addLayer({
+				id: `${id}-glow`, type: "line", source: id, layout,
+				paint: { "line-gradient": invisible, "line-width": 14, "line-blur": 12, "line-opacity": 0.6 },
+			});
+			map.addLayer({ id, type: "line", source: id, layout, paint: { "line-gradient": invisible, "line-width": 3 } });
+		});
 		// below the route, so that only what differs from it is visible
 		const detoursLayout = { "line-join": "round", "line-sort-key": ["to-number", highlighted] };
 		const detourOpacity = ["case", highlighted, 1, PREVIEW_OPACITY];
@@ -647,6 +660,13 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		},
 		setSuggestions: (lines, highlighted) => setData("suggestions", collection(lines.map((coordinates, index) =>
 			({ ...line(coordinates), properties: { highlighted: index === highlighted } })))),
+		/** A line that is drawn while round trips are calculated. It is only visible with a gradient. */
+		setSearchLine: (index, coordinates) => setData(`search-${index}`, collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		setSearchGradient: (index, gradient) => ready.then(() => {
+			for (const layer of [`search-${index}-glow`, `search-${index}`]) {
+				map.setPaintProperty(layer, "line-gradient", gradient, { validate: false });
+			}
+		}),
 		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
 		/** Shows the ridden ways, or hides them with null. */
 		setHeatmap: (data, { fade = true } = {}) => setHeatmap(data, fade),

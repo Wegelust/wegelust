@@ -1,5 +1,6 @@
 import { findSuggestions } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
+import { createSearchAnimation } from "./search-animation.js";
 
 const START_KEY = "radtour.start";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
@@ -29,12 +30,24 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 	const list = document.querySelector("#suggestion-list");
 	const supply = form.elements.supply;
 	const supplyOptions = document.querySelector("#suggestion-supply");
+	const animation = createSearchAnimation(routeMap);
 
 	let active = false;
 	let start = storedStart();
 	let marker = null;
 	let suggestions = [];
 	let search = null;
+	/** Length of the round trips that are being calculated. */
+	let searchedDistance = 0;
+
+	/** The search continues while the suggestions are hidden, but then it must not cover the map. */
+	function showSearch() {
+		if (active && search) {
+			animation.start(start, searchedDistance);
+		} else {
+			animation.stop();
+		}
+	}
 
 	function showStatus(message, isError = false) {
 		status.textContent = message;
@@ -49,6 +62,7 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 	function clear() {
 		search?.abort();
 		search = null;
+		showSearch();
 		suggestions = [];
 		list.replaceChildren();
 		showStatus("");
@@ -171,8 +185,10 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 		}
 		const current = new AbortController();
 		search = current;
+		searchedDistance = criteria.distanceMeters;
 		button.disabled = true;
-		showStatus("Runden werden berechnet …");
+		routeMap.fit(animation.area(start, searchedDistance), { animate: true });
+		showSearch();
 		try {
 			const result = await findSuggestions(criteria, current.signal);
 			if (current.signal.aborted) {
@@ -195,6 +211,8 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 			}
 		} finally {
 			if (search === current) {
+				search = null;
+				showSearch();
 				button.disabled = false;
 			}
 		}
@@ -211,6 +229,7 @@ export function createSuggestions(routeMap, bikeProfile, onChoose) {
 			start ??= defaultStart ? { ...defaultStart, label: null, poiId: null } : null;
 			renderStart();
 			drawLines();
+			showSearch();
 		},
 		setStart,
 		/** The suggestions depend on the kind of bike. */
