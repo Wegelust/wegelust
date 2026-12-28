@@ -1,5 +1,5 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
-import { setupBaseMap } from "./base-map.js";
+import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupHeatmap } from "./heatmap.js";
@@ -49,6 +49,7 @@ const profile = createElevationProfile($("#profile"), (index) => {
 const poiSearch = createPoiSearch(routeMap, insertPoi);
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
+setupLayerList();
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;

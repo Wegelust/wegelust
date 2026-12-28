@@ -1,4 +1,5 @@
 const BASE_MAP_KEY = "radtour.base-map";
+const LAYERS_OPEN_KEY = "radtour.layers-open";
 const LAYERS = [
 	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle", key: "radtour.cycle-routes" },
 	{ name: "hillshading", toggle: "#hillshading-toggle", key: "radtour.hillshading" },
@@ -27,5 +28,21 @@ export function setupBaseMap(routeMap) {
 		toggle.checked = localStorage.getItem(key) === "true";
 		toggle.addEventListener("change", update);
 	}
+	update();
+}
+
+/** The list of layers can be closed and still tells how many are shown. Needs the restored choice of all layers. */
+export function setupLayerList() {
+	const list = document.querySelector("#layers");
+	const count = document.querySelector("#layers-count");
+
+	function update() {
+		const shown = list.querySelectorAll("input:checked").length;
+		count.textContent = shown > 0 ? `(${shown} an)` : "";
+	}
+
+	list.open = localStorage.getItem(LAYERS_OPEN_KEY) === "true";
+	list.addEventListener("toggle", () => localStorage.setItem(LAYERS_OPEN_KEY, list.open));
+	list.addEventListener("change", update);
 	update();
 }

@@ -252,17 +252,23 @@
 			<label class="switch__option"><input type="radio" name="base-map" value="satellite"><span>Satellit</span></label>
 		</div>
 	</fieldset>
-	<label class="check"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
-	<label class="check"><input type="checkbox" id="hillshading-toggle"> Höhen</label>
-	<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
-	<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
-	<div class="map-control__legend" id="heatmap-legend" hidden>
-		<span class="map-control__key map-control__key--1">1×</span>
-		<span class="map-control__key map-control__key--2">2×</span>
-		<span class="map-control__key map-control__key--3">3–5×</span>
-		<span class="map-control__key map-control__key--4">öfter</span>
-	</div>
-	<p class="map-control__note" id="heatmap-note" role="status" hidden></p>
+	<details class="map-control__layers disclosure" id="layers">
+		<summary>Ebenen <span class="map-control__count" id="layers-count"></span></summary>
+		<fieldset class="map-control__options">
+			<legend class="visually-hidden">Ebenen</legend>
+			<label class="check"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
+			<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
+			<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
+			<label class="check"><input type="checkbox" id="heatmap-toggle"> Gefahrene Strecken</label>
+			<div class="map-control__legend" id="heatmap-legend" hidden>
+				<span class="map-control__key map-control__key--1">1×</span>
+				<span class="map-control__key map-control__key--2">2×</span>
+				<span class="map-control__key map-control__key--3">3–5×</span>
+				<span class="map-control__key map-control__key--4">öfter</span>
+			</div>
+			<p class="map-control__note" id="heatmap-note" role="status" hidden></p>
+		</fieldset>
+	</details>
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
