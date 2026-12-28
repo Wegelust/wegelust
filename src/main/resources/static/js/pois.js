@@ -51,7 +51,7 @@ function iconButton(icon, title, onClick) {
  * `onAdd` receives a place that should become a waypoint, and its name.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
- * The elevation profile shows the same places as the map.
+ * The elevation profile shows them as well, except those that were only found.
  */
 export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget, onEmphasize }) {
 	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
@@ -293,7 +293,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			located.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 		}
 		const locations = new Map(located.map(({ poi, distanceFromStart }) => [poi.id, distanceFromStart]));
-		profile.setPois([...places.values()].map((poi) => ({
+		profile.setPois([...places.values()].filter((poi) => rememberedState(poi) !== false).map((poi) => ({
 			id: poi.id,
 			icon: TYPES[poi.type].icon,
 			label: poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label,

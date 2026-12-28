@@ -47,6 +47,8 @@ let route = null;
 /** Whether the route is a file that has not been imported yet. */
 let previewingImport = false;
 let markers = [];
+/** The named waypoints in the elevation profile by their index. */
+let stopPlaces = {};
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
@@ -74,8 +76,22 @@ function showPosition(lngLat) {
 
 const profile = createElevationProfile($("#profile"), {
 	onHover: (index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)),
-	onHoverPoi: (id) => poiSearch.hover(id),
-	onSelectPoi: (id) => poiSearch.toggle(id),
+	onHoverPoi(id) {
+		const stop = stopIndex(id);
+		highlightMarkers(stop);
+		poiSearch.hover(stop === -1 ? id : null);
+	},
+	onSelectPoi(id) {
+		const stop = stopIndex(id);
+		if (stop === -1) {
+			poiSearch.toggle(id);
+		} else if (views.plannerVisible()) {
+			mark(stop);
+		} else {
+			routeMap.focus(route.coordinates[indexAt(route.distances, stopPlaces[stop].distanceFromStart)].slice(0, 2),
+				Math.max(routeMap.map.getZoom(), 14));
+		}
+	},
 });
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
@@ -344,6 +360,20 @@ function drawRoute(newRoute) {
 	profile.update(route?.coordinates ?? [], route?.distances ?? []);
 }
 
+const STOP_ID = "waypoint/";
+/** The index of the waypoint with this id in the elevation profile, or -1 if it is another place. */
+const stopIndex = (id) => (id?.startsWith(STOP_ID) ? Number(id.slice(STOP_ID.length)) : -1);
+
+/** Shows the places that belong to the route in its elevation profile. Only waypoints that were places have a name. */
+function showStops(stops, distanceOf) {
+	stopPlaces = Object.fromEntries(stops.map((stop, index) => [index, stop]).filter(([, { label }]) => label)
+		.map(([index, stop]) => [index, {
+			id: `${STOP_ID}${index}`, icon: waypointSymbol(index),
+			label: `${stop.label}, ${index === 0 ? "Start" : `Wegpunkt ${index}`}`, distanceFromStart: distanceOf(stop, index),
+		}]));
+	profile.setStops(Object.values(stopPlaces));
+}
+
 /** Marks the climbs of the route in its elevation profile. */
 function markClimbs() {
 	profile.setPlaces(route.climbs.map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
@@ -374,6 +404,10 @@ function showRoute(newRoute) {
 		return;
 	}
 	markClimbs();
+	// a saved route does not tell where its waypoints are until it is calculated again
+	if (route.waypointDistances) {
+		showStops(waypoints, (_, index) => route.waypointDistances[index]);
+	}
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
 	$("#climb-row").hidden = !route.steepest;
@@ -824,6 +858,7 @@ const views = setupViews({
 		drawRoute(tour);
 		detail.show(route);
 		showTourPois(tour);
+		showStops(tour?.waypoints ?? [], ({ lon, lat }) => project([lon, lat], route).distanceFromStart);
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 		}

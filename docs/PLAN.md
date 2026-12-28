@@ -72,7 +72,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] POIs vormerken, ohne dass die Route dorthin führt. Sie werden mit der Tour gespeichert, lassen sich später zur Route hinzufügen und stehen im GPX als einzelne Punkte (`wpt`) neben dem Track. Wie ein Garmin sie anzeigt, hängt vom Gerät ab.
 - [x] Die Karte zeigt zu jedem vorgemerkten POI, wie die Route mit ihm verlaufen würde, mit Umweg und zusätzlichen Höhenmetern. Beides steht auch in der Liste der vorgemerkten POIs. Hover oder Auswahl hebt diesen Verlauf hervor.
 - [x] Die Detailansicht einer Tour zeigt ihre vorgemerkten POIs genauso, auf der Karte und über den Anstiegen, nur ohne sie ändern zu können. Importierte Strecken haben keine Wegpunkte, dort steht statt des Umwegs die Entfernung zur Strecke.
-- [x] Das Höhenprofil zeigt gefundene und vorgemerkte POIs an ihrer Stelle, vorgemerkte wie auf der Karte mit Haken. Hover nennt Name, Art und ob der POI vorgemerkt ist, ein Klick wählt ihn aus. Wo es zu eng wird, bleibt nur ein Punkt.
+- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Haken und solche, die Wegpunkte der Route sind, mit deren Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
 - [x] Die Suche nach Verpflegung oder Übernachtung einzeln beenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
 - [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)

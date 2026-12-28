@@ -34,6 +34,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	let pauses = [];
 	let emphasized = [];
 	let pois = [];
+	/** Places the route leads to. */
+	let stops = [];
 	/** The ids of the emphasized pois. */
 	let highlightedPois = [];
 	/** Moves the crosshair to the index of a coordinate, or hides it. */
@@ -59,25 +61,24 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			pin.classList.toggle("profile__poi--highlighted", highlightedPois.includes(pin.dataset.id)));
 	}
 
-	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, remembered ones come first. */
+	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, those of the route come first. */
 	function createPins(x, y) {
 		const taken = [];
-		return pois.filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
-			.sort((a, b) => Boolean(b.remembered) - Boolean(a.remembered))
+		return [...stops, ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
 			.map(({ id, icon, label, remembered, distanceFromStart }) => {
 				const left = x(distanceFromStart);
 				const isDot = taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
 				if (!isDot) {
 					taken.push(left);
 				}
-				const state = { true: ", vorgemerkt", false: ", nicht vorgemerkt" }[remembered] ?? "";
-				const text = `${label}${state}, bei ${formatKilometers(distanceFromStart)}`;
+				const text = `${label}${remembered ? ", vorgemerkt" : ""}, bei ${formatKilometers(distanceFromStart)}`;
 				const index = indexAt(distances, distanceFromStart);
 				const pin = document.createElement("button");
 				pin.type = "button";
 				pin.className = "profile__poi";
 				pin.classList.toggle("profile__poi--dot", isDot);
-				pin.classList.toggle("profile__poi--remembered", remembered === true);
+				pin.classList.toggle("profile__poi--remembered", Boolean(remembered));
+				pin.classList.toggle("profile__poi--stop", stops.some((stop) => stop.id === id));
 				pin.dataset.id = id;
 				pin.textContent = isDot ? "" : icon;
 				pin.setAttribute("aria-label", text);
@@ -208,6 +209,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			active = null;
 			climbs = [];
 			pauses = [];
+			stops = [];
 			emphasized = [];
 			onHover(null);
 			container.hidden =
@@ -228,12 +230,19 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			render();
 		},
 		/**
-		 * Shows places next to the route by their `distanceFromStart`, with `icon` and `label`. `remembered` is undefined
-		 * if that does not matter. They stay when the route is updated.
+		 * Shows places next to the route by their `distanceFromStart`, with `icon` and `label`, and whether they are
+		 * `remembered`. They stay when the route is updated.
 		 */
 		setPois(newPois) {
 			if (pois.length > 0 || newPois.length > 0) {
 				pois = newPois;
+				render();
+			}
+		},
+		/** Shows places the route leads to, like those next to it. They are removed when the route is updated. */
+		setStops(newStops) {
+			if (stops.length > 0 || newStops.length > 0) {
+				stops = newStops;
 				render();
 			}
 		},
