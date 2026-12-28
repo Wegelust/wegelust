@@ -269,7 +269,7 @@ function createStop(index) {
 	label.setAttribute("aria-pressed", waypoints[index] === marked);
 	label.addEventListener("click", () => mark(index));
 
-	const remove = element("button", "stop__remove", "✕");
+	const remove = element("button", "icon-button", "✕");
 	remove.type = "button";
 	remove.dataset.noDrag = "";
 	remove.setAttribute("aria-label", `${name} entfernen`);

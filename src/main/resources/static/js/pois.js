@@ -29,7 +29,7 @@ function element(name, className, text) {
 const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 
 function iconButton(symbol, title, onClick) {
-	const button = element("button", "pois__action", symbol);
+	const button = element("button", "icon-button", symbol);
 	button.type = "button";
 	button.title = title;
 	button.setAttribute("aria-label", title);
@@ -48,13 +48,16 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		section,
 		name: section.dataset.pois,
 		form: section.querySelector(".pois__form"),
-		button: section.querySelector(".pois__form button"),
+		button: section.querySelector(".pois__form [type=submit]"),
+		endButton: section.querySelector(".pois__end"),
 		status: section.querySelector(".pois__status"),
 		list: section.querySelector(".pois__list"),
 		gapList: section.querySelector(".pois__gaps"),
 		info: section.querySelector(".pois__info"),
 		search: null,
 		found: [],
+		/** The parts of the route without any place. */
+		gapLines: [],
 	}));
 	const rememberedSection = document.querySelector("#remembered");
 	const rememberedList = document.querySelector("#remembered-list");
@@ -213,7 +216,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 			closePopup();
 			onAdd(poi, name);
 		});
-		add.classList.add("pois__action--add");
+		add.classList.add("icon-button--add");
 		return createItem(poi, place, [
 			add,
 			iconButton("✕", `${name} nicht mehr vormerken`, () => onForget(poi)),
@@ -255,12 +258,20 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		showEmphasis();
 	}
 
+	/** The map shows only the gaps of one group, those of two could not be told apart. */
+	function showGapsOnMap(latest) {
+		const shown = latest.gapLines.length > 0 ? latest : groups.find(({ gapLines }) => gapLines.length > 0);
+		routeMap.setGaps(shown?.gapLines ?? []);
+	}
+
 	/** Remembered places stay. */
 	function clearSearch(group) {
 		group.search?.abort();
 		group.found = [];
+		group.gapLines = [];
+		group.endButton.hidden = true;
 		showGaps(group, []);
-		routeMap.setGaps([]);
+		showGapsOnMap(group);
 		showStatus(group, "");
 		showPlaces();
 	}
@@ -294,6 +305,7 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		const current = new AbortController();
 		group.search = current;
 		group.button.disabled = true;
+		group.endButton.hidden = false;
 		showStatus(group, "Suche läuft …");
 		try {
 			const searched = route;
@@ -312,12 +324,10 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 			}
 			showStatus(group, result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : "");
 			showGaps(group, result.gaps);
-			// the map shows only the gaps of the latest search, those of two groups could not be told apart
-			routeMap.setGaps(
-				result.gaps.map(({ from, to }) =>
-					searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),
-				).filter((line) => line.length > 1),
-			);
+			group.gapLines = result.gaps.map(({ from, to }) =>
+				searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),
+			).filter((line) => line.length > 1);
+			showGapsOnMap(group);
 			group.found = result.pois;
 			showPlaces();
 		} catch (error) {
@@ -327,8 +337,16 @@ export function createPoiSearch(routeMap, { onAdd, onRemember, onForget }) {
 		} finally {
 			if (group.search === current) {
 				group.button.disabled = false;
+				group.endButton.hidden = group.found.length === 0 && group.gapLines.length === 0;
 			}
 		}
+	}));
+
+	groups.forEach((group) => group.endButton.addEventListener("click", () => {
+		clearSearch(group);
+		group.button.disabled = false;
+		// the pressed button is gone, and the one for searching may be in a closed group
+		group.section.querySelector("summary").focus();
 	}));
 
 	return {

@@ -104,6 +104,31 @@
 	border-color: var(--color-error);
 }
 
+/* icon-button: a single symbol, looks the same wherever it is */
+.icon-button {
+	flex: none;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-m);
+	font-weight: 400;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.icon-button:hover {
+	border-color: var(--color-sign);
+	color: var(--color-sign-dark);
+}
+
+.icon-button--add {
+	font-size: var(--font-size-l);
+}
+
 /* field */
 .field {
 	display: grid;
@@ -592,21 +617,6 @@ a.switch__option {
 	font-variant-numeric: tabular-nums;
 }
 
-.stop__remove {
-	width: 2rem;
-	height: 2rem;
-	padding: 0;
-	border: 0;
-	border-radius: var(--radius-control);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-
-.stop__remove:hover {
-	color: var(--color-error);
-}
-
 [data-loading] .stop__distance, [data-loading] .summary__row dd {
 	opacity: 0.4;
 }
@@ -841,6 +851,16 @@ a.switch__option {
 	stroke-linejoin: round;
 }
 
+/* the title keeps its height when the button appears */
+.pois__end {
+	margin: calc(-1 * var(--space-2));
+	margin-left: 0;
+}
+
+.pois__info[hidden] + .pois__end {
+	margin-left: auto;
+}
+
 .pois__item {
 	position: relative;
 	display: grid;
@@ -860,7 +880,7 @@ a.switch__option {
 	background: var(--color-line);
 }
 
-.pois__item.is-selected :is(.pois__detail, .pois__action) {
+.pois__item.is-selected :is(.pois__detail, .icon-button:not(:hover)) {
 	color: var(--color-text);
 }
 
@@ -870,25 +890,6 @@ a.switch__option {
 	z-index: 1;
 	display: flex;
 	justify-content: end;
-}
-
-.pois__action {
-	width: 2rem;
-	height: 2rem;
-	padding: 0;
-	border: 0;
-	border-radius: var(--radius-control);
-	background: none;
-	color: var(--color-text-muted);
-	cursor: pointer;
-}
-
-.pois__action--add {
-	font-size: var(--font-size-l);
-}
-
-.pois__action:hover {
-	color: var(--color-text);
 }
 
 .pois__name {
