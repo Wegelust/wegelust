@@ -1,6 +1,6 @@
 # Plan: Wegelust im Internet
 
-Stand: 2026-12-29. Ergänzt den [Umsetzungsplan](PLAN.md). Noch nichts davon ist umgesetzt.
+Stand: 2026-12-29. Ergänzt den [Umsetzungsplan](PLAN.md). Was davon umgesetzt ist, steht unter [Phasen](#phasen) und [Umsetzung](#umsetzung).
 
 ## Ziel
 
@@ -290,7 +290,7 @@ Jede Phase ist für sich lauffähig und getestet.
 
 ### Phase A: CI
 
-- [ ] `ci.yml` mit `./mvnw verify`
+- [x] `ci.yml` mit `./mvnw verify`. Läuft zum ersten Mal beim Push, bis dahin nur mit `actionlint` geprüft.
 
 ### Phase B: Orte in der Datenbank
 
@@ -334,6 +334,38 @@ Jede Phase ist für sich lauffähig und getestet.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [ ] Danach Basic Auth abschalten
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
+
+## Umsetzung
+
+Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit docs/ONLINE.md weiter, Rahmen wie im Plan notiert.“
+
+### Rahmen
+
+- Branch `online`, Phase A bis F der Reihe nach. Die Entscheidungen oben stehen fest.
+- Alles bleibt lokal: nicht pushen, keinen Server anlegen, nichts bei GitHub, Hetzner oder im DNS ändern. Was einen Server braucht, wird nur vorbereitet.
+- Kleine Commits im Stil der Historie (englisch), nach jedem läuft `./mvnw verify` durch.
+- Erledigtes hier abhaken. Abweichungen, Messwerte und der nächste Schritt stehen hier. Was einen Server oder Benjamin braucht, bleibt offen und bekommt eine kurze Anleitung.
+- Nach jeder Phase prüft ein unabhängiger Agent die Änderungen, bei C und D mit Schwerpunkt auf Anmeldung und Zugriff auf fremde Daten. Bestätigte Fehler werden behoben, bevor es weitergeht.
+- Änderungen an der Oberfläche auch im Browser prüfen, nur für den Desktop.
+- Nur anhalten, wenn es ohne Benjamin nicht weitergeht. Sonst eine sinnvolle Wahl treffen und hier notieren.
+- B: Der neue Import wird mit dem lokalen Overpass-Server verglichen, bevor der entfällt. Das Docker-Volume `wegelust_overpass-data` wird nicht gelöscht. Nie gegen den öffentlichen Overpass-Server testen.
+- D: Der Testnutzer mit Demodaten ist mit dem Profil `dev` sofort nutzbar. Von jeder Demo-Strecke entsteht ein Bild der Karte zum Ansehen.
+- E: Die Dateien unter `deploy/` lokal mit Docker testen, Caddy mit lokalem Zertifikat. `download-segments.sh --all` nur mit wenigen kleinen Kacheln testen.
+- F: Impressum und Datenschutzerklärung sind ohne Anmeldung erreichbar. Name, Anschrift und Kontakt kommen aus der Konfiguration, nicht aus Git. Lokal stehen dort erkennbare Platzhalter. Die Texte sind Entwürfe, was rechtlich zu prüfen ist, ist markiert.
+- Am Ende bekommt Benjamin: Startbefehl, Adressen, Anmeldung als Admin und als Testnutzer, was anzusehen ist und was vor dem Push und vor dem Livegang noch fehlt.
+
+### Stand
+
+Phase A ist fertig. Nächster Schritt: Phase B.
+
+### Abweichungen und Entscheidungen beim Umsetzen
+
+- **Actions** sind auf Commit-Hashes festgelegt, weil sich Tags nachträglich verschieben lassen. Dependabot aktualisiert sie.
+- Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
+
+### Messwerte
+
+Noch keine.
 
 ## Risiken
 

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  # Tests before a deployment
+  workflow_call:
+    inputs:
+      ref:
+        description: Commit to test, by default the one that started the workflow
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: maven
+      # The database for the tests is started with Testcontainers, Docker is part of the runner.
+      - run: ./mvnw --batch-mode --no-transfer-progress verify
