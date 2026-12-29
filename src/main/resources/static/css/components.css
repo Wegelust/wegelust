@@ -2960,23 +2960,3 @@ button.line-label {
 	font-size: var(--font-size-l);
 }
 
-.prose :is(ul, address) {
-	margin: 0;
-	font-style: normal;
-}
-
-.prose ul {
-	padding-left: var(--space-6);
-}
-
-/* what is missing or has to be checked before others see it */
-.prose__check {
-	padding: var(--space-2) var(--space-3);
-	border: 2px dashed var(--color-logo-heart);
-}
-
-.prose__missing {
-	padding: 0 var(--space-1);
-	border: 2px dashed var(--color-logo-heart);
-	font-weight: 600;
-}

@@ -27,33 +27,21 @@ class LegalTest {
 	}
 
 	@Test
-	void whatIsMissingCanNotBeOverlooked() throws Exception {
-		assertThat(page("/impressum")).contains("Entwurf", "fehlt noch: WEGELUST_LEGAL_NAME", "fehlt noch: WEGELUST_LEGAL_EMAIL", "Zu prüfen")
-			.doesNotContain("Telefon:");
-		assertThat(page("/datenschutz")).contains("fehlt noch: WEGELUST_LEGAL_CITY", "Zu prüfen", "Waymarked Trails").doesNotContain("Esri");
+	void theNoticeTellsWhomToContact() throws Exception {
+		assertThat(page("/impressum")).contains("Benjamin Seber", "mailto:wegelust@mailbox.org", "Über Wegelust").doesNotContain("Datenschutz");
 	}
 
 	@Test
-	void theyCanBeReachedFromTheLogin() throws Exception {
-		assertThat(page("/anmelden")).contains("href=\"/impressum\"", "href=\"/datenschutz\"");
+	void itCanBeReachedFromTheLogin() throws Exception {
+		assertThat(page("/anmelden")).contains("href=\"/impressum\"").doesNotContain("Datenschutz");
 	}
 
 	@Nested
-	@TestPropertySource(properties = {"wegelust.legal.name=Erika Mustermann", "wegelust.legal.street=Heidestraße 17", "wegelust.legal.city=51147 Köln",
-		"wegelust.legal.email=erika@example.org", "wegelust.legal.phone=0221 1", "wegelust.legal.reviewed=true", "wegelust.map.cycle-routes-enabled=false"})
-	class Configured {
+	@TestPropertySource(properties = "wegelust.map.cycle-routes-enabled=false")
+	class WithoutCycleRoutes {
 
 		@Test
-		void showsWhoIsResponsible() throws Exception {
-			for (String path : new String[]{"/impressum", "/datenschutz"}) {
-				assertThat(page(path)).contains("Erika Mustermann", "Heidestraße 17", "51147 Köln", "mailto:erika@example.org", "0221 1")
-					.doesNotContain("Entwurf", "fehlt noch", "Zu prüfen");
-			}
-		}
-
-		@Test
-		void onlyMentionsServicesThatAreUsed() throws Exception {
-			assertThat(page("/datenschutz")).doesNotContain("Waymarked Trails");
+		void theirServiceIsNotAllowed() throws Exception {
 			assertThat(mvc.perform(get("/anmelden")).andReturn().getResponse().getHeader("Content-Security-Policy")).doesNotContain("waymarkedtrails");
 		}
 	}

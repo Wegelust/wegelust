@@ -15,7 +15,7 @@ import java.util.List;
  */
 @ConfigurationProperties("wegelust")
 public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Places places,
-								Suggestions suggestions, Trips trips, Users users, Demo demo, Legal legal) {
+								Suggestions suggestions, Trips trips, Users users, Demo demo) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -83,16 +83,6 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	 * @param resetCron when everything that others have stored there is deleted
 	 */
 	public record Demo(String username, String password, String resetCron) {
-	}
-
-	/**
-	 * Who is responsible for this installation, shown to everybody. Empty values are shown as missing.
-	 *
-	 * @param city     with the postcode
-	 * @param phone    optional
-	 * @param reviewed whether the notes about what has to be checked are hidden
-	 */
-	public record Legal(String name, String street, String city, String email, String phone, boolean reviewed) {
 	}
 
 	/**

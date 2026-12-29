@@ -353,17 +353,18 @@ Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und 
 
 ### Phase F: Vor der ersten Einladung
 
-- [ ] Datenschutzerklärung und Impressum: Seiten und Entwürfe sind fertig, Angaben und rechtliche Prüfung fehlen. Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
+- [x] Impressum: Name, E-Mail-Adresse und ein Text über Wegelust. Eine Datenschutzerklärung gibt es vorerst nicht, denn die ersten Nutzer sind bekannt (Entscheidung von Benjamin).
+- [ ] Datenschutzerklärung, sobald der Kreis größer wird. Der Entwurf steht in der Historie (siehe [Anleitung](#anleitung-was-vor-der-ersten-einladung-von-benjamin-kommen-muss)). Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
 - [ ] Vertrag zur Auftragsverarbeitung mit Hetzner
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
-- [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in die Datenschutzerklärung.
+- [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [ ] Danach Basic Auth abschalten
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
 
-1. **Impressum und Datenschutz:** In `/opt/wegelust/.env` `WEGELUST_LEGAL_NAME`, `_STREET`, `_CITY` (mit Postleitzahl), `_EMAIL` und bei Bedarf `_PHONE` eintragen, dann `docker compose up -d`. Alle Hinweise „Zu prüfen“ auf `/impressum` und `/datenschutz` klären, Texte in `legal-notice.html` und `privacy.html` anpassen. Erst danach `WEGELUST_LEGAL_REVIEWED=true`. Persönliche Angaben nie in eine Datei aus Git schreiben.
+1. **Datenschutz, später:** Sobald Leute außerhalb des bekannten Kreises dazukommen, den Entwurf zurückholen: Commit `c784ce4` enthält `privacy.html`, `fragments/legal.html` und die Variablen `WEGELUST_LEGAL_*`. Er zählt auf, was gespeichert wird, und markiert, was rechtlich zu prüfen ist. Klären, ob das Impressum dann eine Anschrift braucht.
 2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
 3. **Hetzner:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
 4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.
@@ -387,7 +388,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 - B: Der neue Import wird mit dem lokalen Overpass-Server verglichen, bevor der entfällt. Das Docker-Volume `wegelust_overpass-data` wird nicht gelöscht. Nie gegen den öffentlichen Overpass-Server testen.
 - D: Der Testnutzer mit Demodaten ist mit dem Profil `dev` sofort nutzbar. Von jeder Demo-Strecke entsteht ein Bild der Karte zum Ansehen.
 - E: Die Dateien unter `deploy/` lokal mit Docker testen, Caddy mit lokalem Zertifikat. `download-segments.sh --all` nur mit wenigen kleinen Kacheln testen.
-- F: Impressum und Datenschutzerklärung sind ohne Anmeldung erreichbar. Name, Anschrift und Kontakt kommen aus der Konfiguration, nicht aus Git. Lokal stehen dort erkennbare Platzhalter. Die Texte sind Entwürfe, was rechtlich zu prüfen ist, ist markiert.
+- F: Das Impressum ist ohne Anmeldung erreichbar und nennt Name und E-Mail-Adresse, aber keine Anschrift. Beides steht in der Vorlage, nicht in der Konfiguration. Eine Datenschutzerklärung kommt erst, wenn der Kreis der Nutzer größer wird.
 - Am Ende bekommt Benjamin: Startbefehl, Adressen, Anmeldung als Admin und als Testnutzer, was anzusehen ist und was vor dem Push und vor dem Livegang noch fehlt.
 
 ### Stand
@@ -422,7 +423,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
-- **Impressum und Datenschutz** stehen unter `/impressum` und `/datenschutz`, sind auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Fehlende Angaben und Hinweise zur Prüfung sind gestrichelt umrandet. Die Datenschutzerklärung nennt Radrouten, Satellitenbilder und Testkonto nur, wenn sie eingeschaltet sind.
+- **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Es nennt Name und E-Mail-Adresse, direkt in `legal-notice.html`. Anschrift und Datenschutzerklärung hat Benjamin vorerst entfernen lassen.
 - **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
 - **Vorgemerkte Orte**, die keine Tour mehr verwendet, werden gelöscht. Nicht benutzte Einladungen verschwinden 30 Tage nach ihrem Ablauf.
 - **Suche nach Geheimnissen** in der ganzen Historie mit `gitleaks`: ein Treffer, ein erfundener Key in `SatelliteImagesTest`.

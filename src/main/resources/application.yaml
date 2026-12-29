@@ -125,12 +125,3 @@ wegelust:
     password: ""
     # What others have stored there is deleted every night.
     reset-cron: "0 30 3 * * *"
-  legal:
-    # Who is responsible, for the legal notice and the privacy policy. Never put real data into this file, it is public.
-    name: ""
-    street: ""
-    city: ""
-    email: ""
-    phone: ""
-    # Both pages are drafts. As long as they have not been checked, they show what has to be.
-    reviewed: false
