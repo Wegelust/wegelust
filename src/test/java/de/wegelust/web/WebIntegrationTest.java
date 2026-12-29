@@ -11,6 +11,7 @@ import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
+import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
@@ -144,6 +145,7 @@ class WebIntegrationTest {
 		jdbc.sql("truncate app_user, tour, recording restart identity cascade").update();
 		assertThat(users.insert(USER.getUsername(), "-", USER.role())).isEqualTo(USER.id());
 		settings.update(USER.id(), Settings.DEFAULTS);
+		settings.updateMap(USER.id(), MapSettings.DEFAULTS);
 		events.publishEvent(new RecordingsChanged(USER.id()));
 		when(poiCoverage.covers(any())).thenReturn(true);
 		when(routing.route(any(), any(), any())).thenAnswer(call ->
@@ -521,8 +523,9 @@ class WebIntegrationTest {
 
 	@Test
 	void showsAndChecksSettings() throws Exception {
-		mvc.perform(get("/einstellungen/allgemein")).andExpect(status().isOk())
-			.andExpect(content().string(containsString("data-view=\"general\"")))
+		mvc.perform(get("/einstellungen/allgemein")).andExpect(redirectedUrl("/einstellungen/touren"));
+		mvc.perform(get("/einstellungen/touren")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"tour-settings\"")))
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
 			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
@@ -566,12 +569,30 @@ class WebIntegrationTest {
 	void settingsLeadToTheirPages() throws Exception {
 		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"settings\"")))
-			.andExpect(content().string(containsString("href=\"/einstellungen/allgemein\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/karte\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/touren\"")))
 			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\"")))
 			.andExpect(content().string(containsString("href=\"/einstellungen/hilfe\"")));
 		mvc.perform(get("/einstellungen/fahrrad")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"equipment\"")))
 			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\" aria-current=\"page\"")));
+	}
+
+	@Test
+	void scrollingZoomsUnlessTheUserHasChosenToMoveTheMap() throws Exception {
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-scrolling=\"ZOOM\"")));
+
+		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{\"scrolling\": \"MOVE\"}"))
+			.andExpect(status().isOk());
+		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{}"))
+			.andExpect(status().isBadRequest());
+
+		assertThat(settings.getMap(USER.id()).scrolling()).isEqualTo(MapSettings.Scrolling.MOVE);
+		assertThat(settings.get(USER.id())).isEqualTo(Settings.DEFAULTS);
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-scrolling=\"MOVE\"")));
+		mvc.perform(get("/einstellungen/karte")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"map-settings\"")))
+			.andExpect(content().string(containsString(">Angepasst</span>")));
 	}
 
 	@Test

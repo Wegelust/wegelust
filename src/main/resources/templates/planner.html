@@ -1,12 +1,12 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'general' ? 'Allgemein' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}">
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -95,7 +95,7 @@
 </main>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
-	  th:hidden="${view != 'settings' && view != 'general' && view != 'equipment' && view != 'help' && view != 'account' && view != 'administration'}">
+	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'account' && view != 'administration'}">
 	<div class="group">
 		<h1 class="group__title">Einstellungen</h1>
 	</div>
@@ -105,9 +105,16 @@
 		<span class="hint">Über Wegelust</span>
 		<span class="forward__state is-changed" th:if="${version.known && version.time != null}"><span class="forward__state-label">Version vom</span> <span th:text="${@format.shortDate(version.time)}"></span></span>
 	</a>
-	<a class="forward" th:href="@{/einstellungen/allgemein}" th:attrappend="aria-current=${view == 'general' ? 'page' : null}">
+	<a class="forward" th:href="@{/einstellungen/karte}" th:attrappend="aria-current=${view == 'map-settings' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 4.75-2 4.5 2L17 3v12l-4.75 2-4.5-2L3 17zM7.75 3v12M12.25 5v12"/></svg>
+		<span class="group__title">Karte</span>
+		<span class="hint">Mausrad und Touchpad</span>
+		<span class="forward__state" id="map-settings-state" th:classappend="${mapSettings.equals(mapDefaults) ? '' : 'is-changed'}"
+			  th:text="${mapSettings.equals(mapDefaults) ? 'Standard' : 'Angepasst'}"></span>
+	</a>
+	<a class="forward" th:href="@{/einstellungen/touren}" th:attrappend="aria-current=${view == 'tour-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
-		<span class="group__title">Allgemein</span>
+		<span class="group__title">Touren</span>
 		<span class="hint">Pausen, Anstiege, Tempo</span>
 		<span class="forward__state" id="preferences-state" th:classappend="${settings.equals(defaults) ? '' : 'is-changed'}"
 			  th:text="${settings.equals(defaults) ? 'Standard' : 'Angepasst'}"></span>
@@ -136,9 +143,32 @@
 	<th:block th:replace="~{fragments/layout :: legal-links}"></th:block>
 </main>
 
-<section class="planner__panel subpanel" id="general" tabindex="-1" aria-labelledby="general-title" th:hidden="${view != 'general'}">
+<section class="planner__panel subpanel" id="map-settings" tabindex="-1" aria-labelledby="map-settings-title" th:hidden="${view != 'map-settings'}">
 	<header class="subpanel__head">
-		<h2 class="group__title" id="general-title">Allgemein</h2>
+		<h2 class="group__title" id="map-settings-title">Karte</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<form class="group" id="map-settings-form">
+		<fieldset class="switch switch--row">
+			<legend class="switch__legend">Scrollen</legend>
+			<div class="switch__options">
+				<label class="switch__option" th:each="option : ${ {'ZOOM', 'MOVE'} }">
+					<input type="radio" name="scrolling" autocomplete="off" th:value="${option}"
+						   th:checked="${mapSettings.scrolling.name() == option}" th:data-default="${mapDefaults.scrolling.name() == option}">
+					<span th:text="${option == 'ZOOM' ? 'Zoomt' : 'Verschiebt'}"></span>
+				</label>
+			</div>
+		</fieldset>
+		<p class="hint">Mit dem Mausrad oder zwei Fingern auf dem Touchpad. Mit Strg oder Cmd wird immer gezoomt.</p>
+		<p class="message message--error" id="map-settings-error" role="alert" hidden></p>
+	</form>
+</section>
+
+<section class="planner__panel subpanel" id="tour-settings" tabindex="-1" aria-labelledby="tour-settings-title" th:hidden="${view != 'tour-settings'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="tour-settings-title">Touren</h2>
 		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
 			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
 		</a>

@@ -137,6 +137,7 @@ class AccountController {
 		// the last choices for the map, the start of round trips and the form for trips
 		write(zip, "gemerkt.json", mapper.writeValueAsBytes(remembered.get(user.id())));
 		write(zip, "einstellungen.json", mapper.writeValueAsBytes(settings.get(user.id())));
+		write(zip, "einstellungen-karte.json", mapper.writeValueAsBytes(settings.getMap(user.id())));
 		for (TourSummary summary : tours.findAll(user.id())) {
 			Tour tour = tours.findById(user.id(), summary.id()).orElse(null);
 			if (tour == null) {

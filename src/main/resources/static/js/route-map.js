@@ -212,14 +212,15 @@ function edgeSpeed(heldFor, zoom) {
 }
 
 /**
- * Scrolling moves the map, with shift sideways. With ctrl or cmd it zooms, which is left to MapLibre.
+ * Scrolling zooms, which is left to MapLibre, or moves the map if `mode.scrolling` is "MOVE". Then it still zooms with ctrl
+ * or cmd, and moves sideways with shift.
  * It is the same for mouse and trackpad, because browsers do not tell them apart.
  * While a marker is held this also works when the pointer is not on the map.
  */
-function moveMapByScrolling(map, hold) {
+function moveMapByScrolling(map, hold, mode) {
 	let lastZoom = -Infinity;
 	window.addEventListener("wheel", (event) => {
-		if (!hold.active && !map.getContainer().contains(event.target)) {
+		if (mode.scrolling !== "MOVE" || (!hold.active && !map.getContainer().contains(event.target))) {
 			return;
 		}
 		// the momentum after cmd has been released still zooms
@@ -380,7 +381,7 @@ function makeHoldable(map, marker, insets, hold) {
  * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
-export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom }) {
+export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom, scrolling }) {
 	const map = new maplibregl.Map({
 		container,
 		style: styleUrl,
@@ -391,7 +392,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	map.addControl(new maplibregl.ScaleControl());
 	/** Whether a marker is held with the pointer. */
 	const hold = { active: false };
-	moveMapByScrolling(map, hold);
+	/** What scrolling does, "ZOOM" or "MOVE". */
+	const mode = { scrolling };
+	moveMapByScrolling(map, hold, mode);
 	zoomByPinchingInSafari(map);
 	map.on("moveend", () => {
 		localStorage.setItem(VIEW_KEY, JSON.stringify({ center: map.getCenter().toArray(), zoom: map.getZoom() }));
@@ -686,6 +689,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	return {
 		map,
 		dataDate,
+		/** Whether scrolling is to "ZOOM" or to "MOVE" the map. */
+		setScrolling(value) {
+			mode.scrolling = value;
+		},
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
 		setBaseMap: (name, { cycleRoutes, hillshading, contours }) => ready.then(() => {
 			const satellite = name === "satellite";

@@ -2,6 +2,7 @@ package de.wegelust.web;
 
 import de.wegelust.WegelustProperties;
 import de.wegelust.map.SatelliteImages;
+import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
@@ -42,6 +43,8 @@ class MapPage {
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get(user.id()));
 		model.addAttribute("defaults", Settings.DEFAULTS);
+		model.addAttribute("mapSettings", settings.getMap(user.id()));
+		model.addAttribute("mapDefaults", MapSettings.DEFAULTS);
 		model.addAttribute("remembered", mapper.writeValueAsString(remembered.get(user.id())));
 		model.addAttribute("version", version);
 		model.addAttribute("importMap", importMap.imports());
