@@ -356,7 +356,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A und B sind fertig. Nächster Schritt: Prüfung von Phase B, danach Phase C.
+Phase A und B sind fertig. Beide sind geprüft. Nächster Schritt: Phase C.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -364,7 +364,7 @@ Phase A und B sind fertig. Nächster Schritt: Prüfung von Phase B, danach Phase
 - **`shop=convenience`** ist eine eigene Art „Minimarkt“ und wird wie die anderen vorausgewählt.
 - **`osmium` beim Entwickeln** läuft im Container (`docker/osmium`), damit es nicht installiert sein muss. Im Image der Anwendung ist es enthalten.
 - **Kleine Region mit dem Profil `dev`:** Regierungsbezirk Karlsruhe (`karlsruhe-regbez`).
-- **Die voreingestellten Regionen** werden nur angelegt, wenn es noch gar keine gibt. Vom Admin entfernte kommen so nicht zurück.
+- **Die voreingestellten Regionen** werden nur beim allerersten Start angelegt. Vom Admin entfernte kommen so nicht zurück.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte

@@ -57,6 +57,8 @@ class RegionServiceTest {
 	private static HttpServer server;
 	/** The first answer ends after so many bytes, as if the connection was lost. */
 	private static int interruptedAfter;
+	/** The first answer with an extract stops after a few bytes, but the connection stays open. */
+	private static volatile boolean stalls;
 
 	@TempDir
 	private static Path directory;
@@ -80,6 +82,7 @@ class RegionServiceTest {
 		registry.add("wegelust.places.directory", () -> directory.resolve("work"));
 		registry.add("wegelust.places.reserve", () -> "1MB");
 		registry.add("wegelust.places.retry-delay", () -> "10ms");
+		registry.add("wegelust.places.stall-timeout", () -> "2s");
 		registry.add("wegelust.places.osmium", () -> "sh," + script);
 	}
 
@@ -100,6 +103,12 @@ class RegionServiceTest {
 			exchange.sendResponseHeaders(range == null ? 200 : 206, file.length - from);
 			int end = interruptedAfter > 0 && exchange.getRequestURI().getPath().endsWith(".pbf") ? interruptedAfter : file.length;
 			interruptedAfter = end < file.length ? 0 : interruptedAfter;
+			if (stalls && exchange.getRequestURI().getPath().endsWith(".pbf")) {
+				stalls = false;
+				exchange.getResponseBody().write(file, 0, 5);
+				exchange.getResponseBody().flush();
+				return;
+			}
 			exchange.getResponseBody().write(file, from, end - from);
 			exchange.getResponseBody().flush();
 		}
@@ -115,6 +124,7 @@ class RegionServiceTest {
 	void setUp() {
 		service.findAll().forEach(region -> service.remove(region.id()));
 		interruptedAfter = 0;
+		stalls = false;
 		FILES.clear();
 		FILES.put("/index-v1-nogeom.json", """
 			{"features": [
@@ -207,6 +217,32 @@ class RegionServiceTest {
 		interruptedAfter = 10;
 		request("north");
 		assertThat(found()).containsExactly("Am Rand", "Backstube");
+	}
+
+	@Test
+	void continuesIfTheServerStopsSending() throws Exception {
+		stalls = true;
+		request("north");
+		assertThat(found()).containsExactly("Am Rand", "Backstube");
+	}
+
+	@Test
+	void removingARegionEndsItsDownload() throws Exception {
+		stalls = true;
+		service.request("north");
+		while (stalls) {
+			Thread.sleep(20);
+		}
+		service.remove("north");
+		request("south");
+		assertThat(service.findAll()).singleElement().satisfies(region -> assertThat(region.state()).isEqualTo(State.DONE));
+	}
+
+	@Test
+	void importsAgainAfterItsStateCouldNotBeStored() throws Exception {
+		jdbc.sql("insert into region (id, name, state) values ('north', 'north', 'RUNNING')").update();
+		request("north");
+		assertThat(found()).hasSize(2);
 	}
 
 	@Test

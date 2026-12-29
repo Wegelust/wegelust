@@ -70,10 +70,13 @@ wegelust:
     # Has to be left on the disk after downloading an extract.
     reserve: 15GB
     retry-delay: 30s
+    # A download that does not receive anything for so long is continued with a new connection.
+    stall-timeout: 60s
     # All regions are updated once a month.
     update-cron: "0 0 3 2 * *"
     # Runs in the directory above.
     osmium: [osmium]
+    osmium-cleanup: []
   suggestions:
     # Round trips are calculated until the time is up, so a faster computer compares more of them.
     time-budget: 20s

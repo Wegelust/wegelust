@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /** Imports places from extracts of OpenStreetMap, one region after the other. */
 @Service
@@ -59,11 +60,10 @@ public class RegionService {
 		this.properties = properties.places();
 	}
 
-	/** The default regions are only imported if there is none at all, so removed ones do not come back. */
+	/** The default regions are only imported at the first start, so removed ones do not come back. */
 	@EventListener(ApplicationReadyEvent.class)
 	void start() {
-		regions.requestInterrupted();
-		if (regions.findAll().isEmpty()) {
+		if (regions.requestDefaults() && regions.findAll().isEmpty()) {
 			// their names are not known until the directory has been loaded
 			properties.defaultRegions().forEach(id -> regions.request(id, id));
 		}
@@ -109,6 +109,7 @@ public class RegionService {
 	}
 
 	private void importWaiting() {
+		regions.requestInterrupted();
 		Optional<Region> next;
 		while (!closed && (next = regions.findNext()).isPresent()) {
 			importRegion(next.get().id());
@@ -118,17 +119,17 @@ public class RegionService {
 	private void importRegion(String id) {
 		Running current = new Running(id);
 		running = current;
-		regions.setState(id, State.RUNNING, null);
 		long startedAt = System.nanoTime();
 		LOG.info("Importing the places of {}", id);
 		try {
+			regions.setState(id, State.RUNNING, null);
 			importPlaces(current);
 			if (!current.cancelled) {
 				LOG.info("Imported the places of {} in {} s", id, Duration.ofNanos(System.nanoTime() - startedAt).toSeconds());
 			}
-		} catch (IOException | RuntimeException e) {
-			if (closed) {
-				// begins again after the restart
+		} catch (IOException | RuntimeException | Error e) {
+			if (current.isCancelled()) {
+				// begins again after the restart, or the region has been removed
 				return;
 			}
 			LOG.warn("Could not import the places of {}", id, e);
@@ -155,6 +156,9 @@ public class RegionService {
 		String outline = geofabrik.outline(extract);
 		Outline.parse(outline);
 		geofabrik.download(extract, size, directory.resolve(EXTRACT), done -> current.done = done, current::isCancelled);
+		if (current.isCancelled()) {
+			return;
+		}
 
 		current.start(Step.FILTER);
 		Instant dataFrom = instant(osmium.timestamp(directory, EXTRACT));
@@ -207,6 +211,12 @@ public class RegionService {
 	void close() {
 		closed = true;
 		worker.shutdownNow();
+		try {
+			// ends osmium
+			worker.awaitTermination(10, TimeUnit.SECONDS);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 
 	private final class Running {

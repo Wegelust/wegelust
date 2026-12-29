@@ -1,6 +1,8 @@
 package de.wegelust.region;
 
 import de.wegelust.WegelustProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -22,6 +24,8 @@ import java.util.function.Consumer;
 @Component
 class Osmium {
 
+	private static final Logger LOG = LoggerFactory.getLogger(Osmium.class);
+
 	/** Everything {@link de.wegelust.poi.PlaceTags} may recognize as a place. */
 	private static final List<String> FILTERS = List.of(
 		"nwr/shop=supermarket,convenience,bakery",
@@ -31,9 +35,11 @@ class Osmium {
 		"nwr/drinking_water=yes");
 
 	private final List<String> command;
+	private final List<String> cleanup;
 
 	Osmium(WegelustProperties properties) {
 		this.command = properties.places().osmium();
+		this.cleanup = properties.places().osmiumCleanup();
 	}
 
 	/** Keeps only what may be a place, and the points of its outline. */
@@ -57,10 +63,26 @@ class Osmium {
 		return output.toString().strip();
 	}
 
+	/** Ends what is left of a previous call. In a container osmium continues after the command that started it has ended. */
+	private void cleanUp() {
+		if (cleanup.isEmpty()) {
+			return;
+		}
+		try {
+			new ProcessBuilder(cleanup).redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+				.waitFor(20, TimeUnit.SECONDS);
+		} catch (IOException e) {
+			LOG.warn("Could not clean up after osmium", e);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
 	private void run(Path directory, List<String> arguments, Consumer<String> lines, BooleanSupplier cancelled) throws IOException {
 		Path log = directory.resolve("osmium.log");
 		List<String> all = new ArrayList<>(command);
 		all.addAll(arguments);
+		cleanUp();
 		Process process;
 		try {
 			process = new ProcessBuilder(all).directory(directory.toFile()).redirectError(log.toFile()).start();
@@ -73,6 +95,8 @@ class Osmium {
 				while (!process.waitFor(500, TimeUnit.MILLISECONDS)) {
 					if (cancelled.getAsBoolean()) {
 						process.destroy();
+						cleanUp();
+						return;
 					}
 				}
 			} catch (InterruptedException e) {

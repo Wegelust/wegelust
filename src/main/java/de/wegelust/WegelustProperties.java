@@ -41,11 +41,13 @@ public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Plac
 	 * @param directory      for the files of a running import
 	 * @param reserve        has to be left on the disk after downloading an extract
 	 * @param retryDelay     before a download that was interrupted is continued
+	 * @param stallTimeout   when a download that does not receive anything counts as interrupted
 	 * @param updateCron     when the data of all regions is updated, "-" for never
 	 * @param osmium         the command to run osmium in the directory
+	 * @param osmiumCleanup  the command to end an osmium that is still running, empty if that is not necessary
 	 */
 	public record Places(URI geofabrikUrl, List<String> defaultRegions, Path directory, DataSize reserve, Duration retryDelay,
-						 String updateCron, List<String> osmium) {
+						 Duration stallTimeout, String updateCron, List<String> osmium, List<String> osmiumCleanup) {
 	}
 
 	/**

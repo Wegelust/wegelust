@@ -40,6 +40,11 @@ class RegionRepository {
 		return jdbc.sql("select outline from region where outline is not null").query(String.class).list();
 	}
 
+	/** Whether this is the first time somebody asks. */
+	boolean requestDefaults() {
+		return jdbc.sql("insert into default_regions_requested (id) values (true) on conflict do nothing").update() > 0;
+	}
+
 	/** Lets a new or a known region wait for its import. */
 	void request(String id, String name) {
 		jdbc.sql("""
@@ -57,7 +62,7 @@ class RegionRepository {
 		jdbc.sql("update region set state = 'WAITING', error = null, requested_at = now() where state in ('DONE', 'FAILED')").update();
 	}
 
-	/** After a restart, imports that were running begin again. */
+	/** Imports that seem to be running although none is, because of a restart or an error, begin again. */
 	void requestInterrupted() {
 		jdbc.sql("update region set state = 'WAITING' where state = 'RUNNING'").update();
 	}

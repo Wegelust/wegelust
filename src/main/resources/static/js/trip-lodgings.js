@@ -40,6 +40,8 @@ export function createTripLodgings(onChange) {
 	let route = null;
 	let ascents = [];
 	let lodgings = [];
+	/** Parts of the route without any data about places. */
+	let uncovered = [];
 	let state = "unknown";
 	let search = null;
 	let timer = null;
@@ -65,10 +67,11 @@ export function createTripLodgings(onChange) {
 		const current = new AbortController();
 		search = current;
 		try {
-			const { pois } = await findPois({
+			const { pois, uncovered: parts } = await findPois({
 				coordinates: route.coordinates, types: options.types, maxDistanceMeters: ALTERNATIVE_METERS, maxGapMeters: 500_000,
 			}, current.signal);
 			lodgings = pois.toSorted((a, b) => a.distanceFromStart - b.distanceFromStart);
+			uncovered = parts;
 			state = "ready";
 		} catch (error) {
 			if (error.name === "AbortError") {
@@ -95,6 +98,7 @@ export function createTripLodgings(onChange) {
 			clearTimeout(timer);
 			search?.abort();
 			lodgings = [];
+			uncovered = [];
 			state = route ? "loading" : "unknown";
 			ascents = route ? ascentsOf(route) : [];
 			if (route) {
@@ -102,6 +106,8 @@ export function createTripLodgings(onChange) {
 			}
 		},
 		state: () => state,
+		/** Whether data about places is missing somewhere between two distances from the start. */
+		isIncomplete: (from, to) => uncovered.some((part) => part.from <= to && part.to >= from),
 		/** The closest other lodging as `poi`, with the distance in `meters`. Undefined if there is none. */
 		alternative: (lodging) => nearby(lodging)[0],
 		/** The next lodging in the direction, 1 or -1, between two distances from the start. Undefined if there is none. */

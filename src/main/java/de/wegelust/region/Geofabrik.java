@@ -38,6 +38,7 @@ class Geofabrik {
 	private static final Logger LOG = LoggerFactory.getLogger(Geofabrik.class);
 
 	private static final Duration DIRECTORY_AGE = Duration.ofDays(1);
+	private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(60);
 	private static final int ATTEMPTS = 5;
 
 	private final HttpClient client = HttpClient.newBuilder()
@@ -46,6 +47,7 @@ class Geofabrik {
 		.build();
 	private final String baseUrl;
 	private final Duration retryDelay;
+	private final Duration stallTimeout;
 	private final JsonMapper mapper;
 	private List<Extract> directory = List.of();
 	private Instant loadedAt = Instant.MIN;
@@ -53,6 +55,7 @@ class Geofabrik {
 	Geofabrik(WegelustProperties properties, JsonMapper mapper) {
 		this.baseUrl = properties.places().geofabrikUrl().toString().replaceFirst("/$", "");
 		this.retryDelay = properties.places().retryDelay();
+		this.stallTimeout = properties.places().stallTimeout();
 		this.mapper = mapper;
 	}
 
@@ -103,7 +106,7 @@ class Geofabrik {
 	}
 
 	long size(Extract extract) throws IOException {
-		HttpResponse<Void> response = send(request(extract.pbf()).method("HEAD", HttpRequest.BodyPublishers.noBody()),
+		HttpResponse<Void> response = send(request(extract.pbf()).timeout(REQUEST_TIMEOUT).method("HEAD", HttpRequest.BodyPublishers.noBody()),
 			BodyHandlers.discarding());
 		return response.headers().firstValueAsLong("Content-Length").orElseThrow(() -> new IOException("Size is unknown"));
 	}
@@ -113,7 +116,7 @@ class Geofabrik {
 	}
 
 	/**
-	 * Continues after interruptions, and compares the checksum at the end.
+	 * Continues after interruptions, also if the server just does not send any more, and compares the checksum at the end.
 	 *
 	 * @param progress  receives the part that has been downloaded, from 0 to 1
 	 * @param cancelled ends the download early
@@ -126,18 +129,19 @@ class Geofabrik {
 		try (OutputStream output = Files.newOutputStream(target)) {
 			while (done < size && !cancelled.getAsBoolean()) {
 				try {
-					HttpRequest.Builder request = request(extract.pbf());
+					HttpRequest.Builder request = request(extract.pbf()).timeout(REQUEST_TIMEOUT);
 					if (done > 0) {
 						request.header("Range", "bytes=" + done + "-");
 					}
 					HttpResponse<InputStream> response = send(request, BodyHandlers.ofInputStream());
-					try (InputStream input = response.body()) {
+					try (InputStream input = response.body(); Watchdog watchdog = new Watchdog(input, stallTimeout, cancelled)) {
 						if (done > 0 && response.statusCode() != 206) {
 							throw new IOException("The download can not be continued");
 						}
 						byte[] buffer = new byte[1 << 16];
 						int read;
 						while (!cancelled.getAsBoolean() && (read = input.read(buffer)) >= 0) {
+							watchdog.received();
 							output.write(buffer, 0, read);
 							digest.update(buffer, 0, read);
 							done += read;
@@ -148,6 +152,9 @@ class Geofabrik {
 						}
 					}
 				} catch (IOException e) {
+					if (cancelled.getAsBoolean()) {
+						return;
+					}
 					// a full disk does not get better by trying again
 					if (++failures >= ATTEMPTS || Files.getFileStore(target).getUsableSpace() < (1 << 20)) {
 						throw e;
@@ -172,7 +179,7 @@ class Geofabrik {
 	}
 
 	private String text(String url) throws IOException {
-		return send(request(url).timeout(Duration.ofSeconds(60)), BodyHandlers.ofString()).body();
+		return send(request(url).timeout(REQUEST_TIMEOUT), BodyHandlers.ofString()).body();
 	}
 
 	private static HttpRequest.Builder request(String url) {
@@ -200,6 +207,35 @@ class Geofabrik {
 			return MessageDigest.getInstance("MD5");
 		} catch (NoSuchAlgorithmException e) {
 			throw new IllegalStateException(e);
+		}
+	}
+
+	/** Closes a download that has been cancelled or does not receive anything, because reading would wait for ever. */
+	private static final class Watchdog implements AutoCloseable {
+
+		private final Thread thread;
+		private volatile long receivedAt = System.nanoTime();
+
+		private Watchdog(InputStream input, Duration stallTimeout, BooleanSupplier cancelled) {
+			this.thread = Thread.ofVirtual().name("download-watchdog").start(() -> {
+				try {
+					while (!cancelled.getAsBoolean() && System.nanoTime() - receivedAt < stallTimeout.toNanos()) {
+						Thread.sleep(200);
+					}
+					input.close();
+				} catch (InterruptedException | IOException e) {
+					// the download is complete, or already broken
+				}
+			});
+		}
+
+		private void received() {
+			receivedAt = System.nanoTime();
+		}
+
+		@Override
+		public void close() {
+			thread.interrupt();
 		}
 	}
 

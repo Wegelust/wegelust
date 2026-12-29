@@ -13,24 +13,27 @@ import java.util.List;
 class RegionCoverage implements PoiCoverage {
 
 	private final RegionRepository regions;
-	private volatile @Nullable List<Outline> outlines;
+	private @Nullable List<Outline> outlines;
 
 	RegionCoverage(RegionRepository regions) {
 		this.regions = regions;
 	}
 
 	@EventListener
-	void on(RegionsChanged event) {
+	synchronized void on(RegionsChanged event) {
 		outlines = null;
 	}
 
 	@Override
 	public boolean covers(Coordinate point) {
-		List<Outline> known = outlines;
-		if (known == null) {
-			known = regions.findOutlines().stream().map(Outline::parse).toList();
-			outlines = known;
+		return outlines().stream().anyMatch(outline -> outline.contains(point));
+	}
+
+	/** A change waits until they are loaded, otherwise the outdated ones would be kept. */
+	private synchronized List<Outline> outlines() {
+		if (outlines == null) {
+			outlines = regions.findOutlines().stream().map(Outline::parse).toList();
 		}
-		return known.stream().anyMatch(outline -> outline.contains(point));
+		return outlines;
 	}
 }

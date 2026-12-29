@@ -81,7 +81,10 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		result.append(element("strong", "", text));
 		result.disabled = !poi;
 		if (!poi) {
-			result.append(element("span", "", lodgings.state() === "loading" ? "Suche läuft …" : "Keine Übernachtung"));
+			const [first, last] = nightRange(days, night);
+			const missing = lodgings.isIncomplete(direction > 0 ? position : first, direction > 0 ? last : position);
+			result.append(element("span", "", lodgings.state() === "loading" ? "Suche läuft …"
+				: missing ? "Keine Daten zu Orten" : "Keine Übernachtung"));
 			return result;
 		}
 		const [from, to] = night === day.index ? [day.from, poi.distanceFromStart] : [poi.distanceFromStart, day.to];
@@ -140,8 +143,12 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 			detail.textContent = `Alternative: ${nameOf(poi)}, ${meters < 1000 ? formatMeters(meters) : formatKilometers(meters)}`;
 			actions.append(iconButton(SWAP_ICON, `Stattdessen in ${nameOf(poi)} übernachten`, `swap-${index}`, () => onMoveNight(index, poi)));
 		} else if (lodgings.state() === "ready") {
-			detail.textContent = "Keine Alternative im Umkreis von 5 km";
-			detail.classList.add("day__excess");
+			if (lodgings.isIncomplete(day.to, day.to)) {
+				detail.textContent = "Keine Daten zu Orten in diesem Gebiet";
+			} else {
+				detail.textContent = "Keine Alternative im Umkreis von 5 km";
+				detail.classList.add("day__excess");
+			}
 		}
 		actions.append(iconButton(REMOVE_ICON, `${nameAt(index)} entfernen, die beiden Tage werden einer`, `remove-${index}`, () => onRemove(index)));
 		row.append(symbol, label, actions, detail);
