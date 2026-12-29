@@ -65,6 +65,12 @@ class WebIntegrationTest {
 		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
 		 "supply": {"types": ["BAKERY"], "maxDistanceMeters": 500, "maxGapMeters": 20000, "halfway": true}}""";
 
+	/** About 220 km to the north, with a day of rest. */
+	private static final String TRIP_REQUEST = """
+		{"start": {"lon": 8.4, "lat": 49.0}, "destination": {"lon": 8.4, "lat": 51.0}, "profile": "ROAD_QUIET",
+		 "days": %d, "restDays": 1, "limits": {"distanceMeters": %d, "ascentMeters": 1000},
+		 "lodging": {"types": ["HOTEL"], "maxDistanceMeters": 2000}, "supply": null}""";
+
 	private static final String GPX = """
 		<gpx><trk><name>Runde</name><trkseg>
 		<trkpt lat="49.0" lon="8.0"><ele>100</ele><time>%s</time></trkpt>
@@ -502,6 +508,55 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
 			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))));
+	}
+
+	@Test
+	void plansATripWithALodgingForEachNight() throws Exception {
+		// two lodgings every kilometer or so
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
+				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+			.toList());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.problem").value(nullValue()))
+			.andExpect(jsonPath("$.fastest.approximate").value(false))
+			.andExpect(jsonPath("$.variants[0].goal").value("DIRECT"))
+			.andExpect(jsonPath("$.variants[0].days", hasSize(3)))
+			.andExpect(jsonPath("$.variants[0].days[2].number").value(4))
+			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights == 2)]", hasSize(1)))
+			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights > 0 && @.poiId)]", hasSize(2)))
+			.andExpect(jsonPath("$.variants[0].places", hasSize(2)));
+		mvc.perform(get("/api/trips/progress")).andExpect(content().json("{}"));
+	}
+
+	@Test
+	void tellsHowManyDaysATripNeeds() throws Exception {
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("In 4 Tagen wird es zu weit"))
+			.andExpect(jsonPath("$.problem.fittingDays").value(7));
+	}
+
+	@Test
+	void neverPlansANightWithoutLodging() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"))
+			.andExpect(jsonPath("$.fastest.distanceMeters").value(greaterThan(200_000.0)));
+	}
+
+	@Test
+	void rejectsATripWithoutRiding() throws Exception {
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(2, 90_000)))
+			.andExpect(status().isBadRequest());
 	}
 
 	/** A straight line that is not simplified to its ends. */

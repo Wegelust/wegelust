@@ -61,3 +61,8 @@ radtour:
     max-candidates: 150
     # Additional time to search supplies for the best round trips, only if that is asked for.
     supply-budget: 30s
+  trips:
+    # Ways for trips of several days are compared as long as there is time left for their lodgings.
+    time-budget: 60s
+    # Longest time to wait for the lodgings, and for the supplies.
+    poi-budget: 40s

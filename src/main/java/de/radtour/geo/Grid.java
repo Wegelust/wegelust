@@ -2,6 +2,8 @@ package de.radtour.geo;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /** Divides the map into cells of about 30 m, to find lines that follow the same way. */
 public final class Grid {
@@ -43,6 +45,18 @@ public final class Grid {
 		}
 		parts.add(part);
 		return parts;
+	}
+
+	/** The cells a line leads through. */
+	public static Set<Cell> cells(List<Coordinate> line) {
+		return resample(line).stream().flatMap(List::stream).map(Cell::of).collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** Part of the shorter line that both have in common, from 0 to 1. */
+	public static double similarity(Set<Cell> a, Set<Cell> b) {
+		Set<Cell> smaller = a.size() < b.size() ? a : b;
+		Set<Cell> larger = smaller == a ? b : a;
+		return smaller.isEmpty() ? 1 : (double) smaller.stream().filter(larger::contains).count() / smaller.size();
 	}
 
 	public record Cell(int x, int y) {

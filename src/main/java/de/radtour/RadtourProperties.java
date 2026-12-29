@@ -8,7 +8,8 @@ import java.time.ZoneId;
 
 /** @param timeZone GPX files contain times in UTC, they are shown in this zone */
 @ConfigurationProperties("radtour")
-public record RadtourProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions) {
+public record RadtourProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions,
+								Trips trips) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -40,5 +41,12 @@ public record RadtourProperties(ZoneId timeZone, Map map, Brouter brouter, Overp
 	 * @param supplyBudget  additional time to look for supplies along the best round trips
 	 */
 	public record Suggestions(Duration timeBudget, int maxCandidates, Duration supplyBudget) {
+	}
+
+	/**
+	 * @param timeBudget how long trips of several days may be calculated
+	 * @param poiBudget  how long to wait for lodgings, and for supplies
+	 */
+	public record Trips(Duration timeBudget, Duration poiBudget) {
 	}
 }

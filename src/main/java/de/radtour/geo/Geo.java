@@ -40,29 +40,35 @@ public final class Geo {
 	}
 
 	public static double ascent(List<Coordinate> line) {
+		return line.isEmpty() ? 0 : cumulativeAscents(line)[line.size() - 1];
+	}
+
+	/** Ascent from the start for every point of the line. */
+	public static double[] cumulativeAscents(List<Coordinate> line) {
+		double[] ascents = new double[line.size()];
 		double ascent = 0;
 		Double low = null;
 		Double high = null;
-		for (Coordinate point : line) {
-			Double elevation = point.elevation();
-			if (elevation == null) {
-				continue;
+		for (int i = 0; i < ascents.length; i++) {
+			Double elevation = line.get(i).elevation();
+			if (elevation != null) {
+				if (low == null) {
+					low = elevation;
+					high = elevation;
+				} else if (elevation > high) {
+					high = elevation;
+				} else if (high - elevation >= ASCENT_THRESHOLD) {
+					ascent += climb(low, high);
+					low = elevation;
+					high = elevation;
+				} else if (high - low < ASCENT_THRESHOLD && elevation < low) {
+					low = elevation;
+					high = elevation;
+				}
 			}
-			if (low == null) {
-				low = elevation;
-				high = elevation;
-			} else if (elevation > high) {
-				high = elevation;
-			} else if (high - elevation >= ASCENT_THRESHOLD) {
-				ascent += climb(low, high);
-				low = elevation;
-				high = elevation;
-			} else if (high - low < ASCENT_THRESHOLD && elevation < low) {
-				low = elevation;
-				high = elevation;
-			}
+			ascents[i] = low == null ? 0 : ascent + climb(low, high);
 		}
-		return low == null ? 0 : ascent + climb(low, high);
+		return ascents;
 	}
 
 	private static double climb(double low, double high) {

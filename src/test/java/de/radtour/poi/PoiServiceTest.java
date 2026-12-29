@@ -76,7 +76,7 @@ class PoiServiceTest {
 			searched.addAll(line);
 			searchedCategories.addAll(categories);
 			return List.of(places);
-		}, new RadtourProperties(null, null, null, new RadtourProperties.Overpass(URI.create("http://localhost"), 1000), null));
+		}, new RadtourProperties(null, null, null, new RadtourProperties.Overpass(URI.create("http://localhost"), 1000), null, null));
 	}
 
 	private static PoiProvider.Place place(String id, PoiType type, double lon, double lat, double radius) {

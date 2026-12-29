@@ -54,6 +54,47 @@ public class PoiService {
 		}
 	}
 
+	/** Requests the places near all these parts at once. Afterwards each of them can be searched without another request. */
+	public void prepareParts(List<RoutePart> parts, Set<PoiType> types, int maxDistanceMeters) {
+		provider.prepare(parts.stream().map(this::publicLine).filter(line -> !line.isEmpty()).toList(), categories(types),
+			maxDistanceMeters);
+	}
+
+	/** Places near a part of a route, sorted by their distance from the start of the whole route. */
+	public List<Poi> findNear(RoutePart part, Set<PoiType> types, int maxDistanceMeters) {
+		List<Coordinate> line = publicLine(part);
+		if (line.isEmpty()) {
+			return List.of();
+		}
+		double offset = part.distances()[firstFrom(part.distances(), Math.max(part.fromMeters(), privacyTrimMeters))];
+		double[] distances = Geo.cumulativeDistances(line);
+		return provider.findNear(line, categories(types), maxDistanceMeters).stream()
+			.filter(place -> types.contains(place.type()))
+			.map(place -> new Located(place, Geo.project(place.position(), line, distances)))
+			.filter(located -> located.projection().distance() - located.place().radius() <= maxDistanceMeters)
+			.map(located -> located.toPoi(offset))
+			.sorted(Comparator.comparingDouble(Poi::distanceFromStart))
+			.toList();
+	}
+
+	/** Without what is close to the start or end of the route. Empty if nothing else is left. */
+	private List<Coordinate> publicLine(RoutePart part) {
+		double[] distances = part.distances();
+		double from = Math.max(part.fromMeters(), privacyTrimMeters);
+		double to = Math.min(part.toMeters(), distances[distances.length - 1] - privacyTrimMeters);
+		int start = firstFrom(distances, from);
+		int end = firstFrom(distances, Math.nextUp(to));
+		return end - start < 2 ? List.of() : part.route().subList(start, end);
+	}
+
+	private static int firstFrom(double[] distances, double meters) {
+		int index = 0;
+		while (index < distances.length && distances[index] < meters) {
+			index++;
+		}
+		return index;
+	}
+
 	private List<Coordinate> searchLine(List<Coordinate> route) {
 		return Geo.simplify(Geo.trim(route, privacyTrimMeters), SIMPLIFY_TOLERANCE);
 	}
@@ -65,8 +106,13 @@ public class PoiService {
 	private record Located(PoiProvider.Place place, Geo.Projection projection) {
 
 		Poi toPoi() {
+			return toPoi(0);
+		}
+
+		Poi toPoi(double offset) {
 			return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
-				place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(), projection.along());
+				place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(),
+				offset + projection.along());
 		}
 	}
 
@@ -83,6 +129,10 @@ public class PoiService {
 			gaps.add(new Gap(previous, routeLength));
 		}
 		return gaps;
+	}
+
+	/** @param distances from the start for every point of the route */
+	public record RoutePart(List<Coordinate> route, double[] distances, double fromMeters, double toMeters) {
 	}
 
 	public record Poi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,

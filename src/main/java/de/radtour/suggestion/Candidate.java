@@ -5,6 +5,7 @@ import de.radtour.geo.Geo;
 import de.radtour.geo.Grid;
 import de.radtour.geo.Grid.Cell;
 import de.radtour.heatmap.RiddenWays;
+import de.radtour.routing.DeadEnds;
 import de.radtour.routing.RoutingProvider.Leg;
 import org.jspecify.annotations.Nullable;
 
@@ -40,7 +41,7 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 
 	/** @return empty if nothing remains after removing the detours to the waypoints */
 	static Optional<Candidate> of(List<Leg> legs, Criteria criteria, RiddenWays riddenWays) {
-		List<Leg> trimmed = removeDeadEnds(legs);
+		List<Leg> trimmed = DeadEnds.remove(legs);
 		if (trimmed.stream().anyMatch(leg -> leg.coordinates().size() < 2)) {
 			return Optional.empty();
 		}
@@ -91,48 +92,12 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 
 	/** Part of the shorter round trip that both have in common, from 0 to 1. */
 	double similarity(Candidate other) {
-		Set<Cell> smaller = cells.size() < other.cells.size() ? cells : other.cells;
-		Set<Cell> larger = smaller == cells ? other.cells : cells;
-		return smaller.isEmpty() ? 1 : (double) smaller.stream().filter(larger::contains).count() / smaller.size();
+		return Grid.similarity(cells, other.cells);
 	}
 
 	private static double deviation(Criteria.Target target, double actual, double minValue) {
 		double deviation = Math.abs(actual - target.value());
 		return Math.max(0, deviation - target.tolerance()) / Math.max(minValue, target.value())
 			+ WITHIN_TOLERANCE_WEIGHT * Math.min(1, deviation / target.tolerance());
-	}
-
-	/**
-	 * The waypoints are arbitrary points, so the route often leaves its way just to reach one and then turns around.
-	 * Such a waypoint is moved back to where the route turns off.
-	 */
-	private static List<Leg> removeDeadEnds(List<Leg> legs) {
-		List<Leg> result = new ArrayList<>(legs);
-		for (int i = 1; i < result.size(); i++) {
-			List<Coordinate> before = result.get(i - 1).coordinates();
-			List<Coordinate> after = result.get(i).coordinates();
-			int common = 0;
-			while (common < Math.min(before.size(), after.size())
-				&& isSamePlace(before.get(before.size() - 1 - common), after.get(common))) {
-				common++;
-			}
-			if (common > 1) {
-				result.set(i - 1, shorten(result.get(i - 1), 0, before.size() - common + 1));
-				result.set(i, shorten(result.get(i), common - 1, after.size()));
-			}
-		}
-		return result;
-	}
-
-	private static boolean isSamePlace(Coordinate a, Coordinate b) {
-		return a.lon() == b.lon() && a.lat() == b.lat();
-	}
-
-	/** The routing service filters elevations differently, so its ascent is reduced proportionally. */
-	private static Leg shorten(Leg leg, int from, int to) {
-		List<Coordinate> remaining = leg.coordinates().subList(from, to);
-		double before = Geo.ascent(leg.coordinates());
-		double ascent = before == 0 ? leg.ascentMeters() : leg.ascentMeters() * Geo.ascent(remaining) / before;
-		return new Leg(remaining, ascent);
 	}
 }

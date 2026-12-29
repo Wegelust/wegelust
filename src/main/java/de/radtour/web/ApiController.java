@@ -17,6 +17,7 @@ import de.radtour.routing.DayLimits;
 import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
+import de.radtour.routing.TripDay;
 import de.radtour.routing.Waypoint;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
@@ -26,6 +27,8 @@ import de.radtour.tour.Tour;
 import de.radtour.tour.TourOverviewService;
 import de.radtour.tour.TourRepository;
 import de.radtour.tour.TourSummary;
+import de.radtour.trip.TripCriteria;
+import de.radtour.trip.TripService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -34,6 +37,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -49,6 +53,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toMap;
@@ -58,6 +63,9 @@ import static java.util.stream.Collectors.toSet;
 @RequestMapping("/api")
 class ApiController {
 
+	/** Enough for a trip of three weeks with supplies. */
+	private static final int MAX_WAYPOINTS = 300;
+
 	private final RouteService routes;
 	private final TourRepository tours;
 	private final TourOverviewService overview;
@@ -65,12 +73,13 @@ class ApiController {
 	private final HeatmapService heatmap;
 	private final PoiService pois;
 	private final SuggestionService suggestions;
+	private final TripService trips;
 	private final SettingsRepository settings;
 	private final GpxImportService importService;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
-				  SuggestionService suggestions, SettingsRepository settings, GpxImportService importService) {
+				  SuggestionService suggestions, TripService trips, SettingsRepository settings, GpxImportService importService) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -78,6 +87,7 @@ class ApiController {
 		this.heatmap = heatmap;
 		this.pois = pois;
 		this.suggestions = suggestions;
+		this.trips = trips;
 		this.settings = settings;
 		this.importService = importService;
 	}
@@ -222,6 +232,47 @@ class ApiController {
 			.toList(), result.supplyProblem());
 	}
 
+	/** Takes up to about a minute, {@link #tripProgress()} tells how far it is. */
+	@PostMapping("/trips")
+	TripResponse trips(@Valid @RequestBody TripRequest request) {
+		TripSupplyRequest supply = request.supply();
+		try {
+			TripService.Trips result = trips.plan(new TripCriteria(request.start().toCoordinate(),
+				request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
+				new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
+				supply == null ? null
+					: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false)));
+			TripService.Reference fastest = result.fastest();
+			TripService.Problem problem = result.problem();
+			return new TripResponse(
+				new FastestBody(toArrays(fastest.coordinates()), fastest.distanceMeters(), fastest.ascentMeters(),
+					fastest.approximate()),
+				result.variants().stream()
+					.map(variant -> new VariantBody(variant.goal(), variant.waypoints(), variant.places(),
+						toArrays(variant.coordinates()), variant.distanceMeters(), variant.ascentMeters(), variant.days(),
+						variant.longestGapMeters()))
+					.toList(),
+				problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
+					problem.line() == null ? null : toArrays(problem.line())),
+				result.supplyProblem());
+		} catch (CancellationException e) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The calculation has been cancelled", e);
+		}
+	}
+
+	/** Empty if nothing is calculated. */
+	@GetMapping("/trips/progress")
+	Map<String, Object> tripProgress() {
+		TripService.Progress progress = trips.progress();
+		return progress == null ? Map.of() : Map.of("step", progress.step(), "done", progress.done());
+	}
+
+	@DeleteMapping("/trips")
+	Map<String, Object> cancelTrips() {
+		trips.cancel();
+		return Map.of();
+	}
+
 	private static @Nullable Climb steepest(List<Coordinate> line) {
 		return ElevationProfile.of(line).steepest().orElse(null);
 	}
@@ -255,7 +306,7 @@ class ApiController {
 		return Math.round(degrees * 1e5) / 1e5;
 	}
 
-	record RouteRequest(@NotNull @Size(max = 100) List<@Valid Waypoint> waypoints, @NotNull RouteMode mode,
+	record RouteRequest(@NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints, @NotNull RouteMode mode,
 						@NotNull BikeProfile profile) {
 	}
 
@@ -266,9 +317,9 @@ class ApiController {
 
 	/** @param limits null unless it is a trip of several days */
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
-					   @NotNull @Size(max = 100) List<@Valid Waypoint> waypoints,
+					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
 					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
-					   @NotNull @Size(max = 100) List<@Valid RememberedPoi> waypointPois,
+					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid RememberedPoi> waypointPois,
 					   @Nullable @Valid DayLimits limits) {
 	}
 
@@ -311,6 +362,35 @@ class ApiController {
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
 						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
 						  SuggestionService.@Nullable SupplyResult supply) {
+	}
+
+	/** @param days including the days of rest */
+	record TripRequest(@NotNull @Valid Waypoint start, @NotNull @Valid Waypoint destination, @NotNull BikeProfile profile,
+					   @Min(2) @Max(21) int days, @Min(0) @Max(19) int restDays, @NotNull @Valid DayLimits limits,
+					   @NotNull @Valid LodgingRequest lodging, @Nullable @Valid TripSupplyRequest supply) {
+	}
+
+	record LodgingRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters) {
+	}
+
+	record TripSupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
+							 @Min(5000) @Max(300_000) int maxGapMeters) {
+	}
+
+	/** @param supplyProblem why supplies are missing, null if there was no problem */
+	record TripResponse(FastestBody fastest, List<VariantBody> variants, @Nullable ProblemBody problem,
+						@Nullable String supplyProblem) {
+	}
+
+	record FastestBody(List<double[]> coordinates, double distanceMeters, double ascentMeters, boolean approximate) {
+	}
+
+	record VariantBody(TripService.Goal goal, List<Waypoint> waypoints, List<PoiService.Poi> places,
+					   List<double[]> coordinates, double distanceMeters, double ascentMeters, List<TripDay> days,
+					   @Nullable Double longestGapMeters) {
+	}
+
+	record ProblemBody(String title, String text, @Nullable Integer fittingDays, @Nullable List<double[]> line) {
 	}
 
 	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,

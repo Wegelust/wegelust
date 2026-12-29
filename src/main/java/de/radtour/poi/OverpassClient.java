@@ -80,7 +80,19 @@ class OverpassClient implements PoiProvider {
 	/** Requests whole tiles, so that a similar line or another distance can be answered from the cache. */
 	@Override
 	public List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
-		Set<Tile> tiles = Tile.near(line, maxDistanceMeters);
+		return findIn(Tile.near(line, maxDistanceMeters), categories);
+	}
+
+	@Override
+	public void prepare(List<List<Coordinate>> lines, Set<PoiType.Category> categories, int maxDistanceMeters) {
+		Set<Tile> tiles = new LinkedHashSet<>();
+		lines.forEach(line -> tiles.addAll(Tile.near(line, maxDistanceMeters)));
+		if (!tiles.isEmpty()) {
+			findIn(tiles, categories);
+		}
+	}
+
+	private List<Place> findIn(Set<Tile> tiles, Set<PoiType.Category> categories) {
 		Map<CacheKey, List<Place>> known = new HashMap<>();
 		Set<PoiType.Category> incomplete = EnumSet.noneOf(PoiType.Category.class);
 		Set<Tile> missing = new LinkedHashSet<>();

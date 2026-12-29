@@ -63,7 +63,7 @@ class OverpassClientTest {
 	private OverpassClient newClient() {
 		URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
 		return new OverpassClient(
-			new RadtourProperties(null, null, null, new RadtourProperties.Overpass(url, 1000), null), new JsonMapper());
+			new RadtourProperties(null, null, null, new RadtourProperties.Overpass(url, 1000), null, null), new JsonMapper());
 	}
 
 	@AfterEach

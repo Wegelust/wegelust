@@ -14,6 +14,10 @@ public class PoiException extends RuntimeException {
 		this.advice = advice;
 	}
 
+	public static PoiException tookTooLong() {
+		return new PoiException("Die Suche hat zu lange gedauert.", "Versuche es noch einmal.", null);
+	}
+
 	public String problem() {
 		return problem;
 	}

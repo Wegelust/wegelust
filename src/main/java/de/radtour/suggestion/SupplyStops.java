@@ -7,8 +7,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Chooses the supplies a round trip should lead to. */
-class SupplyStops {
+/** Chooses the supplies a route should lead to. */
+public class SupplyStops {
 
 	/** Supplies between these parts of the distance count as halfway. */
 	private static final double HALFWAY_FROM = 0.4;
@@ -17,7 +17,7 @@ class SupplyStops {
 	private static final double GAP_RESERVE = 0.95;
 	/** The next supplies are looked for in the last part of the longest acceptable distance. */
 	private static final double LATE_PART = 0.4;
-	/** A tour has at most 100 waypoints. */
+	/** Keeps the number of waypoints reasonable. */
 	private static final int MAX_STOPS = 50;
 
 	private SupplyStops() {
@@ -34,7 +34,7 @@ class SupplyStops {
 	 * @param distance length of the round trip
 	 * @return sorted by their distance from the start
 	 */
-	static List<Poi> choose(List<Poi> pois, double distance, Criteria.Supply supply) {
+	public static List<Poi> choose(List<Poi> pois, double distance, Criteria.Supply supply) {
 		List<Poi> stops = new ArrayList<>();
 		if (supply.halfway()) {
 			pois.stream()
