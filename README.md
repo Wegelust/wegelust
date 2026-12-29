@@ -150,7 +150,9 @@ Mit dem Profil `dev` läuft `osmium` in einem Container (Dienst `osmium` in `com
 
 #### Satellitenbilder
 
-Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet sie ein, das Profil `dev` ebenfalls. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
+Die Satellitenbilder von Esri sind ausgeschaltet, bis ein Admin unter „Einstellungen → Verwaltung → Karten“ einen API-Key einträgt. Dort steht auch, wie man ihn bekommt. 30 Tage vor dem Ablauf erscheint in der Verwaltung ein Hinweis.
+
+Ohne Key ist die Nutzung nicht eindeutig erlaubt. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet die Bilder trotzdem ein, das Profil `dev` ebenfalls. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
 
 #### Rechenzeit für „Auf gut Glück“
 

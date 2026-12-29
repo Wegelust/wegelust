@@ -11,6 +11,7 @@ import de.wegelust.gpx.GpxImportService.ImportResult;
 import de.wegelust.gpx.GpxImportService.ImportType;
 import de.wegelust.gpx.GpxPlace;
 import de.wegelust.gpx.PoiPlaces;
+import de.wegelust.map.SatelliteImages;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.routing.Bike;
@@ -64,10 +65,12 @@ class PageController {
 	private final JsonMapper mapper;
 	private final ImportMap importMap;
 	private final Version version;
+	private final SatelliteImages satellite;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap, Version version) {
+				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap, Version version,
+				   SatelliteImages satellite) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -78,6 +81,7 @@ class PageController {
 		this.mapper = mapper;
 		this.importMap = importMap;
 		this.version = version.orHead();
+		this.satellite = satellite;
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -236,6 +240,8 @@ class PageController {
 	private String page(String view, SignedInUser user, Model model) {
 		model.addAttribute("user", user);
 		model.addAttribute("map", properties.map());
+		model.addAttribute("satelliteUrl", satellite.url().orElse(null));
+		model.addAttribute("warning", user.isAdmin() ? satellite.warning().orElse(null) : null);
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get(user.id()));
 		model.addAttribute("defaults", Settings.DEFAULTS);

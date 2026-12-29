@@ -174,7 +174,6 @@ class WebIntegrationTest {
 	@Test
 	void offersOtherMaps() throws Exception {
 		mvc.perform(get("/")).andExpect(status().isOk())
-			.andExpect(content().string(containsString("World_Imagery/MapServer/tile/{z}/{y}/{x}\"")))
 			.andExpect(content().string(containsString("/cycling/{z}/{x}/{y}.png\"")))
 			.andExpect(content().string(containsString("mapterhorn.com/{z}/{x}/{y}.webp\"")));
 		mvc.perform(get("/vendor/maplibre-contour-0.2.0/index.mjs")).andExpect(status().isOk());
@@ -183,7 +182,8 @@ class WebIntegrationTest {
 	@Test
 	void satelliteImageIsVisibleButDisabledByDefault() throws Exception {
 		mvc.perform(get("/")).andExpect(status().isOk())
-			.andExpect(content().string(containsString("value=\"satellite\" disabled=\"disabled\"")));
+			.andExpect(content().string(containsString("value=\"satellite\" disabled=\"disabled\"")))
+			.andExpect(content().string(not(containsString("World_Imagery"))));
 	}
 
 	@Test

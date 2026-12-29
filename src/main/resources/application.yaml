@@ -64,10 +64,14 @@ wegelust:
   time-zone: Europe/Berlin
   map:
     style-url: https://tiles.openfreemap.org/styles/liberty
-    # Esri does not clearly allow to use its satellite images without an API key, so they have to be switched on.
+    # Satellite images need an API key of Esri, which an admin enters in the administration. Whether they may be used without
+    # one is not clear, so that has to be switched on.
     satellite-enabled: false
     # Raster tiles that can be chosen instead of the default style.
     satellite-url: https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+    satellite-key-url: https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
+    # Answers with an error if the key is not valid for maps, unlike the tiles.
+    satellite-check-url: https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery
     # Transparent tiles with nothing but signposted cycle routes, drawn on top of the chosen map.
     cycle-routes-url: https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png
     # Elevation data in terrarium encoding, used for shaded hills and contour lines.

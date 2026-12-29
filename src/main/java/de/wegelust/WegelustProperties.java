@@ -20,9 +20,12 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
 	 *
-	 * @param satelliteEnabled whether the satellite image can be chosen
+	 * @param satelliteEnabled whether the satellite image can be chosen without an API key
+	 * @param satelliteKeyUrl  used as soon as an admin has entered a key
+	 * @param satelliteCheckUrl tells whether the key is valid
 	 */
-	public record Map(URI styleUrl, boolean satelliteEnabled, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,
+	public record Map(URI styleUrl, boolean satelliteEnabled, String satelliteUrl, String satelliteKeyUrl, String satelliteCheckUrl,
+					  String cycleRoutesUrl, String terrainUrl,
 					  double longitude, double latitude, double zoom) {
 	}
 

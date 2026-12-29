@@ -29,6 +29,29 @@ export function setupBaseMap(routeMap) {
 		routeMap.setBaseMap(chosenMap(), shownLayers());
 	}
 
+	/** An invalid key is answered with a text instead of an image. Single missing images are no reason to give up. */
+	async function isSatelliteRejected() {
+		const url = document.body.dataset.satelliteUrl.replace(/\{[xyz]\}/g, "0");
+		const response = await fetch(url, { cache: "no-store" }).catch(() => null);
+		return Boolean(response) && !(response.ok && response.headers.get("Content-Type")?.startsWith("image/"));
+	}
+
+	let checked = false;
+	routeMap.map.on("error", async ({ sourceId }) => {
+		if (sourceId !== "satellite" || checked) {
+			return;
+		}
+		checked = true;
+		if (await isSatelliteRejected()) {
+			const satellite = options.find(({ value }) => value === "satellite");
+			satellite.disabled = true;
+			// only for now, the choice stays remembered
+			options.find(({ value }) => value === "standard").checked = true;
+			document.querySelector("#satellite-note").hidden = false;
+			update();
+		}
+	});
+
 	const stored = options.find(({ value, disabled }) => !disabled && value === remembered.map.baseMap.toLowerCase());
 	if (stored) {
 		stored.checked = true;

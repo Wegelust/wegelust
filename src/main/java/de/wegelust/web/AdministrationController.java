@@ -1,5 +1,7 @@
 package de.wegelust.web;
 
+import de.wegelust.map.MapKeyException;
+import de.wegelust.map.SatelliteImages;
 import de.wegelust.region.RegionException;
 import de.wegelust.region.RegionService;
 import de.wegelust.user.AccountException;
@@ -19,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static java.util.stream.Collectors.toMap;
@@ -30,11 +33,14 @@ class AdministrationController {
 
 	private final AccountService accounts;
 	private final RegionService regions;
+	private final SatelliteImages satellite;
 	private final ImportMap importMap;
 
-	AdministrationController(AccountService accounts, RegionService regions, ImportMap importMap) {
+	AdministrationController(AccountService accounts, RegionService regions, SatelliteImages satellite,
+							 ImportMap importMap) {
 		this.accounts = accounts;
 		this.regions = regions;
+		this.satellite = satellite;
 		this.importMap = importMap;
 	}
 
@@ -42,6 +48,7 @@ class AdministrationController {
 	void everyPage(@AuthenticationPrincipal SignedInUser user, HttpServletResponse response, Model model) {
 		response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
 		model.addAttribute("user", user);
+		model.addAttribute("warning", satellite.warning().orElse(null));
 		model.addAttribute("importMap", importMap.imports());
 	}
 
@@ -136,6 +143,28 @@ class AdministrationController {
 			redirect.addFlashAttribute("error", e.getMessage());
 		}
 		return "redirect:/verwaltung/regionen";
+	}
+
+	@GetMapping("/karten")
+	String maps(Model model) {
+		model.addAttribute("key", satellite.key().orElse(null));
+		return "maps";
+	}
+
+	@PostMapping("/karten")
+	String setMapKey(@RequestParam String key, @RequestParam LocalDate expiresOn, RedirectAttributes redirect) {
+		try {
+			satellite.setKey(key, expiresOn);
+		} catch (MapKeyException e) {
+			redirect.addFlashAttribute("error", e.getMessage());
+		}
+		return "redirect:/verwaltung/karten";
+	}
+
+	@PostMapping("/karten/entfernen")
+	String removeMapKey() {
+		satellite.removeKey();
+		return "redirect:/verwaltung/karten";
 	}
 
 	@PostMapping("/regionen/entfernen")

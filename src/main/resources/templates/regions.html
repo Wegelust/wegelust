@@ -5,6 +5,7 @@
 <header th:replace="~{fragments/layout :: sheet('regions')}"></header>
 <main class="sheet__main">
 	<h1 class="sheet__title">Regionen</h1>
+	<p class="message" role="status" th:if="${warning != null}"><th:block th:text="${warning}"></th:block> <a th:href="@{/verwaltung/karten}">Neuen eintragen</a></p>
 	<p>Verpflegung und Unterkünfte findet Wegelust nur in diesen Regionen. Sie werden jeden Monat aktualisiert.</p>
 	<p class="message message--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 

@@ -2,7 +2,7 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'general' ? 'Allgemein' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
-	  th:data-satellite-url="${map.satelliteUrl}"
+	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
@@ -118,7 +118,8 @@
 	<a class="forward" th:href="@{/verwaltung/nutzer}" th:if="${user.isAdmin()}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
 		<span class="group__title">Verwaltung</span>
-		<span class="hint">Nutzer, Regionen</span>
+		<span class="hint">Nutzer, Regionen, Karten</span>
+		<span class="forward__state is-changed" th:if="${warning != null}" th:title="${warning}">Hinweis</span>
 	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
@@ -585,11 +586,12 @@
 </dialog>
 
 <div class="map-control">
+	<p class="map-control__note message" id="satellite-note" role="status" hidden>Esri liefert gerade keine Satellitenbilder. Du siehst die Standardkarte.</p>
 	<fieldset class="switch" id="base-map">
 		<legend class="visually-hidden">Karte</legend>
 		<div class="switch__options">
 			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
-			<label class="switch__option" th:title="${map.satelliteEnabled ? null : 'In der Konfiguration ausgeschaltet'}"><input type="radio" name="base-map" value="satellite" th:disabled="${!map.satelliteEnabled}"><span>Satellit</span></label>
+			<label class="switch__option" th:title="${satelliteUrl != null ? null : 'Ausgeschaltet, dafür ist ein API-Key nötig'}"><input type="radio" name="base-map" value="satellite" th:disabled="${satelliteUrl == null}"><span>Satellit</span></label>
 		</div>
 	</fieldset>
 	<div class="map-control__buttons">

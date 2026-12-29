@@ -132,6 +132,8 @@ function supplyImage(icon, color) {
 
 const line = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates } });
 
+/** Esri wants to be named together with the sources of its images. */
+const ESRI = '<a href="https://www.esri.com" target="_blank" rel="noopener">Powered by Esri</a>: Maxar, Earthstar Geographics, and the GIS User Community';
 /** Dark names with a light halo would be hard to read on a satellite image. */
 const SATELLITE_NAMES = {
 	"text-color": "#ffffff", "text-halo-color": "rgba(0, 0, 0, 0.75)", "text-halo-width": 1.5, "text-halo-blur": 0.5,
@@ -420,7 +422,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.addSource(id, { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution });
 			map.addLayer({ id, type: "raster", source: id, layout: { visibility: "none" } }, before);
 		};
-		addTiles("satellite", satelliteUrl, 18, "Esri, Maxar, Earthstar Geographics, and the GIS User Community", names);
+		if (satelliteUrl) {
+			addTiles("satellite", satelliteUrl, 18, ESRI, names);
+		} else {
+			satelliteLayers.length = 0;
+		}
 		map.addSource("terrain", {
 			type: "raster-dem", tiles: [terrainUrl], encoding: "terrarium", tileSize: 512, maxzoom: TERRAIN_MAXZOOM,
 			attribution: MAPTERHORN,

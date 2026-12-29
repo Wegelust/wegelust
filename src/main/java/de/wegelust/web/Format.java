@@ -8,6 +8,7 @@ import java.math.RoundingMode;
 import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -93,6 +94,10 @@ public class Format {
 
 	public String date(Instant instant) {
 		return DATE.format(instant.atZone(zone));
+	}
+
+	public String date(LocalDate date) {
+		return DATE.format(date);
 	}
 
 	/** Without the day of the week, where there is little space. */

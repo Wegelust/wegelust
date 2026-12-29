@@ -5,6 +5,7 @@
 <header th:replace="~{fragments/layout :: sheet('users')}"></header>
 <main class="sheet__main">
 	<h1 class="sheet__title">Nutzer</h1>
+	<p class="message" role="status" th:if="${warning != null}"><th:block th:text="${warning}"></th:block> <a th:href="@{/verwaltung/karten}">Neuen eintragen</a></p>
 	<p class="message message--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 	<section class="sheet__section sheet__section--result" aria-labelledby="link-title" th:if="${link != null}">
 		<h2 class="group__title" id="link-title" th:text="${linkTitle}"></h2>
