@@ -1,4 +1,19 @@
 # For development, activated with the profile "dev".
+spring:
+  thymeleaf:
+    cache: false
+  web:
+    resources:
+      # Changed files are visible after reloading the page.
+      cache:
+        cachecontrol:
+          no-store: true
+      chain:
+        cache: false
+        strategy:
+          content:
+            enabled: false
+
 radtour:
   overpass:
     # Own server to spare the public one, started with: docker compose --profile overpass up -d

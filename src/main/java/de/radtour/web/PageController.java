@@ -51,15 +51,18 @@ class PageController {
 	private final TourOverviewService overview;
 	private final GpxImportService importService;
 	private final SettingsRepository settings;
+	private final ImportMap importMap;
 
 	PageController(RadtourProperties properties, TourRepository tours, RecordingRepository recordings,
-				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings) {
+				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
+				   ImportMap importMap) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
 		this.overview = overview;
 		this.importService = importService;
 		this.settings = settings;
+		this.importMap = importMap;
 	}
 
 	@GetMapping("/")
@@ -177,6 +180,7 @@ class PageController {
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get());
 		model.addAttribute("defaults", Settings.DEFAULTS);
+		model.addAttribute("importMap", importMap.imports());
 		return "planner";
 	}
 

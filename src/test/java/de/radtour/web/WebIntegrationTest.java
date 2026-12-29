@@ -26,8 +26,10 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.lessThan;
@@ -117,6 +119,20 @@ class WebIntegrationTest {
 		mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("importmap")));
 		mvc.perform(get("/webjars/maplibre-gl/dist/maplibre-gl.mjs")).andExpect(status().isOk());
 		mvc.perform(get("/webjars/fontsource__barlow/latin-400.css")).andExpect(status().isOk());
+	}
+
+	@Test
+	void browsersKeepAssetsUntilTheirContentChanges() throws Exception {
+		String page = mvc.perform(get("/")).andReturn().getResponse().getContentAsString().replace("\\/", "/");
+		List<String> files = Pattern.compile("\"(/(?:css|js|vendor|webjars)/[^\"]+)\"(?!:)").matcher(page).results()
+			.map(match -> match.group(1)).distinct().toList();
+
+		assertThat(files).hasSizeGreaterThan(30)
+			.allSatisfy(file -> assertThat(file).matches(".+-[0-9a-f]{32}\\.(css|m?js)"))
+			.anySatisfy(file -> assertThat(file).startsWith("/js/trips-"));
+		for (String file : files) {
+			mvc.perform(get(file)).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=31536000"));
+		}
 	}
 
 	@Test

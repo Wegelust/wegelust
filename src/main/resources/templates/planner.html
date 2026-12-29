@@ -492,14 +492,7 @@
 
 <div class="file-drop" id="file-drop" hidden><p class="file-drop__text">GPX-Datei hier ablegen</p></div>
 
-<script type="importmap" th:inline="none">
-	{
-		"imports": {
-			"maplibre-gl": "/webjars/maplibre-gl/dist/maplibre-gl.mjs",
-			"maplibre-contour": "/vendor/maplibre-contour-0.2.0/index.mjs"
-		}
-	}
-</script>
+<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/planner.js}"></script>
 </body>
 </html>

@@ -88,7 +88,7 @@ docker compose up -d
 ./mvnw verify
 ```
 
-Das Profil `dev` nutzt den [eigenen Overpass-Server](#eigener-overpass-server).
+Das Profil `dev` schaltet das Caching von Templates, Skripten und Styles aus und nutzt den [eigenen Overpass-Server](#eigener-overpass-server). Ohne das Profil behalten Browser die Dateien ein Jahr lang. Ihre Adressen enthalten einen Hash des Inhalts, geänderte Dateien werden deshalb trotzdem sofort geladen.
 
 Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
 

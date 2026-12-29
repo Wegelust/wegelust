@@ -12,10 +12,15 @@ spring:
   web:
     resources:
       cache:
+        # The address of a file contains a hash of its content, so a changed file has another address.
         cachecontrol:
-          no-cache: true
+          max-age: 365d
         # Files in the jar all have the same fixed date, browsers would keep outdated ones after an update.
         use-last-modified: false
+      chain:
+        strategy:
+          content:
+            enabled: true
 
 server:
   servlet:
