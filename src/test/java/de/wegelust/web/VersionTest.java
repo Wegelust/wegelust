@@ -19,6 +19,12 @@ class VersionTest {
 	}
 
 	@Test
+	void shortensTheCommit() {
+		assertThat(new Version("d901873aaaabbbbccccddddeeeeffff000011112", null).commit()).isEqualTo("d901873a");
+		assertThat(new Version(null, null).isKnown()).isFalse();
+	}
+
+	@Test
 	void isTheCurrentCommitWhileDeveloping() {
 		assumeTrue(Files.exists(Path.of(".git")));
 
