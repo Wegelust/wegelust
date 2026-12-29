@@ -1,4 +1,4 @@
-# Wegelust
+# <img src="docs/logo/wegelust-icon.svg" alt="" width="40" align="absmiddle"> Wegelust
 
 Mein Tool zum Planen und verwalten von Fahrrad Touren.
 Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feierabend Runde bis hin zu mehrtätigen Bikepacking Touren.
