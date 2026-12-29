@@ -529,7 +529,7 @@ a.switch__option {
 /* planner: the map fills the window, everything else floats above it */
 .planner {
 	--gap: var(--space-3);
-	--panel-width: 22rem;
+	--panel-width: 24rem;
 	--nav-height: 3rem;
 	--history-height: 2.5rem;
 	/* room for what is between the navigation and the panel */
@@ -777,7 +777,7 @@ a.switch__option {
 }
 
 /* Next to the panel it would cover the box for the map. It covers the panel instead, whose title and icons stay visible. */
-@media (48rem < width <= 64.25rem) {
+@media (48rem < width <= 68.25rem) {
 	.subpanel {
 		--subpanel-top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--subpanel-head-height));
 
