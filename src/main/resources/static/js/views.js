@@ -3,6 +3,7 @@ import { setupFileDrop } from "./file-drop.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
 import { setupPreferences } from "./preferences.js";
+import { isEnded } from "./sign-in.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
@@ -445,7 +446,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 	window.addEventListener("beforeunload", (event) => {
-		if (unsaved()) {
+		if (unsaved() && !isEnded()) {
 			event.preventDefault();
 		}
 	});

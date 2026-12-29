@@ -11,10 +11,12 @@ import org.springframework.security.config.annotation.web.configurers.CsrfConfig
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.DelegatingAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.CookieRequestCache;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -43,6 +45,8 @@ class SecurityConfiguration {
 				.requestMatchers("/anmelden", "/error", "/actuator/health").permitAll()
 				.requestMatchers("/actuator/**").denyAll()
 				.anyRequest().authenticated())
+			.addFilterBefore(new UploadFilter(), CsrfFilter.class)
+			.addFilterAfter(new OtherUserFilter(), AuthorizationFilter.class)
 			// The scripts read the token from a cookie, so a page that is still open can go on after another login.
 			.csrf(CsrfConfigurer::spa)
 			.requestCache(cache -> cache.requestCache(requested))

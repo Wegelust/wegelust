@@ -1,4 +1,4 @@
-import { askToSignIn } from "./sign-in.js";
+import { askToSignIn, endForOtherUser } from "./sign-in.js";
 
 /** It changes with every login, also in another tab. */
 const csrfToken = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? "";
@@ -8,7 +8,12 @@ export async function call(url, options = {}) {
 	let response;
 	try {
 		response = await fetch(url, {
-			...options, headers: { ...options.headers, "X-Requested-With": "fetch", "X-XSRF-TOKEN": decodeURIComponent(csrfToken()) },
+			...options,
+			headers: {
+				...options.headers, "X-Requested-With": "fetch", "X-XSRF-TOKEN": decodeURIComponent(csrfToken()),
+				// whose page this is, because somebody else may have signed in since then
+				...(document.body.dataset.user && { "X-User": document.body.dataset.user }),
+			},
 		});
 	} catch (error) {
 		if (error.name === "AbortError") {
@@ -19,6 +24,10 @@ export async function call(url, options = {}) {
 	if (response.status === 401) {
 		askToSignIn();
 		throw new Error("Du bist nicht mehr angemeldet. Melde dich an und versuche es noch einmal.");
+	}
+	if (response.status === 412) {
+		endForOtherUser();
+		throw new Error("Inzwischen ist jemand anderes angemeldet.");
 	}
 	return response;
 }

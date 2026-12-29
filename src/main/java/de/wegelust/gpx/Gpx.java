@@ -180,6 +180,11 @@ public final class Gpx {
 	 * The places are not part of it.
 	 */
 	public static byte[] write(String name, List<Coordinate> coordinates, List<GpxPlace> places) {
+		return write(name, coordinates, List.of(), places);
+	}
+
+	/** @param times one for each coordinate, or empty if there are none */
+	public static byte[] write(String name, List<Coordinate> coordinates, List<@Nullable Instant> times, List<GpxPlace> places) {
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		try {
 			XMLStreamWriter writer = XMLOutputFactory.newDefaultFactory()
@@ -196,12 +201,16 @@ public final class Gpx {
 			writer.writeStartElement("trk");
 			writeText(writer, "name", name);
 			writer.writeStartElement("trkseg");
-			for (Coordinate coordinate : coordinates) {
+			for (int i = 0; i < coordinates.size(); i++) {
+				Coordinate coordinate = coordinates.get(i);
 				writer.writeStartElement("trkpt");
 				writer.writeAttribute("lat", Double.toString(coordinate.lat()));
 				writer.writeAttribute("lon", Double.toString(coordinate.lon()));
 				if (coordinate.elevation() != null) {
 					writeText(writer, "ele", coordinate.elevation().toString());
+				}
+				if (!times.isEmpty() && times.get(i) != null) {
+					writeText(writer, "time", times.get(i).toString());
 				}
 				writer.writeEndElement();
 			}

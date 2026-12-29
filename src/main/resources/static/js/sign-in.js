@@ -1,4 +1,5 @@
 const dialog = document.querySelector("#sign-in");
+const otherUserDialog = document.querySelector("#other-user");
 
 /** Shown when the session has ended. The page stays as it is, because it may contain a route that has not been saved. */
 export function askToSignIn() {
@@ -6,6 +7,16 @@ export function askToSignIn() {
 		dialog.showModal();
 	}
 }
+
+/** Somebody else has signed in, so this page can not be used any longer. */
+export function endForOtherUser() {
+	dialog?.close();
+	if (otherUserDialog && !otherUserDialog.open) {
+		otherUserDialog.showModal();
+	}
+}
+
+export const isEnded = () => Boolean(otherUserDialog?.open);
 
 /** The user comes back from the tab where they have signed in. */
 async function check() {
@@ -19,10 +30,12 @@ async function check() {
 	dialog.close();
 	const { user } = await response.json();
 	if (String(user) !== document.body.dataset.user) {
-		// this page belongs to somebody else
-		location.assign("/");
+		endForOtherUser();
 	}
 }
 
 window.addEventListener("focus", check);
 document.querySelector("#sign-in-later")?.addEventListener("click", () => dialog.close());
+otherUserDialog?.addEventListener("cancel", (event) => event.preventDefault());
+// browsers close a dialog at the second attempt, even if the first one was prevented
+otherUserDialog?.addEventListener("close", () => otherUserDialog.showModal());

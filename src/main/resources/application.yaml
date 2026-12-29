@@ -1,3 +1,8 @@
+logging:
+  level:
+    # It writes invalid values into the log, for example coordinates.
+    org.springframework.web.servlet.mvc.support.DefaultHandlerExceptionResolver: error
+
 spring:
   application:
     name: wegelust

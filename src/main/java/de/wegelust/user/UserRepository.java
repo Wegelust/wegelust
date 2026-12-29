@@ -13,6 +13,8 @@ public class UserRepository {
 
 	private static final String COLUMNS = "id, username, role, locked, created_at, last_login_at";
 
+	static final int MAX_NAME_LENGTH = 50;
+
 	private final JdbcClient jdbc;
 
 	UserRepository(JdbcClient jdbc) {
@@ -48,6 +50,10 @@ public class UserRepository {
 
 	/** Upper and lower case do not matter. */
 	Optional<SignedInUser> findForLogin(String username) {
+		// PostgreSQL would reject a zero byte with an error
+		if (username.length() > MAX_NAME_LENGTH || username.chars().anyMatch(Character::isISOControl)) {
+			return Optional.empty();
+		}
 		return jdbc.sql("select id, username, role, locked, password_hash from app_user where lower(username) = lower(:username)")
 			.param("username", username)
 			.query((row, _) -> new SignedInUser(row.getLong("id"), row.getString("username"), Role.valueOf(row.getString("role")),

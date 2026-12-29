@@ -5,6 +5,7 @@ import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.Slope;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.GpxImportService;
+import de.wegelust.gpx.StorageUsage;
 import de.wegelust.heatmap.HeatmapService;
 import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
@@ -86,11 +87,13 @@ class ApiController {
 	private final RememberedRepository remembered;
 	private final GpxImportService importService;
 	private final SearchQueue searches;
+	private final StorageUsage storage;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
-				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches) {
+				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
+				  StorageUsage storage) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -103,6 +106,7 @@ class ApiController {
 		this.remembered = remembered;
 		this.importService = importService;
 		this.searches = searches;
+		this.storage = storage;
 	}
 
 	@PostMapping("/routes")
@@ -169,6 +173,7 @@ class ApiController {
 	@PostMapping("/tours")
 	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
+		storage.check(user.id());
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
 			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
@@ -182,6 +187,7 @@ class ApiController {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
 		checkPlaces(request);
+		storage.check(user.id());
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		tours.update(user.id(), id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
 			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
@@ -258,7 +264,7 @@ class ApiController {
 			request.ways(),
 			supply == null ? null : new Criteria.Supply(supply.types(), supply.maxDistanceMeters(),
 				supply.maxGapMeters(), supply.halfway()));
-		SuggestionService.Result result = searches.run(session.getId(), user.isDemo(),
+		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(),
 			search -> suggestions.suggest(user.id(), criteria, search));
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
@@ -276,7 +282,7 @@ class ApiController {
 			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 			supply == null ? null
 				: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
-		TripService.Trips result = searches.run(session.getId(), user.isDemo(), search -> trips.plan(criteria, search));
+		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), search -> trips.plan(criteria, search));
 		TripService.Problem problem = result.problem();
 		return new TripResponse(
 			result.variants().stream()
@@ -289,16 +295,21 @@ class ApiController {
 			result.supplyProblem(), result.covered());
 	}
 
-	/** Of the suggestions or trips that are calculated for this session. Empty if there is nothing. */
+	/** Many people share the demo account, so there each session counts on its own. */
+	private static String searcher(SignedInUser user, HttpSession session) {
+		return user.isDemo() ? session.getId() : "user " + user.id();
+	}
+
+	/** Of the suggestions or trips that are calculated for this user. Empty if there is nothing. */
 	@GetMapping("/searches/progress")
-	Map<String, Object> searchProgress(HttpSession session) {
-		Search.Progress progress = searches.progress(session.getId());
+	Map<String, Object> searchProgress(@AuthenticationPrincipal SignedInUser user, HttpSession session) {
+		Search.Progress progress = searches.progress(searcher(user, session));
 		return progress == null ? Map.of() : Map.of("step", progress.step(), "done", progress.done());
 	}
 
 	@DeleteMapping("/searches")
-	Map<String, Object> stopSearch(HttpSession session) {
-		searches.stop(session.getId());
+	Map<String, Object> stopSearch(@AuthenticationPrincipal SignedInUser user, HttpSession session) {
+		searches.stop(searcher(user, session));
 		return Map.of();
 	}
 

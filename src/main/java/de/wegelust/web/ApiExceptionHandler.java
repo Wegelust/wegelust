@@ -1,6 +1,7 @@
 package de.wegelust.web;
 
 import de.wegelust.gpx.GpxException;
+import de.wegelust.gpx.StorageFullException;
 import de.wegelust.poi.PoiException;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.search.SearchQueueFullException;
@@ -31,6 +32,12 @@ class ApiExceptionHandler {
 	ProblemDetail handle(GpxException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
 			"Das ist keine lesbare GPX-Datei, oder sie enthält keine Strecke.");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(StorageFullException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
+			"Dein Speicherplatz ist voll. Lösche Touren oder Aufzeichnungen, die du nicht mehr brauchst.");
 	}
 
 	@ExceptionHandler

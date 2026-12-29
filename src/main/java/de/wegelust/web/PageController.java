@@ -131,12 +131,12 @@ class PageController {
 		});
 	}
 
-	/** The uploaded file, because it contains more than Wegelust reads from it. */
+	/** The uploaded file if there is one, because it contains more than Wegelust reads from it. */
 	@GetMapping("/aufzeichnungen/{id}/gpx")
 	ResponseEntity<byte[]> exportRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Recording recording = findRecording(user, id);
 		return download(recording.name(), recordings.findGpx(user.id(), id)
-			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), List.of())));
+			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
 	}
 
 	private static ResponseEntity<byte[]> download(String name, byte[] gpx) {

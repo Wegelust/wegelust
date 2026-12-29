@@ -13,8 +13,8 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 
 /**
- * Large searches keep the whole server busy, so only one is running at a time. Each session has at most one, a new search
- * replaces the previous one. Sessions instead of users, because many people share the account to try Wegelust.
+ * Large searches keep the whole server busy, so only one is running at a time. Everybody has at most one, a new search
+ * replaces the previous one. The caller decides who that is, because many people share the account to try Wegelust.
  */
 @Component
 public class SearchQueue {
@@ -24,7 +24,7 @@ public class SearchQueue {
 
 	private final ReentrantLock lock = new ReentrantLock();
 	private final Condition changed = lock.newCondition();
-	private final Map<String, Search> bySession = new HashMap<>();
+	private final Map<String, Search> bySearcher = new HashMap<>();
 	private final List<Search> waiting = new ArrayList<>();
 	private @Nullable Search running;
 
@@ -35,11 +35,11 @@ public class SearchQueue {
 	 * @throws CancellationException    if the search has been stopped
 	 * @throws SearchQueueFullException if too many others are waiting
 	 */
-	public <T> T run(String session, boolean demo, Function<Search, T> work) {
+	public <T> T run(String searcher, boolean demo, Function<Search, T> work) {
 		Search search = new Search(demo);
 		lock.lock();
 		try {
-			enqueue(session, search);
+			enqueue(searcher, search);
 			try {
 				while (!search.isStopped() && (running != null || waiting.getFirst() != search)) {
 					changed.await();
@@ -52,7 +52,7 @@ public class SearchQueue {
 			} finally {
 				waiting.remove(search);
 				if (running != search) {
-					leave(session, search);
+					leave(searcher, search);
 				}
 			}
 		} finally {
@@ -66,21 +66,21 @@ public class SearchQueue {
 			lock.lock();
 			try {
 				running = null;
-				leave(session, search);
+				leave(searcher, search);
 			} finally {
 				lock.unlock();
 			}
 		}
 	}
 
-	private void enqueue(String session, Search search) {
-		stop(bySession.get(session));
+	private void enqueue(String searcher, Search search) {
+		stop(bySearcher.get(searcher));
 		if (running != null || !waiting.isEmpty()) {
 			if (waiting.size() >= MAX_WAITING || search.isDemo() && waiting.stream().anyMatch(Search::isDemo)) {
 				throw new SearchQueueFullException();
 			}
 		}
-		bySession.put(session, search);
+		bySearcher.put(searcher, search);
 		int position = waiting.size();
 		while (!search.isDemo() && position > 0 && waiting.get(position - 1).isDemo()) {
 			position--;
@@ -88,8 +88,8 @@ public class SearchQueue {
 		waiting.add(position, search);
 	}
 
-	private void leave(String session, Search search) {
-		bySession.remove(session, search);
+	private void leave(String searcher, Search search) {
+		bySearcher.remove(searcher, search);
 		changed.signalAll();
 	}
 
@@ -102,21 +102,21 @@ public class SearchQueue {
 		}
 	}
 
-	/** Ends the search of the session, which then throws a {@link CancellationException}. */
-	public void stop(String session) {
+	/** Ends the search of this searcher, which then throws a {@link CancellationException}. */
+	public void stop(String searcher) {
 		lock.lock();
 		try {
-			stop(bySession.get(session));
+			stop(bySearcher.get(searcher));
 		} finally {
 			lock.unlock();
 		}
 	}
 
-	/** Of the search of the session, or null if there is none. */
-	public Search.@Nullable Progress progress(String session) {
+	/** Of the search of this searcher, or null if there is none. */
+	public Search.@Nullable Progress progress(String searcher) {
 		lock.lock();
 		try {
-			Search search = bySession.get(session);
+			Search search = bySearcher.get(searcher);
 			return search == null ? null : search.progress();
 		} finally {
 			lock.unlock();

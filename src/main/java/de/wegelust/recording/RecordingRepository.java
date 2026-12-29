@@ -87,7 +87,7 @@ public class RecordingRepository {
 			.optional();
 	}
 
-	/** The uploaded file. Empty for rides that were imported before files were kept. */
+	/** The uploaded file. Empty if it contained other tracks as well, or was imported before files were kept. */
 	public Optional<byte[]> findGpx(long userId, long id) {
 		return jdbc.sql("select gpx from recording where user_id = :userId and id = :id and gpx is not null")
 			.param("userId", userId)
@@ -115,7 +115,7 @@ public class RecordingRepository {
 			.param("distance", recording.distanceMeters())
 			.param("ascent", recording.ascentMeters())
 			.param("moving", recording.moving() == null ? null : recording.moving().toSeconds(), Types.BIGINT)
-			.param("gpx", recording.gpx())
+			.param("gpx", recording.gpx(), Types.BINARY)
 			.param("hash", recording.hash())
 			.query(Long.class)
 			.optional();

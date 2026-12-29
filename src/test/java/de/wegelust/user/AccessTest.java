@@ -15,8 +15,11 @@ import de.wegelust.tour.TourRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpMethod;
@@ -36,11 +39,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
+import static java.util.stream.Collectors.joining;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -62,6 +68,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Who may see and do what. */
 @SpringBootTest(properties = "wegelust.users.storage-limit=20KB")
 @AutoConfigureMockMvc
+@ExtendWith(OutputCaptureExtension.class)
 @Import(TestcontainersConfiguration.class)
 class AccessTest {
 
@@ -245,6 +252,64 @@ class AccessTest {
 		assertThat(recordings.findAll(ben.id())).isEmpty();
 	}
 
+	@Test
+	void manyTracksDoNotMultiplyTheFile() throws Exception {
+		String track = """
+			<trk><trkseg><trkpt lat="49" lon="%d"><time>2026-05-01T10:00:00Z</time></trkpt><trkpt lat="49.01" lon="8"/></trkseg></trk>""";
+		String file = "<gpx>" + IntStream.range(0, 30).mapToObj(track::formatted).collect(joining()) + " ".repeat(8_000) + "</gpx>";
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "a.gpx", null, file.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD").with(user(ben)).with(csrf())).andExpect(status().is3xxRedirection());
+		assertThat(recordings.findAll(ben.id())).hasSize(30);
+		assertThat(jdbc.sql("select count(gpx) from recording where user_id = :id").param("id", ben.id()).query(Long.class).single()).isZero();
+		long id = recordings.findAll(ben.id()).getFirst().id();
+		mvc.perform(get("/aufzeichnungen/" + id + "/gpx").with(user(ben))).andExpect(content().string(containsString("<time>2026-05-01T10:00:00Z")));
+	}
+
+	@Test
+	void nothingIsStoredWithoutSpace() throws Exception {
+		jdbc.sql("update recording set gpx = :gpx").param("gpx", randomBytes(21_000)).update();
+		mvc.perform(post("/api/tours").with(user(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(TOUR))
+			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("voll")));
+		mvc.perform(post("/aufzeichnungen/" + recording + "/plan").with(user(anna)).with(csrf()))
+			.andExpect(status().isUnprocessableContent());
+		assertThat(tours.findAll(anna.id())).hasSize(1);
+	}
+
+	/** They can not be compressed. */
+	private static byte[] randomBytes(int size) {
+		byte[] bytes = new byte[size];
+		new Random(1).nextBytes(bytes);
+		return bytes;
+	}
+
+	/** Without a token, because looking for it among the parameters would read the files. */
+	@Test
+	void filesOfStrangersAreNotRead() throws Exception {
+		mvc.perform(importRide(1)).andExpect(status().isUnauthorized());
+		mvc.perform(importRide(1).with(user(anna))).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void aPageOfAnotherUserCanNotWrite() throws Exception {
+		mvc.perform(post("/api/tours").with(user(ben)).with(csrf()).header("X-User", anna.id())
+			.contentType(MediaType.APPLICATION_JSON).content(TOUR)).andExpect(status().isPreconditionFailed());
+		assertThat(tours.findAll(ben.id())).isEmpty();
+		mvc.perform(post("/api/tours").with(user(ben)).with(csrf()).header("X-User", ben.id())
+			.contentType(MediaType.APPLICATION_JSON).content(TOUR)).andExpect(status().isOk());
+	}
+
+	@Test
+	void theLogDoesNotContainCoordinates(CapturedOutput output) throws Exception {
+		String waypoint = "{\"lon\": 8.4123, \"lat\": 49.0123, \"label\": \"Zuhause\"}";
+		String waypoints = Stream.generate(() -> waypoint).limit(301).collect(joining(","));
+		for (String body : List.of(waypoints, waypoint.replace("49.0123", "149.0123"), waypoint.replace("8.4123", "\"8.4123x\""))) {
+			mvc.perform(post("/api/routes").with(user(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"mode\": \"A_TO_B\", \"profile\": \"GRAVEL_UNPAVED\", \"waypoints\": [" + body + "]}"))
+				.andExpect(status().isBadRequest());
+		}
+		assertThat(output).doesNotContain("8.4123", "49.0123", "Zuhause");
+	}
+
 	private static MockMultipartHttpServletRequestBuilder importRide(int size) {
 		String ride = """
 			<gpx><trk><name>Runde</name><trkseg><trkpt lat="49" lon="8"><time>2026-05-01T10:00:00Z</time></trkpt>
@@ -288,6 +353,24 @@ class AccessTest {
 	void lockedUsersCanNotSignIn() throws Exception {
 		jdbc.sql("update app_user set locked = true where id = :id").param("id", anna.id()).update();
 		assertThat(login("anna", PASSWORD, "10.0.0.2").getResponse().getRedirectedUrl()).isEqualTo("/anmelden?fehler");
+	}
+
+	/** For PostgreSQL this is the same name, for Java it is not. */
+	@Test
+	void otherSpellingsDoNotGiveNewAttempts() throws Exception {
+		users.insert("ini", encoder.encode(PASSWORD), Role.USER);
+		for (int i = 0; i < LoginAttempts.MAX_PER_USER; i++) {
+			login(i % 2 == 0 ? "ini" : "\u0130ni", "falsch", "10.0.1." + i);
+		}
+		boolean same = jdbc.sql("select lower('\u0130') = 'i'").query(Boolean.class).single();
+		assertThat(login("ini", PASSWORD, "10.0.2.1").getResponse().getRedirectedUrl()).isEqualTo(same ? "/anmelden?gebremst" : "/");
+	}
+
+	@Test
+	void strangeNamesAreJustUnknown() throws Exception {
+		for (String name : List.of("x\0", "x".repeat(10_000), "")) {
+			assertThat(login(name, PASSWORD, "10.0.0.5").getResponse().getRedirectedUrl()).isEqualTo("/anmelden?fehler");
+		}
 	}
 
 	@Test

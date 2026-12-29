@@ -1,6 +1,5 @@
 package de.wegelust.gpx;
 
-import de.wegelust.WegelustProperties;
 import de.wegelust.analysis.RideTimes;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
@@ -26,20 +25,27 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Stream;
 
 @Service
 public class GpxImportService {
 
+	/** Far more than any device writes into one file. */
+	private static final int MAX_TRACKS = 500;
+	private static final int MAX_PLACES = 1000;
+
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
 	private final StorageUsage storage;
-	private final long storageLimit;
+	/** One import after the other for each user, so that several at the same time do not share the space that is left. */
+	private final Lock[] importing = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
 
-	GpxImportService(TourRepository tours, RecordingRepository recordings, StorageUsage storage, WegelustProperties properties) {
+	GpxImportService(TourRepository tours, RecordingRepository recordings, StorageUsage storage) {
 		this.tours = tours;
 		this.recordings = recordings;
 		this.storage = storage;
-		this.storageLimit = properties.users().storageLimit().toBytes();
 	}
 
 	/**
@@ -54,20 +60,29 @@ public class GpxImportService {
 		if (files.size() != types.size() || files.size() != bikes.size()) {
 			throw new IllegalArgumentException("Every file needs a type and a bike");
 		}
+		Lock lock = importing[(int) (userId % importing.length)];
+		lock.lock();
+		try {
+			return importOneByOne(userId, files, types, bikes, chosenName);
+		} finally {
+			lock.unlock();
+		}
+	}
+
+	private ImportResult importOneByOne(long userId, List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
+										@Nullable String chosenName) {
 		List<Long> importedTours = new ArrayList<>();
 		List<Long> importedRecordings = new ArrayList<>();
 		int duplicates = 0;
 		List<String> failed = new ArrayList<>();
 		List<String> tooMuch = new ArrayList<>();
-		long used = storage.bytes(userId);
 		for (int i = 0; i < files.size(); i++) {
 			MultipartFile file = files.get(i);
 			String fileName = fileName(file);
-			if (used + file.getSize() > storageLimit) {
+			if (!storage.fits(userId, file.getSize())) {
 				tooMuch.add(fileName);
 				continue;
 			}
-			used += file.getSize();
 			byte[] content;
 			GpxFile gpx;
 			try {
@@ -78,14 +93,21 @@ public class GpxImportService {
 				continue;
 			}
 			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places()).stream().map(GpxImportService::withUniqueId).toList();
-			if (gpx.tracks().isEmpty()) {
+			if (gpx.tracks().isEmpty() || gpx.tracks().size() > MAX_TRACKS || pois.size() > MAX_PLACES) {
 				failed.add(fileName);
+				continue;
 			}
+			// otherwise a small file with many tracks would need a lot of space
+			byte[] original = gpx.tracks().size() == 1 ? content : null;
 			for (GpxTrack track : gpx.tracks()) {
+				if (!storage.fits(userId, 0)) {
+					tooMuch.add(fileName);
+					break;
+				}
 				String name = chosenName == null ? name(track, fileName) : chosenName;
 				Optional<Long> id = switch (types.get(i)) {
 					case PLANNED -> storeTour(userId, name, bikes.get(i), pois, track.coordinates());
-					case RIDDEN -> storeRecording(userId, name, bikes.get(i), track, content);
+					case RIDDEN -> storeRecording(userId, name, bikes.get(i), track, original);
 				};
 				if (id.isEmpty()) {
 					duplicates++;
@@ -133,6 +155,7 @@ public class GpxImportService {
 
 	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
 	public long planFrom(long userId, Recording recording) {
+		storage.check(userId);
 		return storeTour(userId, recording.name(), recording.bike(), List.of(), recording.coordinates())
 			.or(() -> tours.findImported(userId, hash(recording.coordinates(), null)))
 			.orElseThrow();
@@ -142,7 +165,7 @@ public class GpxImportService {
 		return tours.insertImported(userId, name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
 	}
 
-	private Optional<Long> storeRecording(long userId, String name, Bike bike, GpxTrack track, byte[] content) {
+	private Optional<Long> storeRecording(long userId, String name, Bike bike, GpxTrack track, byte @Nullable [] content) {
 		List<Coordinate> line = track.coordinates();
 		return recordings.insert(userId, new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
 			Geo.ascent(line), RideTimes.of(line, track.times()).map(RideTimes::moving).orElse(null), content,

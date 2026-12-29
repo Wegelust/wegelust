@@ -564,6 +564,16 @@
 	</div>
 </dialog>
 
+<dialog class="dialog" id="other-user" aria-labelledby="other-user-title">
+	<div class="dialog__form">
+		<h2 class="group__title" id="other-user-title">Jemand anderes ist angemeldet</h2>
+		<p>In einem anderen Tab hat sich inzwischen jemand anderes angemeldet. Diese Seite gehört noch zum vorigen Nutzer, deshalb wird hier nichts mehr gespeichert.</p>
+		<div class="dialog__actions">
+			<a class="button" th:href="@{/}">Neu laden</a>
+		</div>
+	</div>
+</dialog>
+
 <div class="map-control">
 	<fieldset class="switch" id="base-map">
 		<legend class="visually-hidden">Karte</legend>

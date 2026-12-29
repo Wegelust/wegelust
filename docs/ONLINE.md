@@ -356,7 +356,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A bis C sind fertig, A und B sind geprüft. Nächster Schritt: Prüfung von Phase C, danach Phase D.
+Phase A bis C sind fertig und geprüft. Nächster Schritt: Phase D.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -369,9 +369,11 @@ Phase A bis C sind fertig, A und B sind geprüft. Nächster Schritt: Prüfung vo
 - **Fehlversuche:** In 15 Minuten höchstens 10 pro IP (bei IPv6 pro /64-Netz) und 30 pro Account. Die Zahl pro Account ist höher, damit nicht eine einzelne IP jemanden aussperren kann.
 - **Sitzungen** enden nach 14 Tagen ohne Nutzung.
 - **CSRF-Token** steht in einem eigenen Cookie, das die Skripte lesen dürfen. So funktioniert eine offene Seite nach einer neuen Anmeldung in einem anderen Tab weiter. Das Cookie der Sitzung bleibt `HttpOnly`.
-- **Warteschlange:** Eine Suche rechnet, höchstens 3 warten. Mehr würde länger dauern, als ein Browser wartet (5 Minuten). Pro Sitzung gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
+- **Warteschlange:** Eine Suche rechnet, höchstens 3 warten. Mehr würde länger dauern, als ein Browser wartet (5 Minuten). Pro Nutzer, beim Testnutzer pro Sitzung, gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
 - **Eigene Daten je Migration:** `V13` bricht ab, wenn es Touren oder Aufzeichnungen gibt, und lässt dann alles unverändert.
 - **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
+- **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie den Puls. Höchstens 500 Strecken und 1000 Orte pro Datei.
+- **Offene Seite eines anderen Nutzers:** Die Skripte schicken mit, wem die Seite gehört. Ist inzwischen jemand anderes angemeldet, lehnt der Server mit 412 ab, und die Seite lässt sich nur noch neu laden.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte

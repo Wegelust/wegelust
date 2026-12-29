@@ -1,22 +1,41 @@
 package de.wegelust.gpx;
 
+import de.wegelust.WegelustProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Tells how much space the tours and rides of a user need in the database. */
+/** Limits how much space the tours and rides of a user need in the database. */
 @Repository
-class StorageUsage {
+public class StorageUsage {
 
 	private final JdbcClient jdbc;
+	private final long limit;
 
-	StorageUsage(JdbcClient jdbc) {
+	StorageUsage(JdbcClient jdbc, WegelustProperties properties) {
 		this.jdbc = jdbc;
+		this.limit = properties.users().storageLimit().toBytes();
 	}
 
-	long bytes(long userId) {
+	/** The size of single columns, because that of a whole row would have to read all of its content. */
+	private long bytes(long userId) {
 		return jdbc.sql("""
-				select (select coalesce(sum(pg_column_size(r.*)), 0) from recording r where user_id = :userId)
-				     + (select coalesce(sum(pg_column_size(t.*)), 0) from tour t where user_id = :userId)""")
+				select (select coalesce(sum(200 + coalesce(pg_column_size(gpx), 0) + pg_column_size(coordinates)
+				         + coalesce(pg_column_size(times), 0)), 0) from recording where user_id = :userId)
+				     + (select coalesce(sum(200 + pg_column_size(coordinates) + pg_column_size(waypoints)
+				         + pg_column_size(pois)), 0) from tour where user_id = :userId)
+				     + (select coalesce(sum(pg_column_size(p.*)), 0) from poi p where user_id = :userId)""")
 			.param("userId", userId).query(Long.class).single();
+	}
+
+	/** Whether there is space for so many bytes more. */
+	boolean fits(long userId, long bytes) {
+		return bytes(userId) + bytes <= limit;
+	}
+
+	/** @throws StorageFullException if nothing more can be stored */
+	public void check(long userId) {
+		if (!fits(userId, 0)) {
+			throw new StorageFullException();
+		}
 	}
 }

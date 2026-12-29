@@ -9,6 +9,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 /** Checks name and password, unless there have been too many failed attempts. */
 @Component
 class LoginProvider extends DaoAuthenticationProvider {
@@ -35,19 +37,22 @@ class LoginProvider extends DaoAuthenticationProvider {
 	public Authentication authenticate(Authentication authentication) throws AuthenticationException {
 		String username = authentication.getName();
 		String address = authentication.getDetails() instanceof WebAuthenticationDetails details ? details.getRemoteAddress() : "";
-		if (!attempts.start(username, address)) {
+		Optional<SignedInUser> user = users.findForLogin(username);
+		// as in the database, which knows other rules for upper and lower case than Java
+		String name = user.map(SignedInUser::getUsername).orElse(username);
+		if (!attempts.start(name, address)) {
 			throw new TooManyAttemptsException();
 		}
 		Authentication result;
 		try {
 			result = super.authenticate(authentication);
 		} catch (AuthenticationException e) {
-			if (users.findForLogin(username).filter(SignedInUser::isDemo).isPresent()) {
-				attempts.forgetUser(username);
+			if (user.filter(SignedInUser::isDemo).isPresent()) {
+				attempts.forgetUser(name);
 			}
 			throw e;
 		}
-		attempts.succeeded(username, address);
+		attempts.succeeded(name, address);
 		return result;
 	}
 
