@@ -2,7 +2,7 @@ import { cancelTrips, findTrips, loadTripProgress } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { REMOVE_ICON } from "./icons.js";
 import { createLineLabels } from "./line-labels.js";
-import { iconOf, isLodging, titleOf } from "./pois.js";
+import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -271,6 +271,9 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 		}
 		if (result.supplyProblem) {
 			notes.push(`Verpflegung ist nicht berücksichtigt. ${result.supplyProblem}`);
+		}
+		if (!result.covered) {
+			notes.push(INCOMPLETE_PLACES);
 		}
 		resultNote.textContent = notes.join(" ");
 		resultNote.hidden = notes.length === 0;

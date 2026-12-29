@@ -63,7 +63,7 @@ class OverpassClientTest {
 	private OverpassClient newClient() {
 		URI url = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
 		return new OverpassClient(
-			new WegelustProperties(null, null, null, new WegelustProperties.Overpass(url, 1000), null, null), new JsonMapper());
+			new WegelustProperties(null, null, null, new WegelustProperties.Overpass(url, 1000), null, null, null), new JsonMapper());
 	}
 
 	@AfterEach

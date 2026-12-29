@@ -1,10 +1,9 @@
 package de.wegelust.poi;
 
-import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.Test;
 
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
@@ -20,6 +19,8 @@ class PoiServiceTest {
 
 	private final List<Coordinate> searched = new ArrayList<>();
 	private final List<PoiType.Category> searchedCategories = new ArrayList<>();
+	/** There is only data to the south of it. */
+	private double northernmost = 90;
 
 	@Test
 	void sortsAlongTheRouteAndFindsGaps() {
@@ -52,10 +53,26 @@ class PoiServiceTest {
 	}
 
 	@Test
-	void doesNotSendStartAndEnd() {
-		service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
+	void tellsWhereThereIsNoData() {
+		northernmost = 49.3;
+		PoiService.Result result = service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
 
-		assertThat(searched).isNotEmpty().doesNotContain(ROUTE.getFirst(), ROUTE.getLast());
+		assertThat(result.uncovered()).singleElement().satisfies(part -> {
+			assertThat(part.from()).isBetween(33_000.0, 34_000.0);
+			assertThat(part.to()).isBetween(55_000.0, 56_000.0);
+		});
+	}
+
+	@Test
+	void findsPlacesNearAPartOfTheRoute() {
+		double[] distances = Geo.cumulativeDistances(ROUTE);
+		List<PoiService.Poi> found = service(place("before", PoiType.HOTEL, 8, 49.05, 0), place("within", PoiType.HOTEL, 8, 49.2, 0))
+			.findNear(new PoiService.RoutePart(ROUTE, distances, 11_000, 33_000), EnumSet.of(PoiType.HOTEL), 500);
+
+		assertThat(found).singleElement().satisfies(poi -> {
+			assertThat(poi.id()).isEqualTo("within");
+			assertThat(poi.distanceFromStart()).isBetween(22_000.0, 22_500.0);
+		});
 	}
 
 	@Test
@@ -66,9 +83,10 @@ class PoiServiceTest {
 	}
 
 	@Test
-	void doesNotSearchShortRoutes() {
-		assertThat(service().findAlong(ROUTE.subList(0, 2), EnumSet.allOf(PoiType.class), 500, 20_000).tooShort()).isTrue();
-		assertThat(searched).isEmpty();
+	void searchesTheWholeRoute() {
+		service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
+
+		assertThat(searched).isEqualTo(ROUTE);
 	}
 
 	private PoiService service(PoiProvider.Place... places) {
@@ -76,7 +94,7 @@ class PoiServiceTest {
 			searched.addAll(line);
 			searchedCategories.addAll(categories);
 			return List.of(places);
-		}, new WegelustProperties(null, null, null, new WegelustProperties.Overpass(URI.create("http://localhost"), 1000), null, null));
+		}, point -> point.lat() < northernmost);
 	}
 
 	private static PoiProvider.Place place(String id, PoiType type, double lon, double lat, double radius) {

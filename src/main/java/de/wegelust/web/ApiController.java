@@ -254,7 +254,7 @@ class ApiController {
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
 				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
-			.toList(), result.supplyProblem());
+			.toList(), result.supplyProblem(), result.covered());
 	}
 
 	/** Takes up to about a minute, {@link #tripProgress()} tells how far it is. */
@@ -276,7 +276,7 @@ class ApiController {
 					.toList(),
 				problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
 					problem.line() == null ? null : toArrays(problem.line())),
-				result.supplyProblem());
+				result.supplyProblem(), result.covered());
 		} catch (CancellationException e) {
 			throw new ResponseStatusException(HttpStatus.CONFLICT, "The calculation has been cancelled", e);
 		}
@@ -380,9 +380,10 @@ class ApiController {
 	/**
 	 * @param calculated    number of round trips the suggestions were chosen from
 	 * @param supplyProblem why supplies are missing, null if there was no problem
+	 * @param covered       whether there is data about supplies everywhere, or they do not matter
 	 */
 	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions,
-							  SuggestionService.@Nullable SupplyProblem supplyProblem) {
+							  SuggestionService.@Nullable SupplyProblem supplyProblem, boolean covered) {
 	}
 
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
@@ -403,8 +404,11 @@ class ApiController {
 							 @Min(5000) @Max(300_000) int maxGapMeters) {
 	}
 
-	/** @param supplyProblem why supplies are missing, null if there was no problem */
-	record TripResponse(List<VariantBody> variants, @Nullable ProblemBody problem, @Nullable String supplyProblem) {
+	/**
+	 * @param supplyProblem why supplies are missing, null if there was no problem
+	 * @param covered       whether there is data about supplies everywhere, or they do not matter
+	 */
+	record TripResponse(List<VariantBody> variants, @Nullable ProblemBody problem, @Nullable String supplyProblem, boolean covered) {
 	}
 
 	record VariantBody(TripService.Goal goal, List<Waypoint> waypoints, List<PoiService.Poi> places,

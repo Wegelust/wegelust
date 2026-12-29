@@ -1,6 +1,5 @@
 package de.wegelust.poi;
 
-import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import org.jspecify.annotations.Nullable;
@@ -15,76 +14,75 @@ import java.util.stream.Collectors;
 @Service
 public class PoiService {
 
-	/** Shortens the query. Compensated by a larger search radius. */
-	private static final int SIMPLIFY_TOLERANCE = 20;
+	/** Distance between the positions for which is checked whether there is any data. */
+	private static final double COVERAGE_STEP = 500;
 
 	private final PoiProvider provider;
-	private final double privacyTrimMeters;
+	private final PoiCoverage coverage;
 
-	PoiService(PoiProvider provider, WegelustProperties properties) {
+	PoiService(PoiProvider provider, PoiCoverage coverage) {
 		this.provider = provider;
-		this.privacyTrimMeters = properties.overpass().privacyTrimMeters();
+		this.coverage = coverage;
 	}
 
 	public Result findAlong(List<Coordinate> route, Set<PoiType> types, int maxDistanceMeters, int maxGapMeters) {
+		if (route.size() < 2) {
+			return new Result(List.of(), List.of(), List.of());
+		}
 		double[] distances = Geo.cumulativeDistances(route);
-		List<Coordinate> searchLine = searchLine(route);
-		if (searchLine.size() < 2) {
-			return new Result(List.of(), List.of(), true);
-		}
-		List<Poi> pois = provider.findNear(searchLine, categories(types), maxDistanceMeters + SIMPLIFY_TOLERANCE).stream()
-			.filter(place -> types.contains(place.type()))
-			.map(place -> new Located(place, Geo.project(place.position(), route, distances)))
-			// the edge of an area may be close enough even if its center is not
-			.filter(located -> located.projection().distance() - located.place().radius() <= maxDistanceMeters)
-			.map(Located::toPoi)
-			.sorted(Comparator.comparingDouble(Poi::distanceFromStart))
-			.toList();
-		return new Result(pois, gaps(pois, distances[distances.length - 1], maxGapMeters), false);
-	}
-
-	/**
-	 * Requests the places near all these routes at once. Afterwards each of them can be searched without another request.
-	 * All of them have to start at the same place.
-	 */
-	public void prepare(List<List<Coordinate>> routes, Set<PoiType> types, int maxDistanceMeters) {
-		List<Coordinate> points = routes.stream().flatMap(route -> searchLine(route).stream()).toList();
-		if (points.size() > 1) {
-			provider.findNear(points, categories(types), maxDistanceMeters + SIMPLIFY_TOLERANCE);
-		}
-	}
-
-	/** Requests the places near all these parts at once. Afterwards each of them can be searched without another request. */
-	public void prepareParts(List<RoutePart> parts, Set<PoiType> types, int maxDistanceMeters) {
-		provider.prepare(parts.stream().map(this::publicLine).filter(line -> !line.isEmpty()).toList(), categories(types),
-			maxDistanceMeters);
+		List<Poi> pois = findNear(new RoutePart(route, distances, 0, distances[distances.length - 1]), types, maxDistanceMeters);
+		return new Result(pois, gaps(pois, distances[distances.length - 1], maxGapMeters), uncovered(route, distances));
 	}
 
 	/** Places near a part of a route, sorted by their distance from the start of the whole route. */
 	public List<Poi> findNear(RoutePart part, Set<PoiType> types, int maxDistanceMeters) {
-		List<Coordinate> line = publicLine(part);
-		if (line.isEmpty()) {
+		int start = firstFrom(part.distances(), part.fromMeters());
+		int end = firstFrom(part.distances(), Math.nextUp(part.toMeters()));
+		if (end - start < 2) {
 			return List.of();
 		}
-		double offset = part.distances()[firstFrom(part.distances(), Math.max(part.fromMeters(), privacyTrimMeters))];
+		List<Coordinate> line = part.route().subList(start, end);
+		double offset = part.distances()[start];
 		double[] distances = Geo.cumulativeDistances(line);
 		return provider.findNear(line, categories(types), maxDistanceMeters).stream()
 			.filter(place -> types.contains(place.type()))
 			.map(place -> new Located(place, Geo.project(place.position(), line, distances)))
+			// the edge of an area may be close enough even if its center is not
 			.filter(located -> located.projection().distance() - located.place().radius() <= maxDistanceMeters)
 			.map(located -> located.toPoi(offset))
 			.sorted(Comparator.comparingDouble(Poi::distanceFromStart))
 			.toList();
 	}
 
-	/** Without what is close to the start or end of the route. Empty if nothing else is left. */
-	private List<Coordinate> publicLine(RoutePart part) {
-		double[] distances = part.distances();
-		double from = Math.max(part.fromMeters(), privacyTrimMeters);
-		double to = Math.min(part.toMeters(), distances[distances.length - 1] - privacyTrimMeters);
-		int start = firstFrom(distances, from);
-		int end = firstFrom(distances, Math.nextUp(to));
-		return end - start < 2 ? List.of() : part.route().subList(start, end);
+	/** Whether there is data about places everywhere along the line. */
+	public boolean covers(List<Coordinate> line) {
+		return uncovered(line, Geo.cumulativeDistances(line)).isEmpty();
+	}
+
+	/** The parts of the route without any data about places. */
+	private List<Gap> uncovered(List<Coordinate> route, double[] distances) {
+		List<Gap> parts = new ArrayList<>();
+		double checked = Double.NEGATIVE_INFINITY;
+		double from = -1;
+		for (int i = 0; i < route.size(); i++) {
+			boolean last = i == route.size() - 1;
+			if (distances[i] - checked < COVERAGE_STEP && !last) {
+				continue;
+			}
+			checked = distances[i];
+			if (coverage.covers(route.get(i))) {
+				if (from >= 0) {
+					parts.add(new Gap(from, distances[i]));
+					from = -1;
+				}
+			} else if (from < 0) {
+				from = distances[i];
+			}
+		}
+		if (from >= 0) {
+			parts.add(new Gap(from, distances[distances.length - 1]));
+		}
+		return parts;
 	}
 
 	private static int firstFrom(double[] distances, double meters) {
@@ -95,19 +93,11 @@ public class PoiService {
 		return index;
 	}
 
-	private List<Coordinate> searchLine(List<Coordinate> route) {
-		return Geo.simplify(Geo.trim(route, privacyTrimMeters), SIMPLIFY_TOLERANCE);
-	}
-
 	private static Set<PoiType.Category> categories(Set<PoiType> types) {
 		return types.stream().map(PoiType::category).collect(Collectors.toSet());
 	}
 
 	private record Located(PoiProvider.Place place, Geo.Projection projection) {
-
-		Poi toPoi() {
-			return toPoi(0);
-		}
 
 		Poi toPoi(double offset) {
 			return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
@@ -143,11 +133,11 @@ public class PoiService {
 		}
 	}
 
-	/** A part of the route without any POI, in meters from the start. */
+	/** A part of the route, in meters from the start. */
 	public record Gap(double from, double to) {
 	}
 
-	/** @param tooShort the route is too short to search without revealing its start and end */
-	public record Result(List<Poi> pois, List<Gap> gaps, boolean tooShort) {
+	/** @param uncovered parts of the route for which there is no data, so nobody knows whether there are places */
+	public record Result(List<Poi> pois, List<Gap> gaps, List<Gap> uncovered) {
 	}
 }

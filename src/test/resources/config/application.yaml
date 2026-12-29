@@ -1,0 +1,5 @@
+# Added to the usual configuration in all tests.
+wegelust:
+  places:
+    # Nothing is downloaded
+    default-regions: []

@@ -21,6 +21,13 @@ services:
     volumes:
       - ./data/brouter/segments4:/segments:ro
 
+  # Reads extracts of OpenStreetMap while developing, started by the application for each import.
+  osmium:
+    build: docker/osmium
+    profiles: [osmium]
+    volumes:
+      - ./data/places:/places
+
   # Own server for supplies and lodgings, to spare the public one. Only started with: docker compose --profile overpass up -d
   # The first start downloads more than 6 GB. Only the places that Wegelust searches (see OverpassClient) are imported.
   overpass:

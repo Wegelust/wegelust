@@ -76,7 +76,8 @@ public class SuggestionService {
 		return new Result(found.calculated(), rated.stream()
 			.sorted(Comparator.comparing(Rated::fits).reversed().thenComparingDouble(Rated::cost))
 			.map(Rated::suggestion)
-			.toList(), supplies.problem());
+			.toList(), supplies.problem(),
+			wanted == null || found.best().stream().allMatch(candidate -> pois.covers(candidate.coordinates())));
 	}
 
 	/** Elements of the result are null if their search failed or did not finish in time. */
@@ -87,8 +88,6 @@ public class SuggestionService {
 		CountDownLatch done = new CountDownLatch(1);
 		Thread worker = Thread.ofVirtual().name("supply-search").start(() -> {
 			try {
-				// a single request for all of them to go easy on the public server
-				pois.prepare(candidates.stream().map(Candidate::coordinates).toList(), supply.types(), supply.maxDistanceMeters());
 				for (int i = 0; i < candidates.size() && !Thread.currentThread().isInterrupted() && !cancelled.getAsBoolean(); i++) {
 					results.set(i, addSupplies(candidates.get(i), criteria));
 				}
@@ -123,9 +122,6 @@ public class SuggestionService {
 		Criteria.Supply supply = criteria.supply();
 		PoiService.Result found = pois.findAlong(candidate.coordinates(), supply.types(), supply.maxDistanceMeters(),
 			Integer.MAX_VALUE);
-		if (found.tooShort()) {
-			return null;
-		}
 		List<PoiService.Poi> stops = SupplyStops.choose(found.pois(), candidate.distance(), supply);
 		List<Waypoint> waypoints = insert(stops, candidate);
 		if (stops.isEmpty()) {
@@ -223,8 +219,10 @@ public class SuggestionService {
 	/**
 	 * @param calculated    number of round trips the suggestions were chosen from
 	 * @param supplyProblem why supplies are missing, null if there was no problem
+	 * @param covered       whether there is data about supplies everywhere, or they do not matter
 	 */
-	public record Result(int calculated, List<Suggestion> suggestions, @Nullable SupplyProblem supplyProblem) {
+	public record Result(int calculated, List<Suggestion> suggestions, @Nullable SupplyProblem supplyProblem,
+						 boolean covered) {
 	}
 
 	/**

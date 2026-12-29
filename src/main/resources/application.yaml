@@ -64,6 +64,20 @@ wegelust:
     url: https://overpass-api.de/api/interpreter
     # The start and end of a route are not sent to the Overpass server, they may reveal the home address.
     privacy-trim-meters: 1000
+  places:
+    # Supplies and lodgings come from extracts of OpenStreetMap, which are imported into the database.
+    geofabrik-url: https://download.geofabrik.de
+    # Imported at the first start. The ids are those of https://download.geofabrik.de/index-v1-nogeom.json
+    default-regions: [dach, alsace, lorraine, franche-comte]
+    # For the files of a running import, up to the size of the largest extract.
+    directory: ${java.io.tmpdir}/wegelust-places
+    # Has to be left on the disk after downloading an extract.
+    reserve: 15GB
+    retry-delay: 30s
+    # All regions are updated once a month.
+    update-cron: "0 0 3 2 * *"
+    # Runs in the directory above.
+    osmium: [osmium]
   suggestions:
     # Round trips are calculated until the time is up, so a faster computer compares more of them.
     time-budget: 20s

@@ -3,6 +3,7 @@ package de.wegelust.web;
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import de.wegelust.poi.PoiCoverage;
 import de.wegelust.poi.PoiException;
 import de.wegelust.poi.PoiProvider;
 import de.wegelust.poi.PoiType;
@@ -113,12 +114,15 @@ class WebIntegrationTest {
 	private RoutingProvider routing;
 	@MockitoBean
 	private PoiProvider poiProvider;
+	@MockitoBean
+	private PoiCoverage poiCoverage;
 
 	@BeforeEach
 	void setUp() {
 		jdbc.sql("truncate tour, recording, poi restart identity").update();
 		settings.update(Settings.DEFAULTS);
 		events.publishEvent(new RecordingsChanged());
+		when(poiCoverage.covers(any())).thenReturn(true);
 		when(routing.route(any(), any(), any())).thenAnswer(call ->
 			new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 12));
 	}
@@ -701,6 +705,22 @@ class WebIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.variants", hasSize(0)))
 			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"));
+	}
+
+	@Test
+	void tellsWhereDataAboutPlacesIsMissing() throws Exception {
+		when(poiCoverage.covers(any())).thenAnswer(call -> call.<Coordinate>getArgument(0).lat() < 49.05);
+		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
+				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.uncovered", hasSize(1)))
+			.andExpect(jsonPath("$.uncovered[0].from").value(greaterThan(7000.0)));
+
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlen Daten"));
 	}
 
 	@Test

@@ -1,0 +1,238 @@
+package de.wegelust.region;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.geo.Coordinate;
+import de.wegelust.poi.PoiCoverage;
+import de.wegelust.poi.PoiProvider;
+import de.wegelust.poi.PoiProvider.Place;
+import de.wegelust.poi.PoiType;
+import de.wegelust.region.Region.State;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** Imports from a server and with an osmium that only pretend to be the real ones. */
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
+class RegionServiceTest {
+
+	private static final List<Coordinate> LINE = List.of(new Coordinate(8.1, 49.1), new Coordinate(8.2, 49.2));
+
+	/** The extract already consists of the features that osmium would export. */
+	private static final String OSMIUM = """
+		case "$1" in
+		fileinfo) echo 2026-12-28T21:20:00Z ;;
+		tags-filter) cp "$6" "$5"; if grep -q broken "$6"; then echo "PBF error" >&2; exit 1; fi ;;
+		export) cat "$9" ;;
+		esac
+		""";
+
+	private static final Map<String, byte[]> FILES = new ConcurrentHashMap<>();
+	private static HttpServer server;
+	/** The first answer ends after so many bytes, as if the connection was lost. */
+	private static int interruptedAfter;
+
+	@TempDir
+	private static Path directory;
+
+	@Autowired
+	private RegionService service;
+	@Autowired
+	private PoiProvider places;
+	@Autowired
+	private PoiCoverage coverage;
+	@Autowired
+	private JdbcClient jdbc;
+
+	@DynamicPropertySource
+	static void properties(DynamicPropertyRegistry registry) throws IOException {
+		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+		server.createContext("/", RegionServiceTest::answer);
+		server.start();
+		Path script = Files.writeString(directory.resolve("osmium.sh"), OSMIUM);
+		registry.add("wegelust.places.geofabrik-url", RegionServiceTest::url);
+		registry.add("wegelust.places.directory", () -> directory.resolve("work"));
+		registry.add("wegelust.places.reserve", () -> "1MB");
+		registry.add("wegelust.places.retry-delay", () -> "10ms");
+		registry.add("wegelust.places.osmium", () -> "sh," + script);
+	}
+
+	private static String url() {
+		return "http://127.0.0.1:" + server.getAddress().getPort();
+	}
+
+	private static void answer(HttpExchange exchange) throws IOException {
+		byte[] file = FILES.get(exchange.getRequestURI().getPath());
+		if (file == null) {
+			exchange.sendResponseHeaders(404, -1);
+		} else if (exchange.getRequestMethod().equals("HEAD")) {
+			exchange.getResponseHeaders().add("Content-Length", String.valueOf(file.length));
+			exchange.sendResponseHeaders(200, -1);
+		} else {
+			String range = exchange.getRequestHeaders().getFirst("Range");
+			int from = range == null ? 0 : Integer.parseInt(range.replaceAll("\\D", ""));
+			exchange.sendResponseHeaders(range == null ? 200 : 206, file.length - from);
+			int end = interruptedAfter > 0 && exchange.getRequestURI().getPath().endsWith(".pbf") ? interruptedAfter : file.length;
+			interruptedAfter = end < file.length ? 0 : interruptedAfter;
+			exchange.getResponseBody().write(file, from, end - from);
+			exchange.getResponseBody().flush();
+		}
+		exchange.close();
+	}
+
+	@AfterAll
+	static void stopServer() {
+		server.stop(0);
+	}
+
+	@BeforeEach
+	void setUp() {
+		service.findAll().forEach(region -> service.remove(region.id()));
+		interruptedAfter = 0;
+		FILES.clear();
+		FILES.put("/index-v1-nogeom.json", """
+			{"features": [
+			 {"properties": {"id": "europe", "name": "Europe"}},
+			 {"properties": {"id": "north", "name": "North", "parent": "europe", "urls": {"pbf": "%1$s/north.pbf", "poly": "%1$s/north.poly"}}},
+			 {"properties": {"id": "south", "name": "South", "parent": "europe", "urls": {"pbf": "%1$s/south.pbf", "poly": "%1$s/south.poly"}}},
+			 {"properties": {"id": "elsewhere", "name": "X", "urls": {"pbf": "https://other.example/x.pbf", "poly": "https://other.example/x.poly"}}}]}"""
+			.formatted(url()).getBytes(StandardCharsets.UTF_8));
+		extract("north", bakery(1, "Backstube", 8.1), bakery(2, "Am Rand", 8.2));
+		extract("south", bakery(2, "Am Rand", 8.2), bakery(3, "Mühle", 8.15));
+	}
+
+	private static void extract(String region, String... features) {
+		byte[] content = String.join("\n", features).getBytes(StandardCharsets.UTF_8);
+		FILES.put("/" + region + ".pbf", content);
+		FILES.put("/" + region + ".pbf.md5", (md5(content) + "  " + region + ".pbf\n").getBytes(StandardCharsets.UTF_8));
+		FILES.put("/" + region + ".poly", OutlineTest.POLY.getBytes(StandardCharsets.UTF_8));
+	}
+
+	private static String md5(byte[] content) {
+		try {
+			return HexFormat.of().formatHex(MessageDigest.getInstance("MD5").digest(content));
+		} catch (Exception e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	private static String bakery(int id, String name, double lon) {
+		return """
+			{"geometry":{"type":"Point","coordinates":[%s,49.15]},"properties":{"@type":"node","@id":%d,"shop":"bakery","name":"%s"}}"""
+			.formatted(lon, id, name);
+	}
+
+	private void request(String... regions) throws InterruptedException {
+		for (String region : regions) {
+			service.request(region);
+		}
+		long deadline = System.nanoTime() + Duration.ofSeconds(20).toNanos();
+		while (service.findAll().stream().anyMatch(region -> Set.of(State.WAITING, State.RUNNING).contains(region.state()))
+			|| service.progress().isPresent()) {
+			assertThat(System.nanoTime()).as("import takes too long").isLessThan(deadline);
+			Thread.sleep(20);
+		}
+	}
+
+	private List<String> found() {
+		return places.findNear(LINE, Set.of(PoiType.Category.SUPPLY), 5000).stream().map(Place::name).sorted().toList();
+	}
+
+	@Test
+	void offersOnlyExtractsOfGeofabrik() {
+		assertThat(service.available()).extracting(RegionService.Available::name)
+			.containsExactly("Europe › North", "Europe › South");
+		assertThatThrownBy(() -> service.request("elsewhere")).isInstanceOf(RegionException.class);
+	}
+
+	@Test
+	void importsRegionsThatOverlap() throws Exception {
+		assertThat(coverage.covers(LINE.getFirst())).isFalse();
+
+		request("north", "south");
+
+		assertThat(found()).containsExactly("Am Rand", "Backstube", "Mühle");
+		assertThat(coverage.covers(LINE.getFirst())).isTrue();
+		assertThat(service.findAll()).first().satisfies(region -> {
+			assertThat(region.name()).isEqualTo("Europe › North");
+			assertThat(region.state()).isEqualTo(State.DONE);
+			assertThat(region.placeCount()).isEqualTo(2);
+			assertThat(region.dataFrom()).hasToString("2026-12-28T21:20Z");
+		});
+		try (var files = Files.list(directory.resolve("work"))) {
+			assertThat(files.map(file -> file.getFileName().toString())).containsExactly("osmium.log");
+		}
+	}
+
+	@Test
+	void replacesThePlacesOfARegion() throws Exception {
+		request("north");
+		extract("north", bakery(1, "Neue Backstube", 8.1));
+		request("north");
+		assertThat(found()).containsExactly("Neue Backstube");
+
+		service.remove("north");
+		assertThat(found()).isEmpty();
+		assertThat(coverage.covers(LINE.getFirst())).isFalse();
+	}
+
+	@Test
+	void continuesAfterAnInterruption() throws Exception {
+		interruptedAfter = 10;
+		request("north");
+		assertThat(found()).containsExactly("Am Rand", "Backstube");
+	}
+
+	@Test
+	void keepsThePlacesIfAnUpdateFails() throws Exception {
+		request("north");
+		FILES.put("/north.pbf.md5", "0123  north.pbf".getBytes(StandardCharsets.UTF_8));
+		request("north");
+
+		assertThat(service.findAll()).singleElement().satisfies(region -> {
+			assertThat(region.state()).isEqualTo(State.FAILED);
+			assertThat(region.error()).contains("Prüfsumme");
+			assertThat(region.placeCount()).isEqualTo(2);
+		});
+		assertThat(found()).hasSize(2);
+
+		extract("north", "broken");
+		request("north", "south");
+		assertThat(service.findAll()).extracting(Region::state).containsExactly(State.FAILED, State.DONE);
+		assertThat(service.findAll().getFirst().error()).contains("Orte heraussuchen");
+	}
+
+	@Test
+	void beginsAgainAfterARestart() throws Exception {
+		jdbc.sql("insert into region (id, name, state) values ('north', 'north', 'RUNNING')").update();
+		service.start();
+		request();
+		assertThat(found()).hasSize(2);
+	}
+}

@@ -22,6 +22,8 @@ const TYPES = {
 const EXTERNAL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
 	<path d="M8 4H4v12h12v-4M11.5 3H17v5.5M17 3l-8 8"/></svg>`;
 
+const kilometer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
+
 function element(name, className, text) {
 	const result = document.createElement(name);
 	result.className = className;
@@ -30,6 +32,9 @@ function element(name, className, text) {
 	}
 	return result;
 }
+
+/** If a route leads through an area that has not been imported. */
+export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine Daten. Dort kann es trotzdem Verpflegung geben.";
 
 const LODGINGS = ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"];
 
@@ -335,6 +340,23 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		showPlaces();
 	}
 
+	/** Nothing found means something else where there is no data. */
+	function resultMessage({ pois, uncovered }, { distances }) {
+		const messages = [];
+		const missing = uncovered.reduce((sum, { from, to }) => sum + to - from, 0);
+		if (missing >= distances.at(-1) - 1 && uncovered.length > 0) {
+			return "Für dieses Gebiet gibt es noch keine Daten zu Orten. Der Admin kann die Region ergänzen.";
+		}
+		if (uncovered.length > 0) {
+			const parts = uncovered.map(({ from, to }) => `km ${kilometer.format(from / 1000)} bis ${kilometer.format(to / 1000)}`);
+			messages.push(`Keine Daten zu Orten von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
+		}
+		if (pois.length === 0) {
+			messages.unshift("Nichts gefunden. Suche mit größerem Abstand erneut.");
+		}
+		return messages.join(" ");
+	}
+
 	/** In the list, and next to the title, which is visible even if the group is closed. */
 	function showGaps({ gapList, info, name }, gaps) {
 		const texts = gaps.map(({ from, to }) => `${formatKilometers(to - from)} ohne ${name} ab ${formatKilometers(from)}`);
@@ -377,11 +399,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 				},
 				current.signal,
 			);
-			if (result.tooShort) {
-				showStatus(group, "Die Route ist zu kurz für eine Suche. Anfang und Ende werden zum Schutz deiner Adresse ausgelassen.");
-				return;
-			}
-			showStatus(group, result.pois.length === 0 ? "Nichts gefunden. Suche mit größerem Abstand erneut." : "");
+			showStatus(group, resultMessage(result, searched));
 			showGaps(group, result.gaps);
 			group.gapLines = result.gaps.map(({ from, to }) =>
 				searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),

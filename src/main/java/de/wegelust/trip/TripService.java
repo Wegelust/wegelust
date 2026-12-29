@@ -210,7 +210,9 @@ public class TripService {
 			if (chosen.isEmpty()) {
 				return Trips.failed(lodgingsTooFarApart(shortest));
 			}
-			return new Trips(chosen.stream().map(calculated::get).toList(), null, supplyProblem);
+			boolean covered = criteria.supply() == null
+				|| chosen.stream().allMatch(choice -> pois.covers(choice.plan().way().line()));
+			return new Trips(chosen.stream().map(calculated::get).toList(), null, supplyProblem, covered);
 		}
 
 		private static List<Plan> without(List<Plan> plans, Set<Way> failed) {
@@ -266,8 +268,6 @@ public class TripService {
 			ways.forEach(way -> parts.put(way, planner(way).windows().stream()
 				.map(window -> new RoutePart(way.line(), way.distances(), window.from(), window.to())).toList()));
 			return withinBudget(() -> {
-				// a single request for all of them to go easy on the public server
-				pois.prepareParts(parts.values().stream().flatMap(List::stream).toList(), types, searched);
 				Map<Way, List<Poi>> result = new HashMap<>();
 				parts.forEach((way, windows) -> {
 					// the windows of two days may overlap
@@ -287,7 +287,6 @@ public class TripService {
 			return withinBudget(() -> {
 				List<RoutePart> parts = ways.stream()
 					.map(way -> new RoutePart(way.line(), way.distances(), 0, way.distance())).toList();
-				pois.prepareParts(parts, supply.types(), supply.maxDistanceMeters());
 				Map<Way, List<Poi>> result = new HashMap<>();
 				for (int i = 0; i < ways.size(); i++) {
 					result.put(ways.get(i), pois.findNear(parts.get(i), supply.types(), supply.maxDistanceMeters()));
@@ -296,7 +295,7 @@ public class TripService {
 			});
 		}
 
-		/** The public server sometimes takes very long. */
+		/** Can be cancelled while waiting. */
 		private <T> T withinBudget(Supplier<T> request) {
 			CompletableFuture<T> future = CompletableFuture.supplyAsync(request,
 				task -> Thread.ofVirtual().name("trip-places").start(task));
@@ -484,10 +483,17 @@ public class TripService {
 				Window window = windows.get(night);
 				if (lodgings.get(way).stream().noneMatch(poi ->
 					poi.distanceFromStart() >= window.from() && poi.distanceFromStart() <= window.to())) {
+					List<Coordinate> part = way.part(window.from(), window.to());
+					if (!pois.covers(part)) {
+						return new Problem("Für Nacht " + (night + 1) + " fehlen Daten", String.format(Locale.GERMAN,
+							"Zwischen km %,.0f und km %,.0f der kürzesten Route führt der Weg durch ein Gebiet, für das es noch keine "
+								+ "Übernachtungen in Wegelust gibt. Der Admin kann die Region ergänzen.",
+							window.from() / 1000, window.to() / 1000), null, part);
+					}
 					return new Problem("Für Nacht " + (night + 1) + " fehlt eine Übernachtung", String.format(Locale.GERMAN,
 						"Zwischen km %,.0f und km %,.0f der kürzesten Route gibt es keine mit einer Alternative im Umkreis von 5 km. "
 							+ "Wähle mehr Arten aus, vergrößere den Abstand oder ändere die Tage.",
-						window.from() / 1000, window.to() / 1000), null, way.part(window.from(), window.to()));
+						window.from() / 1000, window.to() / 1000), null, part);
 				}
 			}
 			return lodgingsTooFarApart(way);
@@ -535,11 +541,12 @@ public class TripService {
 	/**
 	 * @param variants      the direct one first, then the best ones. Empty if there is a problem.
 	 * @param supplyProblem why the variants do not lead to supplies, null if there was no problem
+	 * @param covered       whether there is data about supplies everywhere, or they do not matter
 	 */
-	public record Trips(List<Variant> variants, @Nullable Problem problem, @Nullable String supplyProblem) {
+	public record Trips(List<Variant> variants, @Nullable Problem problem, @Nullable String supplyProblem, boolean covered) {
 
 		private static Trips failed(Problem problem) {
-			return new Trips(List.of(), problem, null);
+			return new Trips(List.of(), problem, null, true);
 		}
 	}
 

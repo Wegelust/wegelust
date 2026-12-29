@@ -1,0 +1,82 @@
+package de.wegelust.poi;
+
+import de.wegelust.geo.Coordinate;
+import de.wegelust.poi.PoiProvider.Place;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Places from OpenStreetMap. They are the same for all users and belong to regions, which are imported as a whole. */
+@Repository
+public class PlaceRepository {
+
+	private final JdbcClient jdbc;
+	private final JdbcTemplate template;
+
+	PlaceRepository(JdbcClient jdbc, JdbcTemplate template) {
+		this.jdbc = jdbc;
+		this.template = template;
+	}
+
+	/** Each place once, even if it is part of several regions or categories. */
+	List<Place> find(Collection<Tile> tiles, Set<PoiType.Category> categories) {
+		// the newest data comes first, and supplies before lodgings
+		List<Place> found = jdbc.sql("""
+				select place.id, type, place.name, opening_hours, website, lon, lat, radius
+				from unnest(:x::integer[], :y::integer[]) as tile (x, y)
+				join place on tile_x = tile.x and tile_y = tile.y
+				join region on region.id = region_id
+				where category = any (:categories::text[])
+				order by category desc, data_from desc nulls last, place.id""")
+			.param("x", tiles.stream().map(Tile::x).toArray(Integer[]::new))
+			.param("y", tiles.stream().map(Tile::y).toArray(Integer[]::new))
+			.param("categories", categories.stream().map(PoiType.Category::name).toArray(String[]::new))
+			.query((rs, _) -> new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
+				rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
+				rs.getDouble("radius")))
+			.list();
+		Map<String, Place> places = new LinkedHashMap<>();
+		found.forEach(place -> places.putIfAbsent(place.id(), place));
+		return List.copyOf(places.values());
+	}
+
+	/** Forgets what has been collected for a region. */
+	public void clearCollected() {
+		jdbc.sql("truncate place_import").update();
+	}
+
+	/** Collects places of the region that is imported. They can not be found yet. */
+	public void collect(List<Place> places) {
+		template.batchUpdate("""
+				insert into place_import (id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y)
+				values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+			places.stream().map(place -> {
+				Tile tile = Tile.of(place.position());
+				return new Object[]{place.id(), place.type().category().name(), place.type().name(), place.name(),
+					place.openingHours(), place.website(), place.position().lon(), place.position().lat(), place.radius(),
+					tile.x(), tile.y()};
+			}).toList());
+	}
+
+	/**
+	 * Replaces the places of the region by the collected ones. Has to be part of a transaction.
+	 *
+	 * @return how many there are
+	 */
+	public int replace(String region) {
+		jdbc.sql("delete from place where region_id = :region").param("region", region).update();
+		// a closed way may have been collected as a line and as an area, which is larger if it has several parts
+		return jdbc.sql("""
+				insert into place (region_id, id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y)
+				select distinct on (id, category) :region, id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y
+				from place_import order by id, category, radius desc""")
+			.param("region", region)
+			.update();
+	}
+}

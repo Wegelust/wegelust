@@ -103,18 +103,6 @@ public final class Geo {
 		return lengthSquared == 0 ? 0 : Math.clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
 	}
 
-	/** Removes the given distance from both ends. Empty if nothing is left. */
-	public static List<Coordinate> trim(List<Coordinate> line, double meters) {
-		double[] distances = cumulativeDistances(line);
-		List<Coordinate> result = new ArrayList<>();
-		for (int i = 0; i < distances.length; i++) {
-			if (distances[i] >= meters && distances[distances.length - 1] - distances[i] >= meters) {
-				result.add(line.get(i));
-			}
-		}
-		return result;
-	}
-
 	/** Douglas-Peucker: drops points that deviate less than the tolerance from the simplified line. */
 	public static List<Coordinate> simplify(List<Coordinate> line, double toleranceMeters) {
 		if (line.size() < 3) {

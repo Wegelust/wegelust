@@ -49,14 +49,6 @@ class GeoTest {
 	}
 
 	@Test
-	void trimsBothEnds() {
-		List<Coordinate> line = IntStream.rangeClosed(0, 10).mapToObj(i -> new Coordinate(8, 49 + i * 0.01)).toList();
-
-		assertThat(Geo.trim(line, 2000)).isEqualTo(line.subList(2, 9));
-		assertThat(Geo.trim(line, 6000)).isEmpty();
-	}
-
-	@Test
 	void simplifiesStraightPartsButKeepsCorners() {
 		Coordinate start = new Coordinate(8, 49);
 		Coordinate corner = new Coordinate(8, 49.02);

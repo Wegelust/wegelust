@@ -1,15 +1,18 @@
 package de.wegelust;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 
 import java.net.URI;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZoneId;
+import java.util.List;
 
 /** @param timeZone GPX files contain times in UTC, they are shown in this zone */
 @ConfigurationProperties("wegelust")
-public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions,
-								Trips trips) {
+public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Places places,
+								Suggestions suggestions, Trips trips) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -33,6 +36,19 @@ public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Over
 	}
 
 	public record Overpass(URI url, double privacyTrimMeters) {
+	}
+
+	/**
+	 * @param geofabrikUrl   where the extracts of OpenStreetMap come from
+	 * @param defaultRegions ids at Geofabrik, imported at the first start
+	 * @param directory      for the files of a running import
+	 * @param reserve        has to be left on the disk after downloading an extract
+	 * @param retryDelay     before a download that was interrupted is continued
+	 * @param updateCron     when the data of all regions is updated, "-" for never
+	 * @param osmium         the command to run osmium in the directory
+	 */
+	public record Places(URI geofabrikUrl, List<String> defaultRegions, Path directory, DataSize reserve, Duration retryDelay,
+						 String updateCron, List<String> osmium) {
 	}
 
 	/**

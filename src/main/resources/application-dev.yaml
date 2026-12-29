@@ -25,6 +25,13 @@ spring:
 wegelust:
   map:
     satellite-enabled: true
+  places:
+    # Small enough to be imported within a minute or two, others can be added in the administration.
+    default-regions: [karlsruhe-regbez]
+    directory: data/places
+    reserve: 2GB
+    # Not everyone has it installed, so it runs in a container. See compose.yaml.
+    osmium: [docker, compose, run, --rm, --no-TTY, --quiet-build, osmium]
   overpass:
     # Own server to spare the public one, started together with the application
     url: http://localhost:12345/api/interpreter

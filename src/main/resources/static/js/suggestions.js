@@ -1,6 +1,6 @@
 import { findSuggestions } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
-import { iconOf, nameOf, titleOf } from "./pois.js";
+import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -306,6 +306,9 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 			const notes = [`Die besten ${suggestions.length} von ${result.calculated} berechneten Runden.`];
 			if (criteria.ways !== "ANY" && suggestions[0]?.riddenShare === null) {
 				notes.push("Ohne Aufzeichnungen ist nicht bekannt, welche Strecken du schon gefahren bist.");
+			}
+			if (!result.covered) {
+				notes.push(INCOMPLETE_PLACES);
 			}
 			showStatus(notes.join(" "), Boolean(result.supplyProblem));
 			if (result.supplyProblem) {

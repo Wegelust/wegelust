@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
-import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -35,7 +34,6 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /** Queries OpenStreetMap data with the Overpass API. Answers are cached to go easy on the public server. */
-@Component
 class OverpassClient implements PoiProvider {
 
 	private static final Logger LOG = LoggerFactory.getLogger(OverpassClient.class);
@@ -72,15 +70,6 @@ class OverpassClient implements PoiProvider {
 	@Override
 	public List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
 		return findIn(Tile.near(line, maxDistanceMeters), categories);
-	}
-
-	@Override
-	public void prepare(List<List<Coordinate>> lines, Set<PoiType.Category> categories, int maxDistanceMeters) {
-		Set<Tile> tiles = new LinkedHashSet<>();
-		lines.forEach(line -> tiles.addAll(Tile.near(line, maxDistanceMeters)));
-		if (!tiles.isEmpty()) {
-			findIn(tiles, categories);
-		}
 	}
 
 	private List<Place> findIn(Set<Tile> tiles, Set<PoiType.Category> categories) {
