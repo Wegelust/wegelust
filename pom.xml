@@ -8,10 +8,10 @@
 		<version>4.2.1</version>
 		<relativePath/> <!-- lookup parent from repository -->
 	</parent>
-	<groupId>de.radtour</groupId>
-	<artifactId>radtour</artifactId>
+	<groupId>de.wegelust</groupId>
+	<artifactId>wegelust</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
-	<name>radtour</name>
+	<name>wegelust</name>
 	<description>Planen und Verwalten von Fahrradtouren</description>
 	<licenses>
 		<license>

@@ -1,6 +1,6 @@
 # Garmin Sync
 
-Wie Touren aus Radtour auf den Garmin kommen: was gebaut ist, was versucht wurde und was wir dabei gelernt haben.
+Wie Touren aus Wegelust auf den Garmin kommen: was gebaut ist, was versucht wurde und was wir dabei gelernt haben.
 Stand: 29.12.2026, Gerät: Edge 530 mit Firmware 9.75, MacBook mit macOS und Chrome.
 
 Die Angaben sind so gekennzeichnet:
@@ -23,7 +23,7 @@ Der Knopf „Garmin Sync“ in der Ansicht einer geplanten Tour.
 
 | Teil | Aufgabe |
 |---|---|
-| `de.radtour.fit.FitCourse` | Schreibt die Tour als FIT-Strecke |
+| `de.wegelust.fit.FitCourse` | Schreibt die Tour als FIT-Strecke |
 | `GET /touren/{id}/fit` | Liefert die FIT-Datei |
 | `static/js/garmin-drive.js` | Findet den Ordner `NewFiles`, merkt sich das Laufwerk (IndexedDB), schreibt die Datei |
 | `static/js/garmin-sync.js` | Knopf, Dateiname und Meldungen |
@@ -32,10 +32,10 @@ Ablauf:
 
 1. Edge per Kabel anschließen und warten, bis das Laufwerk `GARMIN` erscheint.
 2. „Garmin Sync“ klicken. Beim ersten Mal das Laufwerk `GARMIN` auswählen, danach merkt es sich der Browser. Er kann aber erneut um Erlaubnis fragen.
-3. Radtour kopiert die Datei nach `Garmin/NewFiles`.
+3. Wegelust kopiert die Datei nach `Garmin/NewFiles`.
 4. Laufwerk auswerfen, Kabel abziehen. Der Edge übernimmt die Datei, sie steht dann unter Navigation → Strecken.
 
-Der Browser schreibt selbst auf das Laufwerk (File System Access API). Deshalb klappt das auch, wenn Radtour auf einem Server läuft. Voraussetzungen sind Chrome oder ein verwandter Browser und HTTPS oder `localhost`. Andere Browser laden die Datei herunter.
+Der Browser schreibt selbst auf das Laufwerk (File System Access API). Deshalb klappt das auch, wenn Wegelust auf einem Server läuft. Voraussetzungen sind Chrome oder ein verwandter Browser und HTTPS oder `localhost`. Andere Browser laden die Datei herunter.
 
 Der Dateiname enthält die Nummer der Tour. Erneutes Kopieren ersetzt die Datei, solange sie noch in `NewFiles` liegt.
 
@@ -62,7 +62,7 @@ Der Dateiname enthält die Nummer der Tour. Erneutes Kopieren ersetzt die Datei,
 
 ## Bluetooth vom MacBook (verworfen)
 
-Ziel war, dass der Browser per Web Bluetooth die Rolle der App Garmin Connect übernimmt. Garmin dokumentiert das Protokoll nicht. Das Wissen stammt aus [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0, wie Radtour). Dort ist der Edge 530 eingetragen, aber als ungetestet.
+Ziel war, dass der Browser per Web Bluetooth die Rolle der App Garmin Connect übernimmt. Garmin dokumentiert das Protokoll nicht. Das Wissen stammt aus [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0, wie Wegelust). Dort ist der Edge 530 eingetragen, aber als ungetestet.
 
 Es wurde **keine Strecke übertragen**. Die Verbindung kam bis zur Authentifizierung.
 
@@ -117,9 +117,9 @@ Das Handy ist schon mit dem Edge gekoppelt. Aussichtsreich sind deshalb Wege, di
 
 | Weg | Ablauf | Haken |
 |---|---|---|
-| Datei teilen | Radtour lädt FIT oder GPX aufs Handy, dort mit Garmin Connect öffnen, dann „An Gerät senden“ | Einige Handgriffe pro Tour. Der Import am Handy ist nur aus [Anleitungen Dritter](https://maptogps.com/garmin) bekannt (**berichtet**). Kein Code nötig, deshalb zuerst ausprobieren. |
-| Eigene Connect-IQ-App auf dem Edge | Die App lädt die FIT-Datei von Radtour, die Anfrage läuft über Garmin Connect auf dem Handy | Radtour braucht eine HTTPS-Adresse mit gültigem Zertifikat und Schutz durch ein Token. Eigene App in Monkey C. |
-| Courses API von Garmin | Radtour legt die Strecke in Garmin Connect ab | Nur mit Starter-Zugang, siehe unten. |
+| Datei teilen | Wegelust lädt FIT oder GPX aufs Handy, dort mit Garmin Connect öffnen, dann „An Gerät senden“ | Einige Handgriffe pro Tour. Der Import am Handy ist nur aus [Anleitungen Dritter](https://maptogps.com/garmin) bekannt (**berichtet**). Kein Code nötig, deshalb zuerst ausprobieren. |
+| Eigene Connect-IQ-App auf dem Edge | Die App lädt die FIT-Datei von Wegelust, die Anfrage läuft über Garmin Connect auf dem Handy | Wegelust braucht eine HTTPS-Adresse mit gültigem Zertifikat und Schutz durch ein Token. Eigene App in Monkey C. |
+| Courses API von Garmin | Wegelust legt die Strecke in Garmin Connect ab | Nur mit Starter-Zugang, siehe unten. |
 | Inoffizielle Schnittstelle | [python-garminconnect](https://github.com/cyberjunky/python-garminconnect) hat `import_course(file_path)` für GPX, TCX und FIT (**geprüft** in der README) | Braucht den Garmin-Login und kann jederzeit ausfallen, zuletzt im März 2026 (**berichtet**). |
 
 Offen ist bei den beiden letzten Wegen, ob die Strecke von selbst auf den Edge kommt oder in Garmin Connect noch gesendet werden muss.

@@ -1,0 +1,106 @@
+package de.wegelust.settings;
+
+import de.wegelust.poi.PoiType;
+import de.wegelust.routing.DayLimits;
+import de.wegelust.settings.Remembered.BaseMap;
+import de.wegelust.settings.Remembered.Heatmap;
+import de.wegelust.settings.Remembered.MapChoice;
+import de.wegelust.settings.Remembered.Place;
+import de.wegelust.settings.Remembered.TripForm;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Types;
+import java.util.Arrays;
+import java.util.Set;
+
+import static java.util.stream.Collectors.toSet;
+
+@Repository
+public class RememberedRepository {
+
+	private final JdbcClient jdbc;
+
+	RememberedRepository(JdbcClient jdbc) {
+		this.jdbc = jdbc;
+	}
+
+	public Remembered get() {
+		TripForm trip = jdbc.sql("select * from trip_form").query((rs, _) -> trip(rs)).single();
+		return jdbc.sql("select * from settings")
+			.query((rs, _) -> new Remembered(
+				new MapChoice(BaseMap.valueOf(rs.getString("base_map")), rs.getBoolean("cycle_routes"),
+					rs.getBoolean("hillshading"), rs.getBoolean("contours"), Heatmap.valueOf(rs.getString("heatmap"))),
+				place(rs, "round_trip_start"),
+				trip))
+			.single();
+	}
+
+	public void updateMap(MapChoice map) {
+		jdbc.sql("""
+				update settings set base_map = :baseMap, cycle_routes = :cycleRoutes, hillshading = :hillshading,
+				  contours = :contours, heatmap = :heatmap""")
+			.param("baseMap", map.baseMap().name())
+			.param("cycleRoutes", map.cycleRoutes())
+			.param("hillshading", map.hillshading())
+			.param("contours", map.contours())
+			.param("heatmap", map.heatmap().name())
+			.update();
+	}
+
+	public void updateStart(Place start) {
+		jdbc.sql("update settings set round_trip_start_lon = :lon, round_trip_start_lat = :lat")
+			.param("lon", start.lon())
+			.param("lat", start.lat())
+			.update();
+	}
+
+	public void updateTrip(TripForm trip) {
+		Place start = trip.start();
+		Place destination = trip.destination();
+		jdbc.sql("""
+				update trip_form set start_lon = :startLon, start_lat = :startLat,
+				  destination_lon = :destinationLon, destination_lat = :destinationLat, days = :days, rest_days = :restDays,
+				  max_day_distance_meters = :distance, max_day_ascent_meters = :ascent,
+				  lodging_types = :lodgingTypes, lodging_distance_meters = :lodgingDistance, supply = :supply,
+				  supply_types = :supplyTypes, supply_distance_meters = :supplyDistance, supply_gap_meters = :supplyGap""")
+			.param("startLon", start == null ? null : start.lon(), Types.DOUBLE)
+			.param("startLat", start == null ? null : start.lat(), Types.DOUBLE)
+			.param("destinationLon", destination == null ? null : destination.lon(), Types.DOUBLE)
+			.param("destinationLat", destination == null ? null : destination.lat(), Types.DOUBLE)
+			.param("days", trip.days())
+			.param("restDays", trip.restDays())
+			.param("distance", trip.limits().distanceMeters())
+			.param("ascent", trip.limits().ascentMeters())
+			.param("lodgingTypes", names(trip.lodgingTypes()))
+			.param("lodgingDistance", trip.lodgingDistanceMeters())
+			.param("supply", trip.supply())
+			.param("supplyTypes", names(trip.supplyTypes()))
+			.param("supplyDistance", trip.supplyDistanceMeters())
+			.param("supplyGap", trip.supplyGapMeters())
+			.update();
+	}
+
+	private static TripForm trip(ResultSet rs) throws SQLException {
+		return new TripForm(place(rs, "start"), place(rs, "destination"), rs.getInt("days"), rs.getInt("rest_days"),
+			new DayLimits(rs.getInt("max_day_distance_meters"), rs.getInt("max_day_ascent_meters")),
+			types(rs, "lodging_types"), rs.getInt("lodging_distance_meters"), rs.getBoolean("supply"),
+			types(rs, "supply_types"), rs.getInt("supply_distance_meters"), rs.getInt("supply_gap_meters"));
+	}
+
+	private static @Nullable Place place(ResultSet rs, String prefix) throws SQLException {
+		return rs.getObject(prefix + "_lon") == null ? null
+			: new Place(rs.getDouble(prefix + "_lon"), rs.getDouble(prefix + "_lat"));
+	}
+
+	private static Set<PoiType> types(ResultSet rs, String column) throws SQLException {
+		return Arrays.stream((String[]) rs.getArray(column).getArray()).map(PoiType::valueOf).collect(toSet());
+	}
+
+	private static String[] names(Set<PoiType> types) {
+		return types.stream().map(PoiType::name).sorted().toArray(String[]::new);
+	}
+}

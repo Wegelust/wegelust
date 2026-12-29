@@ -1,0 +1,230 @@
+package de.wegelust.tour;
+
+import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.CoordinateJson;
+import de.wegelust.poi.PoiRepository;
+import de.wegelust.poi.RememberedPoi;
+import de.wegelust.routing.Bike;
+import de.wegelust.routing.BikeProfile;
+import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.Route;
+import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.TripDay;
+import de.wegelust.routing.Waypoint;
+import org.jspecify.annotations.Nullable;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.sql.Types;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+@Repository
+public class TourRepository {
+
+	private final JdbcClient jdbc;
+	private final PoiRepository pois;
+	private final CoordinateJson coordinateJson;
+	private final JsonMapper mapper;
+
+	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson, JsonMapper mapper) {
+		this.jdbc = jdbc;
+		this.pois = pois;
+		this.coordinateJson = coordinateJson;
+		this.mapper = mapper;
+	}
+
+	public List<TourSummary> findAll() {
+		return jdbc.sql("""
+				select id, name, mode, bike, distance_meters, ascent_meters, updated_at
+				from tour order by updated_at desc, id desc""")
+			.query(TourSummary.class)
+			.list();
+	}
+
+	public Optional<Tour> findById(long id) {
+		return jdbc.sql("select * from tour where id = :id")
+			.param("id", id)
+			.query((rs, _) -> new Row(
+				new Tour(
+					rs.getLong("id"),
+					rs.getString("name"),
+					RouteMode.valueOf(rs.getString("mode")),
+					Bike.valueOf(rs.getString("bike")),
+					rs.getString("profile") == null ? null : BikeProfile.valueOf(rs.getString("profile")),
+					Arrays.asList(mapper.readValue(rs.getString("waypoints"), Waypoint[].class)),
+					List.of(),
+					List.of(),
+					coordinateJson.read(rs.getString("coordinates")),
+					rs.getDouble("distance_meters"),
+					rs.getDouble("ascent_meters"),
+					rs.getObject("max_day_distance_meters") == null ? null
+						: new DayLimits(rs.getInt("max_day_distance_meters"), rs.getInt("max_day_ascent_meters")),
+					rs.getObject("speed", Double.class),
+					rs.getString("days") == null ? List.of()
+						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class))),
+				Arrays.asList(mapper.readValue(rs.getString("pois"), String[].class))))
+			.optional()
+			// not while reading the row, that would need a second connection
+			.map(this::withPlaces);
+	}
+
+	private Tour withPlaces(Row row) {
+		Tour tour = row.tour();
+		List<String> passed = tour.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).distinct().toList();
+		Map<String, RememberedPoi> places = pois.findByIds(Stream.concat(row.remembered().stream(), passed.stream()).toList());
+		return new Tour(tour.id(), tour.name(), tour.mode(), tour.bike(), tour.profile(), tour.waypoints(),
+			row.remembered().stream().map(places::get).filter(Objects::nonNull).toList(),
+			passed.stream().map(places::get).filter(Objects::nonNull).toList(),
+			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.speed(), tour.days());
+	}
+
+	private String idsOf(List<RememberedPoi> places) {
+		return mapper.writeValueAsString(places.stream().map(RememberedPoi::id).toList());
+	}
+
+	private @Nullable String daysOf(RouteMode mode, List<Waypoint> waypoints, Route route) {
+		return mode == RouteMode.MULTI_DAY ? mapper.writeValueAsString(TripDay.of(waypoints, route)) : null;
+	}
+
+	/** The lines of all tours by id. */
+	public Map<Long, List<Coordinate>> findAllCoordinates() {
+		Map<Long, List<Coordinate>> lines = new LinkedHashMap<>();
+		jdbc.sql("select id, coordinates from tour order by id")
+			.query(rs -> {
+				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("coordinates")));
+			});
+		return lines;
+	}
+
+	/**
+	 * @param waypointPois the places that waypoints refer to
+	 * @param limits       only stored for trips of several days
+	 * @param speed        average in km/h, null for that of the bike
+	 */
+	@Transactional
+	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
+					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
+					   @Nullable Double speed, Route route) {
+		pois.save(remembered);
+		pois.save(waypointPois);
+		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
+		return jdbc.sql("""
+				insert into tour (name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				  max_day_distance_meters, max_day_ascent_meters, speed, days)
+				values (:name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
+				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb)
+				returning id""")
+			.param("name", name)
+			.param("mode", mode.name())
+			.param("bike", profile.bike().name())
+			.param("profile", profile.name())
+			.param("waypoints", mapper.writeValueAsString(waypoints))
+			.param("pois", idsOf(remembered))
+			.param("coordinates", coordinateJson.write(route.coordinates()))
+			.param("distance", route.distanceMeters())
+			.param("ascent", route.ascentMeters())
+			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
+			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("speed", speed, Types.DOUBLE)
+			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
+			.query(Long.class)
+			.single();
+	}
+
+	/**
+	 * @param waypointPois the places that waypoints refer to
+	 * @param limits       only stored for trips of several days
+	 * @param speed        average in km/h, null for that of the bike
+	 */
+	@Transactional
+	public void update(long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
+					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
+					   @Nullable Double speed, Route route) {
+		pois.save(remembered);
+		pois.save(waypointPois);
+		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
+		jdbc.sql("""
+				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
+				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, speed = :speed, days = :days::jsonb,
+				  updated_at = now()
+				where id = :id""")
+			.param("id", id)
+			.param("name", name)
+			.param("mode", mode.name())
+			.param("bike", profile.bike().name())
+			.param("profile", profile.name())
+			.param("waypoints", mapper.writeValueAsString(waypoints))
+			.param("pois", idsOf(remembered))
+			.param("coordinates", coordinateJson.write(route.coordinates()))
+			.param("distance", route.distanceMeters())
+			.param("ascent", route.ascentMeters())
+			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
+			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("speed", speed, Types.DOUBLE)
+			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
+			.update();
+	}
+
+	public void rename(long id, String name) {
+		jdbc.sql("update tour set name = :name, updated_at = now() where id = :id")
+			.param("id", id)
+			.param("name", name)
+			.update();
+	}
+
+	public void changeBike(long id, Bike bike) {
+		jdbc.sql("update tour set bike = :bike, updated_at = now() where id = :id")
+			.param("id", id)
+			.param("bike", bike.name())
+			.update();
+	}
+
+	/** @return the id, or empty if the same route has been imported before */
+	@Transactional
+	public Optional<Long> insertImported(String name, Bike bike, List<RememberedPoi> remembered, List<Coordinate> coordinates,
+										 double distance, double ascent, String hash) {
+		Optional<Long> id = jdbc.sql("""
+				insert into tour (name, mode, bike, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				  content_hash)
+				values (:name, 'IMPORTED', :bike, '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
+				on conflict (content_hash) do nothing
+				returning id""")
+			.param("name", name)
+			.param("bike", bike.name())
+			.param("pois", idsOf(remembered))
+			.param("coordinates", coordinateJson.write(coordinates))
+			.param("distance", distance)
+			.param("ascent", ascent)
+			.param("hash", hash)
+			.query(Long.class)
+			.optional();
+		if (id.isPresent()) {
+			pois.save(remembered);
+		}
+		return id;
+	}
+
+	public Optional<Long> findImported(String hash) {
+		return jdbc.sql("select id from tour where content_hash = :hash")
+			.param("hash", hash)
+			.query(Long.class)
+			.optional();
+	}
+
+	public void delete(long id) {
+		jdbc.sql("delete from tour where id = :id").param("id", id).update();
+	}
+
+	/** @param remembered the ids of the remembered places, which the tour does not contain yet */
+	private record Row(Tour tour, List<String> remembered) {
+	}
+}

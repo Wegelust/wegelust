@@ -22,6 +22,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Import | Nur GPX-Upload, mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
+| Name | Wegelust, bis Ende 2026 Radtour. Package, Klassen, Maven, Konfiguration (`WEGELUST_*`), Datenbank und Docker-Volumes heißen `wegelust`. Nur die Schlüssel im Browser behalten `radtour`. | Der Name lädt zum Entdecken ein. Kartenausschnitt und gemerkter Garmin-Ordner bleiben im Browser erhalten. |
+| Logo | Ein Herz auf zwei Rädern, 12° nach vorn geneigt, in der Navigation (`layout.html`) und als `favicon.svg` | Das Rad fehlt im Namen, deshalb zeigt es das Logo. |
 | Technik | Java 25 LTS, Spring Boot 4.2, Maven Wrapper, Flyway, Testcontainers | UI auf Deutsch, Code auf Englisch. |
 
 ## Phasen
@@ -54,7 +56,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Geplante Routen speichern, auflisten, bearbeiten und löschen
 - [x] GPX-Export für Garmin
-- [x] „Garmin Sync“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Radtour auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
+- [x] „Garmin Sync“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Wegelust auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - [x] GPX-Import mit mehreren Dateien, Auswahl geplant oder gefahren, Erkennung von Duplikaten
 - Importierte Planungen behalten ihren Verlauf und haben keine Wegpunkte. Sie lassen sich umbenennen, aber nicht umplanen.
 
@@ -225,7 +227,7 @@ Die Alternativen von BRouter sind damit zu langsam, eigene Zwischenpunkte dagege
 
 Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tagen. Auf dem Synology ist noch nichts gemessen.
 
-Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es keine Varianten, denn die Übernachtungen gehören zu jeder Variante. Zum Entwickeln und Testen gibt es deshalb einen eigenen Overpass-Server für Deutschland, Österreich und die Schweiz (`docker compose --profile overpass up -d`), importiert werden nur die Orte, die Radtour sucht.
+Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es keine Varianten, denn die Übernachtungen gehören zu jeder Variante. Zum Entwickeln und Testen gibt es deshalb einen eigenen Overpass-Server für Deutschland, Österreich und die Schweiz (`docker compose --profile overpass up -d`), importiert werden nur die Orte, die Wegelust sucht.
 
 Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
 
@@ -234,7 +236,7 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
-- Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt. Deshalb ist der Satellit standardmäßig ausgeschaltet (`RADTOUR_MAP_SATELLITE_ENABLED`).
+- Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt. Deshalb ist der Satellit standardmäßig ausgeschaltet (`WEGELUST_MAP_SATELLITE_ENABLED`).
 - Den eigenen Overpass-Server auch im Alltag nutzen, nicht nur zum Testen.
   - Anlass: Der öffentliche Server hat am 28.12.2026 Verbindungen abgelehnt, vermutlich wegen zu vieler Anfragen. Außerdem würde keine Anfrage mehr den Rechner verlassen.
   - Vorher klären: regelmäßiges Aktualisieren, das Elsass (im Auszug nicht enthalten), und ob das Synology dafür genügt.

@@ -14,7 +14,7 @@ async function loadCourse(url) {
 }
 
 const fileNameOf = ({ garminCourse, name }) =>
-	`${name.replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, MAX_NAME).trim()}_radtour-${garminCourse.match(/\d+/)[0]}.fit`;
+	`${name.replace(/[^\p{L}\p{N} _-]/gu, "_").slice(0, MAX_NAME).trim()}_wegelust-${garminCourse.match(/\d+/)[0]}.fit`;
 
 /** Copies a tour to the Garmin that is connected with a cable, when its button is clicked. */
 export function setupGarminSync(panel) {

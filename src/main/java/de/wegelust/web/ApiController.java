@@ -1,0 +1,423 @@
+package de.wegelust.web;
+
+import de.wegelust.analysis.Climb;
+import de.wegelust.analysis.ElevationProfile;
+import de.wegelust.analysis.Slope;
+import de.wegelust.geo.Coordinate;
+import de.wegelust.gpx.GpxImportService;
+import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.poi.PoiService;
+import de.wegelust.poi.PoiType;
+import de.wegelust.poi.RememberedPoi;
+import de.wegelust.recording.RecordingRepository;
+import de.wegelust.recording.RecordingSummary;
+import de.wegelust.routing.Bike;
+import de.wegelust.routing.BikeProfile;
+import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.Route;
+import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.RouteService;
+import de.wegelust.routing.TripDay;
+import de.wegelust.routing.Waypoint;
+import de.wegelust.settings.Remembered;
+import de.wegelust.settings.RememberedRepository;
+import de.wegelust.settings.Settings;
+import de.wegelust.settings.SettingsRepository;
+import de.wegelust.suggestion.Criteria;
+import de.wegelust.suggestion.SuggestionService;
+import de.wegelust.tour.Tour;
+import de.wegelust.tour.TourOverviewService;
+import de.wegelust.tour.TourRepository;
+import de.wegelust.tour.TourSummary;
+import de.wegelust.trip.TripCriteria;
+import de.wegelust.trip.TripService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.stream.IntStream;
+
+import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
+
+@RestController
+@RequestMapping("/api")
+class ApiController {
+
+	/** Enough for a trip of three weeks with supplies. */
+	private static final int MAX_WAYPOINTS = 300;
+
+	private final RouteService routes;
+	private final TourRepository tours;
+	private final TourOverviewService overview;
+	private final RecordingRepository recordings;
+	private final HeatmapService heatmap;
+	private final PoiService pois;
+	private final SuggestionService suggestions;
+	private final TripService trips;
+	private final SettingsRepository settings;
+	private final RememberedRepository remembered;
+	private final GpxImportService importService;
+
+	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
+				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
+				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
+				  RememberedRepository remembered, GpxImportService importService) {
+		this.routes = routes;
+		this.tours = tours;
+		this.overview = overview;
+		this.recordings = recordings;
+		this.heatmap = heatmap;
+		this.pois = pois;
+		this.suggestions = suggestions;
+		this.trips = trips;
+		this.settings = settings;
+		this.remembered = remembered;
+		this.importService = importService;
+	}
+
+	@PostMapping("/routes")
+	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
+			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
+			climbs(route.coordinates()));
+	}
+
+	@GetMapping("/tours/{id}")
+	TourResponse tour(@PathVariable long id) {
+		Tour tour = find(id);
+		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
+			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()), tour.limits(), tour.speed());
+	}
+
+	/** The simplified lines of all tours, those on top have the highest order. */
+	@GetMapping("/tours/lines")
+	Map<String, Object> tourLines() {
+		List<TourOverviewService.Line> lines = overview.lines();
+		Map<Long, String> names = tours.findAll().stream().collect(toMap(TourSummary::id, TourSummary::name));
+		List<Map<String, Object>> features = IntStream.range(0, lines.size())
+			.<Map<String, Object>>mapToObj(order -> Map.of(
+				"type", "Feature",
+				"id", lines.get(order).id(),
+				"properties", Map.of("color", lines.get(order).color(), "order", order,
+					"name", names.getOrDefault(lines.get(order).id(), "")),
+				"geometry", lineString(lines.get(order).coordinates())))
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	/** The simplified lines of all rides, only one for those along the same way. The newest ride comes first. */
+	@GetMapping("/recordings/lines")
+	Map<String, Object> recordingLines() {
+		List<RecordingSummary> summaries = recordings.findAll();
+		List<TourOverviewService.RideLine> lines = overview.rideLines();
+		List<Map<String, Object>> features = IntStream.range(0, lines.size())
+			.<Map<String, Object>>mapToObj(order -> {
+				TourOverviewService.Line line = lines.get(order).line();
+				List<RecordingSummary> rides = summaries.stream()
+					.filter(ride -> lines.get(order).rides().contains(ride.id()))
+					.toList();
+				return Map.of(
+					"type", "Feature",
+					"id", line.id(),
+					"properties", Map.of("color", line.color(), "order", order,
+						"name", rides.isEmpty() ? "" : rides.getFirst().name(),
+						"rides", rides.stream().map(RecordingSummary::id).toList()),
+					"geometry", lineString(line.coordinates()));
+			})
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	@GetMapping("/recordings/{id}")
+	RecordingResponse recording(@PathVariable long id) {
+		return new RecordingResponse(toArrays(recordings.findById(id)
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
+	}
+
+	@PostMapping("/tours")
+	Map<String, Long> create(@Valid @RequestBody TourRequest request) {
+		checkPlaces(request);
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
+			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
+	}
+
+	@PutMapping("/tours/{id}")
+	Map<String, Long> update(@PathVariable long id, @Valid @RequestBody TourRequest request) {
+		Tour tour = find(id);
+		if (tour.mode() == RouteMode.IMPORTED) {
+			throw new IllegalArgumentException("An imported route can not be changed");
+		}
+		checkPlaces(request);
+		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
+			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
+		return Map.of("id", id);
+	}
+
+	/** Otherwise a waypoint would refer to nothing. */
+	private static void checkPlaces(TourRequest request) {
+		Set<String> places = request.waypointPois().stream().map(RememberedPoi::id).collect(toSet());
+		if (!request.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).allMatch(places::contains)) {
+			throw new IllegalArgumentException("A waypoint refers to an unknown place");
+		}
+	}
+
+	/** Shows a file like a planned route before it is imported. Nothing is stored. */
+	@PostMapping("/import/preview")
+	ImportPreviewResponse previewImport(@RequestParam MultipartFile file) {
+		GpxImportService.Preview preview = importService.preview(file);
+		List<Coordinate> line = preview.coordinates();
+		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.pois(),
+			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(line));
+	}
+
+	@PutMapping("/settings")
+	Settings updateSettings(@Valid @RequestBody Settings request) {
+		settings.update(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/map")
+	Remembered.MapChoice rememberMap(@Valid @RequestBody Remembered.MapChoice request) {
+		remembered.updateMap(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/start")
+	Remembered.Place rememberStart(@Valid @RequestBody Remembered.Place request) {
+		remembered.updateStart(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/trip")
+	Remembered.TripForm rememberTrip(@Valid @RequestBody Remembered.TripForm request) {
+		remembered.updateTrip(request);
+		return request;
+	}
+
+	@GetMapping("/heatmap")
+	Map<String, Object> heatmap(@RequestParam(required = false) @Nullable Bike bike) {
+		List<Map<String, Object>> features = heatmap.sections(bike).stream()
+			.map(section -> Map.of(
+				"type", "Feature",
+				"properties", Map.of("level", section.level()),
+				"geometry", lineString(section.coordinates())))
+			.toList();
+		return Map.of("type", "FeatureCollection", "features", features);
+	}
+
+	@PostMapping("/pois")
+	PoiService.Result pois(@Valid @RequestBody PoiRequest request) {
+		List<Coordinate> line = request.coordinates().stream().map(Coordinate::fromArray).toList();
+		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
+	}
+
+	@PostMapping("/suggestions")
+	SuggestionResponse suggestions(@Valid @RequestBody SuggestionRequest request) {
+		SupplyRequest supply = request.supply();
+		SuggestionService.Result result = suggestions.suggest(new Criteria(
+			request.start().toCoordinate(), request.profile(),
+			new Criteria.Target(request.distanceMeters(), request.distanceToleranceMeters()),
+			request.ascentMeters() == null ? null
+				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
+			request.ways(),
+			supply == null ? null : new Criteria.Supply(supply.types(), supply.maxDistanceMeters(),
+				supply.maxGapMeters(), supply.halfway())));
+		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
+			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
+				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
+				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
+			.toList(), result.supplyProblem());
+	}
+
+	/** Takes up to about a minute, {@link #tripProgress()} tells how far it is. */
+	@PostMapping("/trips")
+	TripResponse trips(@Valid @RequestBody TripRequest request) {
+		TripSupplyRequest supply = request.supply();
+		try {
+			TripService.Trips result = trips.plan(new TripCriteria(request.start().toCoordinate(),
+				request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
+				new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
+				supply == null ? null
+					: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false)));
+			TripService.Problem problem = result.problem();
+			return new TripResponse(
+				result.variants().stream()
+					.map(variant -> new VariantBody(variant.goal(), variant.waypoints(), variant.places(),
+						toArrays(variant.coordinates()), variant.distanceMeters(), variant.ascentMeters(), variant.days(),
+						variant.longestGapMeters()))
+					.toList(),
+				problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
+					problem.line() == null ? null : toArrays(problem.line())),
+				result.supplyProblem());
+		} catch (CancellationException e) {
+			throw new ResponseStatusException(HttpStatus.CONFLICT, "The calculation has been cancelled", e);
+		}
+	}
+
+	/** Empty if nothing is calculated. */
+	@GetMapping("/trips/progress")
+	Map<String, Object> tripProgress() {
+		TripService.Progress progress = trips.progress();
+		return progress == null ? Map.of() : Map.of("step", progress.step(), "done", progress.done());
+	}
+
+	@DeleteMapping("/trips")
+	Map<String, Object> cancelTrips() {
+		trips.cancel();
+		return Map.of();
+	}
+
+	private static @Nullable Climb steepest(List<Coordinate> line) {
+		return ElevationProfile.of(line).steepest().orElse(null);
+	}
+
+	private static List<Slope> slopes(List<Coordinate> line) {
+		return ElevationProfile.of(line).slopes();
+	}
+
+	private List<Climb> climbs(List<Coordinate> line) {
+		Settings rules = settings.get();
+		return ElevationProfile.of(line)
+			.climbs(rules.climbMinLengthMeters(), rules.climbMinGradientPercent() / 100);
+	}
+
+	private Tour find(long id) {
+		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	private static Map<String, Object> lineString(List<Coordinate> line) {
+		return Map.of("type", "LineString", "coordinates", line.stream()
+			.map(point -> new double[]{round(point.lon()), round(point.lat())})
+			.toList());
+	}
+
+	private static List<double[]> toArrays(List<Coordinate> coordinates) {
+		return coordinates.stream().map(Coordinate::toArray).toList();
+	}
+
+	/** Five decimals are about one meter. */
+	private static double round(double degrees) {
+		return Math.round(degrees * 1e5) / 1e5;
+	}
+
+	record RouteRequest(@NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints, @NotNull RouteMode mode,
+						@NotNull BikeProfile profile) {
+	}
+
+	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
+						 List<Double> waypointDistances, List<Double> legAscents, @Nullable Climb steepest, List<Slope> slopes,
+						 List<Climb> climbs) {
+	}
+
+	/**
+	 * @param limits null unless it is a trip of several days
+	 * @param speed  average in km/h, null for that of the bike
+	 */
+	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
+					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
+					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
+					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid RememberedPoi> waypointPois,
+					   @Nullable @Valid DayLimits limits,
+					   @Nullable @DecimalMin("5") @DecimalMax("60") Double speed) {
+	}
+
+	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
+						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
+						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
+						@Nullable DayLimits limits, @Nullable Double speed) {
+	}
+
+	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,
+								 List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
+								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
+	}
+
+	record RecordingResponse(List<double[]> coordinates) {
+	}
+
+	/** @param ascentMeters null if any ascent is fine */
+	record SuggestionRequest(@NotNull @Valid Waypoint start, @NotNull BikeProfile profile,
+							 @Min(5_000) @Max(300_000) int distanceMeters,
+							 @Min(500) @Max(100_000) int distanceToleranceMeters,
+							 @Nullable @Min(0) @Max(10_000) Integer ascentMeters,
+							 @Min(10) @Max(5_000) int ascentToleranceMeters,
+							 @NotNull Criteria.Ways ways, @Nullable @Valid SupplyRequest supply) {
+	}
+
+	/** @param maxGapMeters null if the distance between supplies does not matter */
+	record SupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
+						 @Nullable @Min(1000) @Max(300_000) Integer maxGapMeters, boolean halfway) {
+	}
+
+	/**
+	 * @param calculated    number of round trips the suggestions were chosen from
+	 * @param supplyProblem why supplies are missing, null if there was no problem
+	 */
+	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions,
+							  SuggestionService.@Nullable SupplyProblem supplyProblem) {
+	}
+
+	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
+						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
+						  SuggestionService.@Nullable SupplyResult supply) {
+	}
+
+	/** @param days including the days of rest */
+	record TripRequest(@NotNull @Valid Waypoint start, @NotNull @Valid Waypoint destination, @NotNull BikeProfile profile,
+					   @Min(2) @Max(21) int days, @Min(0) @Max(19) int restDays, @NotNull @Valid DayLimits limits,
+					   @NotNull @Valid LodgingRequest lodging, @Nullable @Valid TripSupplyRequest supply) {
+	}
+
+	record LodgingRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters) {
+	}
+
+	record TripSupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
+							 @Min(5000) @Max(300_000) int maxGapMeters) {
+	}
+
+	/** @param supplyProblem why supplies are missing, null if there was no problem */
+	record TripResponse(List<VariantBody> variants, @Nullable ProblemBody problem, @Nullable String supplyProblem) {
+	}
+
+	record VariantBody(TripService.Goal goal, List<Waypoint> waypoints, List<PoiService.Poi> places,
+					   List<double[]> coordinates, double distanceMeters, double ascentMeters, List<TripDay> days,
+					   @Nullable Double longestGapMeters) {
+	}
+
+	record ProblemBody(String title, String text, @Nullable Integer fittingDays, @Nullable List<double[]> line) {
+	}
+
+	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,
+					  @NotNull @Size(min = 1) Set<PoiType> types,
+					  @Min(50) @Max(5000) int maxDistanceMeters,
+					  @Min(1000) @Max(500_000) int maxGapMeters) {
+	}
+}

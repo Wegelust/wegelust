@@ -1,4 +1,4 @@
-# Radtour
+# Wegelust
 
 Mein Tool zum Planen und verwalten von Fahrrad Touren.
 Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feierabend Runde bis hin zu mehrtätigen Bikepacking Touren.
@@ -77,13 +77,13 @@ scripts/download-segments.sh
 docker compose --profile app up -d --build
 ```
 
-Danach läuft Radtour unter http://localhost:8080. Es gibt keinen Login, deshalb ist die Anwendung nur vom eigenen Rechner aus erreichbar.
+Danach läuft Wegelust unter http://localhost:8080. Es gibt keinen Login, deshalb ist die Anwendung nur vom eigenen Rechner aus erreichbar.
 
 Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
 
 #### Version
 
-Die Hilfe (Einstellungen → Hilfe) zeigt, aus welchem Commit Radtour gebaut ist. Hash und Datum sind Parameter des Maven-Builds, ohne sie ist die Version unbekannt. Beim Entwickeln (IDE oder `spring-boot:run`) sind sie nicht nötig, dann ist es der Commit, auf dem `HEAD` beim Start steht. `%cI` ist der Zeitpunkt der letzten Bearbeitung des Commits:
+Die Hilfe (Einstellungen → Hilfe) zeigt, aus welchem Commit Wegelust gebaut ist. Hash und Datum sind Parameter des Maven-Builds, ohne sie ist die Version unbekannt. Beim Entwickeln (IDE oder `spring-boot:run`) sind sie nicht nötig, dann ist es der Commit, auf dem `HEAD` beim Start steht. `%cI` ist der Zeitpunkt der letzten Bearbeitung des Commits:
 
 ```shell
 # Docker
@@ -104,9 +104,9 @@ docker compose up -d
 
 Das Profil `dev` schaltet das Caching von Templates, Skripten und Styles aus und nutzt den [eigenen Overpass-Server](#eigener-overpass-server). Ohne das Profil behalten Browser die Dateien ein Jahr lang. Ihre Adressen enthalten einen Hash des Inhalts, geänderte Dateien werden deshalb trotzdem sofort geladen.
 
-Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
+Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `WEGELUST_OVERPASS_URL`. Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr, sie beginnen jetzt mit `WEGELUST_`. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
 
-Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `RADTOUR_TIME_ZONE` (Standard: `Europe/Berlin`).
+Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME_ZONE` (Standard: `Europe/Berlin`).
 
 #### Eigener Overpass-Server
 
@@ -117,11 +117,11 @@ docker compose --profile overpass up -d
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
-Der erste Start lädt über 6 GB von [Geofabrik](https://download.geofabrik.de) und importiert daraus nur die Orte, die Radtour sucht. Bis das fertig ist, antwortet der Server nicht. Das Profil `dev` (`application-dev.yaml`) stellt Radtour auf diesen Server um, ohne das Profil fragt es den öffentlichen. Läuft Radtour selbst in Docker, geht das mit `RADTOUR_OVERPASS_URL=http://overpass/api/interpreter`.
+Der erste Start lädt über 6 GB von [Geofabrik](https://download.geofabrik.de) und importiert daraus nur die Orte, die Wegelust sucht. Bis das fertig ist, antwortet der Server nicht. Das Profil `dev` (`application-dev.yaml`) stellt Wegelust auf diesen Server um, ohne das Profil fragt es den öffentlichen. Läuft Wegelust selbst in Docker, geht das mit `WEGELUST_OVERPASS_URL=http://overpass/api/interpreter`.
 
 Die Daten aktualisieren sich nicht von selbst. Für einen neuen Stand das Volume `overpass-data` löschen und neu starten. Einen anderen Auszug wählt `OVERPASS_EXTRACT_URL`.
 
-Welche Orte Radtour findet, hängt vom Server ab:
+Welche Orte Wegelust findet, hängt vom Server ab:
 
 | Server | Verpflegung und Übernachtungen |
 |---|---|
@@ -134,26 +134,26 @@ Routen gibt es unabhängig davon nur, wo Routingdaten geladen sind (siehe [Start
 
 #### Satellitenbilder
 
-Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `RADTOUR_MAP_SATELLITE_ENABLED=true` schaltet sie ein. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
+Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet sie ein. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
 
 #### Rechenzeit für „Auf gut Glück“
 
-Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.
+Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
-| `RADTOUR_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden |
-| `RADTOUR_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
-| `RADTOUR_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
-| `RADTOUR_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
+| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden |
+| `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
+| `WEGELUST_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
+| `WEGELUST_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
 
 #### Wie Mehrtagestouren entstehen
 
-1. **Raster:** Radtour legt Punkte in ein Raster um die Luftlinie zwischen Start und Ziel. Je mehr Kilometer pro Tag erlaubt sind, desto breiter ist es, höchstens 42 % der Luftlinie auf jeder Seite. Jeder Punkt ist bei jeder Berechnung zufällig etwas verschoben, deshalb führen die Wege durch andere Täler und Orte.
+1. **Raster:** Wegelust legt Punkte in ein Raster um die Luftlinie zwischen Start und Ziel. Je mehr Kilometer pro Tag erlaubt sind, desto breiter ist es, höchstens 42 % der Luftlinie auf jeder Seite. Jeder Punkt ist bei jeder Berechnung zufällig etwas verschoben, deshalb führen die Wege durch andere Täler und Orte.
 2. **Abschnitte:** BRouter berechnet die Strecken zwischen benachbarten Punkten, passend zu Rad und Wegen.
-3. **Wege:** Aus den Abschnitten setzt Radtour ganze Wege zusammen: kurze, flache und solche mit vielen Höhenmetern. Punkte rücken dabei ins Tal oder auf die Höhe, und überflüssige fallen weg. Jeder Abschnitt führt Richtung Ziel, deshalb gibt es keine Schleifen.
+3. **Wege:** Aus den Abschnitten setzt Wegelust ganze Wege zusammen: kurze, flache und solche mit vielen Höhenmetern. Punkte rücken dabei ins Tal oder auf die Höhe, und überflüssige fallen weg. Jeder Abschnitt führt Richtung Ziel, deshalb gibt es keine Schleifen.
 4. **Vorauswahl:** Bis zu 3 kurze oder flache Wege bleiben übrig, dazu bis zu 5 zufällige aus allen, die in Summe den Höchstwerten nahe kommen. Nahe heißt: mindestens 85 % so nah wie der beste. Reichen diese nicht, füllen die nächstbesten auf.
-5. **Tage:** Für diese Wege sucht Radtour Übernachtungen und teilt die Tage ein. Wege ohne passende Übernachtungen scheiden aus. Wege mit zu bergigen Tagen auch, solange es andere gibt.
+5. **Tage:** Für diese Wege sucht Wegelust Übernachtungen und teilt die Tage ein. Wege ohne passende Übernachtungen scheiden aus. Wege mit zu bergigen Tagen auch, solange es andere gibt.
 6. **Auswahl:** „Direkt“ ist der kürzeste Weg. Dazu kommen bis zu 3 Vorschläge aus den zufälligen Wegen, deren Tage den Höchstwerten nahe kommen, mindestens drei Viertel so nah wie der beste. Wege, die zu mehr als 80 % gleich sind, erscheinen nur einmal. Vorschlag 1 liegt den Höchstwerten am nächsten. Länge und Höhenmeter zählen gleich viel, ähnliche Tage sind ein kleiner Vorteil.
 
 Geplant wird mit bis zu 10 % über den Höchstwerten. Erst danach entsteht die endgültige Route über die Übernachtungen, deshalb kann sie etwas stärker abweichen: bei der Länge höchstens 15 %, bei den Höhenmetern ohne feste Grenze. Abweichungen sind markiert.
@@ -166,14 +166,14 @@ Auch hier vergleicht ein langsamer Rechner weniger Wege.
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
-| `RADTOUR_TRIPS_TIME_BUDGET` | `60s` | Zeit für die Berechnung, drei Viertel davon für den Vergleich der Wege |
-| `RADTOUR_TRIPS_POI_BUDGET` | `40s` | Längste Wartezeit auf Übernachtungen und auf Verpflegung |
+| `WEGELUST_TRIPS_TIME_BUDGET` | `60s` | Zeit für die Berechnung, drei Viertel davon für den Vergleich der Wege |
+| `WEGELUST_TRIPS_POI_BUDGET` | `40s` | Längste Wartezeit auf Übernachtungen und auf Verpflegung |
 
 Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
 
 ## Fremde Dienste und Daten
 
-Radtour nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen und Nutzungsbedingungen.
+Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen und Nutzungsbedingungen.
 
 | Dienst | Wofür | Zugriff |
 |---|---|---|
@@ -189,4 +189,4 @@ Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenaussch
 
 ## Lizenz
 
-Radtour steht unter der [GNU Affero General Public License, Version 3](LICENSE). Die mitgelieferte Bibliothek `maplibre-contour` hat eine [eigene Lizenz](src/main/resources/static/vendor/maplibre-contour-0.2.0/LICENSE).
+Wegelust steht unter der [GNU Affero General Public License, Version 3](LICENSE). Die mitgelieferte Bibliothek `maplibre-contour` hat eine [eigene Lizenz](src/main/resources/static/vendor/maplibre-contour-0.2.0/LICENSE).

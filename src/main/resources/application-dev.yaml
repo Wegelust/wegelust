@@ -14,7 +14,7 @@ spring:
           content:
             enabled: false
 
-radtour:
+wegelust:
   overpass:
     # Own server to spare the public one, started with: docker compose --profile overpass up -d
     url: http://localhost:12345/api/interpreter

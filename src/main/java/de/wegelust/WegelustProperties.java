@@ -1,0 +1,52 @@
+package de.wegelust;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.net.URI;
+import java.time.Duration;
+import java.time.ZoneId;
+
+/** @param timeZone GPX files contain times in UTC, they are shown in this zone */
+@ConfigurationProperties("wegelust")
+public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Suggestions suggestions,
+								Trips trips) {
+
+	/**
+	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
+	 *
+	 * @param satelliteEnabled whether the satellite image can be chosen
+	 */
+	public record Map(URI styleUrl, boolean satelliteEnabled, String satelliteUrl, String cycleRoutesUrl, String terrainUrl,
+					  double longitude, double latitude, double zoom) {
+	}
+
+	/** @param parallelism number of simultaneous requests, 0 to derive it from the number of CPU cores */
+	public record Brouter(URI url, int parallelism) {
+
+		/** BRouter is started with four threads and terminates older requests if there are more. */
+		private static final int MAX_PARALLELISM = 4;
+
+		public int effectiveParallelism() {
+			int wanted = parallelism > 0 ? parallelism : Runtime.getRuntime().availableProcessors();
+			return Math.clamp(wanted, 1, MAX_PARALLELISM);
+		}
+	}
+
+	public record Overpass(URI url, double privacyTrimMeters) {
+	}
+
+	/**
+	 * @param timeBudget    round trips that are not calculated by then are not considered
+	 * @param maxCandidates upper limit of calculated round trips, for computers that are faster than necessary
+	 * @param supplyBudget  additional time to look for supplies along the best round trips
+	 */
+	public record Suggestions(Duration timeBudget, int maxCandidates, Duration supplyBudget) {
+	}
+
+	/**
+	 * @param timeBudget how long trips of several days may be calculated
+	 * @param poiBudget  how long to wait for lodgings, and for supplies
+	 */
+	public record Trips(Duration timeBudget, Duration poiBudget) {
+	}
+}

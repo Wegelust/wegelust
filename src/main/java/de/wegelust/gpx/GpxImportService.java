@@ -1,0 +1,173 @@
+package de.wegelust.gpx;
+
+import de.wegelust.analysis.RideTimes;
+import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
+import de.wegelust.poi.RememberedPoi;
+import de.wegelust.recording.NewRecording;
+import de.wegelust.recording.Recording;
+import de.wegelust.recording.RecordingRepository;
+import de.wegelust.routing.Bike;
+import de.wegelust.tour.TourRepository;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+public class GpxImportService {
+
+	private final TourRepository tours;
+	private final RecordingRepository recordings;
+
+	GpxImportService(TourRepository tours, RecordingRepository recordings) {
+		this.tours = tours;
+		this.recordings = recordings;
+	}
+
+	/**
+	 * One unreadable file does not prevent the import of the others.
+	 *
+	 * @param types      one for each file
+	 * @param bikes      one for each file
+	 * @param chosenName used instead of the name in the file, null to keep that
+	 */
+	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
+									@Nullable String chosenName) {
+		if (files.size() != types.size() || files.size() != bikes.size()) {
+			throw new IllegalArgumentException("Every file needs a type and a bike");
+		}
+		List<Long> importedTours = new ArrayList<>();
+		List<Long> importedRecordings = new ArrayList<>();
+		int duplicates = 0;
+		List<String> failed = new ArrayList<>();
+		for (int i = 0; i < files.size(); i++) {
+			MultipartFile file = files.get(i);
+			String fileName = fileName(file);
+			byte[] content;
+			GpxFile gpx;
+			try {
+				content = file.getBytes();
+				gpx = Gpx.read(new ByteArrayInputStream(content));
+			} catch (IOException | GpxException e) {
+				failed.add(fileName);
+				continue;
+			}
+			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places()).stream().map(GpxImportService::withUniqueId).toList();
+			if (gpx.tracks().isEmpty()) {
+				failed.add(fileName);
+			}
+			for (GpxTrack track : gpx.tracks()) {
+				String name = chosenName == null ? name(track, fileName) : chosenName;
+				Optional<Long> id = switch (types.get(i)) {
+					case PLANNED -> storeTour(name, bikes.get(i), pois, track.coordinates());
+					case RIDDEN -> storeRecording(name, bikes.get(i), track, content);
+				};
+				if (id.isEmpty()) {
+					duplicates++;
+				} else if (types.get(i) == ImportType.PLANNED) {
+					importedTours.add(id.get());
+				} else {
+					importedRecordings.add(id.get());
+				}
+			}
+		}
+		return new ImportResult(importedTours, importedRecordings, duplicates, failed);
+	}
+
+	/** Tours share places with the same id, but those of different files have nothing in common. */
+	private static RememberedPoi withUniqueId(RememberedPoi poi) {
+		return new RememberedPoi("gpx/" + UUID.randomUUID(), poi.type(), poi.name(), poi.openingHours(), poi.website(),
+			poi.lon(), poi.lat());
+	}
+
+	/** What an import of the file would store, without doing so. */
+	public Preview preview(MultipartFile file) {
+		GpxFile gpx;
+		try {
+			gpx = Gpx.read(new ByteArrayInputStream(file.getBytes()));
+		} catch (IOException e) {
+			throw new GpxException("Not a readable GPX file", e);
+		}
+		if (gpx.tracks().isEmpty()) {
+			throw new GpxException("No track in the GPX file");
+		}
+		GpxTrack track = gpx.tracks().getFirst();
+		List<Coordinate> line = track.coordinates();
+		return new Preview(gpx.tracks().size(), name(track, fileName(file)),
+			track.startedAt() == null ? ImportType.PLANNED : ImportType.RIDDEN, line, Geo.length(line), Geo.ascent(line),
+			PoiPlaces.toPois(gpx.places()));
+	}
+
+	private static String fileName(MultipartFile file) {
+		return file.getOriginalFilename() == null ? "GPX" : file.getOriginalFilename();
+	}
+
+	private static String name(GpxTrack track, String fileName) {
+		return track.name() == null || track.name().isBlank() ? fileName.replaceFirst("(?i)\\.gpx$", "") : track.name();
+	}
+
+	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
+	public long planFrom(Recording recording) {
+		return storeTour(recording.name(), recording.bike(), List.of(), recording.coordinates())
+			.or(() -> tours.findImported(hash(recording.coordinates(), null)))
+			.orElseThrow();
+	}
+
+	private Optional<Long> storeTour(String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
+		return tours.insertImported(name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
+	}
+
+	private Optional<Long> storeRecording(String name, Bike bike, GpxTrack track, byte[] content) {
+		List<Coordinate> line = track.coordinates();
+		return recordings.insert(new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
+			Geo.ascent(line), RideTimes.of(line, track.times()).map(RideTimes::moving).orElse(null), content,
+			// the same way ridden on two days is not a duplicate
+			hash(line, String.valueOf(track.startedAt()))));
+	}
+
+	private static String hash(List<Coordinate> line, @Nullable String start) {
+		try {
+			MessageDigest digest = MessageDigest.getInstance("SHA-256");
+			if (start != null) {
+				digest.update(start.getBytes(StandardCharsets.UTF_8));
+			}
+			for (Coordinate point : line) {
+				digest.update(String.format(Locale.ROOT, "%.5f,%.5f;", point.lon(), point.lat())
+					.getBytes(StandardCharsets.UTF_8));
+			}
+			return HexFormat.of().formatHex(digest.digest());
+		} catch (NoSuchAlgorithmException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
+	public enum ImportType {
+		PLANNED, RIDDEN
+	}
+
+	/**
+	 * The first track of a file.
+	 *
+	 * @param trackCount how many the file contains
+	 * @param type       what the track probably is, a ride has times
+	 */
+	public record Preview(int trackCount, String name, ImportType type, List<Coordinate> coordinates,
+						  double distanceMeters, double ascentMeters, List<RememberedPoi> pois) {
+	}
+
+	/** @param tours ids of the imported tours, likewise for recordings */
+	public record ImportResult(List<Long> tours, List<Long> recordings, int duplicates, List<String> failed) {
+	}
+}

@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:18
     environment:
-      POSTGRES_DB: radtour
-      POSTGRES_USER: radtour
-      POSTGRES_PASSWORD: radtour
+      POSTGRES_DB: wegelust
+      POSTGRES_USER: wegelust
+      POSTGRES_PASSWORD: wegelust
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U radtour"]
+      test: ["CMD-SHELL", "pg_isready -U wegelust"]
       interval: 5s
       retries: 10
 
@@ -22,7 +22,7 @@ services:
       - ./data/brouter/segments4:/segments:ro
 
   # Own server for supplies and lodgings, to spare the public one. Only started with: docker compose --profile overpass up -d
-  # The first start downloads more than 6 GB. Only the places that Radtour searches (see OverpassClient) are imported.
+  # The first start downloads more than 6 GB. Only the places that Wegelust searches (see OverpassClient) are imported.
   overpass:
     image: wiktorn/overpass-api:v0.7.62.11
     profiles: [overpass]
@@ -57,17 +57,17 @@ services:
     profiles: [app]
     environment:
       SERVER_ADDRESS: 0.0.0.0
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/radtour
-      RADTOUR_BROUTER_URL: http://brouter:17777
-      RADTOUR_OVERPASS_URL: ${RADTOUR_OVERPASS_URL:-https://overpass-api.de/api/interpreter}
-      RADTOUR_TIME_ZONE: ${RADTOUR_TIME_ZONE:-Europe/Berlin}
-      RADTOUR_MAP_SATELLITE_ENABLED: ${RADTOUR_MAP_SATELLITE_ENABLED:-false}
-      RADTOUR_BROUTER_PARALLELISM: ${RADTOUR_BROUTER_PARALLELISM:-0}
-      RADTOUR_SUGGESTIONS_TIME_BUDGET: ${RADTOUR_SUGGESTIONS_TIME_BUDGET:-20s}
-      RADTOUR_SUGGESTIONS_MAX_CANDIDATES: ${RADTOUR_SUGGESTIONS_MAX_CANDIDATES:-150}
-      RADTOUR_SUGGESTIONS_SUPPLY_BUDGET: ${RADTOUR_SUGGESTIONS_SUPPLY_BUDGET:-30s}
-      RADTOUR_TRIPS_TIME_BUDGET: ${RADTOUR_TRIPS_TIME_BUDGET:-60s}
-      RADTOUR_TRIPS_POI_BUDGET: ${RADTOUR_TRIPS_POI_BUDGET:-40s}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wegelust
+      WEGELUST_BROUTER_URL: http://brouter:17777
+      WEGELUST_OVERPASS_URL: ${WEGELUST_OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      WEGELUST_TIME_ZONE: ${WEGELUST_TIME_ZONE:-Europe/Berlin}
+      WEGELUST_MAP_SATELLITE_ENABLED: ${WEGELUST_MAP_SATELLITE_ENABLED:-false}
+      WEGELUST_BROUTER_PARALLELISM: ${WEGELUST_BROUTER_PARALLELISM:-0}
+      WEGELUST_SUGGESTIONS_TIME_BUDGET: ${WEGELUST_SUGGESTIONS_TIME_BUDGET:-20s}
+      WEGELUST_SUGGESTIONS_MAX_CANDIDATES: ${WEGELUST_SUGGESTIONS_MAX_CANDIDATES:-150}
+      WEGELUST_SUGGESTIONS_SUPPLY_BUDGET: ${WEGELUST_SUGGESTIONS_SUPPLY_BUDGET:-30s}
+      WEGELUST_TRIPS_TIME_BUDGET: ${WEGELUST_TRIPS_TIME_BUDGET:-60s}
+      WEGELUST_TRIPS_POI_BUDGET: ${WEGELUST_TRIPS_POI_BUDGET:-40s}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

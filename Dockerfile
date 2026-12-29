@@ -9,8 +9,8 @@ ARG COMMIT_TIME=
 RUN ./mvnw -q package -DskipTests "-Dcommit.id=$COMMIT_ID" "-Dcommit.time=$COMMIT_TIME"
 
 FROM eclipse-temurin:25-jre
-RUN useradd --system radtour
-USER radtour
-COPY --from=build /build/target/radtour-*.jar /app/radtour.jar
+RUN useradd --system wegelust
+USER wegelust
+COPY --from=build /build/target/wegelust-*.jar /app/wegelust.jar
 EXPOSE 8080
-CMD ["java", "-jar", "/app/radtour.jar"]
+CMD ["java", "-jar", "/app/wegelust.jar"]

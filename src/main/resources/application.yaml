@@ -1,10 +1,10 @@
 spring:
   application:
-    name: radtour
+    name: wegelust
   datasource:
-    url: jdbc:postgresql://localhost:5432/radtour
-    username: radtour
-    password: radtour
+    url: jdbc:postgresql://localhost:5432/wegelust
+    username: wegelust
+    password: wegelust
   servlet:
     multipart:
       max-file-size: 25MB
@@ -36,7 +36,7 @@ server:
     # Each uploaded GPX file is one part of the request, one more tells what kind of files they are.
     max-part-count: 2001
 
-radtour:
+wegelust:
   version:
     # Parameters of the Maven build, which replaces them in this file.
     commit: "@commit.id@"

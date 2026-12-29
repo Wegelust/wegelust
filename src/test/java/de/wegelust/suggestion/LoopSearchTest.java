@@ -1,0 +1,173 @@
+package de.wegelust.suggestion;
+
+import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
+import de.wegelust.heatmap.RiddenWays;
+import de.wegelust.routing.BikeProfile;
+import de.wegelust.routing.RouteService;
+import de.wegelust.routing.RoutingException;
+import de.wegelust.routing.RoutingProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class LoopSearchTest {
+
+	private static final Coordinate START = new Coordinate(8.4, 49);
+	private static final Duration LONG = Duration.ofSeconds(30);
+
+	private RouteService routes;
+
+	@AfterEach
+	void shutdown() {
+		if (routes != null) {
+			routes.close();
+		}
+	}
+
+	@Test
+	void findsDifferentRoundTripsOfTheWantedLength() {
+		LoopSearch.Result result = search(LoopSearchTest::straight, null, Criteria.Ways.ANY, RiddenWays.of(List.of()))
+			.run(LONG, 2);
+
+		assertThat(result.best()).hasSize(6).allSatisfy(loop -> {
+			assertThat(loop.distance()).isBetween(55_000.0, 65_000.0);
+			assertThat(loop.waypoints()).hasSize(4).startsWith(START);
+			assertThat(loop.riddenShare()).isNull();
+		});
+	}
+
+	@Test
+	void findsTheHillsByItself() {
+		LoopSearch.Result result = search(LoopSearchTest::hillyInTheSouth, new Criteria.Target(800, 100),
+			Criteria.Ways.ANY, RiddenWays.of(List.of())).run(LONG, 1);
+
+		Candidate best = result.best().getFirst();
+		assertThat(best.fits()).isTrue();
+		assertThat(best.waypoints()).anySatisfy(point -> assertThat(point.lat()).isLessThan(START.lat() - 0.05));
+	}
+
+	@Test
+	void prefersNewOrKnownWays() {
+		RiddenWays north = RiddenWays.of(allWaysInTheNorth());
+
+		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.NEW, north).run(LONG, 1).best().getFirst()
+			.riddenShare()).isLessThan(0.1);
+		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.KNOWN, north).run(LONG, 1).best().getFirst()
+			.riddenShare()).isGreaterThan(0.3);
+	}
+
+	@Test
+	void returnsWhatIsFinishedWhenTheTimeIsUp() {
+		AtomicInteger requests = new AtomicInteger();
+		RoutingProvider slowAfterTwoLoops = (from, to, _) -> {
+			if (requests.incrementAndGet() > 8) {
+				sleep(5_000);
+			}
+			return straight(from, to, null);
+		};
+		long startedAt = System.nanoTime();
+		LoopSearch.Result result = search(slowAfterTwoLoops, null, Criteria.Ways.ANY, RiddenWays.of(List.of()))
+			.run(Duration.ofMillis(500), 1);
+
+		assertThat(result.calculated()).isEqualTo(2);
+		assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(3));
+	}
+
+	@Test
+	void explainsThatNothingWasFinishedInTime() {
+		LoopSearch search = search((_, _, _) -> {
+			sleep(2_000);
+			throw new IllegalStateException();
+		}, null, Criteria.Ways.ANY, RiddenWays.of(List.of()));
+
+		assertThatThrownBy(() -> search.run(Duration.ofMillis(50), 1))
+			.isInstanceOf(RoutingException.class).hasMessageContaining("keine Runde fertig");
+	}
+
+	@Test
+	void givesUpWhenNoWayIsFound() {
+		LoopSearch search = search((_, _, _) -> {
+			throw RoutingException.noRoute("Kein Weg");
+		}, null, Criteria.Ways.ANY, RiddenWays.of(List.of()));
+
+		assertThatThrownBy(() -> search.run(LONG, 1)).isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
+	}
+
+	@Test
+	void movesWaypointOutOfDeadEnd() {
+		Coordinate junction = new Coordinate(8.5, 49);
+		Coordinate deadEnd = new Coordinate(8.5, 49.01);
+		Coordinate other = new Coordinate(8.5, 48.9);
+		Criteria criteria = criteria(null, Criteria.Ways.ANY);
+
+		Candidate candidate = Candidate.of(List.of(
+			new RoutingProvider.Leg(List.of(START, junction, deadEnd), 0),
+			new RoutingProvider.Leg(List.of(deadEnd, junction, other, START), 0)), criteria, RiddenWays.of(List.of()))
+			.orElseThrow();
+
+		assertThat(candidate.waypoints()).containsExactly(START, junction);
+		assertThat(candidate.coordinates()).doesNotContain(deadEnd);
+		assertThat(candidate.distance())
+			.isEqualTo(Geo.length(List.of(START, junction, other, START)));
+	}
+
+	private LoopSearch search(RoutingProvider provider, Criteria.Target ascent, Criteria.Ways ways, RiddenWays ridden) {
+		shutdown();
+		routes = new RouteService(provider, 4);
+		return new LoopSearch(routes, ridden, criteria(ascent, ways), 6, 80, new Random(1));
+	}
+
+	private static Criteria criteria(Criteria.Target ascent, Criteria.Ways ways) {
+		return new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(60_000, 5_000), ascent, ways, null);
+	}
+
+	private static RoutingProvider.Leg straight(Coordinate from, Coordinate to, BikeProfile profile) {
+		return new RoutingProvider.Leg(line(from, to), 0);
+	}
+
+	/** 30 m of ascent for every kilometer south of the start. */
+	private static RoutingProvider.Leg hillyInTheSouth(Coordinate from, Coordinate to, BikeProfile profile) {
+		List<Coordinate> line = line(from, to);
+		double southern = line.stream().filter(point -> point.lat() < START.lat() - 0.05).count() / (double) line.size();
+		return new RoutingProvider.Leg(line, southern * Geo.length(line) * 0.03);
+	}
+
+	private static List<Coordinate> line(Coordinate from, Coordinate to) {
+		List<Coordinate> line = new ArrayList<>();
+		for (int i = 0; i <= 100; i++) {
+			line.add(i == 100 ? to : new Coordinate(from.lon() + i / 100.0 * (to.lon() - from.lon()),
+				from.lat() + i / 100.0 * (to.lat() - from.lat())));
+		}
+		return line;
+	}
+
+	/** Parallel rides, close enough to cover everything north of the start. */
+	private static List<List<Coordinate>> allWaysInTheNorth() {
+		List<List<Coordinate>> rides = new ArrayList<>();
+		for (double lat = 49.005; lat < 49.2; lat += 0.0008) {
+			List<Coordinate> ride = new ArrayList<>();
+			for (double lon = 8.1; lon < 8.7; lon += 0.005) {
+				ride.add(new Coordinate(lon, lat));
+			}
+			rides.add(ride);
+		}
+		return rides;
+	}
+
+	private static void sleep(long millis) {
+		try {
+			Thread.sleep(millis);
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
+	}
+}

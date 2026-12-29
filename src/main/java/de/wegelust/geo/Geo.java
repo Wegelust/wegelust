@@ -1,0 +1,152 @@
+package de.wegelust.geo;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.BitSet;
+import java.util.Deque;
+import java.util.List;
+
+/** Calculations on polylines. All distances are in meters. */
+public final class Geo {
+
+	private static final double EARTH_RADIUS = 6_371_008.8;
+	private static final double METERS_PER_DEGREE = Math.toRadians(1) * EARTH_RADIUS;
+
+	/** Climbs smaller than this are treated as noise of the recording device. */
+	private static final double ASCENT_THRESHOLD = 5;
+
+	private Geo() {
+	}
+
+	public static double distance(Coordinate a, Coordinate b) {
+		double dLat = Math.toRadians(b.lat() - a.lat());
+		double dLon = Math.toRadians(b.lon() - a.lon());
+		double h = Math.pow(Math.sin(dLat / 2), 2)
+			+ Math.cos(Math.toRadians(a.lat())) * Math.cos(Math.toRadians(b.lat())) * Math.pow(Math.sin(dLon / 2), 2);
+		return 2 * EARTH_RADIUS * Math.asin(Math.min(1, Math.sqrt(h)));
+	}
+
+	/** Distance from the start for every point of the line. */
+	public static double[] cumulativeDistances(List<Coordinate> line) {
+		double[] distances = new double[line.size()];
+		for (int i = 1; i < distances.length; i++) {
+			distances[i] = distances[i - 1] + distance(line.get(i - 1), line.get(i));
+		}
+		return distances;
+	}
+
+	public static double length(List<Coordinate> line) {
+		return line.isEmpty() ? 0 : cumulativeDistances(line)[line.size() - 1];
+	}
+
+	public static double ascent(List<Coordinate> line) {
+		return line.isEmpty() ? 0 : cumulativeAscents(line)[line.size() - 1];
+	}
+
+	/** Ascent from the start for every point of the line. */
+	public static double[] cumulativeAscents(List<Coordinate> line) {
+		double[] ascents = new double[line.size()];
+		double ascent = 0;
+		Double low = null;
+		Double high = null;
+		for (int i = 0; i < ascents.length; i++) {
+			Double elevation = line.get(i).elevation();
+			if (elevation != null) {
+				if (low == null) {
+					low = elevation;
+					high = elevation;
+				} else if (elevation > high) {
+					high = elevation;
+				} else if (high - elevation >= ASCENT_THRESHOLD) {
+					ascent += climb(low, high);
+					low = elevation;
+					high = elevation;
+				} else if (high - low < ASCENT_THRESHOLD && elevation < low) {
+					low = elevation;
+					high = elevation;
+				}
+			}
+			ascents[i] = low == null ? 0 : ascent + climb(low, high);
+		}
+		return ascents;
+	}
+
+	private static double climb(double low, double high) {
+		return high - low >= ASCENT_THRESHOLD ? high - low : 0;
+	}
+
+	/** Closest position on the line: how far away it is, and how far along the line it lies. */
+	public static Projection project(Coordinate point, List<Coordinate> line, double[] cumulativeDistances) {
+		double lonScale = METERS_PER_DEGREE * Math.cos(Math.toRadians(point.lat()));
+		double best = Double.MAX_VALUE;
+		double along = 0;
+		for (int i = 1; i < line.size(); i++) {
+			double ax = (line.get(i - 1).lon() - point.lon()) * lonScale;
+			double ay = (line.get(i - 1).lat() - point.lat()) * METERS_PER_DEGREE;
+			double bx = (line.get(i).lon() - point.lon()) * lonScale;
+			double by = (line.get(i).lat() - point.lat()) * METERS_PER_DEGREE;
+			double t = closestFraction(ax, ay, bx, by);
+			double distance = Math.hypot(ax + t * (bx - ax), ay + t * (by - ay));
+			if (distance < best) {
+				best = distance;
+				along = cumulativeDistances[i - 1] + t * (cumulativeDistances[i] - cumulativeDistances[i - 1]);
+			}
+		}
+		return new Projection(best, along);
+	}
+
+	/** Position of the point closest to the origin on the segment a-b, from 0 (a) to 1 (b). */
+	private static double closestFraction(double ax, double ay, double bx, double by) {
+		double dx = bx - ax;
+		double dy = by - ay;
+		double lengthSquared = dx * dx + dy * dy;
+		return lengthSquared == 0 ? 0 : Math.clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
+	}
+
+	/** Removes the given distance from both ends. Empty if nothing is left. */
+	public static List<Coordinate> trim(List<Coordinate> line, double meters) {
+		double[] distances = cumulativeDistances(line);
+		List<Coordinate> result = new ArrayList<>();
+		for (int i = 0; i < distances.length; i++) {
+			if (distances[i] >= meters && distances[distances.length - 1] - distances[i] >= meters) {
+				result.add(line.get(i));
+			}
+		}
+		return result;
+	}
+
+	/** Douglas-Peucker: drops points that deviate less than the tolerance from the simplified line. */
+	public static List<Coordinate> simplify(List<Coordinate> line, double toleranceMeters) {
+		if (line.size() < 3) {
+			return List.copyOf(line);
+		}
+		BitSet keep = new BitSet(line.size());
+		keep.set(0);
+		keep.set(line.size() - 1);
+		Deque<int[]> ranges = new ArrayDeque<>();
+		ranges.push(new int[]{0, line.size() - 1});
+		while (!ranges.isEmpty()) {
+			int[] range = ranges.pop();
+			List<Coordinate> chord = List.of(line.get(range[0]), line.get(range[1]));
+			double[] chordDistances = cumulativeDistances(chord);
+			double farthest = toleranceMeters;
+			int index = -1;
+			for (int i = range[0] + 1; i < range[1]; i++) {
+				double distance = project(line.get(i), chord, chordDistances).distance();
+				if (distance > farthest) {
+					farthest = distance;
+					index = i;
+				}
+			}
+			if (index != -1) {
+				keep.set(index);
+				ranges.push(new int[]{range[0], index});
+				ranges.push(new int[]{index, range[1]});
+			}
+		}
+		return keep.stream().mapToObj(line::get).toList();
+	}
+
+	public record Projection(double distance, double along) {
+	}
+}

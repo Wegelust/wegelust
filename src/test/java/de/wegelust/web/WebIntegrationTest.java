@@ -1,0 +1,757 @@
+package de.wegelust.web;
+
+import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
+import de.wegelust.poi.PoiException;
+import de.wegelust.poi.PoiProvider;
+import de.wegelust.poi.PoiType;
+import de.wegelust.recording.RecordingsChanged;
+import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.RoutingException;
+import de.wegelust.routing.RoutingProvider;
+import de.wegelust.settings.Remembered;
+import de.wegelust.settings.RememberedRepository;
+import de.wegelust.settings.Settings;
+import de.wegelust.settings.SettingsRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.lessThan;
+import static org.hamcrest.Matchers.greaterThan;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {"wegelust.suggestions.max-candidates=20", "wegelust.version.commit=abc1234",
+	"wegelust.version.time=2026-07-29T10:48:59+02:00"})
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class WebIntegrationTest {
+
+	private static final String TOUR = """
+		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
+		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "poiId": "node/2"}],
+		 "waypointPois": [{"id": "node/2", "type": "BAKERY", "name": "Bäcker", "lon": 8.0, "lat": 49.1}],
+		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null,
+		  "website": "https://friedhof.example", "lon": 8.01, "lat": 49.05}]}""";
+
+	private static final String SUGGESTION_REQUEST = """
+		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
+		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
+		 "supply": {"types": ["BAKERY"], "maxDistanceMeters": 500, "maxGapMeters": 20000, "halfway": true}}""";
+
+	/** About 220 km to the north, with a day of rest. */
+	private static final String TRIP_REQUEST = """
+		{"start": {"lon": 8.4, "lat": 49.0}, "destination": {"lon": 8.4, "lat": 51.0}, "profile": "ROAD_QUIET",
+		 "days": %d, "restDays": 1, "limits": {"distanceMeters": %d, "ascentMeters": 1000},
+		 "lodging": {"types": ["HOTEL"], "maxDistanceMeters": 2000}, "supply": null}""";
+
+	private static final String GPX = """
+		<gpx><trk><name>Runde</name><trkseg>
+		<trkpt lat="49.0" lon="8.0"><ele>100</ele><time>%s</time></trkpt>
+		<trkpt lat="49.008" lon="8.0"><ele>150</ele></trkpt>
+		</trkseg></trk></gpx>""";
+
+	/** Climbs about 60 m on 1 km, with a pause of 10 minutes in the middle. */
+	private static final String RIDE = """
+		<gpx><trk><name>Bergfahrt</name><trkseg>
+		<trkpt lat="49.0" lon="8.0"><ele>100</ele><time>2026-05-01T10:00:00Z</time></trkpt>
+		<trkpt lat="49.0045" lon="8.0"><ele>130</ele><time>2026-05-01T10:03:00Z</time></trkpt>
+		<trkpt lat="49.0045" lon="8.0"><ele>130</ele><time>2026-05-01T10:13:00Z</time></trkpt>
+		<trkpt lat="49.009" lon="8.0"><ele>160</ele><time>2026-05-01T10:16:00Z</time></trkpt>
+		</trkseg></trk></gpx>""";
+
+	@Autowired
+	private MockMvc mvc;
+	@Autowired
+	private JdbcClient jdbc;
+	@Autowired
+	private ApplicationEventPublisher events;
+	@Autowired
+	private SettingsRepository settings;
+	@Autowired
+	private RememberedRepository remembered;
+	@MockitoBean
+	private RoutingProvider routing;
+	@MockitoBean
+	private PoiProvider poiProvider;
+
+	@BeforeEach
+	void setUp() {
+		jdbc.sql("truncate tour, recording, poi restart identity").update();
+		settings.update(Settings.DEFAULTS);
+		events.publishEvent(new RecordingsChanged());
+		when(routing.route(any(), any(), any())).thenAnswer(call ->
+			new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 12));
+	}
+
+	@Test
+	void showsPlanner() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("importmap")));
+		mvc.perform(get("/webjars/maplibre-gl/dist/maplibre-gl.mjs")).andExpect(status().isOk());
+		mvc.perform(get("/webjars/fontsource__barlow/latin-400.css")).andExpect(status().isOk());
+	}
+
+	@Test
+	void browsersKeepAssetsUntilTheirContentChanges() throws Exception {
+		String page = mvc.perform(get("/")).andReturn().getResponse().getContentAsString().replace("\\/", "/");
+		List<String> files = Pattern.compile("\"(/(?:css|js|vendor|webjars)/[^\"]+)\"(?!:)").matcher(page).results()
+			.map(match -> match.group(1)).distinct().toList();
+
+		assertThat(files).hasSizeGreaterThan(30)
+			.allSatisfy(file -> assertThat(file).matches(".+-[0-9a-f]{32}\\.(css|m?js)"))
+			.anySatisfy(file -> assertThat(file).startsWith("/js/trips-"));
+		for (String file : files) {
+			mvc.perform(get(file)).andExpect(status().isOk()).andExpect(header().string("Cache-Control", "max-age=31536000"));
+		}
+	}
+
+	@Test
+	void offersOtherMaps() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("World_Imagery/MapServer/tile/{z}/{y}/{x}\"")))
+			.andExpect(content().string(containsString("/cycling/{z}/{x}/{y}.png\"")))
+			.andExpect(content().string(containsString("mapterhorn.com/{z}/{x}/{y}.webp\"")));
+		mvc.perform(get("/vendor/maplibre-contour-0.2.0/index.mjs")).andExpect(status().isOk());
+	}
+
+	@Test
+	void satelliteImageIsVisibleButDisabledByDefault() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("value=\"satellite\" disabled=\"disabled\"")));
+	}
+
+	@Test
+	void showsToursOnTheSamePageAsThePlanner() throws Exception {
+		mvc.perform(get("/touren")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"tours\"")))
+			.andExpect(content().string(containsString("id=\"map\"")))
+			.andExpect(content().string(containsString("Noch keine Tour geplant.")));
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-view=\"planner\"")));
+	}
+
+	@Test
+	void showsImportOnTheSamePageAsThePlanner() throws Exception {
+		mvc.perform(get("/import")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"import\"")))
+			.andExpect(content().string(containsString("<title>GPX importieren")))
+			.andExpect(content().string(containsString("action=\"/touren/import\"")));
+	}
+
+	@Test
+	void savesLoadsUpdatesExportsAndDeletesTour() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));
+
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.name").value("Albtal"))
+			.andExpect(jsonPath("$.waypoints[1].poiId").value("node/2"))
+			.andExpect(jsonPath("$.waypointPois[0].name").value("Bäcker"))
+			.andExpect(jsonPath("$.waypointPois[0].type").value("BAKERY"))
+			.andExpect(jsonPath("$.pois[0].id").value("node/1"))
+			.andExpect(jsonPath("$.pois[0].website").value("https://friedhof.example"))
+			.andExpect(jsonPath("$.coordinates", hasSize(2)));
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal: Runde", "ROUND_TRIP")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.mode").value("ROUND_TRIP"))
+			.andExpect(jsonPath("$.coordinates", hasSize(3)));
+		mvc.perform(get("/touren")).andExpect(content().string(containsString("Albtal: Runde")))
+			.andExpect(content().string(containsString("data-path=\"/touren/1\"")))
+			.andExpect(content().string(containsString("22,2 km")));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-view=\"tours\"")))
+			.andExpect(content().string(containsString("/touren/1/bearbeiten")))
+			.andExpect(content().string(containsString("Vorgemerkt (1)")))
+			.andExpect(content().string(containsString("id=\"tour-pois\"")));
+		mvc.perform(get("/touren/1/bearbeiten")).andExpect(content().string(containsString("data-view=\"planner\"")));
+
+		mvc.perform(get("/api/tours/lines"))
+			.andExpect(jsonPath("$.features", hasSize(1)))
+			.andExpect(jsonPath("$.features[0].id").value(1))
+			.andExpect(jsonPath("$.features[0].properties.color").value(0))
+			.andExpect(jsonPath("$.features[0].geometry.coordinates[1][1]").value(49.1));
+
+		mvc.perform(get("/touren/1/gpx"))
+			.andExpect(header().string("Content-Disposition", containsString("Albtal_")))
+			.andExpect(content().string(containsString("<trkpt lat=\"49.1\" lon=\"8.0\"")))
+			.andExpect(content().string(containsString("<wpt lat=\"49.05\" lon=\"8.01\"><name>Friedhof</name>")));
+
+		mvc.perform(get("/touren/1/fit"))
+			.andExpect(header().string("Content-Disposition", containsString(".fit")))
+			.andExpect(content().string(containsString(".FIT")))
+			.andExpect(content().string(containsString("Friedhof, 730 m abseits")));
+
+		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
+		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
+		mvc.perform(get("/touren/1/bearbeiten")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void toursHaveTheirOwnSpeedOrThatOfTheBike() throws Exception {
+		String tour = TOUR.formatted("Albtal", "A_TO_B");
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(tour)).andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(nullValue()));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 18 km/h")));
+
+		settings.update(new Settings(5, 500, 3, 25, 20));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
+		assertThat(secondsOfCourse()).isBetween(1996, 2006);
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replaceFirst("\\{", "{\"speed\": 22.5, "))).andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(22.5));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 22,5 km/h")))
+			.andExpect(content().string(containsString("30 min")));
+		assertThat(secondsOfCourse()).isBetween(1774, 1784);
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replaceFirst("\\{", "{\"speed\": 100, "))).andExpect(status().isBadRequest());
+	}
+
+	/** From the time in the header of the FIT file to the event at its end. */
+	private int secondsOfCourse() throws Exception {
+		byte[] file = mvc.perform(get("/touren/1/fit")).andReturn().getResponse().getContentAsByteArray();
+		ByteBuffer buffer = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+		return buffer.getInt(file.length - 9) - buffer.getInt(40);
+	}
+
+	@Test
+	void savesTheDaysOfATrip() throws Exception {
+		String trip = """
+			{"name": "Zum Bodensee", "mode": "MULTI_DAY", "profile": "ROAD_QUIET",
+			 "limits": {"distanceMeters": 90000, "ascentMeters": 900},
+			 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 48.9},
+			  {"lon": 8.0, "lat": 48.8, "poiId": "node/3", "nights": 2}, {"lon": 8.0, "lat": 48.5, "nights": 1},
+			  {"lon": 8.0, "lat": 48.0}],
+			 "waypointPois": [{"id": "node/3", "type": "HOTEL", "name": "Gasthof Linde", "lon": 8.0, "lat": 48.8}],
+			 "pois": []}""";
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(trip)).andExpect(status().isOk());
+
+		mvc.perform(get("/api/tours/1"))
+			.andExpect(jsonPath("$.mode").value("MULTI_DAY"))
+			.andExpect(jsonPath("$.limits.distanceMeters").value(90000))
+			.andExpect(jsonPath("$.limits.ascentMeters").value(900))
+			.andExpect(jsonPath("$.waypoints[1].nights").value(0))
+			.andExpect(jsonPath("$.waypoints[2].nights").value(2));
+		mvc.perform(get("/touren/1/gpx"))
+			.andExpect(content().string(containsString("<wpt lat=\"48.8\" lon=\"8.0\"><name>Gasthof Linde</name>")))
+			.andExpect(content().string(containsString("bernachtung</name><sym>Lodging</sym>")));
+		mvc.perform(get("/touren/1/fit")).andExpect(content().string(containsString("Gasthof Linde")));
+
+		// another kind of route has no days
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(trip.replace("MULTI_DAY", "A_TO_B")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.limits").value(nullValue()));
+	}
+
+	@Test
+	void routesTellTheAscentOfEachLeg() throws Exception {
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content("""
+				{"mode": "MULTI_DAY", "profile": "ROAD_QUIET",
+				 "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8, "lat": 49.1, "nights": 1}, {"lon": 8, "lat": 49.2}]}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.legAscents", hasSize(2)))
+			.andExpect(jsonPath("$.waypointDistances", hasSize(3)));
+	}
+
+	@Test
+	void explainsMissingRoute() throws Exception {
+		doThrow(RoutingException.noRoute("Kein Weg gefunden.")).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("X", "A_TO_B")))
+			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value("Kein Weg gefunden."));
+	}
+
+	@Test
+	void rejectsInvalidInput() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted(" ", "A_TO_B")))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("X", "IMPORTED")))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void importsRidesIntoHeatmapAndSkipsDuplicates() throws Exception {
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features", hasSize(0)));
+
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
+				.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).file(gpx("c.gpx", "2026-05-02T10:00:00Z"))
+				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("types", "RIDDEN,RIDDEN,RIDDEN,RIDDEN").param("bikes", "ROAD,ROAD,ROAD,ROAD"))
+			.andExpect(redirectedUrl("/aufzeichnungen"))
+			.andExpect(flash().attribute("importResult",
+				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(), List.of(1L, 2L), 1, List.of("broken.gpx"))));
+
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("Fr., 01.05.")))
+			.andExpect(content().string(containsString("Mai 2026")))
+			.andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")))
+			.andExpect(content().string(containsString("50 hm")));
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features", hasSize(0)));
+		mvc.perform(get("/api/recordings/lines"))
+			.andExpect(jsonPath("$.features", hasSize(1)))
+			.andExpect(jsonPath("$.features[0].properties.name").value("Runde"))
+			.andExpect(jsonPath("$.features[0].properties.rides[0]").value(2))
+			.andExpect(jsonPath("$.features[0].properties.rides[1]").value(1));
+		mvc.perform(get("/api/recordings/1")).andExpect(jsonPath("$.coordinates[1][2]").value(150));
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("enthält keine Zeiten")));
+
+		mvc.perform(post("/aufzeichnungen/1/delete")).andExpect(redirectedUrl("/aufzeichnungen"));
+		mvc.perform(get("/api/recordings/1")).andExpect(status().isNotFound());
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+	}
+
+	@Test
+	void heatmapCanBeLimitedToABike() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
+			.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).param("types", "RIDDEN,RIDDEN").param("bikes", "ROAD,GRAVEL"));
+
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+		mvc.perform(get("/api/heatmap?bike=ROAD")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+		mvc.perform(get("/api/heatmap?bike=GRAVEL")).andExpect(jsonPath("$.features[0].properties.level").value(1));
+		mvc.perform(get("/api/heatmap?bike=OTHER")).andExpect(status().isBadRequest());
+		mvc.perform(get("/aufzeichnungen/2")).andExpect(content().string(containsString("· Gravel")));
+
+		mvc.perform(post("/aufzeichnungen/2/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/2"));
+		mvc.perform(get("/api/heatmap?bike=ROAD")).andExpect(jsonPath("$.features[0].properties.level").value(2));
+		mvc.perform(get("/api/heatmap?bike=GRAVEL")).andExpect(jsonPath("$.features", hasSize(0)));
+	}
+
+	@Test
+	void importedPlansKnowTheirBike() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "GRAVEL"));
+
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
+		mvc.perform(post("/touren/1/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"ROAD\"")));
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
+		mvc.perform(get("/touren/2")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
+		mvc.perform(post("/touren/2/bike").param("bike", "ROAD")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void importedPlansKeepTheirLineAndAreNotPartOfTheHeatmap() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "ROAD"))
+			.andExpect(redirectedUrl("/touren/1"));
+
+		mvc.perform(get("/api/heatmap")).andExpect(jsonPath("$.features", hasSize(0)));
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Neu", "A_TO_B")))
+			.andExpect(status().isBadRequest());
+		mvc.perform(get("/touren/1/bearbeiten")).andExpect(redirectedUrl("/touren/1"));
+
+		mvc.perform(post("/touren/1/name").param("name", " Neu ")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/touren/1/name").param("name", " ")).andExpect(status().isBadRequest());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Neu"))
+			.andExpect(jsonPath("$.mode").value("IMPORTED"))
+			.andExpect(jsonPath("$.coordinates[1][1]").value(49.008));
+	}
+
+	@Test
+	void showsTimesPausesAndClimbsOfARide() throws Exception {
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/1"));
+
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("12:00–12:16 Uhr")))
+			.andExpect(content().string(containsString("Pausen (1)")))
+			.andExpect(content().string(containsString("ab 12:03 Uhr")))
+			.andExpect(content().string(containsString("Anstiege (1)")))
+			.andExpect(content().string(containsString("Ø 6 %")));
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("6 min")));
+
+		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
+			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isOk());
+		mvc.perform(get("/aufzeichnungen/1"))
+			.andExpect(content().string(containsString("Keine Pause ab 11 min.")))
+			.andExpect(content().string(containsString("Kein Anstieg ab 500 m Länge und 7,5 % im Schnitt.")));
+	}
+
+	@Test
+	void plannedRoutesHaveClimbsAccordingToTheSettings() throws Exception {
+		doReturn(new RoutingProvider.Leg(List.of(new Coordinate(8, 49, 100.0), new Coordinate(8, 49.009, 150.0)), 50))
+			.when(routing).route(any(), any(), any());
+		String route = """
+			{"mode": "A_TO_B", "profile": "ROAD_QUIET", "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8, "lat": 49.009}]}""";
+
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route)).andExpect(status().isOk())
+			.andExpect(jsonPath("$.climbs", hasSize(1)))
+			.andExpect(jsonPath("$.slopes[0].level").value(1));
+
+		settings.update(new Settings(5, 500, 7.5, 25, 18));
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
+			.andExpect(jsonPath("$.climbs", hasSize(0)));
+	}
+
+	@Test
+	void keepsTheUploadedFile() throws Exception {
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
+
+		mvc.perform(get("/aufzeichnungen/1/gpx")).andExpect(status().isOk())
+			.andExpect(header().string("Content-Disposition", containsString("Bergfahrt.gpx")))
+			.andExpect(content().bytes(RIDE.getBytes()));
+	}
+
+	@Test
+	void ridesCanBeRenamedAndBecomeAPlan() throws Exception {
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
+		mvc.perform(post("/aufzeichnungen/1/name").param("name", "Hausberg")).andExpect(redirectedUrl("/aufzeichnungen/1"));
+
+		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
+
+		mvc.perform(get("/touren")).andExpect(content().string(containsString("Hausberg")))
+			.andExpect(content().string(containsString("1× gefahren")));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")));
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("Geplant als")));
+	}
+
+	@Test
+	void importsRidesAndPlansTogether() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).file(gpx("b.gpx", "2026-05-01T10:00:00Z"))
+				.param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
+			.andExpect(redirectedUrl("/touren"))
+			.andExpect(flash().attribute("importResult",
+				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(1L), List.of(1L), 0, List.of())));
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void previewsAFileAndImportsItWithItsPlaces() throws Exception {
+		byte[] file = RIDE.replace("<gpx>", "<gpx><wpt lat='49.001' lon='8.001'><name>Gipfel</name></wpt>").getBytes();
+
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "ride.gpx", null, file)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.trackCount").value(1))
+			.andExpect(jsonPath("$.name").value("Bergfahrt"))
+			.andExpect(jsonPath("$.type").value("RIDDEN"))
+			.andExpect(jsonPath("$.coordinates", hasSize(4)))
+			.andExpect(jsonPath("$.slopes[0].level").value(1))
+			.andExpect(jsonPath("$.climbs", hasSize(1)))
+			.andExpect(jsonPath("$.pois[0].name").value("Gipfel"));
+		mvc.perform(get("/api/recordings/1")).andExpect(status().isNotFound());
+
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, file))
+			.param("types", "PLANNED").param("bikes", "ROAD").param("name", " Hausberg ")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Hausberg"))
+			.andExpect(jsonPath("$.pois[0].type").value("OTHER"));
+		mvc.perform(get("/touren/1/gpx")).andExpect(content().string(containsString("<name>Gipfel</name>")));
+	}
+
+	@Test
+	void explainsWhyAFileHasNoPreview() throws Exception {
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "a.gpx", null, "broken".getBytes())))
+			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("keine lesbare")));
+		mvc.perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "a.gpx", null, "<gpx/>".getBytes())))
+			.andExpect(status().isUnprocessableContent());
+	}
+
+	@Test
+	void showsAndChecksSettings() throws Exception {
+		mvc.perform(get("/einstellungen/allgemein")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"general\"")))
+			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
+		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
+			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void remembersWhatHasBeenChosen() throws Exception {
+		String trip = """
+			{"start": {"lon": 8.4, "lat": 49.0}, "destination": null, "days": 6, "restDays": 1,
+			 "limits": {"distanceMeters": 80000, "ascentMeters": 1200}, "lodgingTypes": ["HOTEL"],
+			 "lodgingDistanceMeters": 1000, "supply": true, "supplyTypes": [], "supplyDistanceMeters": 300,
+			 "supplyGapMeters": 30000}""";
+		remember("map", """
+			{"baseMap": "SATELLITE", "cycleRoutes": true, "hillshading": false, "contours": true, "heatmap": "GRAVEL"}""");
+		remember("start", "{\"lon\": 8.5, \"lat\": 49.5}");
+		remember("trip", trip);
+
+		assertThat(remembered.get()).isEqualTo(new Remembered(
+			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, false, true, Remembered.Heatmap.GRAVEL),
+			new Remembered.Place(8.5, 49.5),
+			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
+				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000)));
+		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
+	}
+
+	private void remember(String part, String values) throws Exception {
+		mvc.perform(put("/api/remembered/" + part).contentType(MediaType.APPLICATION_JSON).content(values))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void rejectsInvalidValuesToRemember() throws Exception {
+		mvc.perform(put("/api/remembered/start").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 200, \"lat\": 0}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("{\"baseMap\": \"MOON\"}"))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void settingsLeadToTheirPages() throws Exception {
+		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"settings\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/allgemein\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/hilfe\"")));
+		mvc.perform(get("/einstellungen/fahrrad")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"equipment\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\" aria-current=\"page\"")));
+	}
+
+	@Test
+	void settingsShowTheStateOfTheirPages() throws Exception {
+		mvc.perform(get("/einstellungen"))
+			.andExpect(content().string(not(containsString(">Angepasst</span>"))))
+			.andExpect(content().string(containsString(">Noch keins</span>")))
+			.andExpect(content().string(containsString(">29.07.2026</span>")));
+
+		settings.update(new Settings(5, 500, 3, 28, 18));
+
+		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
+	}
+
+	@Test
+	void helpShowsTheVersion() throws Exception {
+		mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"help\"")))
+			.andExpect(content().string(containsString("<dd>abc1234</dd>")))
+			.andExpect(content().string(containsString(", 29.07.2026, 10:48 Uhr</dd>")));
+	}
+
+	@Test
+	void sharesPlacesBetweenTours() throws Exception {
+		String tour = TOUR.formatted("Erste", "A_TO_B");
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(tour)).andExpect(status().isOk());
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replace("\"Bäcker\"", "\"Backstube\""))).andExpect(status().isOk());
+
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.waypointPois[0].name").value("Backstube"));
+	}
+
+	@Test
+	void keepsPlacesOfDifferentFilesApart() throws Exception {
+		for (String name : List.of("Gipfel", "Hof")) {
+			byte[] file = """
+				<gpx><wpt lat="49.0" lon="8.0"><name>%s</name></wpt><trk><trkseg><trkpt lat="49.0" lon="8.0"/>
+				<trkpt lat="49.1" lon="8.%d"/></trkseg></trk></gpx>""".formatted(name, name.length()).getBytes(StandardCharsets.UTF_8);
+			mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "a.gpx", null, file))
+				.param("types", "PLANNED").param("bikes", "ROAD"));
+		}
+
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.pois[0].name").value("Gipfel"));
+		mvc.perform(get("/api/tours/2")).andExpect(jsonPath("$.pois[0].name").value("Hof"));
+	}
+
+	@Test
+	void rejectsWaypointWithUnknownPlace() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+				.content(TOUR.formatted("Albtal", "A_TO_B").replace("\"poiId\": \"node/2\"", "\"poiId\": \"node/3\"")))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void findsPois() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
+
+		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
+				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.gaps", hasSize(2)));
+	}
+
+	@Test
+	void suggestsRoundTrips() throws Exception {
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.suggestions[0].waypoints", hasSize(4)))
+			.andExpect(jsonPath("$.suggestions[0].waypoints[0].lon").value(8.4))
+			.andExpect(jsonPath("$.suggestions[0].supply.halfway").value(false))
+			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(false));
+	}
+
+	@Test
+	void leadsSuggestedRoundTripsToTheirSupplies() throws Exception {
+		// a bakery at every place that is searched
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.map(point -> new PoiProvider.Place("node/" + point.hashCode(), PoiType.BAKERY, "Backstube", null, null, point, 0))
+			.toList());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.supplyProblem").value(nullValue()))
+			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
+			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))));
+	}
+
+	@Test
+	void plansATripWithALodgingForEachNight() throws Exception {
+		// two lodgings every kilometer or so
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
+				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+			.toList());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.problem").value(nullValue()))
+			.andExpect(jsonPath("$.variants[0].goal").value("DIRECT"))
+			.andExpect(jsonPath("$.variants[0].days", hasSize(3)))
+			.andExpect(jsonPath("$.variants[0].days[2].number").value(4))
+			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights == 2)]", hasSize(1)))
+			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights > 0 && @.poiId)]", hasSize(2)))
+			.andExpect(jsonPath("$.variants[0].places", hasSize(2)));
+		mvc.perform(get("/api/trips/progress")).andExpect(content().json("{}"));
+	}
+
+	@Test
+	void suggestsTripsThatApproachTheLimits() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
+				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+			.toList());
+		// a plain with hills in the east
+		doAnswer(call -> {
+			List<Coordinate> line = between(call.getArgument(0), call.getArgument(1));
+			double hilly = line.stream().filter(point -> point.lon() > 8.5).count() / (double) line.size();
+			return new RoutingProvider.Leg(line, 1 + hilly * Geo.length(line) * 0.012);
+		}).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 100_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants[*].goal").value(contains("DIRECT", "LIMITS", "LIMITS", "LIMITS")))
+			.andExpect(jsonPath("$.variants[0].ascentMeters").value(lessThan(200.0)))
+			.andExpect(jsonPath("$.variants[1].ascentMeters").value(greaterThan(1200.0)));
+	}
+
+	@Test
+	void tellsHowManyDaysATripNeeds() throws Exception {
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 40_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("In 4 Tagen wird es zu weit"))
+			.andExpect(jsonPath("$.problem.fittingDays").value(7));
+	}
+
+	@Test
+	void neverPlansANightWithoutLodging() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"));
+	}
+
+	@Test
+	void tellsWhenLodgingsCannotBeSearched() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenThrow(PoiException.tookTooLong());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("Übernachtungen lassen sich gerade nicht suchen"));
+	}
+
+	@Test
+	void rejectsATripWithoutRiding() throws Exception {
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(2, 90_000)))
+			.andExpect(status().isBadRequest());
+	}
+
+	/** A straight line that is not simplified to its ends. */
+	private static List<Coordinate> between(Coordinate from, Coordinate to) {
+		return IntStream.rangeClosed(0, 20).mapToObj(i -> new Coordinate(
+			from.lon() + (to.lon() - from.lon()) * i / 20 + (i % 20 == 0 ? 0 : i % 2 * 0.001),
+			from.lat() + (to.lat() - from.lat()) * i / 20)).toList();
+	}
+
+	@Test
+	void explainsWhyThereIsNoSuggestion() throws Exception {
+		doThrow(RoutingException.unavailable("BRouter ist nicht erreichbar.", null)).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+				.content(SUGGESTION_REQUEST.formatted(40_000)))
+			.andExpect(status().isServiceUnavailable())
+			.andExpect(jsonPath("$.detail").value("BRouter ist nicht erreichbar."));
+	}
+
+	@Test
+	void rejectsInvalidSuggestionRequest() throws Exception {
+		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
+			.content(SUGGESTION_REQUEST.formatted(1))).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void escapesNames() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+			.content(TOUR.formatted("<script>alert(1)</script>", "A_TO_B")));
+		mvc.perform(get("/touren")).andExpect(content().string(not(containsString("<script>alert"))));
+	}
+
+	private static MockMultipartFile gpx(String fileName, String time) {
+		return new MockMultipartFile("files", fileName, "application/gpx+xml", GPX.formatted(time).getBytes());
+	}
+}
