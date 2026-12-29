@@ -34,4 +34,18 @@ public class SettingsRepository {
 			.param("gravelSpeed", settings.gravelSpeed())
 			.update();
 	}
+
+	public MapSettings getMap(long userId) {
+		return jdbc.sql("select scrolling from settings where user_id = :userId")
+			.param("userId", userId)
+			.query(MapSettings.class)
+			.single();
+	}
+
+	public void updateMap(long userId, MapSettings settings) {
+		jdbc.sql("update settings set scrolling = :scrolling where user_id = :userId")
+			.param("userId", userId)
+			.param("scrolling", settings.scrolling().name())
+			.update();
+	}
 }

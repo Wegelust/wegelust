@@ -40,7 +40,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Wegpunkte einfügen, indem die Route an einer beliebigen Stelle gezogen wird
 - [x] Beim Ziehen zeigt eine gedimmte Vorschau die neue Route. Nur die Abschnitte vor und nach dem Wegpunkt werden dafür berechnet.
 - [x] Die Karte bewegt sich mit, wenn ein Wegpunkt an ihrem Rand gehalten wird
-- [x] Scrollen verschiebt die Karte (mit Shift horizontal), auch während ein Wegpunkt gehalten wird. Strg/Cmd + Mausrad und Pinch zoomen.
+- [x] Scrollen zoomt die Karte. Unter „Einstellungen → Karte“ lässt sich wählen, dass es sie verschiebt (mit Shift horizontal), zum Beispiel um mit der Maus einen Wegpunkt zu halten und mit dem Touchpad die Karte zu bewegen. Strg/Cmd + Mausrad und Pinch zoomen immer. Maus und Touchpad verhalten sich gleich, weil Browser sie nicht unterscheiden.
 - [x] Modi A nach B und Rundkurs
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell
@@ -142,7 +142,7 @@ Schritt 5: Touren unterscheiden
 - [x] Fahrzeit, Standzeit, Reisezeit, Schnitt und Pausen, falls das GPX Zeiten enthält
 - [x] Anstiege und steilste Stelle, auch für Pläne. Auswahl zeigt sie auf der Karte und im Höhenprofil.
 - [x] Einstellungen: ab wann ein Stopp eine Pause und eine Steigung ein Anstieg ist. Berechnet wird beim Anzeigen, deshalb gelten sie auch für vorhandene Touren.
-- [x] Einstellungen aufgeteilt in „Allgemein“, „Fahrrad und Zubehör“ (noch ohne Inhalt) und „Hilfe“, jeweils mit eigener Seite. Sie öffnet sich neben den Einstellungen, in schmalen Fenstern darüber, und schließt mit Esc.
+- [x] Einstellungen aufgeteilt in „Karte“ (Bedienung, wirkt sofort), „Touren“ (Pausen, Anstiege, Geschwindigkeit), „Fahrrad und Zubehör“ (noch ohne Inhalt) und „Hilfe“, jeweils mit eigener Seite. Sie öffnet sich neben den Einstellungen, in schmalen Fenstern darüber, und schließt mit Esc.
 - [x] Hilfe in den Einstellungen: Commit und dessen Datum als Version, und wie „Garmin Sync“ funktioniert. Hash und Datum sind Parameter des Maven-Builds, beim Entwickeln gilt `HEAD`.
 - [x] Import schlägt pro Datei gefahren oder geplant vor, erkannt an den Zeiten. Die Originaldatei bleibt gespeichert.
 - [x] Eine GPX-Datei lässt sich jederzeit in das Fenster ziehen. Sie erscheint als Vorschau wie eine geplante Route, mit Steigungen, Höhenprofil und den Orten aus der Datei, und wird als gefahren oder geplant gespeichert. Mehrere Dateien oder Strecken landen ohne Vorschau in der Importliste.

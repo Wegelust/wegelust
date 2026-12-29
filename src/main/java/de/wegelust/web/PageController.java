@@ -215,9 +215,20 @@ class PageController {
 		return page.show("settings", user, model);
 	}
 
+	@GetMapping("/einstellungen/karte")
+	String mapSettings(@AuthenticationPrincipal SignedInUser user, Model model) {
+		return page.show("map-settings", user, model);
+	}
+
+	@GetMapping("/einstellungen/touren")
+	String tourSettings(@AuthenticationPrincipal SignedInUser user, Model model) {
+		return page.show("tour-settings", user, model);
+	}
+
+	/** The former address, somebody may have a bookmark. */
 	@GetMapping("/einstellungen/allgemein")
-	String generalSettings(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page.show("general", user, model);
+	String generalSettings() {
+		return "redirect:/einstellungen/touren";
 	}
 
 	@GetMapping("/einstellungen/fahrrad")

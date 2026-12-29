@@ -3,6 +3,7 @@ import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
+import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
 import { isEnded } from "./sign-in.js";
@@ -10,15 +11,20 @@ import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen",
-	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe", account: "Konto", administration: "Verwaltung",
+	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
+	account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
-	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/allgemein": "general",
-	"/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help", "/konto": "account",
+	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
+	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
+	"/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
-const PARENTS = { general: "settings", equipment: "settings", help: "settings", account: "settings", administration: "settings" };
+const PARENTS = {
+	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
+	account: "settings", administration: "settings",
+};
 /** What pages contain is loaded when they are opened, because it may have changed and does not belong into every page. */
 const PAGE_CONTENTS = { help: "#help-data", account: "#account-content", administration: "#administration-content" };
 const SETTINGS = "/einstellungen";
@@ -55,7 +61,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
 		settings: document.querySelector("#preferences"),
-		general: document.querySelector("#general"),
+		"map-settings": document.querySelector("#map-settings"),
+		"tour-settings": document.querySelector("#tour-settings"),
 		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
 		account: document.querySelector("#account"),
@@ -75,6 +82,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const previewForm = document.querySelector("#import-preview");
 	const importPreview = setupImportPreview(previewForm);
 	const preferences = setupPreferences();
+	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
 	// a form that was sent without this script has its own address
 	let current = parse(location.pathname) ?? { path: location.pathname, view: document.body.dataset.view, id: null };
@@ -281,7 +289,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			planner.close();
 			showError(importError, "");
-			if (target.view === "general") {
+			if (target.view === "tour-settings") {
 				preferences.open();
 			}
 			closeImportPreview();

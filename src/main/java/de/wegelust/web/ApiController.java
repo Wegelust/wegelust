@@ -27,6 +27,7 @@ import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchQueue;
 import de.wegelust.settings.Remembered;
+import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
@@ -246,6 +247,12 @@ class ApiController {
 	@PutMapping("/settings")
 	Settings updateSettings(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Settings request) {
 		settings.update(user.id(), request);
+		return request;
+	}
+
+	@PutMapping("/settings/map")
+	MapSettings updateMapSettings(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody MapSettings request) {
+		settings.updateMap(user.id(), request);
 		return request;
 	}
 
