@@ -15,7 +15,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Datenzugriff | JDBC, kein JPA. Spring Data JDBC ist erlaubt. | Vorgabe. Aktuell reicht `JdbcClient` mit eigenem SQL. |
 | Routing | BRouter als eigener Container, Zugriff per HTTP | Keine fremden Limits, eigene Profile, der Startpunkt bleibt lokal. |
 | Gebiet | BRouter-Segmente `E5_N45`, `E5_N50`, `E10_N45`, `E10_N50` | Fast ganz Deutschland, Schweiz, große Teile Österreichs. Erweiterbar durch weitere Segmentdateien. |
-| POIs | Öffentliche Overpass API hinter einem Interface, mit Cache | Kein eigener OSM-Import. Die URL ist konfigurierbar, ein eigener Container ist später möglich. |
+| POIs | Öffentliche Overpass API hinter einem Interface, mit Cache | Die URL ist konfigurierbar. Zum Entwickeln und Testen gibt es einen eigenen Server als optionalen Dienst in `compose.yaml`. |
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, beide aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. |
 | Import | Nur GPX-Upload, mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
@@ -221,7 +221,7 @@ Die Alternativen von BRouter sind damit zu langsam, eigene Zwischenpunkte dagege
 
 Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tagen. Auf dem Synology ist noch nichts gemessen.
 
-Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es keine Varianten, denn die Übernachtungen gehören zu jeder Variante. Ein eigener Overpass (siehe „Später“) wird damit wichtiger.
+Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es keine Varianten, denn die Übernachtungen gehören zu jeder Variante. Zum Entwickeln und Testen gibt es deshalb einen eigenen Overpass-Server für Deutschland, Österreich und die Schweiz (`docker compose --profile overpass up -d`), importiert werden nur die Orte, die Radtour sucht.
 
 Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
 
@@ -230,10 +230,9 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt. Deshalb ist der Satellit standardmäßig ausgeschaltet (`RADTOUR_MAP_SATELLITE_ENABLED`).
-- Overpass lokal betreiben, als optionaler Dienst in `compose.yaml`, z. B. mit dem Image [wiktorn/overpass-api](https://github.com/wiktorn/Overpass-API) und Auszügen von [Geofabrik](https://download.geofabrik.de) für Baden-Württemberg, Rheinland-Pfalz und das Elsass. Radtour braucht dafür nur `RADTOUR_OVERPASS_URL`.
+- Den eigenen Overpass-Server auch im Alltag nutzen, nicht nur zum Testen.
   - Anlass: Der öffentliche Server hat am 28.12.2026 Verbindungen abgelehnt, vermutlich wegen zu vieler Anfragen. Außerdem würde keine Anfrage mehr den Rechner verlassen.
-  - Nachteile: Speicherplatz, einmaliger Import und regelmäßiges Aktualisieren. Außerhalb der importierten Regionen findet es nichts.
-  - Vorher klären: Größe der fertigen Datenbank, und ob das Synology dafür genügt.
+  - Vorher klären: regelmäßiges Aktualisieren, das Elsass (im Auszug nicht enthalten), und ob das Synology dafür genügt.
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.
 - Gespeicherte Touren beim Planen einblenden, als Knopf neben den gefahrenen Strecken.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.

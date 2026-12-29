@@ -21,6 +21,31 @@ services:
     volumes:
       - ./data/brouter/segments4:/segments:ro
 
+  # Own server for supplies and lodgings, to spare the public one. Only started with: docker compose --profile overpass up -d
+  # The first start downloads more than 6 GB. Only the places that Radtour searches (see OverpassClient) are imported.
+  overpass:
+    image: wiktorn/overpass-api:v0.7.62.11
+    profiles: [overpass]
+    environment:
+      OVERPASS_MODE: init
+      OVERPASS_PLANET_URL: ${OVERPASS_EXTRACT_URL:-https://download.geofabrik.de/europe/dach-latest.osm.pbf}
+      OVERPASS_PLANET_PREPROCESS: >-
+        mv /db/planet.osm.bz2 /db/extract.osm.pbf
+        && osmium tags-filter --overwrite -o /db/planet.osm.bz2 /db/extract.osm.pbf
+        nwr/shop=supermarket,bakery
+        nwr/amenity=fuel,grave_yard,drinking_water,restaurant,cafe,biergarten,pub,fast_food
+        nwr/landuse=cemetery
+        nwr/tourism=alpine_hut,hotel,motel,guest_house,hostel,camp_site
+        nwr/drinking_water=yes
+        && rm /db/extract.osm.pbf
+      OVERPASS_USE_AREAS: "false"
+      OVERPASS_STOP_AFTER_INIT: "false"
+      OVERPASS_ALLOW_DUPLICATE_QUERIES: "yes"
+    ports:
+      - "127.0.0.1:12345:80"
+    volumes:
+      - overpass-data:/db
+
   # Only started with: docker compose --profile app up -d --build
   app:
     build: .
@@ -29,6 +54,7 @@ services:
       SERVER_ADDRESS: 0.0.0.0
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/radtour
       RADTOUR_BROUTER_URL: http://brouter:17777
+      RADTOUR_OVERPASS_URL: ${RADTOUR_OVERPASS_URL:-https://overpass-api.de/api/interpreter}
       RADTOUR_TIME_ZONE: ${RADTOUR_TIME_ZONE:-Europe/Berlin}
       RADTOUR_MAP_SATELLITE_ENABLED: ${RADTOUR_MAP_SATELLITE_ENABLED:-false}
       RADTOUR_BROUTER_PARALLELISM: ${RADTOUR_BROUTER_PARALLELISM:-0}
@@ -46,4 +72,5 @@ services:
         condition: service_started
 
 volumes:
+  overpass-data:
   postgres-data:

@@ -84,13 +84,39 @@ Benötigt Java 25.
 
 ```shell
 docker compose up -d
-./mvnw spring-boot:run
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ./mvnw verify
 ```
+
+Das Profil `dev` nutzt den [eigenen Overpass-Server](#eigener-overpass-server).
 
 Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `RADTOUR_OVERPASS_URL`.
 
 Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `RADTOUR_TIME_ZONE` (Standard: `Europe/Berlin`).
+
+#### Eigener Overpass-Server
+
+Verpflegung und Übernachtungen kommen vom öffentlichen Overpass-Server. Er weist ab, wer zu oft fragt. Zum Entwickeln und Testen gibt es deshalb einen eigenen für Deutschland, Österreich und die Schweiz:
+
+```shell
+docker compose --profile overpass up -d
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Der erste Start lädt über 6 GB von [Geofabrik](https://download.geofabrik.de) und importiert daraus nur die Orte, die Radtour sucht. Bis das fertig ist, antwortet der Server nicht. Das Profil `dev` (`application-dev.yaml`) stellt Radtour auf diesen Server um, ohne das Profil fragt es den öffentlichen. Läuft Radtour selbst in Docker, geht das mit `RADTOUR_OVERPASS_URL=http://overpass/api/interpreter`.
+
+Die Daten aktualisieren sich nicht von selbst. Für einen neuen Stand das Volume `overpass-data` löschen und neu starten. Einen anderen Auszug wählt `OVERPASS_EXTRACT_URL`.
+
+Welche Orte Radtour findet, hängt vom Server ab:
+
+| Server | Verpflegung und Übernachtungen |
+|---|---|
+| Öffentlich (Standard) | weltweit |
+| Eigener (Profil `dev`) | nur in Deutschland, Österreich und der Schweiz |
+
+Mit dem eigenen Server fehlen also Orte in allen anderen Ländern, z. B. im Elsass oder in Südtirol. Routen führen trotzdem dorthin, aber eine Mehrtagestour kann dort nicht übernachten und hat deshalb weniger oder keine Varianten.
+
+Routen gibt es unabhängig davon nur, wo Routingdaten geladen sind (siehe [Starten](#starten)).
 
 #### Satellitenbilder
 
