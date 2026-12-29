@@ -199,6 +199,18 @@
 		</a>
 	</header>
 	<details class="group disclosure">
+		<summary class="group__title group__bar">Garmin Sync</summary>
+		<p>Kopiert eine geplante Tour auf einen Garmin, mit vorgemerkten Orten und Übernachtungen.</p>
+		<p><strong>Geht bisher nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
+		<ol class="steps">
+			<li>Garmin mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
+			<li>Geplante Tour öffnen und auf „Garmin Sync“ klicken.</li>
+			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
+			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach unter Navigation → Strecken.</li>
+		</ol>
+		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.</p>
+	</details>
+	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>
 		<dl class="figures" th:if="${version.known}">
 			<div class="figures__item">
@@ -211,18 +223,6 @@
 			</div>
 		</dl>
 		<p class="hint" th:unless="${version.known}">Unbekannt, beim Bauen von Radtour wurde keine angegeben.</p>
-	</details>
-	<details class="group disclosure">
-		<summary class="group__title group__bar">Garmin Sync</summary>
-		<p>Kopiert eine geplante Tour auf einen Garmin, mit vorgemerkten Orten und Übernachtungen.</p>
-		<p><strong>Geht bisher nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
-		<ol class="steps">
-			<li>Garmin mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
-			<li>Geplante Tour öffnen und auf „Garmin Sync“ klicken.</li>
-			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
-			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach unter Navigation → Strecken.</li>
-		</ol>
-		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.</p>
 	</details>
 </section>
 
