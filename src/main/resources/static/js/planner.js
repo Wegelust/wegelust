@@ -861,7 +861,7 @@ function waypointsChanged() {
 }
 
 function showHistory() {
-	// appears with the first change, and stays because that can be redone after it has been undone
+	// appears with the first route, or the first change of a saved one, and stays because that can be redone after it has been undone
 	historyButtons.hidden = searching() || !(steps.canUndo() || steps.canRedo());
 	undoButton.disabled = !steps.canUndo();
 	redoButton.disabled = !steps.canRedo();

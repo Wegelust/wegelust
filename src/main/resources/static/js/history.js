@@ -1,6 +1,7 @@
 /** Older steps are forgotten. */
 const MAX_STEPS = 100;
 
+const hasRoute = (state) => state?.waypoints.length > 1;
 const sameState = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -34,10 +35,18 @@ export function createHistory(onChange) {
 			steps = [initial];
 			go(0);
 		},
-		/** Adds a step, unless nothing has changed. The route is passed if the change does not affect it. */
+		/**
+		 * Adds a step, unless nothing has changed. The route is passed if the change does not affect it.
+		 * As long as there has not been a route, there is nothing to go back to, so the history starts anew.
+		 */
 		record(state, route = null) {
-			if (!sameState(state, current().state)) {
+			if (sameState(state, current().state)) {
+				return;
+			}
+			if (hasRoute(state) || steps.slice(0, position + 1).some((step) => hasRoute(step.state))) {
 				add({ state, route });
+			} else {
+				this.start(state);
 			}
 		},
 		canUndo: () => position > 0,

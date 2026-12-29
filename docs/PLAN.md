@@ -49,7 +49,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
 - [x] Dauer aus einstellbarer Geschwindigkeit, gespeichert pro Tour. Ohne eigene gilt die des Rads aus den Einstellungen (Standard: Rennrad 25 km/h, Gravel 18 km/h).
 - [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
-- [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.
+- [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z, sobald es eine Route gibt. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
 
 ### Phase 2: Touren und GPX
