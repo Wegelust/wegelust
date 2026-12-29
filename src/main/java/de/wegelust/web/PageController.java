@@ -13,8 +13,10 @@ import de.wegelust.gpx.GpxPlace;
 import de.wegelust.gpx.PoiPlaces;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
+import de.wegelust.region.RegionService;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.RoutingData;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
@@ -58,16 +60,21 @@ class PageController {
 	private final TourOverviewService overview;
 	private final GpxImportService importService;
 	private final SettingsRepository settings;
+	private final RegionService regions;
+	private final RoutingData routingData;
 	private final MapPage page;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
-				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings, MapPage page) {
+				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
+				   RegionService regions, RoutingData routingData, MapPage page) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
 		this.overview = overview;
 		this.importService = importService;
 		this.settings = settings;
+		this.regions = regions;
+		this.routingData = routingData;
 		this.page = page;
 	}
 
@@ -220,6 +227,9 @@ class PageController {
 
 	@GetMapping("/einstellungen/hilfe")
 	String help(@AuthenticationPrincipal SignedInUser user, Model model) {
+		// without those that wait for their first import
+		model.addAttribute("regions", regions.findAll().stream().filter(region -> region.importedAt() != null).toList());
+		model.addAttribute("routingData", routingData.period().orElse(null));
 		return page.show("help", user, model);
 	}
 

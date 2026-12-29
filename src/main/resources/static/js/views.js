@@ -20,7 +20,7 @@ const VIEWS = {
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = { general: "settings", equipment: "settings", help: "settings", account: "settings", administration: "settings" };
 /** What pages contain is loaded when they are opened, because it may have changed and does not belong into every page. */
-const PAGE_CONTENTS = { account: "#account-content", administration: "#administration-content" };
+const PAGE_CONTENTS = { help: "#help-data", account: "#account-content", administration: "#administration-content" };
 const SETTINGS = "/einstellungen";
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
@@ -265,6 +265,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				return;
 			}
 			showPage(target.view, next?.element);
+			if (target.view === "help") {
+				showMapDate();
+			}
 		} else {
 			showPage(null);
 		}
@@ -308,6 +311,16 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		} else {
 			lines.setSelected(null);
 			showTour(null);
+		}
+	}
+
+	/** Only the map knows how old its data is. */
+	async function showMapDate() {
+		const date = await routeMap.dataDate();
+		// the page may have been closed in the meantime
+		const element = document.querySelector("#map-date");
+		if (date && element) {
+			element.textContent = date.toReversed().join(".");
 		}
 	}
 

@@ -92,6 +92,8 @@ COMMIT_ID=$(git rev-parse --short HEAD) COMMIT_TIME=$(git log -1 --format=%cI) d
 ./mvnw package -Dcommit.id=$(git rev-parse --short HEAD) -Dcommit.time=$(git log -1 --format=%cI)
 ```
 
+Darunter steht, wie alt die Daten sind und woher sie kommen: Karte (aus der Adresse der Kacheln von OpenFreeMap), Routenberechnung (Datum der Dateien in `WEGELUST_BROUTER_SEGMENTS_DIRECTORY`, Standard `data/brouter/segments4`) sowie Verpflegung und Unterkünfte (je Region).
+
 ### Entwickeln
 
 Benötigt Java 25 und ein laufendes Docker.

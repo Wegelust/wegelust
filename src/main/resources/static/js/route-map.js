@@ -664,8 +664,28 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		}
 	}
 
+	/** When the data of the default map was exported, as year, month and day. Null if its address does not tell. */
+	async function dataDate() {
+		await ready;
+		const tiles = () => map.getSource("openmaptiles")?.tiles;
+		if (map.getSource("openmaptiles") && !tiles()) {
+			// the style only refers to a file with the address of the tiles
+			await new Promise((resolve) => {
+				map.on("sourcedata", function check() {
+					if (tiles()) {
+						map.off("sourcedata", check);
+						resolve();
+					}
+				});
+			});
+		}
+		// for example /planet/20261227_080001_pt/{z}/{x}/{y}.pbf
+		return tiles()?.[0].match(/\/(\d{4})(\d{2})(\d{2})_\d+_pt\//)?.slice(1) ?? null;
+	}
+
 	return {
 		map,
+		dataDate,
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
 		setBaseMap: (name, { cycleRoutes, hillshading, contours }) => ready.then(() => {
 			const satellite = name === "satellite";

@@ -273,6 +273,13 @@
 	font-weight: 600;
 }
 
+/* what the state is, above it */
+.forward__state-label {
+	display: block;
+	color: var(--color-text-muted);
+	font-weight: 400;
+}
+
 .forward:hover {
 	--forward-color: var(--color-ground);
 }
@@ -2843,6 +2850,21 @@ button.line-label {
 
 .rows__item > :first-child {
 	flex: 1 1 16rem;
+}
+
+/* where data comes from, and how old it is */
+.data-source {
+	flex-wrap: nowrap;
+}
+
+.data-source > :first-child {
+	flex: 1;
+}
+
+.data-source__date {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	text-align: right;
 }
 
 .rows__actions {

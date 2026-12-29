@@ -43,12 +43,15 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
       WEGELUST_BASE_URL: https://${DOMAIN:?}
       WEGELUST_BROUTER_URL: http://brouter:17777
+      WEGELUST_BROUTER_SEGMENTS_DIRECTORY: /segments
       WEGELUST_DEMO_USERNAME: ${WEGELUST_DEMO_USERNAME:-demo}
       WEGELUST_DEMO_PASSWORD: ${WEGELUST_DEMO_PASSWORD:-}
       WEGELUST_MAP_CYCLE_ROUTES_ENABLED: ${WEGELUST_MAP_CYCLE_ROUTES_ENABLED:-true}
       WEGELUST_PLACES_DEFAULT_REGIONS: ${WEGELUST_PLACES_DEFAULT_REGIONS:-dach,alsace,lorraine,franche-comte}
     volumes:
       - places:/places
+      # only to show how old they are
+      - ${SEGMENTS_DIRECTORY:-./segments4}:/segments:ro
     networks: [public, internal]
     depends_on:
       postgres:

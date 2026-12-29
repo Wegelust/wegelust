@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div id="help-data" th:fragment="data">
+	<ul class="rows">
+		<li class="rows__item data-source">
+			<div>
+				<strong>Karte</strong>
+				<p class="hint">Quelle: <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a></p>
+			</div>
+			<!--/* only the browser loads the map, so it fills this in */-->
+			<span class="data-source__date" id="map-date">Unbekannt</span>
+		</li>
+		<li class="rows__item data-source">
+			<div>
+				<strong>Routenberechnung</strong>
+				<p class="hint">Quelle: <a href="https://brouter.de" target="_blank" rel="noopener">BRouter</a></p>
+			</div>
+			<span class="data-source__date" th:if="${routingData == null}">Unbekannt</span>
+			<span class="data-source__date" th:if="${routingData != null}"
+				  th:with="oldest=${@format.shortDate(routingData.oldest)}, newest=${@format.shortDate(routingData.newest)}"
+				  th:text="${oldest == newest ? newest : oldest + ' bis ' + newest}"></span>
+		</li>
+		<li class="rows__item data-source" th:if="${regions.isEmpty()}">
+			<div>
+				<strong>Verpflegung und Unterkünfte</strong>
+				<p class="hint">Quelle: <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a></p>
+			</div>
+			<span class="data-source__date">Noch keine</span>
+		</li>
+		<li class="rows__item data-source" th:each="region : ${regions}">
+			<div>
+				<strong>Verpflegung und Unterkünfte</strong>
+				<p class="hint"><th:block th:text="${region.name}"></th:block>, <th:block th:text="${@format.count(region.placeCount)}"></th:block> Orte</p>
+				<p class="hint">Quelle: <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a></p>
+			</div>
+			<span class="data-source__date" th:text="${region.dataFrom == null ? 'Unbekannt' : @format.shortDate(region.dataFrom.toInstant())}"></span>
+		</li>
+	</ul>
+	<p class="hint">Alle diese Daten stammen aus <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>.
+		Ohne bekanntes Datum: Höhendaten von Mapterhorn<th:block th:if="${map.cycleRoutesEnabled}">, Radrouten von Waymarked Trails</th:block><th:block th:if="${satelliteUrl != null}">, Satellitenbilder von Esri</th:block>.</p>
+</div>
+</body>
+</html>

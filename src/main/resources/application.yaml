@@ -83,6 +83,8 @@ wegelust:
     zoom: 6
   brouter:
     url: http://localhost:17777
+    # Only to show in the help how old the data is. Unknown if there is no such directory.
+    segments-directory: data/brouter/segments4
     # Simultaneous route calculations, at most 4. 0 uses the number of CPU cores.
     parallelism: 0
   places:

@@ -579,11 +579,28 @@ class WebIntegrationTest {
 		mvc.perform(get("/einstellungen"))
 			.andExpect(content().string(not(containsString(">Angepasst</span>"))))
 			.andExpect(content().string(containsString(">Noch keins</span>")))
-			.andExpect(content().string(containsString(">29.07.2026</span>")));
+			.andExpect(content().string(containsString("Version vom</span> <span>29.07.2026</span>")));
 
 		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18));
 
 		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
+	}
+
+	@Test
+	void helpShowsHowOldTheDataIs() throws Exception {
+		jdbc.sql("""
+			insert into region (id, name, state, imported_at, data_from, place_count) values
+			  ('help-old', 'Testland', 'DONE', now(), '2026-12-01T21:00:00Z', 1234),
+			  ('help-new', 'Neuland', 'FAILED', null, null, null)""").update();
+		try {
+			mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
+				.andExpect(content().string(containsString("Testland, 1.234 Orte")))
+				.andExpect(content().string(containsString(">01.12.2026</span>")))
+				.andExpect(content().string(not(containsString("Neuland"))));
+			mvc.perform(get("/einstellungen")).andExpect(content().string(not(containsString("Testland"))));
+		} finally {
+			jdbc.sql("delete from region where id like 'help-%'").update();
+		}
 	}
 
 	@Test
