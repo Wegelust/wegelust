@@ -77,7 +77,7 @@ scripts/download-segments.sh
 docker compose --profile app up -d --build
 ```
 
-Danach läuft Wegelust unter http://localhost:8080. Es gibt keinen Login, deshalb ist die Anwendung nur vom eigenen Rechner aus erreichbar.
+Danach läuft Wegelust unter http://localhost:8080. Die Anwendung ist nur vom eigenen Rechner aus erreichbar. Den Link für den ersten Admin zeigt `docker compose logs app` (siehe [Anmeldung und Nutzer](#anmeldung-und-nutzer)).
 
 `scripts/download-segments.sh --all` lädt die ganze Welt (rund 10 GB). Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
 
@@ -116,7 +116,7 @@ Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und A
 - **Erster Admin:** Solange es keinen Admin gibt, steht nach jedem Start ein Link im Log der Anwendung („There is no admin yet“). Er gilt 7 Tage und genau einmal, ein Neustart ersetzt ihn.
 - **Weitere Nutzer** lädt ein Admin unter „Einstellungen → Verwaltung“ ein. Eine Registrierung ohne Einladung gibt es nicht.
 - **Passkey:** Admins brauchen neben dem Passwort einen Passkey, z. B. mit Touch ID. Andere richten ihn freiwillig unter „Einstellungen → Konto“ ein. Er funktioniert nur unter der Adresse in `WEGELUST_BASE_URL` (Standard: `http://localhost:8080`), auch `127.0.0.1` ist eine andere.
-- **Konto:** Dort lassen sich das Passwort ändern, alle eigenen Daten herunterladen und das Konto löschen.
+- **Konto:** Dort lassen sich das Passwort ändern, alle Touren und Aufzeichnungen herunterladen und das Konto löschen.
 
 **Testnutzer:** Ein gemeinsames Konto mit fertigen Touren und Fahrten zum Ausprobieren. Es entsteht beim Start, wenn `WEGELUST_DEMO_PASSWORD` gesetzt ist, der Name steht in `WEGELUST_DEMO_USERNAME` (Standard: `demo`). Ein geändertes Passwort gilt ab dem nächsten Start, ohne Passwort verschwindet das Konto. Beim Profil `dev` heißt das Passwort `wegelust-testen`. GPX-Dateien hochladen, das Passwort ändern und das Konto löschen geht dort nicht, und jede Nacht wird alles zurückgesetzt.
 
