@@ -7,7 +7,7 @@ async function request(url, options = {}) {
 		if (error.name === "AbortError") {
 			throw error;
 		}
-		throw new Error("Radtour ist nicht erreichbar. Läuft die Anwendung noch?");
+		throw new Error("Wegelust ist nicht erreichbar. Läuft die Anwendung noch?");
 	}
 	if (!response.ok) {
 		const problem = await response.json().catch(() => ({}));

@@ -3,8 +3,8 @@
 <head th:fragment="head(title)">
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title th:text="${title}">Radtour</title>
-	<link rel="icon" href="data:,">
+	<title th:text="${title}">Wegelust</title>
+	<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
 	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-400.css}">
 	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-600.css}">
 	<link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
@@ -14,7 +14,15 @@
 </head>
 <body>
 <header class="site-header" th:fragment="header(active)">
-	<a class="site-header__brand" th:href="@{/}" data-nav="planner">Radtour</a>
+	<a class="site-header__brand" th:href="@{/}" data-nav="planner">
+		<svg class="site-header__logo" viewBox="0 0 64 64" aria-hidden="true">
+			<path class="site-header__logo-heart" d="M32 55C16 43 9 35 9 23 9 8 27 5 32 17 37 5 55 8 55 23 55 35 48 43 32 55z" transform="rotate(12 32 40)"/>
+			<circle class="site-header__logo-gap" cx="12" cy="50" r="13.5"/>
+			<circle class="site-header__logo-gap" cx="52" cy="50" r="13.5"/>
+			<circle class="site-header__logo-wheel" cx="12" cy="50" r="8"/>
+			<circle class="site-header__logo-wheel" cx="52" cy="50" r="8"/>
+		</svg>Wegelust
+	</a>
 	<nav class="site-header__nav" aria-label="Hauptnavigation">
 		<a class="site-header__link" th:href="@{/}" data-nav="planner" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
 		<a class="site-header__link" th:href="@{/touren}" data-nav="tours" th:attrappend="aria-current=${active == 'tours' ? 'page' : null}">Touren</a>

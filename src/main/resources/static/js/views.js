@@ -137,7 +137,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			return { path: new URL(response.url).pathname, element: page.querySelector("#tours-content") };
 		} catch (error) {
 			showError(errorElement, error instanceof TypeError
-				? "Radtour ist nicht erreichbar. Läuft die Anwendung noch?"
+				? "Wegelust ist nicht erreichbar. Läuft die Anwendung noch?"
 				: error.message);
 			return null;
 		}

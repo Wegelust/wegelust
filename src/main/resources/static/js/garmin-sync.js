@@ -5,7 +5,7 @@ const MAX_NAME = 40;
 
 async function loadCourse(url) {
 	const response = await fetch(url, { cache: "no-store" }).catch(() => {
-		throw new Error("Radtour ist nicht erreichbar. Läuft die Anwendung noch?");
+		throw new Error("Wegelust ist nicht erreichbar. Läuft die Anwendung noch?");
 	});
 	if (!response.ok) {
 		throw new Error("Die Strecke lässt sich nicht laden.");
