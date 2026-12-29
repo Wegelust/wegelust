@@ -56,6 +56,12 @@ class DayPlannerTest {
 	}
 
 	@Test
+	void tellsHowCloseTheDaysAreToTheirLimits() {
+		assertThat(planner(flat(100), 2).plan(every(10, 100), 1.08, 1).orElseThrow().usage()).isCloseTo(0.25, within(0.01));
+		assertThat(planner(way(200, km -> km * 10), 2).plan(every(10, 200), 1.08, 1).orElseThrow().usage()).isGreaterThan(0.95);
+	}
+
+	@Test
 	void prefersLodgingsCloseToTheWay() {
 		Plan plan = planner(flat(160), 2).plan(List.of(lodging(80, 2000), lodging(82, 50)), 1.08, 1).orElseThrow();
 

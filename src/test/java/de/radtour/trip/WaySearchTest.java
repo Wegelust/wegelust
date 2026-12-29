@@ -63,6 +63,22 @@ class WaySearchTest {
 	}
 
 	@Test
+	void findsAWayOverTheHills() {
+		// only north of the straight line it is hilly
+		List<Way> ways = search((from, to, _) -> {
+			List<Coordinate> line = line(from, to);
+			double hilly = line.stream().filter(point -> point.lat() > 49.1).count() / (double) line.size();
+			return new RoutingProvider.Leg(line, hilly * Geo.length(line) * 0.02);
+		}).run(LONG);
+
+		Way shortest = ways.stream().min(Comparator.comparingDouble(Way::distance)).orElseThrow();
+		Way hilliest = ways.stream().max(Comparator.comparingDouble(Way::ascent)).orElseThrow();
+		assertThat(shortest.ascent()).isLessThan(500);
+		assertThat(hilliest.ascent()).isGreaterThan(2500);
+		assertThat(hilliest.distance()).isLessThan(shortest.distance() * 1.6);
+	}
+
+	@Test
 	void continuesWithoutPointsThatCannotBeReached() {
 		// a lake in the middle of the straight line
 		List<Way> ways = search((from, to, _) -> {

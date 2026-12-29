@@ -474,7 +474,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "reference", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -505,23 +505,22 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		});
 		const highlighted = ["get", "highlighted"];
 		// dots, to tell it apart from what can be chosen
-		map.addLayer({
-			id: "reference-outline", type: "line", source: "reference", layout,
-			paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.8 },
-		});
-		map.addLayer({
-			id: "reference", type: "line", source: "reference", layout,
-			paint: { "line-color": token("--color-text-muted"), "line-width": 3.5, "line-dasharray": [0, 2] },
-		});
 		const suggestionsLayout = { ...layout, "line-sort-key": ["get", "order"] };
 		const suggestionsOpacity = ["case", ["get", "dimmed"], DIMMED_OPACITY, 1];
+		const suggestionsPaint = { "line-color": ["get", "color"], "line-width": ["case", highlighted, 5, 3], "line-opacity": suggestionsOpacity };
+		const dashed = ["to-boolean", ["get", "dashed"]];
 		map.addLayer({
 			id: "suggestions-outline", type: "line", source: "suggestions", layout: suggestionsLayout,
 			paint: { "line-color": "#ffffff", "line-width": ["case", highlighted, 9, 5], "line-opacity": suggestionsOpacity },
 		});
 		map.addLayer({
-			id: "suggestions", type: "line", source: "suggestions", layout: suggestionsLayout,
-			paint: { "line-color": ["get", "color"], "line-width": ["case", highlighted, 5, 3], "line-opacity": suggestionsOpacity },
+			id: "suggestions", type: "line", source: "suggestions", layout: suggestionsLayout, filter: ["!", dashed],
+			paint: suggestionsPaint,
+		});
+		// dashes cannot depend on the line, so they need their own layer
+		map.addLayer({
+			id: "suggestions-dashed", type: "line", source: "suggestions", layout: { ...suggestionsLayout, "line-cap": "butt" }, filter: dashed,
+			paint: { ...suggestionsPaint, "line-dasharray": [2.5, 1.5] },
 		});
 		// where the icons are too close to each other only the dots remain
 		map.addLayer({
@@ -734,8 +733,6 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
 			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
-		/** A route that is only shown for comparison. An empty list removes it. */
-		setReference: (coordinates) => setData("reference", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** Shows the supplies of round trips, each with its place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
 		setSupplies: (supplies) => ready.then(() => {
 			const features = supplies.map(({ lon, lat, icon, ...properties }) => {
@@ -753,7 +750,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			return feature ? { ...feature.properties, lngLat: feature.geometry.coordinates } : null;
 		},
 		/** The index of the round trip next to the point, or null. */
-		suggestionAt: (point) => topLineAt(point, ["suggestions"], ({ properties }) => properties.order)?.properties.index ?? null,
+		suggestionAt: (point) => topLineAt(point, ["suggestions", "suggestions-dashed"], ({ properties }) => properties.order)?.properties.index ?? null,
 		/** A line that is drawn while round trips are calculated. It is only visible with a gradient. */
 		setSearchLine: (index, coordinates) => setData(`search-${index}`, collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setSearchGradient: (index, gradient) => ready.then(() => {

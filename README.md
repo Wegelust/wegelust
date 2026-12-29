@@ -51,7 +51,7 @@ Weitere Kriterien zum detaillierten Planen:
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
 - Mehrtagestour
   - Start, Ziel, Anzahl Tage und Ruhetage angeben, dazu Länge und Höhenmeter pro Tag
-  - bis zu drei Varianten (direkt, flach, gleichmäßig) mit einer Übernachtung an jeder Tagesgrenze und einer Alternative im Umkreis von 5 km
+  - der direkte Weg und bis zu drei Vorschläge, die sich den Höchstwerten nähern, mit einer Übernachtung an jeder Tagesgrenze und einer Alternative im Umkreis von 5 km
   - danach Tage kürzer oder länger machen, Übernachtungen tauschen und Ruhetage verschieben
 
 ## Technikstack

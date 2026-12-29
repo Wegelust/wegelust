@@ -36,9 +36,9 @@ class WayGraph {
 	/** Width of the area on each side, compared to the straight line. */
 	private static final double MIN_WIDTH = 0.15;
 	private static final double MAX_WIDTH = 0.42;
-	/** A point moves to a lower place if that is within this part of a leg, and at least this much lower in meters. */
-	private static final double VALLEY_DISTANCE = 0.3;
-	private static final double VALLEY_DEPTH = 40;
+	/** A point moves to a lower or higher place if that is within this part of a leg, and differs at least this much in meters. */
+	private static final double MOVE_DISTANCE = 0.3;
+	private static final double MIN_DIFFERENCE = 40;
 	private static final double METERS_PER_DEGREE = 111_195;
 
 	/** From the start to the destination. */
@@ -114,14 +114,24 @@ class WayGraph {
 	 * Legs through lower places close to the points of the ways. The points are arbitrary, so many of them are on hills.
 	 * Those of other legs in the valley also have the advantage of being on a suitable road.
 	 */
-	synchronized List<Edge> valleys(Collection<List<Node>> ways) {
+	List<Edge> valleys(Collection<List<Node>> ways) {
+		return moved(ways, -1);
+	}
+
+	/** Legs over higher places close to the points of the ways, for those that look for climbs. */
+	List<Edge> heights(Collection<List<Node>> ways) {
+		return moved(ways, 1);
+	}
+
+	/** @param direction 1 to move the points up, -1 to move them down */
+	private synchronized List<Edge> moved(Collection<List<Node>> ways, int direction) {
 		List<Coordinate> places = legs.values().stream().flatMap(measured -> measured.leg.coordinates().stream())
 			.filter(place -> place.elevation() != null).toList();
-		Map<Node, Node> lower = new HashMap<>();
+		Map<Node, Node> others = new HashMap<>();
 		Set<Edge> edges = new LinkedHashSet<>();
 		for (List<Node> way : ways) {
 			List<Node> moved = way.stream().map(node -> node.equals(start()) || node.equals(destination()) ? node
-				: lower.computeIfAbsent(node, _ -> lowerPlace(node, places))).toList();
+				: others.computeIfAbsent(node, _ -> movedPlace(node, places, direction))).toList();
 			for (int i = 1; i < moved.size(); i++) {
 				Edge edge = new Edge(moved.get(i - 1), moved.get(i));
 				if (requested.add(edge)) {
@@ -132,12 +142,12 @@ class WayGraph {
 		return List.copyOf(edges);
 	}
 
-	private Node lowerPlace(Node node, List<Coordinate> places) {
-		double maxDistance = VALLEY_DISTANCE * legLength;
+	private Node movedPlace(Node node, List<Coordinate> places, int direction) {
+		double maxDistance = MOVE_DISTANCE * legLength;
 		double maxDegrees = maxDistance / METERS_PER_DEGREE;
 		Coordinate nearest = null;
 		double shortest = Double.MAX_VALUE;
-		Coordinate lowest = null;
+		Coordinate best = null;
 		for (Coordinate place : places) {
 			// much faster than the exact distance
 			if (Math.abs(place.lat() - node.place.lat()) > maxDegrees) {
@@ -148,12 +158,12 @@ class WayGraph {
 				shortest = distance;
 				nearest = place;
 			}
-			if (distance <= maxDistance && (lowest == null || place.elevation() < lowest.elevation())) {
-				lowest = place;
+			if (distance <= maxDistance && (best == null || direction * (place.elevation() - best.elevation()) > 0)) {
+				best = place;
 			}
 		}
-		return lowest == null || nearest.elevation() - lowest.elevation() < VALLEY_DEPTH ? node
-			: new Node(node.column, node.row, new Coordinate(lowest.lon(), lowest.lat()));
+		return best == null || direction * (best.elevation() - nearest.elevation()) < MIN_DIFFERENCE ? node
+			: new Node(node.column, node.row, new Coordinate(best.lon(), best.lat()));
 	}
 
 	/** Legs that leave out one of the points of the ways, unless they have been requested before or are too long. */
@@ -181,7 +191,7 @@ class WayGraph {
 	/**
 	 * The best way through the calculated legs.
 	 *
-	 * @param ascentWeight meters of detour that are acceptable to avoid one meter of ascent
+	 * @param ascentWeight meters of detour that are acceptable to avoid one meter of ascent, or if negative to get one more
 	 * @param via          a point it has to pass, or null
 	 * @return empty if the legs do not connect start and destination yet
 	 */

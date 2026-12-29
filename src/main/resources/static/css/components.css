@@ -967,27 +967,11 @@ a.switch__option {
 	justify-items: start;
 }
 
-.trip__fastest, .trip__result {
+.trip__result {
 	display: grid;
 }
 
-/* the dotted line on the map */
-.trip__fastest {
-	position: relative;
-	padding: var(--space-2) var(--space-2) var(--space-3) 2.5rem;
-	border-bottom: 1px solid var(--color-line);
-}
-
-.trip__fastest::before {
-	content: "";
-	position: absolute;
-	top: 1.125rem;
-	left: var(--space-3);
-	width: 1.25rem;
-	border-top: 4px dotted var(--color-text-muted);
-}
-
-.trip__fastest-name, .trip__goal {
+.trip__goal {
 	font-weight: 600;
 }
 
@@ -1000,6 +984,12 @@ a.switch__option {
 	border-radius: 3px;
 	background: var(--suggestion-color);
 	vertical-align: middle;
+}
+
+/* the dashed line on the map */
+.trip__goal--direct::before {
+	border-radius: 0;
+	background: repeating-linear-gradient(90deg, var(--suggestion-color) 0 0.3125rem, transparent 0.3125rem 0.46875rem);
 }
 
 .trip__figures::before {

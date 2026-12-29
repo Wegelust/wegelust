@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
@@ -20,13 +21,18 @@ import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
 
-/** Looks for short, flat and otherwise different ways between two places. */
+/** Looks for short, flat, hilly and otherwise different ways between two places. */
 class WaySearch {
 
 	/** From the shortest to the flattest way. */
 	private static final double[] ASCENT_WEIGHTS = {0, 8, 50, 3, 20};
 	/** For ways that differ from the best ones. */
 	private static final double[] VIA_WEIGHTS = {8, 0, 30};
+	/** For ways that look for climbs: how many meters longer they may be for each one of ascent. */
+	private static final double[] CLIMB_WEIGHTS = {-4, -8, -15, -30, -45, -60, -90, -130};
+	private static final double CLIMB_VIA_WEIGHT = -45;
+	/** Of those that are led over higher places, only a few because of the time. */
+	private static final double[] HEIGHT_WEIGHTS = {-45, -90};
 	/** Longer legs take too long to calculate. */
 	private static final double MAX_SHORTCUT = 130_000;
 	/** Part of the time for the legs between neighbours, the rest is for better ones. */
@@ -75,6 +81,9 @@ class WaySearch {
 		DoubleConsumer onDone = _ -> progress.accept(Math.max(FIRST_PART,
 			Math.min(1, (double) (System.nanoTime() - startedAt) / timeBudget.toNanos())));
 		calculate(graph.valleys(ways()), deadline, onDone);
+		// a long trip may not have the time for more, and arbitrary points are worse than missing a climb
+		calculate(graph.shortcuts(ways(), MAX_SHORTCUT), deadline, onDone);
+		calculate(graph.heights(Arrays.stream(HEIGHT_WEIGHTS).mapToObj(weight -> graph.best(weight, null)).toList()), deadline, onDone);
 		while (!isOver(deadline)) {
 			// the points between the legs are arbitrary, without them a way becomes shorter and more natural
 			List<Edge> shortcuts = graph.shortcuts(ways(), MAX_SHORTCUT);
@@ -107,6 +116,10 @@ class WaySearch {
 		for (double share : new double[]{0.3, 0.7}) {
 			graph.column(share).forEach(node -> ways.add(graph.best(VIA_WEIGHTS[0], node)));
 		}
+		for (double weight : CLIMB_WEIGHTS) {
+			ways.add(graph.best(weight, null));
+		}
+		graph.column(0.5).forEach(node -> ways.add(graph.best(CLIMB_VIA_WEIGHT, node)));
 		ways.remove(List.<Node>of());
 		return ways;
 	}

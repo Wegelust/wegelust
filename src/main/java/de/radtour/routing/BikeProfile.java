@@ -19,12 +19,4 @@ public enum BikeProfile {
 	public Bike bike() {
 		return bike;
 	}
-
-	/** The profile for the same bike with the most direct ways. */
-	public BikeProfile fastest() {
-		return switch (bike) {
-			case ROAD -> ROAD_FAST;
-			case GRAVEL -> GRAVEL_FAST;
-		};
-	}
 }

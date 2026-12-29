@@ -149,8 +149,8 @@ Vierter Modus neben „Von A nach B“, „Rundkurs“ und „Auf gut Glück“.
 Entschieden:
 
 - Eine Reise hat Start und Ziel, eine Anzahl Tage und Höchstwerte pro Tag für Länge und Höhenmeter. Ein oder mehrere Ruhetage sind möglich.
-- Die schnellste Route ohne Übernachtungen dient nur zum Vergleich. Dazu kommen drei Varianten mit Übernachtungen, die sich den Höchstwerten annähern und etwas darüber liegen dürfen.
-- Jede Variante hat ein eigenes Ziel und genau eine Route: „Direkt“ (kürzeste), „Flach“ (wenigste Höhenmeter), „Gleichmäßig“ (Tage am ähnlichsten).
+- „Direkt“ ist der kürzeste Weg, der die Höchstwerte einhält, auf der Karte gestrichelt. Dazu kommen „Vorschlag 1“ bis „Vorschlag 3“: verschiedene Wege, deren Tage den Höchstwerten möglichst nahe kommen und etwas darüber liegen dürfen, der beste zuerst. Länge und Höhenmeter zählen gleich viel. Alle haben Übernachtungen und lassen sich übernehmen.
+- Das ersetzt seit dem ersten Ausprobieren die schnellste Route zum Vergleich und die Varianten „Flach“ und „Gleichmäßig“. Sie behandelten die Höchstwerte nur als Obergrenze, von Karlsruhe nach Freiburg führten deshalb alle durch die Rheinebene.
 - Berechnet wird immer die ganze Reise. Jeder Tag hat seine eigene Farbe, das GPX enthält die komplette Strecke als einen Track.
 - Qualität geht vor Geschwindigkeit: Eine Reise von 500 km darf etwa 1 Minute rechnen.
 - An jeder Tagesgrenze ist eine Übernachtung Wegpunkt, und mindestens eine weitere liegt im Umkreis von 5 km (Luftlinie).
@@ -158,12 +158,12 @@ Entschieden:
 Vorschläge, die noch geändert werden können:
 
 - Bis 10 % über einem Höchstwert ist erlaubt und wird markiert.
-- Die Anzahl der Tage bleibt fest. Ist schon die schnellste Route dafür zu lang, nennt eine Meldung die passende Anzahl und übernimmt sie auf Klick.
+- Die Anzahl der Tage bleibt fest. Ist schon die kürzeste Route dafür zu lang, nennt eine Meldung die passende Anzahl und übernimmt sie auf Klick.
 - Liegen nur die Höhenmeter überall mehr als 10 % darüber, erscheinen die nächstbesten Varianten mit markierter Abweichung.
-- Ist die Strecke kurz, werden die Tage kurz. Umwege, nur um Tage zu füllen, gibt es nicht.
+- Ist die Strecke kurz, werden die Tage kurz. Die Vorschläge nehmen längere und bergigere Wege, aber keine Schleifen.
 - Ruhetage zählen zu den Tagen: 6 Tage mit 1 Ruhetag sind 5 Fahrtage. Vorgeschlagen werden sie gleichmäßig verteilt, danach lassen sie sich auf eine andere Übernachtung verschieben.
 - Bis 15 % Länge sind möglich, wenn erst die endgültige Route zu den Übernachtungen einen Tag verlängert und es nicht genauer geht.
-- Sind sich Varianten zu ähnlich oder passt nur ein Weg zu den Höhenmetern, erscheinen weniger als drei. „Gleichmäßig“ darf denselben Weg wie eine andere Variante haben, wenn andere Übernachtungen die Tage deutlich gleichmäßiger machen.
+- Sind sich Varianten zu ähnlich oder passt nur ein Weg zu den Höhenmetern, erscheinen weniger als drei Vorschläge.
 - Rundreisen, bei denen Start und Ziel gleich sind, kommen später. Dafür bräuchte es eine Gesamtlänge.
 
 Schritt 1: Moduswahl mit Icons
@@ -190,14 +190,13 @@ Schritt 3: Tagesliste und Tagesfarben
 Schritt 4: Varianten berechnen
 
 - [x] Formular: Start und Ziel auf der Karte, Tage (2 bis 21), davon Ruhetage, Länge und Höhenmeter pro Tag, Arten und Abstand der Übernachtung, Verpflegung
-- [x] Schnellste Route mit dem schnellen Profil des Rads berechnen, unabhängig von „Wege“. Sie lässt sich nicht übernehmen.
 - [x] Eigene Suche (`WaySearch`): ein Gitter aus Punkten links und rechts der Luftlinie, zwischen denen kurze Abschnitte berechnet werden. Aus ihnen setzt sich eine kürzeste, flachste oder dazwischen liegende Strecke zusammen. Danach rücken die Punkte in Täler, und Abschnitte ohne den Punkt dazwischen machen die Strecke natürlicher. Das findet mehr als das Variieren einzelner Strecken wie bei `LoopSearch`, zum Beispiel den flachen Weg durch die Rheinebene statt durch den Schwarzwald.
 - [x] Vor jedem Abschnitt prüfen, ob sein Ziel erreichbar ist: Liegt es auf einem isolierten Weg, etwa auf einem Truppenübungsplatz, rechnet BRouter sonst eine Minute und bricht ab. In Gegenrichtung scheitert es sofort.
 - [x] Tagesgrenzen so legen, dass kein Tag über den Höchstwerten liegt, und wenn das nicht geht, so wenig wie möglich darüber
 - [x] Übernachtungen nur rund um die möglichen Tagesgrenzen suchen, mit einer Anfrage für alle Varianten
 - [x] Hat eine Variante für eine Nacht keine Übernachtung mit Alternative, scheidet sie aus. Bleibt keine übrig, sagt eine Meldung, wo es fehlt. Die Regel wird nie stillschweigend verletzt.
 - [x] Verpflegung mit `SupplyStops`, danach die Route durch alle Wegpunkte neu berechnen und Höchstwerte und Alternativen noch einmal prüfen
-- [x] Übersicht: eine Farbe pro Variante, die schnellste Route grau und gepunktet. Tagesfarben erst nach „Zum Planen übernehmen“.
+- [x] Übersicht: eine Farbe pro Variante, „Direkt“ gestrichelt. Tagesfarben erst nach „Zum Planen übernehmen“.
 - [x] „Andere Variante“ führt ohne neue Berechnung zurück zur Übersicht
 - [x] Animation während der Berechnung, mit Fortschritt und „Abbrechen“, weil sie bis zu einer Minute dauert
 
@@ -220,11 +219,9 @@ Rechenzeit, gemessen am 29.12.2026 auf dem Entwicklungsrechner für eine Strecke
 
 Die Alternativen von BRouter sind damit zu langsam, eigene Zwischenpunkte dagegen schnell: fünf Wege hatten 335 bis 399 km und 2171 bis 3559 hm. Die Suche bekommt eine eigene, konfigurierbare Rechenzeit (Standard: 60 s, unabhängig von „Auf gut Glück“) und nutzt sie, um mehr Wege zu vergleichen und die besten weiter zu verbessern.
 
-Die schnellste Route am Stück braucht für 645 km (Karlsruhe–Berlin) 36 s und für 630 km (Karlsruhe–Hamburg) 40 s. BRouter bricht nach 60 s ab, das reicht für ungefähr 900 km. Bei längeren Strecken wird sie über Zwischenpunkte angenähert und als „etwa“ gekennzeichnet.
-
 Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tagen. Auf dem Synology ist noch nichts gemessen.
 
-Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es nur die schnellste Route, denn die Übernachtungen gehören zu jeder Variante. Ein eigener Overpass (siehe „Später“) wird damit wichtiger.
+Risiko: Der öffentliche Overpass-Server hat am 28.12.2026 Verbindungen abgelehnt. Ohne Antwort gibt es keine Varianten, denn die Übernachtungen gehören zu jeder Variante. Ein eigener Overpass (siehe „Später“) wird damit wichtiger.
 
 Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
 

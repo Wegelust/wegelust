@@ -242,11 +242,8 @@ class ApiController {
 				new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 				supply == null ? null
 					: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false)));
-			TripService.Reference fastest = result.fastest();
 			TripService.Problem problem = result.problem();
 			return new TripResponse(
-				new FastestBody(toArrays(fastest.coordinates()), fastest.distanceMeters(), fastest.ascentMeters(),
-					fastest.approximate()),
 				result.variants().stream()
 					.map(variant -> new VariantBody(variant.goal(), variant.waypoints(), variant.places(),
 						toArrays(variant.coordinates()), variant.distanceMeters(), variant.ascentMeters(), variant.days(),
@@ -378,11 +375,7 @@ class ApiController {
 	}
 
 	/** @param supplyProblem why supplies are missing, null if there was no problem */
-	record TripResponse(FastestBody fastest, List<VariantBody> variants, @Nullable ProblemBody problem,
-						@Nullable String supplyProblem) {
-	}
-
-	record FastestBody(List<double[]> coordinates, double distanceMeters, double ascentMeters, boolean approximate) {
+	record TripResponse(List<VariantBody> variants, @Nullable ProblemBody problem, @Nullable String supplyProblem) {
 	}
 
 	record VariantBody(TripService.Goal goal, List<Waypoint> waypoints, List<PoiService.Poi> places,

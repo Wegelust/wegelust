@@ -2,7 +2,6 @@ package de.radtour.trip;
 
 import de.radtour.RadtourProperties;
 import de.radtour.geo.Coordinate;
-import de.radtour.geo.Geo;
 import de.radtour.poi.PoiException;
 import de.radtour.poi.PoiService;
 import de.radtour.poi.PoiService.Poi;
@@ -12,7 +11,6 @@ import de.radtour.routing.Route;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
 import de.radtour.routing.RoutingException;
-import de.radtour.routing.RoutingProvider.Leg;
 import de.radtour.routing.TripDay;
 import de.radtour.routing.Waypoint;
 import de.radtour.suggestion.Criteria;
@@ -57,20 +55,21 @@ public class TripService {
 
 	/** Part of the time to compare ways, the rest is for lodgings and the final routes. */
 	private static final double SEARCH_PART = 0.75;
-	/** BRouter gives up after a minute. */
-	private static final Duration FASTEST_TIMEOUT = Duration.ofSeconds(65);
-	/** Ways whose surroundings are searched for lodgings. */
-	private static final int MAX_WAYS = 8;
+	/** Short and flat ways whose surroundings are searched for lodgings. */
+	private static final int MAX_SHORT_WAYS = 3;
 	private static final double SAME_WAY = 0.9;
 	/** How many meters a way may be longer to avoid one of ascent. */
 	private static final double[] METERS_PER_ASCENT = {0, 100, 25};
 	/** Variants have to differ more than this. */
 	private static final double MAX_SIMILARITY = 0.8;
-	/** A flat way has to have noticeably less ascent, compared to the direct one. */
-	private static final double FLATTER = 0.95;
-	/** On the same way as another variant the days have to be much more even. */
-	private static final double MORE_EVEN = 0.7;
-	/** For the days of variants that are not about even ones. */
+	private static final int MAX_SUGGESTIONS = 3;
+	/** The other suggestions have to come almost as close to the limits as the best one. */
+	private static final double MIN_USAGE = 0.75;
+	/** Coming close to the limits matters more than similar days. */
+	private static final double UNEVENNESS_WEIGHT = 0.3;
+	/** Ways that approach the limits, in addition to the short ones. */
+	private static final int MAX_FULL_WAYS = 5;
+	/** For the days of the direct variant, and of those that approach the limits. */
 	private static final double EVENNESS = 1;
 	private static final double HIGH_EVENNESS = 10;
 	/** The ways to the lodgings and supplies are only estimated, so the second attempt has more reserve. */
@@ -134,14 +133,10 @@ public class TripService {
 		}
 
 		private Trips run() {
-			long startedAt = System.nanoTime();
-			CompletableFuture<Reference> fastest = CompletableFuture.supplyAsync(this::fastest,
-				task -> Thread.ofVirtual().name("fastest-route").start(task));
 			List<Way> ways = new WaySearch(routes, criteria.profile(), criteria.start(), criteria.destination(),
 				criteria.longestAcceptableTrip(), properties.brouter().effectiveParallelism(), () -> stopped, done -> progress = new Progress(Step.WAYS, done))
 				.run(Duration.ofMillis((long) (properties.trips().timeBudget().toMillis() * SEARCH_PART)));
-			Outcome outcome = findVariants(ways);
-			return new Trips(await(fastest, ways, startedAt), outcome.variants(), outcome.problem(), outcome.supplyProblem());
+			return findVariants(ways);
 		}
 
 		private void checkStopped() {
@@ -150,99 +145,68 @@ public class TripService {
 			}
 		}
 
-		private Reference fastest() {
-			Leg leg = routes.calculateLegs(List.of(criteria.start(), criteria.destination()), criteria.profile().fastest(),
-				() -> stopped).getFirst();
-			return new Reference(leg.coordinates(), Geo.length(leg.coordinates()), leg.ascentMeters(), false);
-		}
-
-		/** For very long distances BRouter does not finish in time, then it is approximated by shorter legs. */
-		private Reference await(CompletableFuture<Reference> fastest, List<Way> ways, long startedAt) {
-			long left = FASTEST_TIMEOUT.toNanos() - (System.nanoTime() - startedAt);
-			try {
-				return fastest.get(Math.max(1, left), TimeUnit.NANOSECONDS);
-			} catch (ExecutionException | TimeoutException e) {
-				LOG.info("The fastest route is approximated: {}", String.valueOf(e.getMessage()));
-			} catch (InterruptedException e) {
-				Thread.currentThread().interrupt();
-				throw new CancellationException();
-			}
-			checkStopped();
-			Way shortest = ways.stream().min(Comparator.comparingDouble(Way::distance)).orElseThrow();
-			List<Waypoint> waypoints = Stream.of(List.of(criteria.start()), shortest.via(), List.of(criteria.destination()))
-				.flatMap(List::stream).map(TripService::toWaypoint).toList();
-			Route route = routes.calculate(waypoints, RouteMode.A_TO_B, criteria.profile().fastest());
-			return new Reference(route.coordinates(), route.distanceMeters(), route.ascentMeters(), true);
-		}
-
-		private Outcome findVariants(List<Way> found) {
+		private Trips findVariants(List<Way> found) {
 			found.forEach(way -> LOG.debug("Found a way of {} km with {} hm", Math.round(way.distance() / 1000), Math.round(way.ascent())));
 			Way shortest = found.stream().min(Comparator.comparingDouble(Way::distance)).orElseThrow();
 			List<Way> suitable = differentWays(found.stream()
 				.filter(way -> way.distance() <= criteria.longestAcceptableTrip()).toList());
 			if (suitable.isEmpty()) {
-				return Outcome.failed(tooLong(shortest));
+				return Trips.failed(tooLong(shortest));
 			}
 			progress = new Progress(Step.LODGINGS, 0);
 			Map<Way, List<Poi>> lodgings;
 			try {
 				lodgings = findLodgings(suitable);
 			} catch (PoiException e) {
-				return Outcome.failed(new Problem("Übernachtungen lassen sich gerade nicht suchen",
+				return Trips.failed(new Problem("Übernachtungen lassen sich gerade nicht suchen",
 					e.problem() + " Ohne Übernachtungen gibt es keine Varianten. " + e.advice(), null, null));
 			}
 			checkStopped();
 
-			List<Plan> direct = plans(suitable, lodgings, MAX_DISTANCE_SHARES[0], EVENNESS);
-			List<Plan> even = plans(suitable, lodgings, MAX_DISTANCE_SHARES[0], HIGH_EVENNESS);
+			List<Plan> direct = plans(Goal.DIRECT, suitable, lodgings);
+			List<Plan> full = plans(Goal.LIMITS, suitable, lodgings);
 			if (direct.isEmpty()) {
-				return Outcome.failed(explainMissing(suitable, lodgings));
+				return Trips.failed(explainMissing(suitable, lodgings));
 			}
-			direct.forEach(plan -> LOG.debug("Way of {} km with {} hm, unevenness {}, ascent fits: {}", Math.round(plan.distance() / 1000),
-				Math.round(plan.ascent()), plan.unevenness(), plan.ascentFits()));
+			full.forEach(plan -> LOG.debug("Way of {} km with {} hm, unevenness {}, ascent fits: {}, usage {}", Math.round(plan.distance() / 1000),
+				Math.round(plan.ascent()), plan.unevenness(), plan.ascentFits(), plan.usage()));
 			progress = new Progress(Step.ROUTES, 0);
 			Map<Way, List<Poi>> supplies = new HashMap<>();
 			String supplyProblem = null;
-			Map<Goal, Variant> variants = new LinkedHashMap<>();
-			Map<Goal, Way> ways = new HashMap<>();
-			Set<Way> failed = new HashSet<>();
+			Map<Choice, Variant> calculated = new HashMap<>();
+			List<Choice> chosen = List.of();
+			Map<Goal, Set<Way>> failed = Map.of(Goal.DIRECT, new HashSet<>(), Goal.LIMITS, new HashSet<>());
 			boolean complete = false;
 			// a day may turn out to be too long when the route leads to the lodgings, then the next best way is used instead
 			while (!complete) {
-				Map<Goal, Plan> chosen = choose(without(direct, failed), without(even, failed));
-				variants.keySet().retainAll(chosen.keySet());
+				chosen = choose(without(direct, failed.get(Goal.DIRECT)), without(full, failed.get(Goal.LIMITS)));
 				if (criteria.supply() != null && supplyProblem == null) {
 					try {
-						supplies.putAll(findSupplies(chosen.values().stream().map(Plan::way)
+						supplies.putAll(findSupplies(chosen.stream().map(choice -> choice.plan().way())
 							.filter(way -> !supplies.containsKey(way)).distinct().toList(), criteria.supply()));
 					} catch (PoiException e) {
 						supplyProblem = e.getMessage();
 					}
 				}
 				complete = true;
-				for (Map.Entry<Goal, Plan> entry : chosen.entrySet()) {
-					Goal goal = entry.getKey();
-					Way way = entry.getValue().way();
-					if (variants.containsKey(goal) && ways.get(goal) == way) {
-						continue;
+				for (int i = 0; i < chosen.size(); i++) {
+					Choice choice = chosen.get(i);
+					if (!calculated.containsKey(choice)) {
+						Optional<Variant> variant = lead(choice.goal(), choice.plan(), lodgings, supplies);
+						if (variant.isEmpty()) {
+							failed.get(choice.goal()).add(choice.plan().way());
+							complete = false;
+							break;
+						}
+						calculated.put(choice, variant.get());
 					}
-					Optional<Variant> variant = lead(goal, entry.getValue(), lodgings, supplies);
-					if (variant.isEmpty()) {
-						variants.remove(goal);
-						failed.add(way);
-						complete = false;
-						break;
-					}
-					variants.put(goal, variant.get());
-					ways.put(goal, way);
-					progress = new Progress(Step.ROUTES, Math.max(progress.done(), (double) variants.size() / chosen.size()));
+					progress = new Progress(Step.ROUTES, Math.max(progress.done(), (i + 1.0) / chosen.size()));
 				}
 			}
-			if (variants.isEmpty()) {
-				return Outcome.failed(lodgingsTooFarApart(shortest));
+			if (chosen.isEmpty()) {
+				return Trips.failed(lodgingsTooFarApart(shortest));
 			}
-			List<Variant> sorted = variants.values().stream().sorted(Comparator.comparing(Variant::goal)).toList();
-			return new Outcome(withoutPointless(sorted), null, supplyProblem);
+			return new Trips(chosen.stream().map(calculated::get).toList(), null, supplyProblem);
 		}
 
 		private static List<Plan> without(List<Plan> plans, Set<Way> failed) {
@@ -253,13 +217,28 @@ public class TripService {
 		private List<Way> differentWays(List<Way> ways) {
 			List<Way> left = new ArrayList<>(ways);
 			List<Way> result = new ArrayList<>();
-			for (int i = 0; result.size() < MAX_WAYS && !left.isEmpty(); i++) {
+			for (int i = 0; result.size() < MAX_SHORT_WAYS && !left.isEmpty(); i++) {
 				double weight = METERS_PER_ASCENT[i % METERS_PER_ASCENT.length];
 				Way best = left.stream().min(Comparator.comparingDouble(way -> way.distance() + weight * way.ascent())).orElseThrow();
 				result.add(best);
 				left.removeIf(way -> way == best || way.similarity(best) > SAME_WAY);
 			}
+			// those that come close to the limits of all days together, without being too hilly
+			left.removeIf(way -> way.ascent() > criteria.ridingDays() * criteria.limits().ascentMeters() * TripCriteria.TOLERANCE);
+			// lodgings are never exactly where a day should end, so a longer way could hardly be divided
+			left.removeIf(way -> way.distance() > criteria.ridingDays() * criteria.limits().distanceMeters());
+			for (int i = 0; i < MAX_FULL_WAYS && !left.isEmpty(); i++) {
+				Way best = left.stream().max(Comparator.comparingDouble(way -> usage(way.distance(), way.ascent()))).orElseThrow();
+				result.add(best);
+				left.removeIf(way -> way == best || way.similarity(best) > SAME_WAY);
+			}
 			return result;
+		}
+
+		/** How close all days together are to their limits, distance and ascent count the same. */
+		private double usage(double distance, double ascent) {
+			return (Math.min(1, distance / criteria.ridingDays() / criteria.limits().distanceMeters())
+				+ Math.min(1, ascent / criteria.ridingDays() / criteria.limits().ascentMeters())) / 2;
 		}
 
 		/** Suitable lodgings where a day may end, for each of the ways. */
@@ -328,30 +307,34 @@ public class TripService {
 			return new DayPlanner(way, criteria.ridingDays(), criteria.limits());
 		}
 
-		private List<Plan> plans(List<Way> ways, Map<Way, List<Poi>> lodgings, double maxDistanceShare, double evenness) {
+		private List<Plan> plans(Goal goal, List<Way> ways, Map<Way, List<Poi>> lodgings) {
 			return ways.stream()
-				.map(way -> planner(way).plan(lodgings.get(way), maxDistanceShare, evenness))
+				.map(way -> plan(goal, way, lodgings.get(way), MAX_DISTANCE_SHARES[0]))
 				.flatMap(Optional::stream).toList();
 		}
 
-		/** Each variant is the best for its goal, but only if it differs from the others and really is better. */
-		private Map<Goal, Plan> choose(List<Plan> plans, List<Plan> evenPlans) {
-			List<Plan> suitable = suitable(plans);
-			Map<Goal, Plan> chosen = new LinkedHashMap<>();
-			if (suitable.isEmpty()) {
-				return chosen;
+		private Optional<Plan> plan(Goal goal, Way way, List<Poi> lodgings, double maxDistanceShare) {
+			return planner(way).plan(lodgings, maxDistanceShare, goal == Goal.DIRECT ? EVENNESS : HIGH_EVENNESS);
+		}
+
+		/**
+		 * The direct way first, then those that come closest to the limits. All of them differ from each other. Empty if
+		 * there is no direct one.
+		 */
+		private List<Choice> choose(List<Plan> directPlans, List<Plan> fullPlans) {
+			List<Choice> chosen = new ArrayList<>();
+			best(suitable(directPlans), chosen, Plan::distance).ifPresent(plan -> chosen.add(new Choice(Goal.DIRECT, plan)));
+			List<Plan> left = suitable(fullPlans);
+			while (!chosen.isEmpty() && chosen.size() <= MAX_SUGGESTIONS) {
+				Optional<Plan> best = best(left, chosen, plan -> UNEVENNESS_WEIGHT * plan.unevenness() - plan.usage());
+				if (best.isEmpty()) {
+					break;
+				}
+				if (chosen.size() == 1) {
+					left = left.stream().filter(plan -> plan.usage() >= MIN_USAGE * best.get().usage()).toList();
+				}
+				chosen.add(new Choice(Goal.LIMITS, best.get()));
 			}
-			Plan direct = best(suitable, List.of(), Plan::distance).orElseThrow();
-			chosen.put(Goal.DIRECT, direct);
-			best(suitable, chosen.values(), Plan::ascent)
-				.filter(plan -> plan.ascent() <= FLATTER * direct.ascent())
-				.ifPresent(plan -> chosen.put(Goal.FLAT, plan));
-			double evenest = chosen.values().stream().mapToDouble(Plan::unevenness).min().orElseThrow();
-			ToDoubleFunction<Plan> cost = plan -> plan.unevenness() + 0.15 * (plan.distance() / direct.distance() - 1);
-			best(suitable(evenPlans), chosen.values(), cost).filter(plan -> plan.unevenness() < evenest)
-				// other lodgings on the same way also make another trip
-				.or(() -> best(suitable(evenPlans), List.of(), cost).filter(plan -> plan.unevenness() < MORE_EVEN * evenest))
-				.ifPresent(plan -> chosen.put(Goal.EVEN, plan));
 			return chosen;
 		}
 
@@ -361,9 +344,9 @@ public class TripService {
 			return fitting.isEmpty() ? plans : fitting;
 		}
 
-		private static Optional<Plan> best(List<Plan> plans, Collection<Plan> chosen, ToDoubleFunction<Plan> cost) {
+		private static Optional<Plan> best(List<Plan> plans, Collection<Choice> chosen, ToDoubleFunction<Plan> cost) {
 			return plans.stream()
-				.filter(plan -> chosen.stream().noneMatch(other -> other.way().similarity(plan.way()) > MAX_SIMILARITY))
+				.filter(plan -> chosen.stream().noneMatch(other -> other.plan().way().similarity(plan.way()) > MAX_SIMILARITY))
 				.min(Comparator.comparingDouble(cost));
 		}
 
@@ -375,7 +358,7 @@ public class TripService {
 			for (double share : MAX_DISTANCE_SHARES) {
 				checkStopped();
 				Plan plan = share == MAX_DISTANCE_SHARES[0] ? first
-					: planner(way).plan(lodgings.get(way), share, goal == Goal.EVEN ? HIGH_EVENNESS : EVENNESS).orElse(null);
+					: plan(goal, way, lodgings.get(way), share).orElse(null);
 				if (plan == null) {
 					break;
 				}
@@ -465,15 +448,6 @@ public class TripService {
 			return longest;
 		}
 
-		/** The final values may differ from the estimated ones. */
-		private static List<Variant> withoutPointless(List<Variant> variants) {
-			Optional<Variant> direct = variants.stream().filter(variant -> variant.goal() == Goal.DIRECT).findFirst();
-			return variants.stream()
-				.filter(variant -> variant.goal() != Goal.FLAT || direct.isEmpty()
-					|| variant.ascentMeters() < direct.get().ascentMeters())
-				.toList();
-		}
-
 		private Problem tooLong(Way shortest) {
 			double distance = shortest.distance();
 			int ridingDays = Math.max(criteria.ridingDays() + 1,
@@ -526,11 +500,7 @@ public class TripService {
 	private record Stop(double position, Waypoint waypoint) {
 	}
 
-	private record Outcome(List<Variant> variants, @Nullable Problem problem, @Nullable String supplyProblem) {
-
-		static Outcome failed(Problem problem) {
-			return new Outcome(List.of(), problem, null);
-		}
+	private record Choice(Goal goal, Plan plan) {
 	}
 
 	public enum Step {
@@ -541,22 +511,22 @@ public class TripService {
 	public record Progress(Step step, double done) {
 	}
 
-	/** What a variant is best at. */
 	public enum Goal {
-		DIRECT, FLAT, EVEN
+		/** The shortest way that stays below the limits. */
+		DIRECT,
+		/** All days come close to the limits, instead of only staying below them. */
+		LIMITS
 	}
 
 	/**
-	 * @param fastest       only for comparison, without lodgings
-	 * @param variants      empty if there is a problem
+	 * @param variants      the direct one first, then the best ones. Empty if there is a problem.
 	 * @param supplyProblem why the variants do not lead to supplies, null if there was no problem
 	 */
-	public record Trips(Reference fastest, List<Variant> variants, @Nullable Problem problem,
-						@Nullable String supplyProblem) {
-	}
+	public record Trips(List<Variant> variants, @Nullable Problem problem, @Nullable String supplyProblem) {
 
-	/** @param approximate whether there may be a faster one */
-	public record Reference(List<Coordinate> coordinates, double distanceMeters, double ascentMeters, boolean approximate) {
+		private static Trips failed(Problem problem) {
+			return new Trips(List.of(), problem, null);
+		}
 	}
 
 	/**

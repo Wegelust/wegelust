@@ -2,6 +2,7 @@ package de.radtour.web;
 
 import de.radtour.TestcontainersConfiguration;
 import de.radtour.geo.Coordinate;
+import de.radtour.geo.Geo;
 import de.radtour.poi.PoiException;
 import de.radtour.poi.PoiProvider;
 import de.radtour.poi.PoiType;
@@ -28,6 +29,8 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -524,7 +527,6 @@ class WebIntegrationTest {
 		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.problem").value(nullValue()))
-			.andExpect(jsonPath("$.fastest.approximate").value(false))
 			.andExpect(jsonPath("$.variants[0].goal").value("DIRECT"))
 			.andExpect(jsonPath("$.variants[0].days", hasSize(3)))
 			.andExpect(jsonPath("$.variants[0].days[2].number").value(4))
@@ -532,6 +534,26 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights > 0 && @.poiId)]", hasSize(2)))
 			.andExpect(jsonPath("$.variants[0].places", hasSize(2)));
 		mvc.perform(get("/api/trips/progress")).andExpect(content().json("{}"));
+	}
+
+	@Test
+	void suggestsTripsThatApproachTheLimits() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
+			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
+				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+			.toList());
+		// a plain with hills in the east
+		doAnswer(call -> {
+			List<Coordinate> line = between(call.getArgument(0), call.getArgument(1));
+			double hilly = line.stream().filter(point -> point.lon() > 8.5).count() / (double) line.size();
+			return new RoutingProvider.Leg(line, 1 + hilly * Geo.length(line) * 0.012);
+		}).when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 100_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants[*].goal").value(contains("DIRECT", "LIMITS", "LIMITS", "LIMITS")))
+			.andExpect(jsonPath("$.variants[0].ascentMeters").value(lessThan(200.0)))
+			.andExpect(jsonPath("$.variants[1].ascentMeters").value(greaterThan(1200.0)));
 	}
 
 	@Test
@@ -552,8 +574,7 @@ class WebIntegrationTest {
 		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.variants", hasSize(0)))
-			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"))
-			.andExpect(jsonPath("$.fastest.distanceMeters").value(greaterThan(200_000.0)));
+			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"));
 	}
 
 	@Test
@@ -565,8 +586,7 @@ class WebIntegrationTest {
 		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.variants", hasSize(0)))
-			.andExpect(jsonPath("$.problem.title").value("Übernachtungen lassen sich gerade nicht suchen"))
-			.andExpect(jsonPath("$.fastest.distanceMeters").value(greaterThan(200_000.0)));
+			.andExpect(jsonPath("$.problem.title").value("Übernachtungen lassen sich gerade nicht suchen"));
 	}
 
 	@Test

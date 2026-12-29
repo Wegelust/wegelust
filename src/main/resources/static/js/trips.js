@@ -8,11 +8,11 @@ import { createSearchAnimation } from "./search-animation.js";
 
 const STORAGE_KEY = "radtour.trip";
 const PROGRESS_MILLIS = 1000;
-const GOALS = {
-	DIRECT: { name: "Direkt", color: SUGGESTION_COLORS[0], textColor: "#ffffff" },
-	FLAT: { name: "Flach", color: SUGGESTION_COLORS[2], textColor: "#ffffff" },
-	EVEN: { name: "Gleichmäßig", color: SUGGESTION_COLORS[4], textColor: "#ffffff" },
-};
+const DIRECT = { name: "Direkt", color: SUGGESTION_COLORS[0], textColor: "#ffffff", dashed: true };
+/** Of the variants that approach the limits, best first. */
+const APPROACHING = [[2, "#ffffff"], [4, "#ffffff"], [1, "#10281c"]].map(([color, textColor], index) => ({
+	name: `Vorschlag ${index + 1}`, color: SUGGESTION_COLORS[color], textColor, dashed: false,
+}));
 /** What the server is doing, and which part of the whole time it takes. */
 const STEPS = {
 	WAYS: { text: "Wege werden verglichen …", from: 0, to: 0.75 },
@@ -60,7 +60,6 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	const resultBox = document.querySelector("#trip-result");
 	const resultTitle = document.querySelector("#trip-result-title");
 	const resultNote = document.querySelector("#trip-note");
-	const reference = document.querySelector("#trip-fastest");
 	const list = document.querySelector("#trip-variants");
 	const problemBox = document.querySelector("#trip-problem");
 	const returnButton = document.querySelector("#trip-return");
@@ -82,6 +81,12 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	let search = null;
 
 	const variants = () => result?.variants ?? [];
+
+	/** Gives each variant its name and how it is drawn. */
+	function withLooks(found) {
+		const looks = [...APPROACHING];
+		return { ...found, variants: found.variants.map((variant) => ({ ...variant, ...(variant.goal === "DIRECT" ? DIRECT : looks.shift()) })) };
+	}
 
 	function showMessage(text, isError = false) {
 		message.textContent = text;
@@ -175,30 +180,22 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	function draw() {
 		const shown = active ? variants() : [];
 		const isDimmed = (index) => selected !== null && index !== highlighted && index !== selected;
-		routeMap.setReference(active && result ? result.fastest.coordinates : []);
-		routeMap.setSuggestions(shown.map(({ goal, coordinates }, index) => ({
-			coordinates, color: GOALS[goal].color, order: order(index),
+		routeMap.setSuggestions(shown.map(({ color, dashed, coordinates }, index) => ({
+			coordinates, color, dashed, order: order(index),
 			highlighted: index === highlighted || index === selected, dimmed: isDimmed(index),
 		})));
 		// those of all variants would cover the map
-		routeMap.setSupplies(shown.flatMap(({ goal, places: stops }, index) => (index !== (highlighted ?? selected) ? []
+		routeMap.setSupplies(shown.flatMap(({ color, places: stops }, index) => (index !== (highlighted ?? selected) ? []
 			: stops.map((poi) => ({
-				lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color: GOALS[goal].color,
+				lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color,
 				order: isLodging(poi) ? 3 : 2, dimmed: false,
 			})))));
 	}
 
 	function drawLabels() {
-		labels.show(!active || !result ? [] : [
-			{
-				coordinates: result.fastest.coordinates, color: "var(--color-text-muted)",
-				text: `Schnellste, ${result.fastest.approximate ? "etwa " : ""}${kilometers(result.fastest.distanceMeters)}`,
-			},
-			...variants().map(({ goal, coordinates }, index) => ({
-				coordinates, color: GOALS[goal].color, textColor: GOALS[goal].textColor, text: GOALS[goal].name,
-				strong: index === selected, onClick: () => select(index),
-			})),
-		]);
+		labels.show(!active ? [] : variants().map(({ name, color, textColor, coordinates }, index) => ({
+			coordinates, color, textColor, text: name, strong: index === selected, onClick: () => select(index),
+		})));
 	}
 
 	function highlight(index) {
@@ -249,11 +246,12 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 		return { text: max.toLocaleString("de-DE"), above: above > 0 ? ` (+${above.toLocaleString("de-DE")})` : "" };
 	}
 
-	function details({ days, longestGapMeters }) {
+	function details({ days, distanceMeters, ascentMeters, longestGapMeters }) {
 		const { limits } = criteria;
 		const distance = largest(days, ({ fromMeters, toMeters }) => toMeters - fromMeters, limits.distanceMeters, 1000);
 		const ascent = largest(days, ({ ascentMeters }) => ascentMeters, limits.ascentMeters, 1);
 		return [
+			[`Im Schnitt ${kilometers(distanceMeters / days.length)} und ${formatAscent(ascentMeters / days.length)} am Tag`, false],
 			[`Längster Tag ${distance.text} km${distance.above}`, distance.above],
 			[`Bis ${ascent.text} hm am Tag${ascent.above}`, ascent.above],
 			...(longestGapMeters === null ? []
@@ -262,20 +260,11 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	}
 
 	function renderVariants() {
-		const { fastest } = result;
-		const riding = criteria.days - criteria.restDays;
-		const about = fastest.approximate ? "etwa " : "";
-		reference.replaceChildren(
-			element("strong", "trip__fastest-name", "Schnellste Route, zum Vergleich"),
-			element("span", "", `${about}${kilometers(fastest.distanceMeters)}, ${about}${formatAscent(fastest.ascentMeters)}`),
-			element("span", "hint", `Ohne Übernachtungen. Im Schnitt ${kilometers(fastest.distanceMeters / riding)} und ${
-				formatAscent(fastest.ascentMeters / riding)} an ${riding} Fahrtagen.`),
-		);
 		const count = variants().length;
 		resultTitle.textContent = `${count} ${count === 1 ? "Variante" : "Varianten"}, ${criteria.days} Tage`;
 		const notes = [];
-		if (count < Object.keys(GOALS).length) {
-			notes.push("Weitere Varianten wären zu ähnlich oder passen schlechter zu deinen Angaben.");
+		if (count < APPROACHING.length + 1) {
+			notes.push("Weitere Vorschläge wären zu ähnlich oder kämen deinen Angaben weniger nahe.");
 		}
 		if (result.supplyProblem) {
 			notes.push(`Verpflegung ist nicht berücksichtigt. ${result.supplyProblem}`);
@@ -284,14 +273,14 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 		resultNote.hidden = notes.length === 0;
 		resultNote.classList.toggle("message--error", Boolean(result.supplyProblem));
 		list.replaceChildren(...variants().map((variant, index) => {
-			const { name, color } = GOALS[variant.goal];
+			const { name, color, dashed } = variant;
 			const item = element("li", "suggestions__item");
 			item.style.setProperty("--suggestion-color", color);
 			const choose = element("button", "suggestions__choose");
 			choose.type = "button";
 			choose.setAttribute("aria-pressed", false);
 			choose.append(
-				element("strong", "trip__goal", name),
+				element("strong", `trip__goal${dashed ? " trip__goal--direct" : ""}`, name),
 				element("span", "suggestions__figures trip__figures", `${kilometers(variant.distanceMeters)}, ${formatAscent(variant.ascentMeters)}`),
 				...details(variant).map(([text, deviates]) =>
 					element("span", `suggestions__detail${deviates ? " suggestions__detail--deviates" : ""}`, text)),
@@ -415,7 +404,7 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 			if (current.signal.aborted) {
 				return;
 			}
-			result = found;
+			result = withLooks(found);
 			renderVariants();
 			renderProblem();
 		} catch (error) {
@@ -431,8 +420,8 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 				problemBox.scrollIntoView({ block: "nearest" });
 				draw();
 				drawLabels();
-				if (active && result) {
-					routeMap.fit([result.fastest, ...variants()].flatMap(({ coordinates }) => coordinates));
+				if (active && variants().length > 0) {
+					routeMap.fit(variants().flatMap(({ coordinates }) => coordinates));
 				}
 			}
 		}

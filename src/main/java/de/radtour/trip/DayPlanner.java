@@ -205,15 +205,17 @@ class DayPlanner {
 		double distance = way.distance();
 		double unevenness = 0;
 		double highestAscent = 0;
+		double usage = 0;
 		for (int i = 0; i <= nights.size(); i++) {
 			Poi from = i == 0 ? null : nights.get(i - 1);
 			Poi to = i == nights.size() ? null : nights.get(i);
 			distance += 2 * detour(to);
 			unevenness += unevenness(distanceShare(from, to), ascentShare(from, to)) / days;
 			highestAscent = Math.max(highestAscent, ascentShare(from, to));
+			usage += (Math.min(1, distanceShare(from, to)) + Math.min(1, ascentShare(from, to))) / 2 / days;
 		}
 		return new Plan(way, nights, distance, way.ascent(), Math.sqrt(unevenness),
-			highestAscent <= TripCriteria.TOLERANCE);
+			highestAscent <= TripCriteria.TOLERANCE, usage);
 	}
 
 	/**
@@ -240,7 +242,8 @@ class DayPlanner {
 	 *
 	 * @param unevenness 0 if all days are the same
 	 * @param ascentFits whether no day has more ascent than acceptable
+	 * @param usage      how close the days are to their limits, 1 if all of them reach both
 	 */
-	record Plan(Way way, List<Poi> nights, double distance, double ascent, double unevenness, boolean ascentFits) {
+	record Plan(Way way, List<Poi> nights, double distance, double ascent, double unevenness, boolean ascentFits, double usage) {
 	}
 }
