@@ -18,6 +18,9 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
   - Übernahme von z. B. Komoot Daten
 - Export von GPX Tracks
   - zum Übertragen auf das Garmin Navi 
+- „Garmin Sync“ kopiert eine Tour als FIT-Strecke auf einen Garmin, der per Kabel angeschlossen ist
+  - nur mit Chrome und verwandten Browsern, andere laden die Datei herunter
+  - beim ersten Mal das Laufwerk `GARMIN` auswählen, danach merkt es sich der Browser
 
 ## Planen der Route
 

@@ -238,7 +238,11 @@
 
 <!--/* the bike is null if it can not be changed */-->
 <footer class="group manage" th:fragment="manage(path, name, bike, question)">
-	<a class="button button--outline manage__download" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
+	<div class="manage__export" th:with="planned=${#strings.startsWith(path, '/touren/')}">
+		<a class="button button--outline" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
+		<button class="button" type="button" th:if="${planned}" th:data-garmin-course="@{${path + '/fit'}}" th:data-name="${name}">Garmin Sync</button>
+		<p class="message manage__garmin" role="status" th:if="${planned}" hidden></p>
+	</div>
 	<details class="manage__rename">
 		<summary class="button button--quiet">Umbenennen</summary>
 		<form class="save" method="post" th:action="@{${path + '/name'}}">

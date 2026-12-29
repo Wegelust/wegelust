@@ -3,6 +3,7 @@ package de.radtour.web;
 import de.radtour.RadtourProperties;
 import de.radtour.analysis.ElevationProfile;
 import de.radtour.analysis.RideTimes;
+import de.radtour.fit.FitCourse;
 import de.radtour.geo.Coordinate;
 import de.radtour.gpx.Gpx;
 import de.radtour.gpx.GpxImportService;
@@ -43,6 +44,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -98,6 +100,19 @@ class PageController {
 			Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList()));
 	}
 
+	/** A course for Garmin devices. */
+	@GetMapping("/touren/{id}/fit")
+	ResponseEntity<byte[]> exportCourse(@PathVariable long id) {
+		Tour tour = find(id);
+		return download(tour.name(), ".fit", "application/vnd.ant.fit",
+			FitCourse.write(tour.name(), tour.coordinates(), speed(tour), Instant.now()));
+	}
+
+	/** The usual one of the bike, unless the tour has its own. */
+	private double speed(Tour tour) {
+		return tour.speed() == null ? settings.get().speed(tour.bike()) : tour.speed();
+	}
+
 	/** Where a trip of several days stays overnight, so that a navigation device can show it. */
 	private static Stream<GpxPlace> lodgings(Tour tour) {
 		return tour.days().stream().filter(day -> day.nights() > 0).map(day -> {
@@ -118,12 +133,16 @@ class PageController {
 	}
 
 	private static ResponseEntity<byte[]> download(String name, byte[] gpx) {
-		String fileName = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_") + ".gpx";
+		return download(name, ".gpx", "application/gpx+xml", gpx);
+	}
+
+	private static ResponseEntity<byte[]> download(String name, String extension, String mediaType, byte[] content) {
+		String fileName = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_") + extension;
 		return ResponseEntity.ok()
-			.contentType(MediaType.parseMediaType("application/gpx+xml"))
+			.contentType(MediaType.parseMediaType(mediaType))
 			.header(HttpHeaders.CONTENT_DISPOSITION,
 				ContentDisposition.attachment().filename(fileName, StandardCharsets.UTF_8).build().toString())
-			.body(gpx);
+			.body(content);
 	}
 
 	@GetMapping("/touren")
@@ -147,7 +166,7 @@ class PageController {
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll().stream().filter(ride -> rides.contains(ride.id())).toList());
 		Settings rules = settings.get();
-		model.addAttribute("speed", tour.speed() == null ? rules.speed(tour.bike()) : tour.speed());
+		model.addAttribute("speed", speed(tour));
 		addClimbs(tour.coordinates(), rules, model);
 		return toursPage("tour", model);
 	}

@@ -27,6 +27,8 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Set;
@@ -212,6 +214,10 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("<trkpt lat=\"49.1\" lon=\"8.0\"")))
 			.andExpect(content().string(containsString("<wpt lat=\"49.05\" lon=\"8.01\"><name>Friedhof</name>")));
 
+		mvc.perform(get("/touren/1/fit"))
+			.andExpect(header().string("Content-Disposition", containsString(".fit")))
+			.andExpect(content().string(containsString(".FIT")));
+
 		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
 		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
 		mvc.perform(get("/touren/1/bearbeiten")).andExpect(status().isNotFound());
@@ -226,15 +232,24 @@ class WebIntegrationTest {
 
 		settings.update(new Settings(5, 500, 3, 25, 20));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
+		assertThat(secondsOfCourse()).isBetween(1996, 2006);
 
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
 			.content(tour.replaceFirst("\\{", "{\"speed\": 22.5, "))).andExpect(status().isOk());
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(22.5));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 22,5 km/h")))
 			.andExpect(content().string(containsString("30 min")));
+		assertThat(secondsOfCourse()).isBetween(1774, 1784);
 
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
 			.content(tour.replaceFirst("\\{", "{\"speed\": 100, "))).andExpect(status().isBadRequest());
+	}
+
+	/** From the time in the header of the FIT file to the event at its end. */
+	private int secondsOfCourse() throws Exception {
+		byte[] file = mvc.perform(get("/touren/1/fit")).andReturn().getResponse().getContentAsByteArray();
+		ByteBuffer buffer = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN);
+		return buffer.getInt(file.length - 9) - buffer.getInt(40);
 	}
 
 	@Test

@@ -4,6 +4,7 @@ import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
+import { setupGarminSync } from "./garmin-sync.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
@@ -1255,6 +1256,7 @@ const views = setupViews({
 	deselectPlace: detail.deselect,
 	recordingsChanged: reloadHeatmap,
 });
+setupGarminSync(document.querySelector("#tours"));
 
 // how long the colors blend depends on the zoom
 routeMap.map.on("zoomend", () => {
