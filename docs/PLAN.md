@@ -23,7 +23,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
 | Name | Wegelust, bis Ende 2026 Radtour. Package, Klassen, Maven, Konfiguration (`WEGELUST_*`), Datenbank und Docker-Volumes heißen `wegelust`. Nur die Schlüssel im Browser behalten `radtour`. | Der Name lädt zum Entdecken ein. Kartenausschnitt und gemerkter Garmin-Ordner bleiben im Browser erhalten. |
-| Logo | Ein Herz auf zwei Rädern, 12° nach vorn geneigt, in der Navigation (`layout.html`) und als `favicon.svg` | Das Rad fehlt im Namen, deshalb zeigt es das Logo. |
+| Logo | Ein Herz auf zwei Rädern, 12° nach vorn geneigt, in der Navigation (`layout.html`) als `favicon.svg` und in der Vorschau von Links (`social-preview.png`) | Das Rad fehlt im Namen, deshalb zeigt es das Logo. |
 | Technik | Java 25 LTS, Spring Boot 4.2, Maven Wrapper, Flyway, Testcontainers | UI auf Deutsch, Code auf Englisch. |
 
 ## Phasen

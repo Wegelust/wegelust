@@ -47,7 +47,9 @@ class SecurityConfiguration {
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/favicon.svg", "/robots.txt").permitAll()
+				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/robots.txt").permitAll()
+				// The pages link to them with a hash of the content in the name.
+				.requestMatchers("/favicon*.svg", "/favicon*.ico", "/apple-touch-icon*.png", "/social-preview*.png").permitAll()
 				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/error", "/actuator/health").permitAll()
 				.requestMatchers("/actuator/**").denyAll()
 				.requestMatchers("/anmelden/passkey", "/anmelden/passkey/**").hasAuthority(SignInStep.PASSKEY.authority())

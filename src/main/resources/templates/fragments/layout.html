@@ -4,7 +4,18 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title th:text="${title}">Wegelust</title>
+	<link rel="icon" sizes="32x32" th:href="@{/favicon.ico}">
 	<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
+	<link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
+	<meta name="description" content="Fahrradtouren planen und entdecken">
+	<meta property="og:type" content="website">
+	<meta property="og:site_name" content="Wegelust">
+	<meta property="og:title" content="Wegelust">
+	<meta property="og:description" content="Fahrradtouren planen und entdecken">
+	<meta property="og:image" th:with="path=@{/social-preview.png}" th:content="${@site.address(path)}">
+	<meta property="og:image:width" content="1280">
+	<meta property="og:image:height" content="640">
+	<meta name="twitter:card" content="summary_large_image">
 	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-400.css}">
 	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-600.css}">
 	<link rel="stylesheet" th:href="@{/webjars/maplibre-gl/dist/maplibre-gl.css}">
