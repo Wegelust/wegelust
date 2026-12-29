@@ -18,6 +18,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | POIs | Öffentliche Overpass API hinter einem Interface, mit Cache | Die URL ist konfigurierbar. Zum Entwickeln und Testen gibt es einen eigenen Server als optionalen Dienst in `compose.yaml`. |
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, beide aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. |
+| Gemerkte Auswahl | In der Datenbank: Karte, Ebenen, Heatmap, Startpunkt für „Auf gut Glück“ und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
 | Import | Nur GPX-Upload, mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
@@ -44,7 +45,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Distanz, Höhenmeter und Höhenprofil, in dem die Anstiege hinterlegt sind. Der Mauszeiger auf der Route zeigt die Stelle im Höhenprofil und umgekehrt, auch unter „Touren“.
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
-- [x] Dauer aus einstellbarer Geschwindigkeit (Standard: Rennrad 25 km/h, Gravel 18 km/h), gemerkt pro Rad
+- [x] Dauer aus einstellbarer Geschwindigkeit, gespeichert pro Tour. Ohne eigene gilt die des Rads aus den Einstellungen (Standard: Rennrad 25 km/h, Gravel 18 km/h).
 - [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
 - [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
@@ -236,6 +237,11 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
 - Beim Planen zwischenspeichern, ohne das Planen zu verlassen.
 - Gespeicherte Touren beim Planen einblenden, als Knopf neben den gefahrenen Strecken.
 - Zu Phase 5: Zwischenstände anzeigen, während weitere Runden berechnet werden, und die Berechnung abbrechen können.
+- Importierte Pläne mit eigener Geschwindigkeit. Bisher gilt für sie immer die des Rads aus den Einstellungen.
+  - Enthält die Datei Zeiten, den Schnitt daraus berechnen (Strecke durch Fahrzeit ohne Stopps, wie bei Fahrten) und mit der Tour speichern. Beim Import als Plan werden die Zeiten bisher verworfen.
+  - Wird eine Fahrt als Plan übernommen, ihren Schnitt mitnehmen.
+  - Ohne Zeiten, oder wenn der Schnitt nicht zwischen 5 und 60 km/h liegt, bleibt es bei der Geschwindigkeit des Rads.
+  - Eingabefeld in der Detailansicht, weil sich importierte Pläne nicht im Planer bearbeiten lassen.
 - Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
 - Zu Phase 7: Rundreisen über mehrere Tage.
 

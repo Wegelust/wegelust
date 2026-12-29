@@ -71,6 +71,16 @@ public class Format {
 		return number(kilometersPerHour, 1) + " km/h";
 	}
 
+	/** A value the user has entered, with a decimal only if there is one. */
+	public String plannedSpeed(double kilometersPerHour) {
+		return number(kilometersPerHour, kilometersPerHour % 1 == 0 ? 0 : 1) + " km/h";
+	}
+
+	/** How long it takes at an average speed. */
+	public String duration(double meters, double kilometersPerHour) {
+		return duration(Math.round(meters / kilometersPerHour * 3.6));
+	}
+
 	public String duration(Duration duration) {
 		long minutes = Math.round(duration.toSeconds() / 60.0);
 		return minutes < 60 ? minutes + " min" : "%d h %02d min".formatted(minutes / 60, minutes % 60);

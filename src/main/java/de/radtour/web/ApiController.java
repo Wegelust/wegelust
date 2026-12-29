@@ -19,6 +19,8 @@ import de.radtour.routing.RouteMode;
 import de.radtour.routing.RouteService;
 import de.radtour.routing.TripDay;
 import de.radtour.routing.Waypoint;
+import de.radtour.settings.Remembered;
+import de.radtour.settings.RememberedRepository;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
 import de.radtour.suggestion.Criteria;
@@ -30,6 +32,8 @@ import de.radtour.tour.TourSummary;
 import de.radtour.trip.TripCriteria;
 import de.radtour.trip.TripService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -75,11 +79,13 @@ class ApiController {
 	private final SuggestionService suggestions;
 	private final TripService trips;
 	private final SettingsRepository settings;
+	private final RememberedRepository remembered;
 	private final GpxImportService importService;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
-				  SuggestionService suggestions, TripService trips, SettingsRepository settings, GpxImportService importService) {
+				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
+				  RememberedRepository remembered, GpxImportService importService) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -89,6 +95,7 @@ class ApiController {
 		this.suggestions = suggestions;
 		this.trips = trips;
 		this.settings = settings;
+		this.remembered = remembered;
 		this.importService = importService;
 	}
 
@@ -105,7 +112,7 @@ class ApiController {
 		Tour tour = find(id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()), tour.limits());
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()), tour.limits(), tour.speed());
 	}
 
 	/** The simplified lines of all tours, those on top have the highest order. */
@@ -158,7 +165,7 @@ class ApiController {
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), route));
+			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
 	}
 
 	@PutMapping("/tours/{id}")
@@ -170,7 +177,7 @@ class ApiController {
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
-			request.pois(), request.waypointPois(), request.limits(), route);
+			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
 		return Map.of("id", id);
 	}
 
@@ -194,6 +201,24 @@ class ApiController {
 	@PutMapping("/settings")
 	Settings updateSettings(@Valid @RequestBody Settings request) {
 		settings.update(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/map")
+	Remembered.MapChoice rememberMap(@Valid @RequestBody Remembered.MapChoice request) {
+		remembered.updateMap(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/start")
+	Remembered.Place rememberStart(@Valid @RequestBody Remembered.Place request) {
+		remembered.updateStart(request);
+		return request;
+	}
+
+	@PutMapping("/remembered/trip")
+	Remembered.TripForm rememberTrip(@Valid @RequestBody Remembered.TripForm request) {
+		remembered.updateTrip(request);
 		return request;
 	}
 
@@ -312,18 +337,22 @@ class ApiController {
 						 List<Climb> climbs) {
 	}
 
-	/** @param limits null unless it is a trip of several days */
+	/**
+	 * @param limits null unless it is a trip of several days
+	 * @param speed  average in km/h, null for that of the bike
+	 */
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
 					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
 					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
 					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid RememberedPoi> waypointPois,
-					   @Nullable @Valid DayLimits limits) {
+					   @Nullable @Valid DayLimits limits,
+					   @Nullable @DecimalMin("5") @DecimalMax("60") Double speed) {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
-						@Nullable DayLimits limits) {
+						@Nullable DayLimits limits, @Nullable Double speed) {
 	}
 
 	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,

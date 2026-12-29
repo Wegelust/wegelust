@@ -28,6 +28,10 @@ export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
 export const updateSettings = (settings) => send("PUT", "/api/settings", settings);
+/** Also arrives if the page is left right afterwards. */
+export const saveRemembered = (part, values) => request(`/api/remembered/${part}`, {
+	method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(values),
+});
 export function previewImport(file) {
 	const body = new FormData();
 	body.append("file", file);

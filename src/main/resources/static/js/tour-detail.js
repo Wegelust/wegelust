@@ -1,8 +1,6 @@
 import { dayColor, dayParts, dayTextColor } from "./days.js";
-import { formatDuration } from "./format.js";
 import { createLineLabels } from "./line-labels.js";
 import { indexAt, part } from "./line.js";
-import { rememberedSpeed } from "./speed.js";
 
 /** Close enough to follow a short climb, but its surroundings stay visible. Longer ones are shown from further away. */
 const PLACE_ZOOM = 14;
@@ -114,16 +112,6 @@ export function createTourDetail(routeMap, profile, panel) {
 		}
 	});
 
-	function showEstimate() {
-		const estimate = panel.querySelector("#estimate");
-		if (estimate) {
-			const speed = rememberedSpeed(estimate.dataset.bike);
-			estimate.querySelector("dt").textContent = `Bei ${speed.toLocaleString("de-DE")} km/h`;
-			estimate.querySelector("dd").textContent = formatDuration(Number(estimate.dataset.meters) / 1000 / speed);
-			estimate.hidden = false;
-		}
-	}
-
 	return {
 		deselect,
 		/** Has to be called after the panel has changed. Null removes everything from the map. */
@@ -154,7 +142,6 @@ export function createTourDetail(routeMap, profile, panel) {
 			});
 			profile.setPlaces([...panel.querySelectorAll("[data-climb]")].map(range),
 				pauses.map(({ item }) => Number(item.dataset.at)));
-			showEstimate();
 		},
 	};
 }

@@ -108,9 +108,7 @@
 		<dl class="figures">
 			<div class="figures__item"><dt>Länge</dt><dd th:text="${@format.kilometers(tour.distanceMeters)}"></dd></div>
 			<div class="figures__item"><dt>Anstieg</dt><dd th:text="${@format.ascent(tour.ascentMeters)}"></dd></div>
-			<!--/* the speed is remembered in the browser */-->
-			<div class="figures__item" id="estimate" hidden th:data-meters="${tour.distanceMeters}"
-				 th:data-bike="${tour.bike}"><dt></dt><dd></dd></div>
+			<div class="figures__item"><dt th:text="${'Bei ' + @format.plannedSpeed(speed)}"></dt><dd th:text="${@format.duration(tour.distanceMeters, speed)}"></dd></div>
 		</dl>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>

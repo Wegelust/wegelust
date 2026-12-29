@@ -7,8 +7,11 @@ import de.radtour.poi.PoiException;
 import de.radtour.poi.PoiProvider;
 import de.radtour.poi.PoiType;
 import de.radtour.recording.RecordingsChanged;
+import de.radtour.routing.DayLimits;
 import de.radtour.routing.RoutingException;
 import de.radtour.routing.RoutingProvider;
+import de.radtour.settings.Remembered;
+import de.radtour.settings.RememberedRepository;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,6 +29,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
 
@@ -100,6 +104,8 @@ class WebIntegrationTest {
 	private ApplicationEventPublisher events;
 	@Autowired
 	private SettingsRepository settings;
+	@Autowired
+	private RememberedRepository remembered;
 	@MockitoBean
 	private RoutingProvider routing;
 	@MockitoBean
@@ -209,6 +215,26 @@ class WebIntegrationTest {
 		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
 		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
 		mvc.perform(get("/touren/1/bearbeiten")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void toursHaveTheirOwnSpeedOrThatOfTheBike() throws Exception {
+		String tour = TOUR.formatted("Albtal", "A_TO_B");
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(tour)).andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(nullValue()));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 18 km/h")));
+
+		settings.update(new Settings(5, 500, 3, 25, 20));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replaceFirst("\\{", "{\"speed\": 22.5, "))).andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(22.5));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 22,5 km/h")))
+			.andExpect(content().string(containsString("30 min")));
+
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON)
+			.content(tour.replaceFirst("\\{", "{\"speed\": 100, "))).andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -360,7 +386,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("6 min")));
 
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5}""")).andExpect(status().isOk());
+			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isOk());
 		mvc.perform(get("/aufzeichnungen/1"))
 			.andExpect(content().string(containsString("Keine Pause ab 11 min.")))
 			.andExpect(content().string(containsString("Kein Anstieg ab 500 m Länge und 7,5 % im Schnitt.")));
@@ -377,7 +403,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.climbs", hasSize(1)))
 			.andExpect(jsonPath("$.slopes[0].level").value(1));
 
-		settings.update(new Settings(5, 500, 7.5));
+		settings.update(new Settings(5, 500, 7.5, 25, 18));
 		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
 			.andExpect(jsonPath("$.climbs", hasSize(0)));
 	}
@@ -454,7 +480,41 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("data-view=\"settings\"")))
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3}""")).andExpect(status().isBadRequest());
+			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void remembersWhatHasBeenChosen() throws Exception {
+		String trip = """
+			{"start": {"lon": 8.4, "lat": 49.0}, "destination": null, "days": 6, "restDays": 1,
+			 "limits": {"distanceMeters": 80000, "ascentMeters": 1200}, "lodgingTypes": ["HOTEL"],
+			 "lodgingDistanceMeters": 1000, "supply": true, "supplyTypes": [], "supplyDistanceMeters": 300,
+			 "supplyGapMeters": 30000}""";
+		remember("map", """
+			{"baseMap": "SATELLITE", "cycleRoutes": true, "hillshading": false, "contours": true, "heatmap": "GRAVEL"}""");
+		remember("start", "{\"lon\": 8.5, \"lat\": 49.5}");
+		remember("trip", trip);
+
+		assertThat(remembered.get()).isEqualTo(new Remembered(
+			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, false, true, Remembered.Heatmap.GRAVEL),
+			new Remembered.Place(8.5, 49.5),
+			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
+				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000)));
+		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
+			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
+	}
+
+	private void remember(String part, String values) throws Exception {
+		mvc.perform(put("/api/remembered/" + part).contentType(MediaType.APPLICATION_JSON).content(values))
+			.andExpect(status().isOk());
+	}
+
+	@Test
+	void rejectsInvalidValuesToRemember() throws Exception {
+		mvc.perform(put("/api/remembered/start").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 200, \"lat\": 0}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("{\"baseMap\": \"MOON\"}"))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test

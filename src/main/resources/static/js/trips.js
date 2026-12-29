@@ -3,10 +3,10 @@ import { formatAscent, formatKilometers } from "./format.js";
 import { REMOVE_ICON } from "./icons.js";
 import { createLineLabels } from "./line-labels.js";
 import { iconOf, isLodging, titleOf } from "./pois.js";
+import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
-const STORAGE_KEY = "radtour.trip";
 const PROGRESS_MILLIS = 1000;
 const DIRECT = { name: "Direkt", color: SUGGESTION_COLORS[0], textColor: "#ffffff", dashed: true };
 /** Of the variants that approach the limits, best first. */
@@ -20,14 +20,6 @@ const STEPS = {
 	ROUTES: { text: "Varianten werden berechnet …", from: 0.85, to: 1 },
 };
 const PLACES = [["start", "S", "Start"], ["destination", "Z", "Ziel"]];
-
-function stored() {
-	try {
-		return JSON.parse(localStorage.getItem(STORAGE_KEY)) ?? {};
-	} catch {
-		return {};
-	}
-}
 
 function element(name, className, text = "") {
 	const result = document.createElement(name);
@@ -94,29 +86,40 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 		message.hidden = !text;
 	}
 
+	/** The places can also be set while there are mistakes in the form, then its last valid values stay. */
 	function store() {
-		const data = new FormData(form);
-		const fields = Object.fromEntries([...new Set(data.keys())].map((name) => [name, data.getAll(name)]));
-		localStorage.setItem(STORAGE_KEY, JSON.stringify({ fields, ...places }));
+		remember("trip", { ...places, ...(form.checkValidity() ? readForm() : {}) });
+	}
+
+	function readForm() {
+		const { days, restDays, limits, lodging, supply: supplies } = readCriteria();
+		return {
+			days, restDays, limits, lodgingTypes: lodging.types, lodgingDistanceMeters: lodging.maxDistanceMeters,
+			supply: supplies !== null,
+			// without supplies their options stay as they were
+			...(supplies && {
+				supplyTypes: supplies.types, supplyDistanceMeters: supplies.maxDistanceMeters, supplyGapMeters: supplies.maxGapMeters,
+			}),
+		};
 	}
 
 	function restore() {
-		const { fields, start, destination } = stored();
-		places.start = start ?? null;
-		places.destination = destination ?? null;
-		if (!fields) {
-			return;
-		}
-		[...form.elements].filter(({ name }) => name).forEach((field) => {
-			if (field.type === "checkbox") {
-				// without supplies their options are not stored
-				if (field.name !== "types" || fields.types) {
-					field.checked = fields[field.name]?.includes(field.value) ?? false;
-				}
-			} else if (fields[field.name]) {
-				[field.value] = fields[field.name];
-			}
+		const { trip } = remembered;
+		places.start = trip.start;
+		places.destination = trip.destination;
+		const values = {
+			days: trip.days, restDays: trip.restDays, distance: trip.limits.distanceMeters / 1000, ascent: trip.limits.ascentMeters,
+			lodgingDistance: trip.lodgingDistanceMeters, maxDistance: trip.supplyDistanceMeters, maxGap: trip.supplyGapMeters / 1000,
+		};
+		Object.entries(values).forEach(([name, value]) => {
+			form.elements[name].value = value;
 		});
+		supply.checked = trip.supply;
+		for (const [name, types] of [["lodgings", trip.lodgingTypes], ["types", trip.supplyTypes]]) {
+			form.elements[name].forEach((box) => {
+				box.checked = types.includes(box.value);
+			});
+		}
 	}
 
 	/** The form, the progress or the variants. */

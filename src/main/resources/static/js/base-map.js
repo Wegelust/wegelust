@@ -1,11 +1,11 @@
 import { setupMapPopover } from "./map-popover.js";
+import { remember, remembered } from "./remembered.js";
 import { CONTOUR_MINZOOM } from "./route-map.js";
 
-const BASE_MAP_KEY = "radtour.base-map";
 const LAYERS = [
-	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle", key: "radtour.cycle-routes" },
-	{ name: "hillshading", toggle: "#hillshading-toggle", key: "radtour.hillshading" },
-	{ name: "contours", toggle: "#contours-toggle", key: "radtour.contours" },
+	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle" },
+	{ name: "hillshading", toggle: "#hillshading-toggle" },
+	{ name: "contours", toggle: "#contours-toggle" },
 ];
 
 /** Lets the user choose the map and the layers on top of it. The choice is remembered. */
@@ -16,6 +16,9 @@ export function setupBaseMap(routeMap) {
 	const contoursNote = document.querySelector("#contours-note");
 	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }));
 
+	const chosenMap = () => options.find(({ checked }) => checked).value;
+	const shownLayers = () => Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked]));
+
 	/** Without it, nothing would seem to happen when the contour lines are switched on. */
 	function updateContoursNote() {
 		contoursNote.hidden = !contours.checked || routeMap.map.getZoom() >= CONTOUR_MINZOOM;
@@ -23,20 +26,23 @@ export function setupBaseMap(routeMap) {
 
 	function update() {
 		updateContoursNote();
-		const { value } = options.find(({ checked }) => checked);
-		localStorage.setItem(BASE_MAP_KEY, value);
-		layers.forEach(({ key, toggle }) => localStorage.setItem(key, toggle.checked));
-		routeMap.setBaseMap(value, Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked])));
+		routeMap.setBaseMap(chosenMap(), shownLayers());
 	}
 
-	const stored = options.find(({ value, disabled }) => !disabled && value === localStorage.getItem(BASE_MAP_KEY));
+	const stored = options.find(({ value, disabled }) => !disabled && value === remembered.map.baseMap.toLowerCase());
 	if (stored) {
 		stored.checked = true;
 	}
-	choices.addEventListener("change", update);
-	for (const { key, toggle } of layers) {
-		toggle.checked = localStorage.getItem(key) === "true";
-		toggle.addEventListener("change", update);
+	choices.addEventListener("change", () => {
+		remember("map", { baseMap: chosenMap().toUpperCase() });
+		update();
+	});
+	for (const { name, toggle } of layers) {
+		toggle.checked = remembered.map[name];
+		toggle.addEventListener("change", () => {
+			remember("map", { [name]: toggle.checked });
+			update();
+		});
 	}
 	routeMap.map.on("zoom", updateContoursNote);
 	update();

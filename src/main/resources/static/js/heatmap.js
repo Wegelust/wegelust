@@ -1,7 +1,8 @@
 import { loadHeatmap } from "./api.js";
 import { setupMapPopover } from "./map-popover.js";
+import { remember, remembered } from "./remembered.js";
 
-const STORAGE_KEY = "radtour.heatmap";
+const OFF = "OFF";
 const ALL = "ALL";
 
 /** Lets the user choose which rides the map shows. The result reloads them after the recordings have changed. */
@@ -15,7 +16,6 @@ export function setupHeatmap(routeMap) {
 	/** Counts updates, to ignore answers that are no longer needed. */
 	let updates = 0;
 
-	/** Empty if no rides are shown. */
 	const choice = () => options.querySelector("input:checked").value;
 
 	function showNote(text) {
@@ -26,10 +26,9 @@ export function setupHeatmap(routeMap) {
 	async function update({ fade = true } = {}) {
 		const current = ++updates;
 		const chosen = choice();
-		localStorage.setItem(STORAGE_KEY, chosen);
-		button.classList.toggle("map-control__button--on", chosen !== "");
+		button.classList.toggle("map-control__button--on", chosen !== OFF);
 		note.hidden = true;
-		if (!chosen) {
+		if (chosen === OFF) {
 			routeMap.setHeatmap(null);
 			return;
 		}
@@ -57,12 +56,14 @@ export function setupHeatmap(routeMap) {
 		}
 	}
 
-	const remembered = localStorage.getItem(STORAGE_KEY);
-	const option = [...options.querySelectorAll("input")].find(({ value }) => value === remembered);
+	const option = [...options.querySelectorAll("input")].find(({ value }) => value === remembered.map.heatmap);
 	if (option) {
 		option.checked = true;
 	}
-	options.addEventListener("change", () => update());
+	options.addEventListener("change", () => {
+		remember("map", { heatmap: choice() });
+		update();
+	});
 	setupMapPopover(popover);
 	update();
 

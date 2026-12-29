@@ -67,6 +67,7 @@ public class TourRepository {
 					rs.getDouble("ascent_meters"),
 					rs.getObject("max_day_distance_meters") == null ? null
 						: new DayLimits(rs.getInt("max_day_distance_meters"), rs.getInt("max_day_ascent_meters")),
+					rs.getObject("speed", Double.class),
 					rs.getString("days") == null ? List.of()
 						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class))),
 				Arrays.asList(mapper.readValue(rs.getString("pois"), String[].class))))
@@ -82,7 +83,7 @@ public class TourRepository {
 		return new Tour(tour.id(), tour.name(), tour.mode(), tour.bike(), tour.profile(), tour.waypoints(),
 			row.remembered().stream().map(places::get).filter(Objects::nonNull).toList(),
 			passed.stream().map(places::get).filter(Objects::nonNull).toList(),
-			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.days());
+			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.speed(), tour.days());
 	}
 
 	private String idsOf(List<RememberedPoi> places) {
@@ -106,19 +107,20 @@ public class TourRepository {
 	/**
 	 * @param waypointPois the places that waypoints refer to
 	 * @param limits       only stored for trips of several days
+	 * @param speed        average in km/h, null for that of the bike
 	 */
 	@Transactional
 	public long insert(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
 					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
-					   Route route) {
+					   @Nullable Double speed, Route route) {
 		pois.save(remembered);
 		pois.save(waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		return jdbc.sql("""
 				insert into tour (name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters,
-				  max_day_distance_meters, max_day_ascent_meters, days)
+				  max_day_distance_meters, max_day_ascent_meters, speed, days)
 				values (:name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
-				  :ascent, :maxDayDistance, :maxDayAscent, :days::jsonb)
+				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb)
 				returning id""")
 			.param("name", name)
 			.param("mode", mode.name())
@@ -131,6 +133,7 @@ public class TourRepository {
 			.param("ascent", route.ascentMeters())
 			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
 			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("speed", speed, Types.DOUBLE)
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.query(Long.class)
 			.single();
@@ -139,18 +142,19 @@ public class TourRepository {
 	/**
 	 * @param waypointPois the places that waypoints refer to
 	 * @param limits       only stored for trips of several days
+	 * @param speed        average in km/h, null for that of the bike
 	 */
 	@Transactional
 	public void update(long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
 					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
-					   Route route) {
+					   @Nullable Double speed, Route route) {
 		pois.save(remembered);
 		pois.save(waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		jdbc.sql("""
 				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
 				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
-				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, days = :days::jsonb,
+				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, speed = :speed, days = :days::jsonb,
 				  updated_at = now()
 				where id = :id""")
 			.param("id", id)
@@ -165,6 +169,7 @@ public class TourRepository {
 			.param("ascent", route.ascentMeters())
 			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
 			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
+			.param("speed", speed, Types.DOUBLE)
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.update();
 	}

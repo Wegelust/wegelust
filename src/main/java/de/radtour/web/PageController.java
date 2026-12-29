@@ -15,12 +15,15 @@ import de.radtour.recording.RecordingRepository;
 import de.radtour.routing.Bike;
 import de.radtour.routing.RouteMode;
 import de.radtour.routing.Waypoint;
+import de.radtour.settings.RememberedRepository;
 import de.radtour.settings.Settings;
 import de.radtour.settings.SettingsRepository;
 import de.radtour.tour.Tour;
 import de.radtour.tour.TourOverviewService;
 import de.radtour.tour.TourRepository;
+import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,12 +32,14 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -51,18 +56,28 @@ class PageController {
 	private final TourOverviewService overview;
 	private final GpxImportService importService;
 	private final SettingsRepository settings;
+	private final RememberedRepository remembered;
+	private final JsonMapper mapper;
 	private final ImportMap importMap;
 
 	PageController(RadtourProperties properties, TourRepository tours, RecordingRepository recordings,
 				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   ImportMap importMap) {
+				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
 		this.overview = overview;
 		this.importService = importService;
 		this.settings = settings;
+		this.remembered = remembered;
+		this.mapper = mapper;
 		this.importMap = importMap;
+	}
+
+	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
+	@ModelAttribute
+	void neverCache(HttpServletResponse response) {
+		response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
 	}
 
 	@GetMapping("/")
@@ -131,7 +146,9 @@ class PageController {
 		model.addAttribute("tour", tour);
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll().stream().filter(ride -> rides.contains(ride.id())).toList());
-		addClimbs(tour.coordinates(), settings.get(), model);
+		Settings rules = settings.get();
+		model.addAttribute("speed", tour.speed() == null ? rules.speed(tour.bike()) : tour.speed());
+		addClimbs(tour.coordinates(), rules, model);
 		return toursPage("tour", model);
 	}
 
@@ -180,6 +197,7 @@ class PageController {
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get());
 		model.addAttribute("defaults", Settings.DEFAULTS);
+		model.addAttribute("remembered", mapper.writeValueAsString(remembered.get()));
 		model.addAttribute("importMap", importMap.imports());
 		return "planner";
 	}

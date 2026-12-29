@@ -74,6 +74,8 @@ let routeMode = "A_TO_B";
 let choosingTrip = false;
 /** What was wanted for each day of the trip, null if that is not known. */
 let limits = null;
+/** The speed that was entered for this route, null for the usual one of the bike. */
+let ownSpeed = null;
 /** The index of the day that is looked at, or null for the whole trip. */
 let selectedDay = null;
 /** The new lodging while a night is dragged in the elevation profile. */
@@ -146,7 +148,7 @@ const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({
-	name, mode: routeMode, profile: bikeProfile(), waypoints, pois, limits: routeMode === "MULTI_DAY" ? limits : null,
+	name, mode: routeMode, profile: bikeProfile(), waypoints, pois, limits: routeMode === "MULTI_DAY" ? limits : null, speed: ownSpeed,
 	waypointPois: [...new Set(waypoints.map(({ poiId }) => poiId))].filter((id) => waypointPois.has(id)).map((id) => waypointPois.get(id)),
 });
 /** What tells between which waypoints a new one belongs. */
@@ -163,7 +165,12 @@ const routeState = () => ({
 	waypoints: [...waypoints], pois, mode: searching() ? routeMode : mode(), profile: bikeProfile(), limits,
 });
 
-const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
+const speed = setupSpeed(() => settings.elements.bike.value, {
+	onInput: showDuration,
+	onChange(entered) {
+		ownSpeed = entered;
+	},
+});
 
 /** Whether round trips or trips are looked for, instead of planning a route. */
 const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
@@ -269,7 +276,7 @@ function showProfileChoice() {
 	settings.querySelectorAll("[data-bike]").forEach((choice) => {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
-	speed.show();
+	speed.show(ownSpeed);
 }
 
 function selectBikeProfile(profile) {
@@ -899,6 +906,10 @@ function restoreStep() {
 	limits = state.limits;
 	choosingTrip = false;
 	if (state.profile !== bikeProfile()) {
+		if (!state.profile.startsWith(settings.elements.bike.value)) {
+			// it was entered for the other bike
+			ownSpeed = null;
+		}
 		selectBikeProfile(state.profile);
 		suggestions.clear();
 		trips.clear();
@@ -1057,6 +1068,10 @@ function showPois() {
 }
 
 settings.addEventListener("change", (event) => {
+	if (event.target.name === "bike") {
+		// it was entered for the other one
+		ownSpeed = null;
+	}
 	showProfileChoice();
 	if (event.target.name === "mode") {
 		choosingTrip = !hasNights();
@@ -1153,6 +1168,7 @@ async function open(id) {
 	pois = [];
 	marked = null;
 	limits = null;
+	ownSpeed = null;
 	selectedDay = null;
 	steps.start(routeState());
 	let tour = null;
@@ -1176,6 +1192,7 @@ async function open(id) {
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
 	limits = tour?.limits ?? null;
+	ownSpeed = tour?.speed ?? null;
 	choosingTrip = !tour;
 	if (tour) {
 		settings.elements.mode.value = tour.mode;
@@ -1204,6 +1221,7 @@ function close() {
 	pois = [];
 	marked = null;
 	limits = null;
+	ownSpeed = null;
 	selectedDay = null;
 	steps.start(routeState());
 	suggestions.clear();

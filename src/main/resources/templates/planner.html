@@ -5,7 +5,8 @@
 	  th:data-satellite-url="${map.satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
-	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}">
+	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
+	  th:data-remembered="${remembered}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -116,6 +117,24 @@
 					   autocomplete="off" th:value="${settings.climbMinGradientPercent % 1 == 0 ? settings.climbMinGradientPercent.intValue() : settings.climbMinGradientPercent}"
 					   th:data-default="${defaults.climbMinGradientPercent.intValue()}">
 				<span class="measure__unit">%</span>
+			</div>
+		</section>
+		<section class="group" aria-labelledby="preferences-speed">
+			<h2 class="group__title" id="preferences-speed">Geschwindigkeit</h2>
+			<p class="hint">Im Schnitt mit Anstiegen. Gilt für Touren, bei denen du beim Planen keine eigene eingibst.</p>
+			<div class="measure">
+				<label class="measure__label" for="road-speed">Rennrad</label>
+				<input class="field__input measure__input" id="road-speed" type="number" name="roadSpeed" min="5" max="60" step="0.5" required
+					   autocomplete="off" th:value="${settings.roadSpeed % 1 == 0 ? settings.roadSpeed.intValue() : settings.roadSpeed}"
+					   th:data-default="${defaults.roadSpeed.intValue()}">
+				<span class="measure__unit">km/h</span>
+			</div>
+			<div class="measure">
+				<label class="measure__label" for="gravel-speed">Gravel</label>
+				<input class="field__input measure__input" id="gravel-speed" type="number" name="gravelSpeed" min="5" max="60" step="0.5" required
+					   autocomplete="off" th:value="${settings.gravelSpeed % 1 == 0 ? settings.gravelSpeed.intValue() : settings.gravelSpeed}"
+					   th:data-default="${defaults.gravelSpeed.intValue()}">
+				<span class="measure__unit">km/h</span>
 			</div>
 		</section>
 		<div class="group">
@@ -240,36 +259,36 @@
 		<form id="trip-form" class="suggestions__form">
 			<div class="measure">
 				<label class="measure__label" for="trip-days-count">Tage</label>
-				<input class="field__input measure__input" id="trip-days-count" type="number" name="days" value="4" min="2" max="21" required>
+				<input class="field__input measure__input" id="trip-days-count" type="number" name="days" min="2" max="21" required>
 				<span class="measure__unit"></span>
 			</div>
 			<div class="measure">
 				<label class="measure__label" for="trip-rest-days">davon Ruhetage</label>
-				<input class="field__input measure__input" id="trip-rest-days" type="number" name="restDays" value="0" min="0" max="19" required>
+				<input class="field__input measure__input" id="trip-rest-days" type="number" name="restDays" min="0" max="19" required>
 				<span class="measure__unit"></span>
 			</div>
 			<div class="measure">
 				<label class="measure__label" for="trip-distance">Länge pro Tag bis</label>
-				<input class="field__input measure__input" id="trip-distance" type="number" name="distance" value="90" min="10" max="400" required>
+				<input class="field__input measure__input" id="trip-distance" type="number" name="distance" min="10" max="400" required>
 				<span class="measure__unit">km</span>
 			</div>
 			<div class="measure">
 				<label class="measure__label" for="trip-ascent">Höhenmeter pro Tag bis</label>
-				<input class="field__input measure__input" id="trip-ascent" type="number" name="ascent" value="900" min="100" max="10000" required>
+				<input class="field__input measure__input" id="trip-ascent" type="number" name="ascent" min="100" max="10000" required>
 				<span class="measure__unit">hm</span>
 			</div>
 			<p class="hint" id="trip-riding-days"></p>
 			<fieldset class="trip__lodging">
 				<legend class="group__title">Übernachtung</legend>
 				<div class="pois__types">
-					<label class="check"><input type="checkbox" name="lodgings" value="HOTEL" checked> Hotel</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="GUEST_HOUSE" checked> Pension</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="HOSTEL" checked> Hostel</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="CAMP_SITE" checked> Campingplatz</label>
+					<label class="check"><input type="checkbox" name="lodgings" value="HOTEL"> Hotel</label>
+					<label class="check"><input type="checkbox" name="lodgings" value="GUEST_HOUSE"> Pension</label>
+					<label class="check"><input type="checkbox" name="lodgings" value="HOSTEL"> Hostel</label>
+					<label class="check"><input type="checkbox" name="lodgings" value="CAMP_SITE"> Campingplatz</label>
 				</div>
 				<div class="measure">
 					<label class="measure__label" for="trip-lodging-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="trip-lodging-distance" type="number" name="lodgingDistance" value="2000" min="50" max="5000" step="50" required>
+					<input class="field__input measure__input" id="trip-lodging-distance" type="number" name="lodgingDistance" min="50" max="5000" step="50" required>
 					<span class="measure__unit">m</span>
 				</div>
 				<p class="hint">Für jede Nacht gibt es mindestens eine Alternative im Umkreis von 5 km.</p>
@@ -278,21 +297,21 @@
 			<fieldset class="suggestions__supply" id="trip-supply" hidden disabled>
 				<legend class="visually-hidden">Verpflegung</legend>
 				<div class="pois__types">
-					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-					<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-					<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-					<label class="check"><input type="checkbox" name="types" value="HUT" checked> Hütte</label>
-					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER" checked> Trinkwasser</label>
+					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
+					<label class="check"><input type="checkbox" name="types" value="BAKERY"> Bäckerei</label>
+					<label class="check"><input type="checkbox" name="types" value="FUEL"> Tankstelle</label>
+					<label class="check"><input type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
+					<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
+					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER"> Trinkwasser</label>
 				</div>
 				<div class="measure">
 					<label class="measure__label" for="trip-max-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="trip-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
+					<input class="field__input measure__input" id="trip-max-distance" type="number" name="maxDistance" min="50" max="5000" step="50" required>
 					<span class="measure__unit">m</span>
 				</div>
 				<div class="measure">
 					<label class="measure__label" for="trip-max-gap">Spätestens alle</label>
-					<input class="field__input measure__input" id="trip-max-gap" type="number" name="maxGap" value="20" min="5" max="300" required>
+					<input class="field__input measure__input" id="trip-max-gap" type="number" name="maxGap" min="5" max="300" required>
 					<span class="measure__unit">km</span>
 				</div>
 			</fieldset>
@@ -480,7 +499,7 @@
 	<div class="map-popover" id="heatmap-choice" popover>
 		<fieldset class="map-popover__options" id="heatmap-options">
 			<legend class="map-popover__title">Heatmap</legend>
-			<label class="check"><input type="radio" name="heatmap" value="" checked> Aus</label>
+			<label class="check"><input type="radio" name="heatmap" value="OFF" checked> Aus</label>
 			<label class="check"><input type="radio" name="heatmap" value="ALL"> Alle Fahrten</label>
 			<label class="check"><input type="radio" name="heatmap" value="ROAD"> Rennrad</label>
 			<label class="check"><input type="radio" name="heatmap" value="GRAVEL"> Gravel</label>

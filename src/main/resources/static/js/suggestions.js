@@ -1,21 +1,13 @@
 import { findSuggestions } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { iconOf, nameOf, titleOf } from "./pois.js";
+import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
-const START_KEY = "radtour.start";
 /** Of the supplies in the description of a round trip. */
 const MAX_NAMES = 4;
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
-
-function storedStart() {
-	try {
-		return JSON.parse(localStorage.getItem(START_KEY));
-	} catch {
-		return null;
-	}
-}
 
 function element(name, className, text) {
 	const result = document.createElement(name);
@@ -53,7 +45,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 	const supplyLabel = routeMap.createLabel();
 
 	let active = false;
-	let start = storedStart();
+	let start = remembered.start && { ...remembered.start, label: null, poiId: null };
 	let marker = null;
 	let suggestions = [];
 	/** Indexes of the round trip below the pointer or with the focus, and of the chosen one. */
@@ -160,7 +152,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 
 	function setStart({ lng, lat }) {
 		start = { lon: lng, lat, label: null, poiId: null };
-		localStorage.setItem(START_KEY, JSON.stringify(start));
+		remember("start", { lon: lng, lat });
 		clear();
 		renderStart();
 	}
