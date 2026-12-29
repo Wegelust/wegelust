@@ -1,16 +1,12 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Konto')}"></head>
-<body class="sheet" th:data-user="${user.id}">
-<header th:replace="~{fragments/layout :: sheet('account')}"></header>
-<th:block th:if="${user.isDemo()}"><p th:replace="~{fragments/layout :: demo-note}"></p></th:block>
-<main class="sheet__main">
-	<h1 class="sheet__title">Konto</h1>
-	<p>Angemeldet als <strong th:text="${user.username}"></strong><th:block th:if="${user.isAdmin()}">, Admin</th:block></p>
-	<p class="message" th:if="${user.isDemo()}">Das ist das gemeinsame Konto zum Ausprobieren. Passwort, Passkeys und das Konto selbst lassen sich hier nicht ändern.</p>
-
-	<section class="sheet__section" aria-labelledby="password-title" th:unless="${user.isDemo()}">
-		<h2 class="group__title" id="password-title">Passwort</h2>
+<body>
+<div id="account-content" th:fragment="account">
+	<div class="group" th:if="${user.isDemo()}">
+		<p>Das ist das gemeinsame Konto zum Ausprobieren. Passwort, Passkeys und das Konto selbst lassen sich hier nicht ändern.</p>
+	</div>
+	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${param.passwort != null or passwordError != null}">
+		<summary class="group__title group__bar">Passwort</summary>
 		<p class="message" role="status" th:if="${param.passwort != null}">Dein neues Passwort ist gespeichert. Auf anderen Geräten bist du abgemeldet.</p>
 		<p class="message message--error" role="alert" th:if="${passwordError != null}" th:text="${passwordError}"></p>
 		<form class="sheet__form" method="post" th:action="@{/konto/passwort}">
@@ -30,10 +26,10 @@
 			</label>
 			<button class="button" type="submit">Passwort ändern</button>
 		</form>
-	</section>
-
-	<section class="sheet__section" aria-labelledby="passkeys-title" th:unless="${user.isDemo()}">
-		<h2 class="group__title" id="passkeys-title">Passkeys</h2>
+	</details>
+	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${param.passkey != null or param.eingerichtet != null or passkeyError != null}">
+		<summary class="group__title group__bar">Passkeys <span class="hint" th:text="${passkeys.isEmpty() ? 'Noch keiner' : passkeys.size()}"></span></summary>
+		<p class="message" role="status" th:if="${param.eingerichtet != null}">Der Passkey ist eingerichtet. Auf anderen Geräten bist du abgemeldet.</p>
 		<p class="message" role="status" th:if="${param.passkey != null}">Der Passkey ist entfernt. Lösche ihn auch auf dem Gerät.</p>
 		<p class="message message--error" role="alert" th:if="${passkeyError != null}" th:text="${passkeyError}"></p>
 		<p th:if="${passkeys.isEmpty()}">Mit einem Passkey ist dein Konto auch dann geschützt, wenn jemand dein Passwort kennt. Wegelust fragt dann bei jeder Anmeldung danach.</p>
@@ -69,33 +65,25 @@
 			</label>
 			<button class="button button--outline" type="submit">Passkey einrichten</button>
 		</form>
-	</section>
-
-	<section class="sheet__section" aria-labelledby="export-title">
-		<h2 class="group__title" id="export-title">Eigene Daten</h2>
+	</details>
+	<details class="group disclosure" th:open="${user.isDemo()}">
+		<summary class="group__title group__bar">Eigene Daten</summary>
 		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und Orten.</p>
 		<p class="hint">Es gibt keine Sicherungskopie, aus der sich einzelne Konten wiederherstellen lassen. Lade deine Daten ab und zu herunter, wenn sie dir wichtig sind.</p>
 		<a class="button button--outline" th:href="@{/konto/export}" download>Daten herunterladen</a>
-	</section>
-
-	<section class="sheet__section" aria-labelledby="delete-title" th:unless="${user.isDemo()}">
-		<h2 class="group__title" id="delete-title">Konto löschen</h2>
+	</details>
+	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${deleteError != null}">
+		<summary class="group__title group__bar">Konto löschen</summary>
 		<p>Löscht dein Konto mit allen Touren, Aufzeichnungen und Einstellungen. Das lässt sich nicht rückgängig machen.</p>
 		<p class="message message--error" role="alert" th:if="${deleteError != null}" th:text="${deleteError}"></p>
-		<details class="confirm" th:open="${deleteError != null}">
-			<summary class="button button--quiet button--danger">Konto löschen …</summary>
-			<form class="sheet__form" method="post" th:action="@{/konto/loeschen}">
-				<label class="field">
-					<span class="field__label">Dein Passwort</span>
-					<input class="field__input" type="password" name="password" required autocomplete="current-password">
-				</label>
-				<button class="button button--outline button--danger" type="submit">Endgültig löschen</button>
-			</form>
-		</details>
-	</section>
-	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
-</main>
-<script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
-<script type="module" th:src="@{/js/passkeys.js}"></script>
+		<form class="sheet__form" method="post" th:action="@{/konto/loeschen}">
+			<label class="field">
+				<span class="field__label">Dein Passwort</span>
+				<input class="field__input" type="password" name="password" required autocomplete="current-password">
+			</label>
+			<button class="button button--outline button--danger" type="submit">Endgültig löschen</button>
+		</form>
+	</details>
+</div>
 </body>
 </html>

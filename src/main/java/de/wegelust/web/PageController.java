@@ -11,13 +11,11 @@ import de.wegelust.gpx.GpxImportService.ImportResult;
 import de.wegelust.gpx.GpxImportService.ImportType;
 import de.wegelust.gpx.GpxPlace;
 import de.wegelust.gpx.PoiPlaces;
-import de.wegelust.map.SatelliteImages;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.Waypoint;
-import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
@@ -43,7 +41,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
-import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -61,27 +58,17 @@ class PageController {
 	private final TourOverviewService overview;
 	private final GpxImportService importService;
 	private final SettingsRepository settings;
-	private final RememberedRepository remembered;
-	private final JsonMapper mapper;
-	private final ImportMap importMap;
-	private final Version version;
-	private final SatelliteImages satellite;
+	private final MapPage page;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
-				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap, Version version,
-				   SatelliteImages satellite) {
+				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings, MapPage page) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
 		this.overview = overview;
 		this.importService = importService;
 		this.settings = settings;
-		this.remembered = remembered;
-		this.mapper = mapper;
-		this.importMap = importMap;
-		this.version = version.orHead();
-		this.satellite = satellite;
+		this.page = page;
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -92,7 +79,7 @@ class PageController {
 
 	@GetMapping("/")
 	String planner(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("planner", user, model);
+		return page.show("planner", user, model);
 	}
 
 	@GetMapping("/touren/{id}/bearbeiten")
@@ -208,47 +195,32 @@ class PageController {
 	/** @param content name of the fragment in tours.html */
 	private String toursPage(String content, SignedInUser user, Model model) {
 		model.addAttribute("content", content);
-		return page("tours", user, model);
+		return page.show("tours", user, model);
 	}
 
 	@GetMapping("/import")
 	String importForm(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("import", user, model);
+		return page.show("import", user, model);
 	}
 
 	@GetMapping("/einstellungen")
 	String settings(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("settings", user, model);
+		return page.show("settings", user, model);
 	}
 
 	@GetMapping("/einstellungen/allgemein")
 	String generalSettings(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("general", user, model);
+		return page.show("general", user, model);
 	}
 
 	@GetMapping("/einstellungen/fahrrad")
 	String equipment(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("equipment", user, model);
+		return page.show("equipment", user, model);
 	}
 
 	@GetMapping("/einstellungen/hilfe")
 	String help(@AuthenticationPrincipal SignedInUser user, Model model) {
-		return page("help", user, model);
-	}
-
-	/** Planner, tours, import, settings and their pages are views of the same page, so that the map stays when switching between them. */
-	private String page(String view, SignedInUser user, Model model) {
-		model.addAttribute("user", user);
-		model.addAttribute("map", properties.map());
-		model.addAttribute("satelliteUrl", satellite.url().orElse(null));
-		model.addAttribute("warning", user.isAdmin() ? satellite.warning().orElse(null) : null);
-		model.addAttribute("view", view);
-		model.addAttribute("settings", settings.get(user.id()));
-		model.addAttribute("defaults", Settings.DEFAULTS);
-		model.addAttribute("remembered", mapper.writeValueAsString(remembered.get(user.id())));
-		model.addAttribute("version", version);
-		model.addAttribute("importMap", importMap.imports());
-		return "planner";
+		return page.show("help", user, model);
 	}
 
 	/**

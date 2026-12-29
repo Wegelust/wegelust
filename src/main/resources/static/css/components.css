@@ -750,7 +750,7 @@ a.switch__option {
 }
 
 /* part of the title, so that it stays while scrolling */
-.subpanel__head:has(+ .group) {
+.subpanel__head--line, .subpanel__head:has(+ .group) {
 	border-bottom-color: var(--color-line);
 }
 
@@ -2779,7 +2779,7 @@ button.line-label {
 	padding-top: 0;
 }
 
-/* sheet: a page without a map, for the account and the administration */
+/* sheet: a page without a map, for the administration */
 .sheet__header {
 	display: flex;
 	flex-wrap: wrap;

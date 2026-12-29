@@ -6,8 +6,6 @@ const encode = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
 const decode = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (char) => char.charCodeAt(0));
 const decodeIds = (credentials) => (credentials ?? []).map((credential) => ({ ...credential, id: decode(credential.id) }));
 
-const errorMessage = document.querySelector("#passkey-error");
-
 async function post(url, body, type = "application/json") {
 	const response = await call(url, { method: "POST", headers: { "Content-Type": type }, body });
 	if (!response.ok) {
@@ -68,25 +66,34 @@ function explain(error) {
 	}
 }
 
-function setup(selector, action) {
-	const form = document.querySelector(selector);
-	form?.addEventListener("submit", async (event) => {
-		event.preventDefault();
-		const button = form.querySelector("[type=submit]");
-		errorMessage.hidden = true;
-		button.disabled = true;
-		try {
-			if (!window.PublicKeyCredential) {
-				throw new Error("Dieser Browser unterstützt keine Passkeys.");
-			}
-			location.assign((await action(form)).location);
-		} catch (error) {
-			errorMessage.textContent = explain(error);
-			errorMessage.hidden = false;
-			button.disabled = false;
-		}
-	});
-}
+const ACTIONS = { "passkey-create": create, "passkey-check": check };
 
-setup("#passkey-create", create);
-setup("#passkey-check", check);
+/**
+ * Listens to the whole page, because the form of the account is loaded later. Afterwards the browser goes on to the page
+ * the server names, unless somebody handles the event `passkey-done`.
+ */
+document.addEventListener("submit", async (event) => {
+	const form = event.target;
+	const action = ACTIONS[form.id];
+	if (!action) {
+		return;
+	}
+	event.preventDefault();
+	const button = form.querySelector("[type=submit]");
+	const errorMessage = form.querySelector("#passkey-error");
+	errorMessage.hidden = true;
+	button.disabled = true;
+	try {
+		if (!window.PublicKeyCredential) {
+			throw new Error("Dieser Browser unterstützt keine Passkeys.");
+		}
+		const { location: next } = await action(form);
+		if (document.dispatchEvent(new CustomEvent("passkey-done", { cancelable: true }))) {
+			location.assign(next);
+		}
+	} catch (error) {
+		errorMessage.textContent = explain(error);
+		errorMessage.hidden = false;
+		button.disabled = false;
+	}
+});

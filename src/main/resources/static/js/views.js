@@ -2,21 +2,23 @@ import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
+import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
 import { isEnded } from "./sign-in.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen",
-	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe",
+	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe", account: "Konto",
 };
 const VIEWS = {
 	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/allgemein": "general",
-	"/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
+	"/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help", "/konto": "account",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
-const PARENTS = { general: "settings", equipment: "settings", help: "settings" };
+const PARENTS = { general: "settings", equipment: "settings", help: "settings", account: "settings" };
 const SETTINGS = "/einstellungen";
+const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
@@ -52,10 +54,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		general: document.querySelector("#general"),
 		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
+		account: document.querySelector("#account"),
 	};
 	const pageLinks = [...panels.settings.querySelectorAll(".forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
+	const accountError = document.querySelector("#account-error");
 	const dialog = document.querySelector("#leave");
 	const dialogForm = document.querySelector("#leave-form");
 	const dialogError = document.querySelector("#leave-error");
@@ -68,7 +72,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const importPreview = setupImportPreview(previewForm);
 	const preferences = setupPreferences();
 
-	let current = parse(location.pathname);
+	// a form of the account that was sent without this script has its own address
+	let current = parse(location.pathname) ?? parse(ACCOUNT);
 	/** What the panel of the tours contains. */
 	let content = current.view === "tours" ? current.path : null;
 	/** The paths of the only rides in the list, after their common line has been clicked. Null for all. */
@@ -122,10 +127,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	}
 
 	/**
-	 * Loads the panel of the tours. A form that is sent answers with what is to be shown next. Null if that failed,
-	 * the reason is shown in `errorElement`.
+	 * Loads the panel of the tours, or other `content`. A form that is sent answers with what is to be shown next. Null if
+	 * that failed, the reason is shown in `errorElement`.
 	 */
-	async function load(url, options = {}, errorElement = errorMessage) {
+	async function load(url, options = {}, errorElement = errorMessage, content = "#tours-content") {
 		try {
 			const response = await call(url, { cache: "no-store", ...options });
 			if (response.status === 404) {
@@ -135,7 +140,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
-			return { path: new URL(response.url).pathname, element: page.querySelector("#tours-content") };
+			return { url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content) };
 		} catch (error) {
 			showError(errorElement, error.message);
 			return null;
@@ -246,6 +251,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		rememberList();
 		current = target;
 		showImport(null);
+		if (target.view === "account") {
+			// the page appears together with its content, which may have changed on another device
+			const next = loaded ?? await loadAccount(target.path);
+			if (navigation !== navigations) {
+				return;
+			}
+			showAccount(next?.element);
+		} else {
+			// also what has been typed there, such as a password
+			showAccount(null);
+		}
 		if (target.view !== "tours") {
 			lines.hide();
 			showTour(null);
@@ -286,6 +302,32 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		} else {
 			lines.setSelected(null);
 			showTour(null);
+		}
+	}
+
+	function loadAccount(url, options) {
+		showError(accountError, "");
+		return load(url, options, accountError, "#account-content");
+	}
+
+	/** Without an element it is empty. */
+	function showAccount(element) {
+		const content = document.querySelector("#account-content");
+		if (element) {
+			content.replaceWith(element);
+		} else {
+			content.replaceChildren();
+		}
+	}
+
+	/** After something has been changed there. Whoever has deleted the account is no longer signed in. */
+	function updateAccount(answer) {
+		if (answer && !answer.element) {
+			location.assign(answer.url);
+		} else if (answer && current.view === "account") {
+			showAccount(answer.element);
+			panels.account.focus({ preventScroll: true });
+			panels.account.querySelector("#account-content .message[role]:not([hidden])")?.scrollIntoView({ block: "nearest" });
 		}
 	}
 
@@ -524,6 +566,23 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 
+	panels.account.addEventListener("submit", async (event) => {
+		const form = event.target;
+		if (form.method !== "post") {
+			// for the passkeys
+			return;
+		}
+		event.preventDefault();
+		const button = form.querySelector("[type=submit]");
+		button.disabled = true;
+		updateAccount(await loadAccount(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) }));
+		button.disabled = false;
+	});
+	document.addEventListener("passkey-done", async (event) => {
+		event.preventDefault();
+		updateAccount(await loadAccount(`${ACCOUNT}?eingerichtet`));
+	});
+
 	/** The answer is the imported tour, or a list that tells what has been imported. */
 	panels.import.addEventListener("submit", async (event) => {
 		event.preventDefault();
@@ -541,7 +600,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	if (toursVisible()) {
 		showTours(current, ++navigations, false);
 	} else {
-		open(current);
+		open(current, current.view === "account" ? { element: document.querySelector("#account-content") } : null);
 	}
 
 	return { plannerVisible: () => document.body.dataset.view === "planner", tourSaved };

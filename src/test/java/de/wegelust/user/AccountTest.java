@@ -243,6 +243,16 @@ class AccountTest {
 	}
 
 	@Test
+	void theAccountIsAPageOfTheSettings() throws Exception {
+		Cookie session = session("anna", PASSWORD);
+		perform(get("/konto"), session).andExpect(content().string(containsString("data-view=\"account\"")))
+			.andExpect(content().string(containsString("href=\"/konto\" aria-current=\"page\"")))
+			.andExpect(content().string(containsString("Neues Passwort")));
+		// browsers would fill in passwords where nobody sees it
+		perform(get("/einstellungen"), session).andExpect(content().string(not(containsString("type=\"password\""))));
+	}
+
+	@Test
 	void anOpenBrowserDoesNotHelpGuessing() throws Exception {
 		Cookie session = session("anna", PASSWORD);
 		for (int i = 0; i < LoginAttempts.MAX_PER_ADDRESS; i++) {

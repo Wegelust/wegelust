@@ -50,13 +50,13 @@ class AccountController {
 	private final RecordingRepository recordings;
 	private final SettingsRepository settings;
 	private final JsonMapper mapper;
-	private final ImportMap importMap;
+	private final MapPage page;
 	private final UserRepository users;
 	private final RememberedRepository remembered;
 	private final SignIn signIn;
 
 	AccountController(AccountService accounts, PasswordCheck passwordCheck, Passkeys passkeys, TourRepository tours,
-					  RecordingRepository recordings, SettingsRepository settings, JsonMapper mapper, ImportMap importMap,
+					  RecordingRepository recordings, SettingsRepository settings, JsonMapper mapper, MapPage page,
 					  UserRepository users, RememberedRepository remembered, SignIn signIn) {
 		this.accounts = accounts;
 		this.passwordCheck = passwordCheck;
@@ -65,7 +65,7 @@ class AccountController {
 		this.recordings = recordings;
 		this.settings = settings;
 		this.mapper = mapper;
-		this.importMap = importMap;
+		this.page = page;
 		this.users = users;
 		this.remembered = remembered;
 		this.signIn = signIn;
@@ -78,10 +78,8 @@ class AccountController {
 
 	@GetMapping("/konto")
 	String account(@AuthenticationPrincipal SignedInUser user, Model model) {
-		model.addAttribute("user", user);
 		model.addAttribute("passkeys", passkeys.find(user.getUsername()));
-		model.addAttribute("importMap", importMap.imports());
-		return "account";
+		return page.show("account", user, model);
 	}
 
 	@PostMapping("/konto/passwort")
