@@ -37,3 +37,7 @@ export function previewImport(file) {
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
+/** Takes up to about a minute. */
+export const findTrips = (body, signal) => send("POST", "/api/trips", body, signal);
+export const loadTripProgress = (signal) => request("/api/trips/progress", { signal });
+export const cancelTrips = () => request("/api/trips", { method: "DELETE" });

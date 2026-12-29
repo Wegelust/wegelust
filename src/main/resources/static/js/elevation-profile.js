@@ -2,8 +2,16 @@ import { indexAt } from "./line.js";
 import { formatKilometers, formatKilometersShort, formatMeters } from "./format.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 22, left: 56 };
+/** More space at the top for the names of the days, and the lodgings between them. */
+const DAYS_TOP = 48;
+const DAY_NAME = 16;
+const NIGHT = 32;
+/** A day needs this width to be named, in pixels. */
+const MIN_DAY_WIDTH = 40;
 /** Pins of places closer to each other than this would cover each other, in pixels. */
 const PIN_WIDTH = 20;
+/** Less than this is a click, in pixels. */
+const DRAG_THRESHOLD = 4;
 
 function svg(name, attributes = {}, text) {
 	const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -24,9 +32,12 @@ function niceStep(range, count) {
 /**
  * Elevation along the route. Pointer or arrow keys move a crosshair,
  * `onHover` receives the index of the coordinate, or null.
+ * `onDragNight` receives the id of a night and the distance it is dragged to, and returns where it would end up: its
+ * `distanceFromStart` with a `text`, or null. `onMoveNight` receives the id when it is dropped there, or the direction of an
+ * arrow key.
  * `onHoverPoi` receives the id of the place whose pin is below the pointer, or null, and `onSelectPoi` that of a clicked one.
  */
-export function createElevationProfile(container, { onHover, onHoverPoi, onSelectPoi }) {
+export function createElevationProfile(container, { onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight }) {
 	let coordinates = [];
 	let distances = [];
 	let active = null;
@@ -36,6 +47,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	let pois = [];
 	/** Places the route leads to. */
 	let stops = [];
+	/** The days of a trip, the nights between them are stops. */
+	let days = [];
 	/** The ids of the emphasized pois. */
 	let highlightedPois = [];
 	/** Moves the crosshair to the index of a coordinate, or hides it. */
@@ -62,13 +75,14 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	}
 
 	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, those of the route come first. */
-	function createPins(x, y) {
+	function createPins(x, y, top, toMeters) {
 		const taken = [];
-		return [...stops, ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
-			.map(({ id, icon, label, remembered, isNumber, distanceFromStart }) => {
+		const nights = stops.filter(({ night }) => night);
+		return [...nights, ...stops.filter(({ night }) => !night), ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
+			.map(({ id, icon, label, remembered, isNumber, night, movable, distanceFromStart }) => {
 				const left = x(distanceFromStart);
-				const isDot = taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
-				if (!isDot) {
+				const isDot = !night && taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
+				if (!isDot && !night) {
 					taken.push(left);
 				}
 				const text = `${label}${remembered ? ", vorgemerkt" : ""}, bei ${formatKilometers(distanceFromStart)}`;
@@ -80,6 +94,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				pin.classList.toggle("profile__poi--remembered", Boolean(remembered));
 				pin.classList.toggle("profile__poi--stop", stops.some((stop) => stop.id === id));
 				pin.classList.toggle("profile__poi--number", Boolean(isNumber));
+				pin.classList.toggle("profile__poi--night", Boolean(night));
 				pin.dataset.id = id;
 				pin.textContent = isDot ? "" : icon;
 				pin.setAttribute("aria-label", text);
@@ -87,7 +102,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				pin.tabIndex = -1;
 				pin.style.left = `${left}px`;
 				// not below the text at the top
-				pin.style.top = `${Math.max(y(coordinates[index][2]), MARGIN.top + PIN_WIDTH / 2)}px`;
+				pin.style.top = `${night ? NIGHT : Math.max(y(coordinates[index][2]), top + PIN_WIDTH / 2)}px`;
 				pin.addEventListener("pointerenter", () => {
 					moveCrosshair(index, text);
 					onHoverPoi(id);
@@ -96,9 +111,69 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 					moveCrosshair(null);
 					onHoverPoi(null);
 				});
+				if (movable) {
+					makeDraggable(pin, id, toMeters, x);
+				}
 				pin.addEventListener("click", () => onSelectPoi(id));
 				return pin;
 			});
+	}
+
+	/** The night follows the pointer to the lodging next to it. */
+	function makeDraggable(pin, id, toMeters, x) {
+		const moveTo = (meters) => {
+			pin.style.left = `${x(meters)}px`;
+			const line = container.querySelector(`.profile__night[data-id="${id}"]`);
+			line.setAttribute("x1", x(meters));
+			line.setAttribute("x2", x(meters));
+		};
+		pin.classList.add("profile__poi--movable");
+		pin.tabIndex = 0;
+		pin.addEventListener("keydown", (event) => {
+			const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
+			if (direction) {
+				event.preventDefault();
+				onMoveNight(id, direction);
+			}
+		});
+		pin.addEventListener("pointerdown", (event) => {
+			if (event.button !== 0 || !event.isPrimary) {
+				return;
+			}
+			const listeners = new AbortController();
+			const { signal } = listeners;
+			const { distanceFromStart } = stops.find((stop) => stop.id === id);
+			let target = null;
+			let dragging = false;
+			const finish = (moved) => {
+				listeners.abort();
+				if (!dragging) {
+					return;
+				}
+				// the end of a drag is not a click
+				pin.addEventListener("click", (click) => click.stopImmediatePropagation(), { capture: true, once: true });
+				moveCrosshair(null);
+				if (moved && target) {
+					onMoveNight(id);
+				} else {
+					onDragNight(id, null);
+					moveTo(distanceFromStart);
+				}
+			};
+			pin.setPointerCapture(event.pointerId);
+			pin.addEventListener("pointermove", (move) => {
+				if (!dragging && Math.abs(move.clientX - event.clientX) < DRAG_THRESHOLD) {
+					return;
+				}
+				dragging = true;
+				target = onDragNight(id, toMeters(move.clientX));
+				moveTo(target?.distanceFromStart ?? distanceFromStart);
+				moveCrosshair(indexAt(distances, target?.distanceFromStart ?? distanceFromStart), target?.text ?? "Hier gibt es keine Übernachtung");
+			}, { signal });
+			pin.addEventListener("pointerup", () => finish(true), { signal });
+			pin.addEventListener("pointercancel", () => finish(false), { signal });
+			window.addEventListener("keydown", (key) => key.key === "Escape" && finish(false), { signal });
+		});
 	}
 
 	function render() {
@@ -121,9 +196,10 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		const high = Math.max(Math.ceil(max / step) * step, low + step);
 
 		const right = width - MARGIN.right;
+		const top = days.length > 0 ? DAYS_TOP : MARGIN.top;
 		const bottom = height - MARGIN.bottom;
 		const x = (meters) => MARGIN.left + (meters / total) * (right - MARGIN.left);
-		const y = (elevation) => bottom - ((elevation - low) / (high - low)) * (bottom - MARGIN.top);
+		const y = (elevation) => bottom - ((elevation - low) / (high - low)) * (bottom - top);
 
 		const chart = svg("svg", {
 			class: "profile__chart",
@@ -144,35 +220,59 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		}
 
 		const band = ({ from, to }, name) =>
-			svg("rect", { class: name, x: x(from), y: MARGIN.top, width: Math.max(x(to) - x(from), 2), height: bottom - MARGIN.top });
+			svg("rect", { class: name, x: x(from), y: top, width: Math.max(x(to) - x(from), 2), height: bottom - top });
 		chart.append(...climbs.map((climb) => band(climb, "profile__climb")));
 		chart.append(...emphasized.filter(({ at }) => at === undefined).map((section) => band(section, "profile__emphasis")));
 
 		// more points than pixels are not visible
 		const every = Math.max(1, Math.floor(coordinates.length / (width * 2)));
-		const points = [];
-		for (let i = 0; i < coordinates.length; i += every) {
-			points.push(`${x(distances[i]).toFixed(1)},${y(elevations[i]).toFixed(1)}`);
+		const pointAt = (index) => `${x(distances[index]).toFixed(1)},${y(elevations[index]).toFixed(1)}`;
+		/** The line between two coordinates with the area below it. */
+		function section(start, end, style = "", faded = false) {
+			const points = [];
+			for (let i = start; i < end; i += every) {
+				points.push(pointAt(i));
+			}
+			points.push(pointAt(end));
+			const path = `M${points.join("L")}`;
+			const group = svg("g", { class: `profile__section${faded ? " profile__section--faded" : ""}`, style });
+			group.append(
+				svg("path", { class: "profile__area", d: `${path}L${x(distances[end])},${bottom}L${x(distances[start])},${bottom}Z` }),
+				svg("path", { class: "profile__line", d: path }),
+			);
+			return group;
 		}
-		points.push(`${x(total).toFixed(1)},${y(elevations.at(-1)).toFixed(1)}`);
-		const path = `M${points.join("L")}`;
-		chart.append(
-			svg("path", { class: "profile__area", d: `${path}L${right},${bottom}L${MARGIN.left},${bottom}Z` }),
-			svg("path", { class: "profile__line", d: path }),
-		);
+		if (days.length === 0) {
+			chart.append(section(0, coordinates.length - 1));
+		}
+		for (const { from, to, name, color, faded } of days) {
+			chart.append(section(indexAt(distances, from), indexAt(distances, to), `--section-color: ${color}`, faded));
+			if (x(to) - x(from) > MIN_DAY_WIDTH) {
+				chart.append(svg("text", {
+					class: `profile__day${faded ? " profile__day--faded" : ""}`, x: (x(from) + x(to)) / 2, y: DAY_NAME, "text-anchor": "middle",
+				}, name));
+			}
+		}
+		stops.filter(({ night }) => night).forEach(({ id, distanceFromStart }) => chart.append(svg("line", {
+			class: "profile__night", "data-id": id, x1: x(distanceFromStart), x2: x(distanceFromStart), y1: NIGHT, y2: bottom,
+		})));
 
 		pauses.forEach((at) => {
 			const name = emphasized.some((place) => place.at === at) ? "profile__pause profile__pause--emphasized" : "profile__pause";
-			chart.append(svg("line", { class: name, x1: x(at), x2: x(at), y1: MARGIN.top, y2: bottom }));
+			chart.append(svg("line", { class: name, x1: x(at), x2: x(at), y1: top, y2: bottom }));
 		});
 
-		const crosshair = svg("line", { class: "profile__crosshair", y1: MARGIN.top, y2: bottom, hidden: "" });
+		const toMeters = (clientX) => {
+			const position = clientX - chart.getBoundingClientRect().left;
+			return Math.min(Math.max(((position - MARGIN.left) / (right - MARGIN.left)) * total, 0), total);
+		};
+		const crosshair = svg("line", { class: "profile__crosshair", y1: top, y2: bottom, hidden: "" });
 		chart.append(crosshair);
 		const readout = document.createElement("div");
 		readout.className = "profile__readout";
 		readout.hidden = true;
 		readout.setAttribute("aria-live", "polite");
-		container.append(chart, ...createPins(x, y), readout);
+		container.append(chart, ...createPins(x, y, top, toMeters), readout);
 		highlightPins();
 
 		moveCrosshair = (index, text) => select(index, crosshair, readout, x, text);
@@ -181,9 +281,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			onHover(index);
 		};
 		chart.addEventListener("pointermove", (event) => {
-			const position = event.clientX - chart.getBoundingClientRect().left;
-			const meters = ((position - MARGIN.left) / (right - MARGIN.left)) * total;
-			show(indexAt(distances, Math.min(Math.max(meters, 0), total)));
+			show(indexAt(distances, toMeters(event.clientX)));
 		});
 		chart.addEventListener("pointerleave", () => show(null));
 		chart.addEventListener("blur", () => show(null));
@@ -211,6 +309,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			climbs = [];
 			pauses = [];
 			stops = [];
+			days = [];
 			emphasized = [];
 			onHover(null);
 			container.hidden =
@@ -240,10 +339,17 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				render();
 			}
 		},
-		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number. They are removed when the route is updated. */
+		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number, `night` that a trip stays there overnight, and `movable` that this may be changed. They are removed when the route is updated. */
 		setStops(newStops) {
 			if (stops.length > 0 || newStops.length > 0) {
 				stops = newStops;
+				render();
+			}
+		},
+		/** Shows the days of a trip by their distances `from` and `to`, with their `name` and `color`, and whether they are `faded`. They are removed when the route is updated. */
+		setDays(newDays) {
+			if (days.length > 0 || newDays.length > 0) {
+				days = newDays;
 				render();
 			}
 		},

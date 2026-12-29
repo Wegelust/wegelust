@@ -1,5 +1,7 @@
+import { dayColor, dayParts, dayTextColor } from "./days.js";
 import { formatDuration } from "./format.js";
-import { indexAt } from "./line.js";
+import { createLineLabels } from "./line-labels.js";
+import { indexAt, part } from "./line.js";
 import { rememberedSpeed } from "./speed.js";
 
 /** Close enough to follow a short climb, but its surroundings stay visible. Longer ones are shown from further away. */
@@ -16,6 +18,9 @@ const FIT_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke
 export function createTourDetail(routeMap, profile, panel) {
 	let route = null;
 	let pauses = [];
+	/** Of a trip, otherwise empty. */
+	let days = [];
+	const dayLabels = createLineLabels(routeMap);
 	/** The place that was clicked stays emphasized until it is clicked again. */
 	let pinned = null;
 	let hovered = null;
@@ -28,12 +33,29 @@ export function createTourDetail(routeMap, profile, panel) {
 		return route.coordinates.slice(indexAt(route.distances, from), indexAt(route.distances, to) + 1);
 	}
 
+	/** Each day has its color, the selected one shows its slopes. */
+	function showDays() {
+		if (!route || days.length === 0) {
+			dayLabels.show([]);
+			return;
+		}
+		const index = days.findIndex(({ item }) => item === pinned);
+		const selected = index === -1 ? null : index;
+		routeMap.setRouteParts(dayParts(route, days, selected, routeMap.metersPerPixel()));
+		profile.setDays(days.map((day) => ({ ...day, faded: selected !== null && day.index !== selected })));
+		dayLabels.show(days.map(({ from, to, name, color, textColor, item }) => ({
+			coordinates: part(route, from, to), text: name, color, textColor, strong: item === pinned, onClick: () => pin(item),
+		})));
+	}
+
 	/** Emphasizes the pinned place, and the one that is hovered. */
 	function showEmphasis() {
 		const places = [...new Set([pinned, hovered])].filter(Boolean);
 		pauses.forEach(({ marker, item }) => marker.getElement().classList.toggle("marker--highlighted", places.includes(item)));
-		routeMap.setSections(places.filter(({ dataset }) => dataset.from).map(section));
-		profile.emphasize(places.map((place) => (place.dataset.from ? range(place) : { at: Number(place.dataset.at) })));
+		// the days have their own colors
+		const emphasized = places.filter(({ dataset }) => !dataset.day);
+		routeMap.setSections(emphasized.filter(({ dataset }) => dataset.from).map(section));
+		profile.emphasize(emphasized.map((place) => (place.dataset.from ? range(place) : { at: Number(place.dataset.at) })));
 	}
 
 	function hover(place) {
@@ -55,6 +77,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		// the pointer may still be there, but the place should look deselected
 		hovered = null;
 		panel.querySelectorAll(".place[aria-pressed]").forEach((item) => item.setAttribute("aria-pressed", false));
+		showDays();
 		showEmphasis();
 		return true;
 	}
@@ -68,6 +91,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		}
 		pinned = place;
 		panel.querySelectorAll(".place").forEach((item) => item.setAttribute("aria-pressed", item === pinned));
+		showDays();
 		showEmphasis();
 		const coordinates = place.dataset.from ? section(place) : [coordinateAt(Number(place.dataset.at))];
 		routeMap.fit(coordinates, { animate: true, maxZoom: PLACE_ZOOM });
@@ -110,6 +134,13 @@ export function createTourDetail(routeMap, profile, panel) {
 			pauses.forEach(({ marker }) => marker.remove());
 			pauses = [];
 			route = newRoute;
+			days = route ? [...panel.querySelectorAll("[data-day]")].map((item, index) => {
+				const [color, textColor] = [dayColor(index), dayTextColor(index)];
+				item.style.setProperty("--day-color", color);
+				item.style.setProperty("--day-text-color", textColor);
+				return { item, index, color, textColor, name: `Tag ${item.dataset.day}`, ...range(item) };
+			}) : [];
+			showDays();
 			showFitButton(Boolean(route));
 			if (!route) {
 				profile.setPlaces([], []);

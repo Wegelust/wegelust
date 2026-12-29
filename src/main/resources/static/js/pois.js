@@ -30,6 +30,9 @@ function element(name, className, text) {
 	return result;
 }
 
+const LODGINGS = ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"];
+
+export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 export const iconOf = (poi) => TYPES[poi.type].icon;
 /** The name together with what it is. */

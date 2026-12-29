@@ -126,6 +126,7 @@ class PageController {
 		Tour tour = find(id);
 		List<Long> rides = overview.ridesByTour().getOrDefault(id, List.of());
 		model.addAttribute("tour", tour);
+		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll().stream().filter(ride -> rides.contains(ride.id())).toList());
 		addClimbs(tour.coordinates(), settings.get(), model);
 		return toursPage("tour", model);

@@ -1,5 +1,6 @@
 import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
+import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
@@ -7,8 +8,9 @@ import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
-import { cumulativeDistances, distance, indexAt, project } from "./line.js";
-import { createPoiSearch, iconOf, nameOf, titleOf } from "./pois.js";
+import { createLineLabels } from "./line-labels.js";
+import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
+import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -20,6 +22,9 @@ import { insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
+import { createTripDays, nightRange } from "./trip-days.js";
+import { createTripLodgings } from "./trip-lodgings.js";
+import { createTrips } from "./trips.js";
 import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -65,6 +70,14 @@ let savedState = null;
 let saving = null;
 /** The mode of the current waypoints, which are kept while looking for suggestions. */
 let routeMode = "A_TO_B";
+/** Whether a trip is still looked for, instead of refining one. */
+let choosingTrip = false;
+/** What was wanted for each day of the trip, null if that is not known. */
+let limits = null;
+/** The index of the day that is looked at, or null for the whole trip. */
+let selectedDay = null;
+/** The new lodging while a night is dragged in the elevation profile. */
+let nightTarget = null;
 
 setupTooltips();
 
@@ -79,6 +92,8 @@ function showPosition(lngLat) {
 }
 
 const profile = createElevationProfile($("#profile"), {
+	onDragNight: dragNight,
+	onMoveNight: dropNight,
 	onHover: (index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)),
 	onHoverPoi(id) {
 		const stop = stopIndex(id);
@@ -131,7 +146,7 @@ const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({
-	name, mode: routeMode, profile: bikeProfile(), waypoints, pois,
+	name, mode: routeMode, profile: bikeProfile(), waypoints, pois, limits: routeMode === "MULTI_DAY" ? limits : null,
 	waypointPois: [...new Set(waypoints.map(({ poiId }) => poiId))].filter((id) => waypointPois.has(id)).map((id) => waypointPois.get(id)),
 });
 /** What tells between which waypoints a new one belongs. */
@@ -145,12 +160,14 @@ const bikeProfile = () => profileChoice().value;
 const steps = createHistory(showHistory);
 /** What can be undone. While looking for suggestions the route keeps its mode. */
 const routeState = () => ({
-	waypoints: [...waypoints], pois, mode: suggesting() ? routeMode : mode(), profile: bikeProfile(),
+	waypoints: [...waypoints], pois, mode: searching() ? routeMode : mode(), profile: bikeProfile(), limits,
 });
 
 const speed = setupSpeed(() => settings.elements.bike.value, showDuration);
 
-const suggesting = () => mode() === "SUGGESTIONS";
+/** Whether round trips or trips are looked for, instead of planning a route. */
+const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
+const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply) => {
 	settings.elements.mode.value = "ROUND_TRIP";
 	const applied = [...suggestion.waypoints];
@@ -158,7 +175,7 @@ const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply
 	suggestion.supply?.stops.forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
 	modeChanged().then(() => {
 		// something else may have been opened or changed in the meantime
-		if (!route || suggesting() || waypoints !== applied) {
+		if (!route || searching() || waypoints !== applied) {
 			return;
 		}
 		routeMap.fit(route.coordinates);
@@ -167,6 +184,36 @@ const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply
 		}
 	});
 });
+
+const trips = createTrips(routeMap, bikeProfile, {
+	onApply(variant, criteria) {
+		const applied = [...variant.waypoints];
+		waypoints = applied;
+		limits = criteria.limits;
+		tripLodgings.setOptions(criteria.lodging);
+		variant.places.forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
+		planTrip().then(() => {
+			// something else may have been opened or changed in the meantime
+			if (route && !searching() && waypoints === applied) {
+				routeMap.fit(route.coordinates);
+			}
+		});
+	},
+	onReturn: planTrip,
+});
+const tripLodgings = createTripLodgings(() => renderDays());
+const tripDays = createTripDays($("#trip-days"), tripLodgings, {
+	onSelect: selectDay,
+	onMoveNight: moveNight,
+	onNights(changed) {
+		waypoints = waypoints.map((waypoint, index) => (changed.has(index) ? { ...waypoint, nights: changed.get(index) } : waypoint));
+		waypointsChanged();
+	},
+	onRemove: removeWaypoint,
+	onHover: (poi) => showPosition(poi && [poi.lon, poi.lat]),
+	onMark: mark,
+});
+const dayLabels = createLineLabels(routeMap);
 
 function element(name, className, text = "") {
 	const result = document.createElement(name);
@@ -192,13 +239,28 @@ function coveredByControls() {
 	};
 }
 
+const hasNights = () => waypoints.some((_, index) => isNight(waypoints, index));
+
+/** Shows the days of the current waypoints. */
+function planTrip() {
+	settings.elements.mode.value = "MULTI_DAY";
+	choosingTrip = false;
+	selectedDay = null;
+	return modeChanged();
+}
+
 /** Either the suggestions or the current route are visible. */
 function modeChanged() {
-	if (!suggesting()) {
+	if (!searching()) {
 		routeMode = mode();
 	}
-	suggestions.setActive(suggesting(), waypoints[0]);
-	$("#stops").hidden = suggesting();
+	suggestions.setActive(mode() === "SUGGESTIONS", waypoints[0]);
+	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
+		start: waypoints[0], destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
+		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
+	});
+	$("#stops").hidden = searching() || planningTrip();
+	$("#trip-days").hidden = !planningTrip();
 	showHistory();
 	return waypointsChanged();
 }
@@ -226,17 +288,50 @@ function showSaveError(message) {
 	saveError.hidden = !message;
 }
 
-const waypointSymbol = (index) => (index === 0 ? "S" : String(index));
+const NIGHT_ICON = "🌙";
 
-const stopName = (index) => (index === 0 ? "Start" : `Wegpunkt ${index}`);
+/** The waypoints of a trip do not have numbers, because the days have them. */
+function waypointSymbol(index, stops = waypoints, isTrip = planningTrip()) {
+	if (index === 0) {
+		return "S";
+	}
+	if (!isTrip) {
+		return String(index);
+	}
+	if (index === stops.length - 1) {
+		return "Z";
+	}
+	return isNight(stops, index) ? NIGHT_ICON : "";
+}
 
-/** The pin of a waypoint that is a place: what it is, with the number of the waypoint as a badge. */
-function createPoiPin(poi, index) {
+function stopName(index, stops = waypoints, isTrip = planningTrip()) {
+	if (index === 0) {
+		return "Start";
+	}
+	if (!isTrip) {
+		return `Wegpunkt ${index}`;
+	}
+	if (index === stops.length - 1) {
+		return "Ziel";
+	}
+	return isNight(stops, index) ? "Übernachtung" : "Zwischenhalt";
+}
+
+/**
+ * The pin of a waypoint that is a place: what it is, with the number of the waypoint as a badge. During a trip only
+ * several nights are worth one.
+ */
+function createPoiPin(poi, index, stops = waypoints, isTrip = planningTrip()) {
 	const pin = element("div", "marker marker--poi marker--stop", iconOf(poi));
-	pin.dataset.badge = waypointSymbol(index);
+	if (!isTrip) {
+		pin.dataset.badge = waypointSymbol(index, stops, isTrip);
+	} else if (stops[index].nights > 1) {
+		pin.dataset.badge = `${stops[index].nights}×`;
+	}
+	pin.classList.toggle("marker--night", isTrip && isNight(stops, index));
 	pin.tabIndex = 0;
 	pin.setAttribute("role", "button");
-	pin.setAttribute("aria-label", `${titleOf(poi)}, ${stopName(index)}`);
+	pin.setAttribute("aria-label", `${titleOf(poi)}, ${stopName(index, stops, isTrip)}`);
 	pin.addEventListener("click", () => poiSearch.toggleInfo(poi));
 	pin.addEventListener("keydown", (event) => {
 		if (event.key === "Enter" || event.key === " ") {
@@ -255,7 +350,7 @@ function showTourStops(tour) {
 	(tour?.waypoints ?? []).forEach(({ poiId, lon, lat }, index) => {
 		const poi = places.get(poiId);
 		if (poi) {
-			const pin = createPoiPin(poi, index);
+			const pin = createPoiPin(poi, index, tour.waypoints, tour.mode === "MULTI_DAY");
 			pin.title = titleOf(poi);
 			// the click must not deselect what it has just selected
 			pin.addEventListener("click", (event) => event.stopPropagation());
@@ -273,6 +368,9 @@ function waypointName(index) {
 	if (index === 0) {
 		return "Start";
 	}
+	if (planningTrip()) {
+		return stopName(index);
+	}
 	return index === waypoints.length - 1 && !returnsToStart(mode()) ? "Ziel" : `Wegpunkt ${index}`;
 }
 
@@ -286,8 +384,8 @@ function highlightMarkers(index = -1) {
 function mark(index) {
 	const waypoint = waypoints[index];
 	marked = marked === waypoint ? null : waypoint;
-	waypointList.querySelectorAll(".stop__name[aria-pressed]").forEach((name, i) => {
-		name.setAttribute("aria-pressed", waypoints[i] === marked);
+	panel.querySelectorAll("[data-mark-waypoint]").forEach((name) => {
+		name.setAttribute("aria-pressed", waypoints[name.dataset.markWaypoint] === marked);
 	});
 	highlightMarkers(index);
 	if (marked && !routeMap.isVisible([waypoint.lon, waypoint.lat])) {
@@ -300,20 +398,34 @@ function moveWaypoint(from, to) {
 	waypointsChanged();
 }
 
+function removeWaypoint(index) {
+	waypoints.splice(index, 1);
+	waypointsChanged();
+}
+
+/** The pin of a waypoint while planning. Those that only lead the route of a trip are small. */
+function createWaypointPin(index) {
+	const poi = waypointPois.get(waypoints[index].poiId);
+	const symbol = waypointSymbol(index);
+	const pin = poi ? createPoiPin(poi, index) : element("div", `marker${symbol ? "" : " marker--via"}`, symbol);
+	const day = planningTrip() && selectedDay !== null ? daysOf(waypoints)[selectedDay] : null;
+	pin.classList.toggle("marker--faded", Boolean(day) && (index < day.first || index > day.last));
+	return pin;
+}
+
 function renderWaypoints() {
 	markers.forEach((marker) => marker.remove());
 	markers = [];
-	if (suggesting()) {
+	if (searching()) {
 		return;
 	}
 	markers = waypoints.map((waypoint, index) => {
-		const poi = waypointPois.get(waypoint.poiId);
-		const pin = poi ? createPoiPin(poi, index) : element("div", "marker", waypointSymbol(index));
+		const pin = createWaypointPin(index);
 		pin.title = waypointName(index);
 		pin.addEventListener("click", (event) => event.stopPropagation());
 		const marker = routeMap.addMarker(pin, [waypoint.lon, waypoint.lat], { draggable: true });
-		// a moved waypoint is no longer the named place
-		const movedWaypoint = () => unnamedWaypoint(marker.getLngLat().wrap());
+		// a moved waypoint is no longer the named place, but the trip still stays there
+		const movedWaypoint = () => ({ ...unnamedWaypoint(marker.getLngLat().wrap()), ...(waypoint.nights && { nights: waypoint.nights }) });
 		marker.on("dragstart", () => poiSearch.deselect());
 		marker.on("move", () => showPreview({
 			waypoints: waypoints.with(index, movedWaypoint()), index,
@@ -332,6 +444,11 @@ function renderWaypoints() {
 	});
 	highlightMarkers();
 
+	if (planningTrip()) {
+		waypointList.replaceChildren();
+		renderDays();
+		return;
+	}
 	const items = waypoints.map((_, index) => createStop(index));
 	if (returnsToStart(mode()) && waypoints.length > 1) {
 		const back = element("li", "stop stop--return");
@@ -352,6 +469,8 @@ function renderWaypoints() {
 function createStop(index) {
 	const name = waypointName(index);
 	const item = element("li", "stop stop--sortable");
+	item.dataset.waypoint = index;
+	const day = planningTrip() ? daysOf(waypoints)[selectedDay] : null;
 
 	const handle = element("button", "stop__handle");
 	handle.type = "button";
@@ -363,15 +482,17 @@ function createStop(index) {
 			return;
 		}
 		event.preventDefault();
-		if (waypoints[to]) {
+		// during a trip a waypoint stays between its nights
+		if (day ? to > day.first && to < day.last : waypoints[to]) {
 			moveWaypoint(index, to);
-			waypointList.querySelectorAll(".stop__handle")[to].focus();
+			panel.querySelector(`[data-waypoint="${to}"] .stop__handle`).focus();
 		}
 	});
 
 	const label = element("button", "stop__name", name);
 	label.type = "button";
 	label.title = name;
+	label.dataset.markWaypoint = index;
 	label.setAttribute("aria-pressed", waypoints[index] === marked);
 	label.addEventListener("click", () => mark(index));
 
@@ -380,10 +501,7 @@ function createStop(index) {
 	remove.type = "button";
 	remove.dataset.noDrag = "";
 	remove.setAttribute("aria-label", `${name} entfernen`);
-	remove.addEventListener("click", () => {
-		waypoints.splice(index, 1);
-		waypointsChanged();
-	});
+	remove.addEventListener("click", () => removeWaypoint(index));
 
 	for (const event of ["mouseenter", "focusin"]) {
 		item.addEventListener(event, () => highlightMarkers(index));
@@ -391,7 +509,10 @@ function createStop(index) {
 	for (const event of ["mouseleave", "focusout"]) {
 		item.addEventListener(event, () => highlightMarkers());
 	}
-	item.append(handle, element("span", "stop__symbol", waypointSymbol(index)), label,
+	const poi = day && waypointPois.get(waypoints[index].poiId);
+	const symbol = element("span", `stop__symbol${poi ? " stop__symbol--poi" : ""}`, poi ? iconOf(poi) : waypointSymbol(index));
+	symbol.classList.toggle("stop__symbol--via", !symbol.textContent);
+	item.append(handle, symbol, label,
 		element("span", "stop__distance"), remove);
 	return item;
 }
@@ -404,8 +525,136 @@ function showDistances() {
 	});
 }
 
-/** Shows the route in the color of its slopes. */
+/** The waypoints between the start and the end of the selected day. */
+function createDayStops({ first, last }) {
+	const list = element("ol", "stops");
+	for (let index = first + 1; index < last; index++) {
+		const item = createStop(index);
+		const meters = route?.waypointDistances?.[index] - route?.waypointDistances?.[first];
+		item.querySelector(".stop__distance").textContent = Number.isNaN(meters) ? "" : formatKilometers(meters);
+		list.append(item);
+	}
+	// the figures may have arrived while a waypoint was dragged
+	makeSortable(list, ".stop--sortable", (from, to) => moveWaypoint(first + 1 + from, first + 1 + to), () => renderDays());
+	return list;
+}
+
+/** Shows the days in the panel. While a waypoint is dragged they stay as they are. */
+function renderDays() {
+	if (!planningTrip() || panel.querySelector(".is-sorting")) {
+		return;
+	}
+	$("#trip-other").textContent = trips.hasVariants() ? "Andere Variante" : "Neu berechnen";
+	tripDays.render({
+		days: daysOf(waypoints, route), waypoints, selected: selectedDay, limits, speed: speed.value(), marked,
+		nameAt: waypointName, poiAt: (index) => waypointPois.get(waypoints[index].poiId),
+		iconAt: (index) => (waypointPois.has(waypoints[index].poiId) ? iconOf(waypointPois.get(waypoints[index].poiId)) : NIGHT_ICON),
+		createStops: createDayStops,
+	});
+	showNights();
+}
+
+/** Looks at one day, or with null at the whole trip. */
+function selectDay(index) {
+	selectedDay = index;
+	drawSlopes();
+	renderWaypoints();
+	markClimbs();
+	const day = shownDays()[index ?? -1];
+	routeMap.fit(day ? part(route, day.from, day.to) : route?.coordinates ?? [], { animate: true });
+}
+
+/** The days of the planned trip, as far as it is known where they are on the route. */
+function shownDays() {
+	if (!planningTrip() || !route) {
+		return [];
+	}
+	const days = daysOf(waypoints, route);
+	if (days[0]?.from !== undefined) {
+		return days;
+	}
+	// a saved route tells about its days, but not where its waypoints are
+	return route.days?.length === days.length
+		? days.map((day, index) => ({ ...day, from: route.days[index].fromMeters, to: route.days[index].toMeters })) : [];
+}
+
+/** The lodging takes the place of the one at the waypoint. It may be on the other side of the waypoints next to it. */
+function moveNight(index, poi) {
+	const current = editableRoute();
+	if (!current) {
+		return;
+	}
+	const { distanceFromStart } = project([poi.lon, poi.lat], current);
+	const others = waypoints.toSpliced(index, 1);
+	const distances = current.waypointDistances.toSpliced(index, 1);
+	const next = distances.findIndex((meters, i) => i > 0 && meters > distanceFromStart);
+	waypointPois.set(poi.id, storedPoi(poi));
+	waypoints = others.toSpliced(next === -1 ? others.length - 1 : next, 0,
+		{ lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id, nights: waypoints[index].nights });
+	waypointsChanged();
+}
+
+/** The day that ends at the waypoint with this id in the elevation profile. */
+const dayBefore = (id) => shownDays().find(({ last }) => last === stopIndex(id));
+
+/** Tells which lodging is next to where a night has been dragged. */
+function dragNight(id, meters) {
+	nightTarget = null;
+	const day = dayBefore(id);
+	if (meters === null || !day || !editableRoute()) {
+		showPosition(null);
+		return null;
+	}
+	const days = shownDays();
+	const poi = tripLodgings.nearest(meters, ...nightRange(days, day.index));
+	if (!poi) {
+		showPosition(null);
+		return null;
+	}
+	nightTarget = poi;
+	showPosition([poi.lon, poi.lat]);
+	const next = days[day.index + 1];
+	const describe = ({ number }, from, to) =>
+		`Tag ${number}: etwa ${Math.round((to - from) / 1000)} km, ${formatAscent(tripLodgings.ascentBetween(from, to))}`;
+	const { distanceFromStart } = poi;
+	return {
+		distanceFromStart,
+		text: `${nameOf(poi)} · ${describe(day, day.from, distanceFromStart)} · ${describe(next, distanceFromStart, next.to)}`,
+	};
+}
+
+/** Moves a night to where it has been dragged, or to the next lodging in the direction. */
+function dropNight(id, direction) {
+	const day = dayBefore(id);
+	const poi = direction && day ? tripLodgings.next(day.to, direction, ...nightRange(shownDays(), day.index)) : nightTarget;
+	nightTarget = null;
+	showPosition(null);
+	if (day && poi) {
+		moveNight(day.last, poi);
+	}
+}
+
+/** Shows the days on the map and in the elevation profile. */
+function showNights() {
+	const days = shownDays();
+	dayLabels.show(days.map((day) => ({
+		coordinates: part(route, day.from, day.to), color: day.color, textColor: day.textColor, strong: day.index === selectedDay,
+		text: `Tag ${day.number}: ${Math.round((day.to - day.from) / 1000)} km`,
+		onClick: () => selectDay(day.index === selectedDay ? null : day.index),
+	})));
+	profile.setDays(days.map(({ index, from, to, number, color }) => ({
+		from, to, name: `Tag ${number}`, color, faded: selectedDay !== null && index !== selectedDay,
+	})));
+}
+
+/** Shows the route in the color of its slopes, or that of its days. */
 function drawSlopes() {
+	const days = shownDays();
+	if (days.length > 0) {
+		$("#slopes").hidden = selectedDay === null || (route.slopes ?? []).length === 0;
+		routeMap.setRouteParts(dayParts(route, days, selectedDay, routeMap.metersPerPixel()));
+		return;
+	}
 	const slopes = route?.slopes ?? [];
 	$("#slopes").hidden = slopes.length === 0;
 	if (slopes.length === 0) {
@@ -429,14 +678,16 @@ const STOP_ID = "waypoint/";
 const stopIndex = (id) => (id?.startsWith(STOP_ID) ? Number(id.slice(STOP_ID.length)) : -1);
 
 /** Shows the waypoints that are places in the elevation profile. Of those with nothing but a name the type is not known. */
-function showStops(stops, places, distanceOf) {
+function showStops(stops, places, distanceOf, isTrip) {
 	stopPlaces = {};
 	stops.forEach((stop, index) => {
 		const poi = places.get(stop.poiId);
-		if (poi || stop.label) {
+		const night = isTrip && isNight(stops, index);
+		if (poi || stop.label || night) {
 			stopPlaces[index] = {
-				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index), isNumber: !poi,
-				label: `${poi ? titleOf(poi) : stop.label}, ${stopName(index)}`,
+				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index, stops, isTrip), isNumber: !poi && !night,
+				night, movable: night && views.plannerVisible(),
+				label: [poi ? titleOf(poi) : stop.label, stopName(index, stops, isTrip)].filter(Boolean).join(", "),
 				distanceFromStart: distanceOf(stop, index),
 			};
 		}
@@ -446,7 +697,11 @@ function showStops(stops, places, distanceOf) {
 
 /** Marks the climbs of the route in its elevation profile. */
 function markClimbs() {
-	profile.setPlaces(route.climbs.map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
+	// those of a whole trip are too many
+	const days = shownDays();
+	const day = days[selectedDay ?? -1];
+	const isVisible = ({ fromMeters }) => days.length === 0 || (day && fromMeters >= day.from && fromMeters < day.to);
+	profile.setPlaces((route?.climbs ?? []).filter(isVisible).map(({ fromMeters, toMeters }) => ({ from: fromMeters, to: toMeters })), []);
 }
 
 /** Shows a file that has not been imported yet like a planned route, or removes it with null. */
@@ -469,23 +724,27 @@ function showRoute(newRoute) {
 	drawRoute(newRoute);
 	drawSlopes();
 	poiSearch.setRoute(route);
+	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
 	summary.hidden = !route;
 	if (!route) {
+		showNights();
 		return;
 	}
 	markClimbs();
 	// a saved route does not tell where its waypoints are until it is calculated again
 	if (route.waypointDistances) {
-		showStops(waypoints, waypointPois, (_, index) => route.waypointDistances[index]);
+		showStops(waypoints, waypointPois, (_, index) => route.waypointDistances[index], planningTrip());
 	}
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
 	$("#climb-row").hidden = !route.steepest;
 	$("#climb").textContent = describeClimb(route.steepest) ?? "";
 	showDuration();
+	showNights();
 }
 
 function showDuration() {
+	renderDays();
 	if (route && speed.value() > 0) {
 		$("#duration").textContent = formatDuration(route.distanceMeters / 1000 / speed.value());
 	}
@@ -510,11 +769,15 @@ function fadeLegs(legs) {
 		return;
 	}
 	const ends = route.waypointDistances.map((distance) => indexAt(route.distances, distance));
-	routeMap.setRouteParts(ends.slice(1).map((end, leg) => ({
-		coordinates: route.coordinates.slice(ends[leg], end + 1),
-		faded: legs.includes(leg),
-		slope: 0,
-	})));
+	const days = shownDays();
+	routeMap.setRouteParts(ends.slice(1).map((end, leg) => {
+		const day = days.find(({ first, last }) => leg >= first && leg < last);
+		return {
+			coordinates: route.coordinates.slice(ends[leg], end + 1),
+			faded: legs.includes(leg) || (selectedDay !== null && day && day.index !== selectedDay),
+			...(day ? { color: day.color } : { slope: 0 }),
+		};
+	}));
 }
 
 function removePreview() {
@@ -529,7 +792,7 @@ function showDetours() {
 	if ("loading" in panel.dataset) {
 		return;
 	}
-	detours.show(route?.coordinates ?? [], !route?.waypointDistances || suggesting() ? []
+	detours.show(route?.coordinates ?? [], !route?.waypointDistances || searching() ? []
 		: detoursOf({ ...stops(), profile: bikeProfile(), pois }, route));
 }
 
@@ -583,7 +846,7 @@ function replacePreview() {
 /** Has to be called after every change of the waypoints, the mode or the profile. */
 function waypointsChanged() {
 	// the route is not visible while looking for suggestions, so there is nothing to undo
-	if (!suggesting()) {
+	if (!searching()) {
 		steps.record(routeState());
 	}
 	return updateRoute();
@@ -591,7 +854,7 @@ function waypointsChanged() {
 
 function showHistory() {
 	// appears with the first change, and stays because that can be redone after it has been undone
-	historyButtons.hidden = suggesting() || !(steps.canUndo() || steps.canRedo());
+	historyButtons.hidden = searching() || !(steps.canUndo() || steps.canRedo());
 	undoButton.disabled = !steps.canUndo();
 	redoButton.disabled = !steps.canRedo();
 	resetButton.disabled = !steps.canReset();
@@ -600,8 +863,8 @@ function showHistory() {
 }
 
 /** Neither while something is dragged, nor while the route is not visible, loaded or saved. */
-const canChangeStep = () => views.plannerVisible() && !suggesting() && !saving && !panel.inert && !$("#leave").open
-	&& !routeMap.isMarkerHeld() && !waypointList.classList.contains("is-sorting");
+const canChangeStep = () => views.plannerVisible() && !searching() && !saving && !panel.inert && !$("#leave").open
+	&& !routeMap.isMarkerHeld() && !panel.querySelector(".is-sorting");
 
 function undo() {
 	if (canChangeStep() && steps.canUndo()) {
@@ -633,10 +896,15 @@ function restoreStep() {
 	}
 	settings.elements.mode.value = state.mode;
 	routeMode = state.mode;
+	limits = state.limits;
+	choosingTrip = false;
 	if (state.profile !== bikeProfile()) {
 		selectBikeProfile(state.profile);
 		suggestions.clear();
+		trips.clear();
 	}
+	$("#stops").hidden = planningTrip();
+	$("#trip-days").hidden = !planningTrip();
 	updateRoute();
 }
 
@@ -644,6 +912,9 @@ function restoreStep() {
 async function updateRoute() {
 	calculation?.abort();
 	held = null;
+	if (selectedDay !== null && (!planningTrip() || selectedDay >= daysOf(waypoints).length)) {
+		selectedDay = null;
+	}
 	// what is visible stays until the route arrives
 	preview.finish();
 	const current = new AbortController();
@@ -653,7 +924,7 @@ async function updateRoute() {
 	showSaveError("");
 	panel.dataset.loading = "";
 	showPois();
-	if (waypoints.length < 2 || suggesting()) {
+	if (waypoints.length < 2 || searching()) {
 		delete panel.dataset.loading;
 		showRoute(null);
 		showDetours();
@@ -697,13 +968,19 @@ async function updateRoute() {
 const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null, poiId: null });
 
 function addWaypoint(position) {
-	waypoints.push(unnamedWaypoint(position));
+	const waypoint = unnamedWaypoint(position);
+	if (planningTrip() && waypoints.length > 1) {
+		// a trip already has a destination
+		waypoints.splice(poiIndex(waypoint), 0, waypoint);
+	} else {
+		waypoints.push(waypoint);
+	}
 	waypointsChanged();
 }
 
 /** The planned route, or null if there is none or it does not belong to the current waypoints yet. */
 function editableRoute() {
-	const editable = views.plannerVisible() && !suggesting() && !saving && !("loading" in panel.dataset);
+	const editable = views.plannerVisible() && !searching() && !saving && !("loading" in panel.dataset);
 	return editable && route?.waypointDistances ? route : null;
 }
 
@@ -747,7 +1024,8 @@ function insertPoi(poi) {
 	if (!canChangePois()) {
 		return;
 	}
-	waypoints.splice(poiIndex(poi), 0, { lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id });
+	waypoints.splice(poiIndex(poi), 0,
+		{ lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id, ...(planningTrip() && isLodging(poi) && { nights: 1 }) });
 	waypointPois.set(poi.id, storedPoi(poi));
 	pois = pois.filter(({ id }) => id !== poi.id);
 	waypointsChanged();
@@ -774,16 +1052,19 @@ function changePois(changed) {
 }
 
 function showPois() {
-	poiSearch.setRemembered(suggesting() ? [] : pois);
+	poiSearch.setRemembered(searching() ? [] : pois);
 	showDetours();
 }
 
 settings.addEventListener("change", (event) => {
 	showProfileChoice();
 	if (event.target.name === "mode") {
+		choosingTrip = !hasNights();
+		selectedDay = null;
 		modeChanged();
 	} else {
 		suggestions.clear();
+		trips.clear();
 		waypointsChanged();
 	}
 });
@@ -812,6 +1093,10 @@ document.addEventListener("keydown", (event) => {
 });
 
 makeSortable(waypointList, ".stop--sortable", moveWaypoint);
+$("#trip-other").addEventListener("click", () => {
+	choosingTrip = true;
+	modeChanged();
+});
 $("#clear").addEventListener("click", () => {
 	waypoints = [];
 	waypointsChanged();
@@ -861,10 +1146,14 @@ async function open(id) {
 	held = null;
 	preview.remove();
 	suggestions.clear();
+	trips.clear();
+	tripLodgings.setOptions(null);
 	tourId = null;
 	waypoints = [];
 	pois = [];
 	marked = null;
+	limits = null;
+	selectedDay = null;
 	steps.start(routeState());
 	let tour = null;
 	let problem = "";
@@ -886,10 +1175,10 @@ async function open(id) {
 	waypointPois = poisById(tour?.waypointPois);
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
+	limits = tour?.limits ?? null;
+	choosingTrip = !tour;
 	if (tour) {
 		settings.elements.mode.value = tour.mode;
-	}
-	if (tour) {
 		selectBikeProfile(tour.profile);
 	} else {
 		// browsers may restore the previous choice when the page is reloaded
@@ -914,9 +1203,13 @@ function close() {
 	waypoints = [];
 	pois = [];
 	marked = null;
+	limits = null;
+	selectedDay = null;
 	steps.start(routeState());
 	suggestions.clear();
 	suggestions.setActive(false);
+	trips.clear();
+	trips.setActive(false);
 	waypointsChanged();
 }
 
@@ -934,7 +1227,8 @@ const views = setupViews({
 		detail.show(route);
 		showTourPois(tour);
 		showTourStops(tour);
-		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart);
+		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart,
+			tour?.mode === "MULTI_DAY");
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 		}
@@ -959,7 +1253,9 @@ routeMap.map.on("click", (event) => {
 	if (saving || !views.plannerVisible()) {
 		return;
 	}
-	if (suggesting()) {
+	if (mode() === "MULTI_DAY" && choosingTrip) {
+		trips.clickMap(event);
+	} else if (searching()) {
 		suggestions.clickMap(event);
 	} else {
 		addWaypoint(event.lngLat.wrap());

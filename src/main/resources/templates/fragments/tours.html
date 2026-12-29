@@ -114,6 +114,23 @@
 		</dl>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
+	<section class="group" th:if="${#lists.size(tour.days) > 1}" aria-labelledby="days-title">
+		<h3 class="group__title" id="days-title" th:with="total=${tour.days[tour.days.size() - 1].number}, rest=${total - tour.days.size()}"
+			th:text="${total + ' Tage' + (rest == 0 ? '' : ', davon ' + rest + (rest == 1 ? ' Ruhetag' : ' Ruhetage'))}"></h3>
+		<ol class="places">
+			<li th:each="day, position : ${tour.days}">
+				<!--/* the script knows the colors, which are also on the map */-->
+				<button class="place place--day" type="button" th:data-day="${day.number}" th:data-from="${day.fromMeters}" th:data-to="${day.toMeters}">
+					<span class="day__number" aria-hidden="true" th:text="${day.number}"></span>
+					<span class="place__name" th:text="${'Tag ' + day.number}"></span>
+					<span class="place__detail" th:text="${@format.ascent(day.ascentMeters)}"></span>
+					<span class="place__position" th:text="${@format.kilometers(day.distanceMeters())}"></span>
+				</button>
+				<p class="places__night" th:if="${day.nights > 0}"
+				   th:text="${nights[position.index] + (day.nights > 1 ? ', ' + day.nights + ' Nächte' : '')}"></p>
+			</li>
+		</ol>
+	</section>
 	<details class="group disclosure" th:unless="${#lists.isEmpty(tour.pois)}">
 		<summary class="group__title group__bar" th:text="${(tour.mode.name() == 'IMPORTED' ? 'Orte' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></summary>
 		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen Ort.</p>

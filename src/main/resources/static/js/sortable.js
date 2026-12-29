@@ -1,10 +1,11 @@
 const THRESHOLD = 4;
 
 /**
- * Lets the user drag the items of a list up and down. `onMove` receives the old and the new index.
+ * Lets the user drag the items of a list up and down. `onMove` receives the old and the new index,
+ * `onEnd` is called after each drag, also if nothing has moved.
  * Works with mouse, pen and touch. Elements with `data-no-drag` do not start a drag.
  */
-export function makeSortable(list, itemSelector, onMove) {
+export function makeSortable(list, itemSelector, onMove, onEnd = () => {}) {
 	list.addEventListener("pointerdown", (event) => {
 		const item = event.target.closest(itemSelector);
 		const items = [...list.querySelectorAll(itemSelector)];
@@ -19,7 +20,6 @@ export function makeSortable(list, itemSelector, onMove) {
 			const box = element.getBoundingClientRect();
 			return { top: box.top - top(), bottom: box.bottom - top(), middle: (box.top + box.bottom) / 2 - top() };
 		});
-		const height = boxes[from].bottom - boxes[from].top;
 		const listeners = new AbortController();
 		const { signal } = listeners;
 		let to = from;
@@ -43,6 +43,7 @@ export function makeSortable(list, itemSelector, onMove) {
 			if (moved && to !== from) {
 				onMove(from, to);
 			}
+			onEnd();
 		}
 
 		window.addEventListener("pointermove", (move) => {
@@ -71,9 +72,9 @@ export function makeSortable(list, itemSelector, onMove) {
 				if (index === from) {
 					shift = Math.min(Math.max(offset, boxes[0].top - boxes[from].top), boxes.at(-1).bottom - boxes[from].bottom);
 				} else if (index > from && index <= to) {
-					shift = -height;
+					shift = boxes[index - 1].top - boxes[index].top;
 				} else if (index < from && index >= to) {
-					shift = height;
+					shift = boxes[index + 1].top - boxes[index].top;
 				}
 				element.style.translate = `0 ${shift}px`;
 			});

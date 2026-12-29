@@ -62,10 +62,14 @@ public class TripService {
 	/** Ways whose surroundings are searched for lodgings. */
 	private static final int MAX_WAYS = 8;
 	private static final double SAME_WAY = 0.9;
+	/** How many meters a way may be longer to avoid one of ascent. */
+	private static final double[] METERS_PER_ASCENT = {0, 100, 25};
 	/** Variants have to differ more than this. */
 	private static final double MAX_SIMILARITY = 0.8;
 	/** A flat way has to have noticeably less ascent, compared to the direct one. */
 	private static final double FLATTER = 0.95;
+	/** On the same way as another variant the days have to be much more even. */
+	private static final double MORE_EVEN = 0.7;
 	/** For the days of variants that are not about even ones. */
 	private static final double EVENNESS = 1;
 	private static final double HIGH_EVENNESS = 10;
@@ -245,13 +249,15 @@ public class TripService {
 			return plans.stream().filter(plan -> !failed.contains(plan.way())).toList();
 		}
 
-		/** The best ones come first. */
+		/** Some that are short, some that are flat, and some in between. Those that are neither would only take time. */
 		private List<Way> differentWays(List<Way> ways) {
+			List<Way> left = new ArrayList<>(ways);
 			List<Way> result = new ArrayList<>();
-			for (Way way : ways) {
-				if (result.size() < MAX_WAYS && result.stream().noneMatch(other -> other.similarity(way) > SAME_WAY)) {
-					result.add(way);
-				}
+			for (int i = 0; result.size() < MAX_WAYS && !left.isEmpty(); i++) {
+				double weight = METERS_PER_ASCENT[i % METERS_PER_ASCENT.length];
+				Way best = left.stream().min(Comparator.comparingDouble(way -> way.distance() + weight * way.ascent())).orElseThrow();
+				result.add(best);
+				left.removeIf(way -> way == best || way.similarity(best) > SAME_WAY);
 			}
 			return result;
 		}
@@ -341,9 +347,10 @@ public class TripService {
 				.filter(plan -> plan.ascent() <= FLATTER * direct.ascent())
 				.ifPresent(plan -> chosen.put(Goal.FLAT, plan));
 			double evenest = chosen.values().stream().mapToDouble(Plan::unevenness).min().orElseThrow();
-			best(suitable(evenPlans), chosen.values(),
-				plan -> plan.unevenness() + 0.15 * (plan.distance() / direct.distance() - 1))
-				.filter(plan -> plan.unevenness() < evenest)
+			ToDoubleFunction<Plan> cost = plan -> plan.unevenness() + 0.15 * (plan.distance() / direct.distance() - 1);
+			best(suitable(evenPlans), chosen.values(), cost).filter(plan -> plan.unevenness() < evenest)
+				// other lodgings on the same way also make another trip
+				.or(() -> best(suitable(evenPlans), List.of(), cost).filter(plan -> plan.unevenness() < MORE_EVEN * evenest))
 				.ifPresent(plan -> chosen.put(Goal.EVEN, plan));
 			return chosen;
 		}

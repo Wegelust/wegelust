@@ -53,6 +53,22 @@ function randomLoop(start, bearing, distanceMeters) {
 	return points.map((point) => toCoordinate(start, point));
 }
 
+/** An invented way between two places. */
+function randomWay(from, to) {
+	const metersPerDegree = Math.PI / 180 * EARTH_RADIUS;
+	const end = [(to.lon - from.lon) * metersPerDegree * Math.cos(from.lat * Math.PI / 180), (to.lat - from.lat) * metersPerDegree];
+	const side = between(-0.35, 0.35);
+	let points = Array.from({ length: CORNERS + 1 }, (_, index) => {
+		const along = index / CORNERS;
+		const away = Math.sin(Math.PI * along) * (side + between(-0.06, 0.06));
+		return [end[0] * along - end[1] * away, end[1] * along + end[0] * away];
+	});
+	for (let i = 0; i < BENDS; i++) {
+		points = bend(points);
+	}
+	return points.map((point) => toCoordinate(from, point));
+}
+
 /** The line up to the progress, brightest at its end. */
 function gradient(color, progress, opacity) {
 	const shade = (strength) => color + Math.round(strength * opacity * 255).toString(16).padStart(2, "0");
@@ -80,7 +96,7 @@ export function createSearchAnimation(routeMap) {
 		SEARCH_COLORS.forEach((_, index) => routeMap.setSearchLine(index, []));
 	}
 
-	function start(from, distanceMeters) {
+	function start(from, distanceMeters, to) {
 		glow.hidden = false;
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			return;
@@ -100,7 +116,7 @@ export function createSearchAnimation(routeMap) {
 				if (round !== rounds[index]) {
 					rounds[index] = round;
 					bearing += GOLDEN_ANGLE;
-					routeMap.setSearchLine(index, randomLoop(from, bearing, distanceMeters));
+					routeMap.setSearchLine(index, to ? randomWay(from, to) : randomLoop(from, bearing, distanceMeters));
 				}
 				const time = elapsed % (DRAW + FADE);
 				const progress = Math.min(time / DRAW, 1);
@@ -113,9 +129,10 @@ export function createSearchAnimation(routeMap) {
 	}
 
 	return {
-		start(from, distanceMeters) {
+		/** With a destination it pretends to look for ways to it, otherwise for round trips of this length. */
+		start(from, distanceMeters, to = null) {
 			stop();
-			start(from, distanceMeters);
+			start(from, distanceMeters, to);
 		},
 		stop,
 		/** Corners of the area the lines may reach. */

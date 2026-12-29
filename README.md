@@ -49,6 +49,10 @@ Weitere Kriterien zum detaillierten Planen:
   - Startpunkt und Kriterien angeben, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
+- Mehrtagestour
+  - Start, Ziel, Anzahl Tage und Ruhetage angeben, dazu Länge und Höhenmeter pro Tag
+  - bis zu drei Varianten (direkt, flach, gleichmäßig) mit einer Übernachtung an jeder Tagesgrenze und einer Alternative im Umkreis von 5 km
+  - danach Tage kürzer oder länger machen, Übernachtungen tauschen und Ruhetage verschieben
 
 ## Technikstack
 
@@ -102,6 +106,15 @@ Radtour berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahi
 | `RADTOUR_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
 | `RADTOUR_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
 | `RADTOUR_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
+
+#### Rechenzeit für Mehrtagestouren
+
+Auch hier vergleicht ein langsamer Rechner weniger Wege.
+
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `RADTOUR_TRIPS_TIME_BUDGET` | `60s` | Zeit für die Berechnung, drei Viertel davon für den Vergleich der Wege |
+| `RADTOUR_TRIPS_POI_BUDGET` | `40s` | Längste Wartezeit auf Übernachtungen und auf Verpflegung |
 
 Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
 

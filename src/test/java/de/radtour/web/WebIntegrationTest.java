@@ -2,6 +2,7 @@ package de.radtour.web;
 
 import de.radtour.TestcontainersConfiguration;
 import de.radtour.geo.Coordinate;
+import de.radtour.poi.PoiException;
 import de.radtour.poi.PoiProvider;
 import de.radtour.poi.PoiType;
 import de.radtour.recording.RecordingsChanged;
@@ -545,11 +546,26 @@ class WebIntegrationTest {
 	@Test
 	void neverPlansANightWithoutLodging() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
 
 		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.variants", hasSize(0)))
 			.andExpect(jsonPath("$.problem.title").value("Für Nacht 1 fehlt eine Übernachtung"))
+			.andExpect(jsonPath("$.fastest.distanceMeters").value(greaterThan(200_000.0)));
+	}
+
+	@Test
+	void tellsWhenLodgingsCannotBeSearched() throws Exception {
+		when(poiProvider.findNear(any(), any(), anyInt())).thenThrow(PoiException.tookTooLong());
+		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content(TRIP_REQUEST.formatted(4, 90_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.variants", hasSize(0)))
+			.andExpect(jsonPath("$.problem.title").value("Übernachtungen lassen sich gerade nicht suchen"))
 			.andExpect(jsonPath("$.fastest.distanceMeters").value(greaterThan(200_000.0)));
 	}
 

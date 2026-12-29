@@ -11,6 +11,8 @@ export const SUGGESTION_COLORS = [1, 2, 3, 4, 5, 6].map((index) => token(`--colo
 export const SEARCH_COLORS = [1, 2, 3, 4, 5].map((index) => token(`--color-search-${index}`));
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
 const PLANNED_WIDTH = { outline: [5.5, 10], line: [3.5, 6] };
+/** Of the selected day of a trip, in the color of the day. */
+const SELECTED_DAY_OUTLINE = [8, 13];
 /** Thinner when zoomed out, so that tours close to each other do not become a blot. */
 const lineWidth = (country, region) => ["interpolate", ["linear"], ["zoom"], 5, country, 10, region];
 const SLOPE_COLORS = [1, 2, 3].map((level) => token(`--color-slope-${level}`));
@@ -19,6 +21,8 @@ const SLOPE_START = token("--color-slope-start");
 /** Flat and downhill parts have the color of the route. */
 const slopeColor = (color) => ["interpolate", ["linear"], ["coalesce", ["get", "slope"], 0],
 	0, color, 0.5, SLOPE_START, ...SLOPE_COLORS.flatMap((slope, index) => [index + 1, slope])];
+/** The days of a trip have their own colors. */
+const routeColor = (color) => ["coalesce", ["get", "color"], slopeColor(color)];
 const collection = (features) => ({ type: "FeatureCollection", features });
 /** How far from a line the pointer may be, in pixels. */
 const REACH = 8;
@@ -470,7 +474,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			paint: { "text-halo-width": 1.5 },
 		}, names);
 		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
-		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "reference", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -500,6 +504,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			},
 		});
 		const highlighted = ["get", "highlighted"];
+		// dots, to tell it apart from what can be chosen
+		map.addLayer({
+			id: "reference-outline", type: "line", source: "reference", layout,
+			paint: { "line-color": "#ffffff", "line-width": 6, "line-opacity": 0.8 },
+		});
+		map.addLayer({
+			id: "reference", type: "line", source: "reference", layout,
+			paint: { "line-color": token("--color-text-muted"), "line-width": 3.5, "line-dasharray": [0, 2] },
+		});
 		const suggestionsLayout = { ...layout, "line-sort-key": ["get", "order"] };
 		const suggestionsOpacity = ["case", ["get", "dimmed"], DIMMED_OPACITY, 1];
 		map.addLayer({
@@ -549,14 +562,19 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const routeOpacity = ["case", ["to-boolean", ["get", "faded"]], FADED_OPACITY, 1];
 		// only the planned route has slopes, the uphill ones stay visible where it uses a road in both directions
 		const routeLayout = { ...layout, "line-sort-key": ["coalesce", ["get", "slope"], 0] };
-		const routeWidth = (planned, other) => lineWidth(...planned.map((width, index) => ["case", ["has", "slope"], width, other[index]]));
+		const routeWidth = (planned, other) => lineWidth(...planned.map((width, index) => ["case", ["any", ["has", "slope"], ["has", "color"]], width, other[index]]));
 		map.addLayer({
 			id: "route-outline", type: "line", source: "route", layout: routeLayout,
-			paint: { "line-color": "#ffffff", "line-width": routeWidth(PLANNED_WIDTH.outline, [4.5, 8]), "line-opacity": routeOpacity },
+			paint: {
+				"line-color": ["coalesce", ["get", "outline"], "#ffffff"],
+				"line-width": lineWidth(...[0, 1].map((index) => ["case", ["has", "outline"], SELECTED_DAY_OUTLINE[index],
+					["any", ["has", "slope"], ["has", "color"]], PLANNED_WIDTH.outline[index], [4.5, 8][index]])),
+				"line-opacity": routeOpacity,
+			},
 		});
 		map.addLayer({
 			id: "route", type: "line", source: "route", layout: routeLayout,
-			paint: { "line-color": slopeColor(token("--color-route")), "line-width": routeWidth(PLANNED_WIDTH.line, [2.5, 4]), "line-opacity": routeOpacity },
+			paint: { "line-color": routeColor(token("--color-route")), "line-width": routeWidth(PLANNED_WIDTH.line, [2.5, 4]), "line-opacity": routeOpacity },
 		});
 		map.addLayer({
 			id: "preview-outline", type: "line", source: "preview", layout,
@@ -669,10 +687,18 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.setPaintProperty("heatmap", "heatmap-color", heatColor(satellite ? "--color-heat-satellite" : "--color-heat"));
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
-		/** Shows the route in parts, each with its coordinates, whether it is faded and the level of its slope, which may be in between two. */
+		/**
+		 * Shows the route in parts, each with its coordinates, whether it is faded and the level of its slope, which may be in
+		 * between two. A part may have a color of its own instead of a slope, and an outline in another color than white.
+		 */
 		setRouteParts: (parts) => setData("route", collection(parts
 			.filter(({ coordinates }) => coordinates.length > 1)
-			.map(({ coordinates, faded, slope }) => ({ ...line(coordinates), properties: { faded: Boolean(faded), slope } })))),
+			.map(({ coordinates, faded, slope, color, outline }) => ({
+				...line(coordinates),
+				properties: {
+					faded: Boolean(faded), ...(slope !== undefined && { slope }), ...(color && { color }), ...(outline && { outline }),
+				},
+			})))),
 		metersPerPixel: () => EQUATOR * Math.cos((map.getCenter().lat * Math.PI) / 180) / (WORLD_SIZE * 2 ** map.getZoom()),
 		/** The way through a waypoint that is still held. */
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
@@ -692,7 +718,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		}),
 		/** The detours belong to the route, so they have the same color. */
 		setRouteColor: (color) => ready.then(() => {
-			map.setPaintProperty("route", "line-color", slopeColor(color));
+			map.setPaintProperty("route", "line-color", routeColor(color));
 			map.setPaintProperty("detours", "line-color", color);
 		}),
 		setHighlight: (coordinates, color) => setData("highlight",
@@ -708,6 +734,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
 			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
+		/** A route that is only shown for comparison. An empty list removes it. */
+		setReference: (coordinates) => setData("reference", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** Shows the supplies of round trips, each with its place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
 		setSupplies: (supplies) => ready.then(() => {
 			const features = supplies.map(({ lon, lat, icon, ...properties }) => {
