@@ -12,10 +12,13 @@ import java.util.List;
  * @param problem what the user should check, null if there is nothing
  * @param tours   how many planned tours contain it
  * @param pictures their ids
+ * @param shared  whether all users see it
+ * @param reports what others have noticed and the owner has not checked yet
+ * @param answeredReports those the owner has checked, but no admin
  */
 public record OwnHighlight(long id, String name, @Nullable String description, @Nullable PoiType poiType, double lon, double lat,
 						   @Nullable LinkedPoi poi, @Nullable Problem problem, boolean archived, int tours,
-						   List<Long> pictures) {
+						   List<Long> pictures, boolean shared, List<String> reports, List<String> answeredReports) {
 
 	/** The place as it was when it was linked or checked. */
 	public record LinkedPoi(String id, @Nullable String name, double lon, double lat) {

@@ -97,9 +97,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	let readOnlyList = null;
 	/** Whether the read-only places are remembered ones. Undefined if that does not matter. */
 	let readOnlyRemembered;
-	/** The own highlights that are visible, with the list on their page. */
+	/** The highlights that are visible, own ones and those of others, with their lists on the page of highlights. */
 	let own = [];
-	let ownList = null;
+	let highlightLists = [];
 	/** How much longer and hillier the route would be with a remembered place, or how far away it is, by its id. */
 	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
@@ -132,7 +132,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		});
 		profile.highlightPois([hovered, opened?.id].filter(Boolean));
 		for (const item of [...groups.flatMap(({ list }) => [...list.children]), ...rememberedList.children,
-			...(readOnlyList?.children ?? []), ...(ownList?.children ?? [])]) {
+			...(readOnlyList?.children ?? []), ...highlightLists.flatMap(({ list }) => [...list.children])]) {
 			const { id } = item.dataset;
 			item.classList.toggle("is-highlighted", id === hovered);
 			item.classList.toggle("is-selected", isSelected(id));
@@ -185,6 +185,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			link.insertAdjacentHTML("beforeend", `\u00a0${EXTERNAL_ICON}`);
 			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
 			content.append(link);
+		}
+		if (poi.fromOthers) {
+			content.append(element("p", "poi-popup__details", poi.creator ? `Empfohlen von ${poi.creator}` : "Empfohlen von einem ehemaligen Nutzer"));
 		}
 		if (poi.description) {
 			content.append(element("p", "poi-popup__text", poi.description));
@@ -356,7 +359,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			readOnlyList.replaceChildren(...readOnly.map((poi) => createItem(poi, detours.get(poi.id), poi.distanceFromStart)));
 			readOnlyList.closest(".group").hidden = readOnly.length === 0;
 		}
-		ownList?.replaceChildren(...own.map((poi) => createItem(poi)));
+		highlightLists.forEach(({ highlights, list }) => list.replaceChildren(...highlights.map((poi) => createItem(poi))));
 		showRememberButton();
 		showEmphasis();
 	}
@@ -525,10 +528,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 				.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 			showPlaces();
 		},
-		/** Shows the own highlights on the map, and on their page with their items in the list. */
-		setHighlights(highlights, list) {
-			own = highlights;
-			ownList = list;
+		/** Shows highlights on the map, and on their page with their items in the lists. */
+		setHighlights(lists) {
+			highlightLists = lists;
+			own = lists.flatMap(({ highlights }) => highlights);
 			showPlaces();
 		},
 		/** Moves the map to the place and opens its popup. */

@@ -1,6 +1,6 @@
 # Highlights, Bilder und Import von Komoot
 
-Stand: 29.12.2026. Die Schritte 1 bis 6 sind gebaut, 7 folgt später.
+Stand: 29.12.2026. Alle Schritte sind gebaut.
 
 Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern und Highlights. Wegelust erfährt dabei nie die Zugangsdaten zu Komoot.
 
@@ -18,17 +18,17 @@ Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern u
 - Ein Highlight ist kein `PoiType`, denn ein POI hat nur einen Typ. Es wird eigenständig gespeichert.
 - Ein Highlight ist Wegpunkt der Route oder liegt lose bei der Tour, wie vorgemerkte POIs. Importierte Strecken haben keine Wegpunkte, dort liegt es immer lose.
 - Am Highlight steht nichts von Komoot, auch kein Link. Beim Import wird es an den Koordinaten wiedererkannt.
-- Später können Nutzer Highlights selbst erstellen und mit anderen teilen.
+- Nutzer können Highlights selbst erstellen und mit anderen teilen.
 - Ein Highlight, das ein POI ist, folgt diesem. Schließt der Laden, wird es nicht mehr angeboten. Gefahrene Touren behalten den Punkt.
 - Ob ein Highlight bleibt, umzieht oder wegfällt, entscheidet ein Mensch. OpenStreetMap nennt keinen verlässlichen Grund für eine Änderung. Ein Link zur Historie des Objekts bei OpenStreetMap reicht als Hilfe, Wegelust fragt dort nichts ab.
 
 ## Vorschläge, noch nicht bestätigt
 
-So ist es gebaut, soweit es die Schritte 1 bis 6 betrifft.
+So ist es gebaut, soweit es die Schritte 1 bis 6 betrifft. Zu Schritt 7 hat der Nutzer entschieden, dass der Ersteller sichtbar ist und freigegebene Highlights sein Konto überdauern.
 
 - Gleiche Koordinaten (5 Nachkommastellen, etwa 1 m) beim selben Nutzer sind dasselbe Highlight. Was nur in der Nähe liegt, bleibt getrennt. Der Name zählt nicht, er hängt von der Sprache des Exports ab.
 - Bis 50 m wandert ein Highlight mit seinem POI automatisch mit, darüber fragt Wegelust nach.
-- Alle Highlights sind privat. Man sieht sie auf der Seite „Highlights“ und, wenn die Ebene „Meine Highlights“ an ist, auch beim Planen.
+- Highlights sind privat, bis der Ersteller sie freigibt. Man sieht sie auf der Seite „Highlights“ und, wenn die Ebene „Highlights“ an ist, auch beim Planen.
 - Wurde eine schon importierte Tour in Komoot geändert, überschreibt der Import sie nicht. Er zeigt „geändert“ an und lässt den Nutzer wählen.
 - `OTHER` heißt „Sonstiger POI“ statt „Ort“. Wo die Oberfläche mit „Orte“ Punkte meint, steht „POIs“.
 
@@ -107,11 +107,13 @@ Noch offen: ob dasselbe Highlight in zwei Touren genau dieselben Koordinaten hat
 
 ### Schritt 7: Highlights teilen
 
-- [ ] Einzeln und bewusst freigeben, nur der Ersteller ändert sie
-- [ ] Die gespeicherte Position der Bilder nicht mit weitergeben. EXIF-Daten enthalten sie schon jetzt nicht mehr.
-- [ ] Wird ein Highlight gelöscht oder nicht mehr geteilt, behalten die Touren anderer Name und Position
-- [ ] Andere melden, dass etwas nicht stimmt. Der Admin kann geteilte Highlights entfernen und entscheidet, wenn der Ersteller nicht reagiert.
-- Offen: Ist der Ersteller sichtbar? Was geschieht mit seinen Highlights, wenn sein Account gelöscht wird?
+- [x] Einzeln und bewusst freigeben, nur der Ersteller ändert sie. Andere sehen, von wem ein Highlight kommt. Das steht direkt am Haken zum Freigeben und soll davon abhalten, Quatsch zu verteilen.
+- [x] Die gespeicherte Position der Bilder nicht mit weitergeben. EXIF-Daten enthalten sie schon jetzt nicht mehr.
+- [x] Wird ein Highlight gelöscht oder nicht mehr geteilt, behalten die Touren anderer Name und Position
+- [x] Andere melden, dass etwas nicht stimmt. Der Admin kann geteilte Highlights entfernen und entscheidet, wenn der Ersteller nicht reagiert.
+- [x] Wird das Konto des Erstellers gelöscht, bleiben seine freigegebenen Highlights mit Bildern, „von einem ehemaligen Nutzer“. Danach kümmern sich die Admins darum.
+- Eine Meldung sehen der Ersteller und die Admins, aber nicht, von wem sie ist. Sie ist erst erledigt, wenn auch ein Admin sie geprüft hat.
+- Das Testkonto sieht keine freigegebenen Highlights und kann keine freigeben, weil jeder es benutzen kann.
 
 ## Verworfen
 

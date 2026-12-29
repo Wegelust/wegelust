@@ -2740,6 +2740,10 @@ button.line-label {
 	text-align: left;
 }
 
+.highlight-check__note {
+	overflow-wrap: anywhere;
+}
+
 .highlight-check__actions {
 	display: flex;
 	flex-wrap: wrap;

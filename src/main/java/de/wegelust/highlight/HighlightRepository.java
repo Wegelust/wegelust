@@ -23,9 +23,29 @@ import java.util.Optional;
 public class HighlightRepository {
 
 	private static final String OWN = """
-		select h.*, (select count(*) from tour_highlight t where t.highlight_id = h.id) as tours,
+		select h.*, (select username from app_user u where u.id = h.user_id) as creator,
+		  (select count(*) from tour_highlight th join tour t on t.id = th.tour_id
+		    where th.highlight_id = h.id and t.user_id = h.user_id) as tours,
+		  array(select r.text from highlight_report r where r.highlight_id = h.id and not r.answered order by r.created_at) as reports,
+		  array(select r.text from highlight_report r where r.highlight_id = h.id and r.answered order by r.created_at) as answered_reports,
 		  array(select p.id from picture p where p.highlight_id = h.id and p.content is not null order by p.id) as pictures
 		from highlight h""";
+
+	/**
+	 * Whether the user :userId may see the highlight h. Everybody can use the demo account, so it does not show what others share.
+	 */
+	public static final String VISIBLE = """
+		(h.user_id = :userId or h.visibility = 'PUBLIC'
+		  and not exists (select from app_user demo where demo.id = :userId and demo.role = 'DEMO'))""";
+
+	private static final String SEEN = """
+		select h.id, h.name, h.description, h.poi_type, h.lon, h.lat, h.archived_at is not null as archived,
+		  h.user_id is distinct from :userId as from_others,
+		  case when h.user_id <> :userId then (select username from app_user u where u.id = h.user_id) end as creator,
+		  exists (select from highlight_report r where r.highlight_id = h.id and r.user_id = :userId) as reported,
+		  array(select p.id from picture p where p.highlight_id = h.id and p.content is not null order by p.id) as pictures
+		from highlight h
+		""";
 
 	private final JdbcClient jdbc;
 	private final PoiRepository pois;
@@ -36,14 +56,24 @@ public class HighlightRepository {
 	}
 
 	public List<Highlight> findByTour(long userId, long tourId) {
-		return jdbc.sql("""
-				select h.id, h.name, h.description, h.poi_type, h.lon, h.lat, h.archived_at is not null as archived,
-				  array(select p.id from picture p where p.highlight_id = h.id and p.content is not null order by p.id) as pictures
-				from highlight h join tour_highlight t on t.highlight_id = h.id
-				where h.user_id = :userId and t.tour_id = :tourId order by h.id""")
+		return jdbc.sql(SEEN + """
+				join tour_highlight th on th.highlight_id = h.id join tour t on t.id = th.tour_id
+				where t.user_id = :userId and t.id = :tourId and\s""" + VISIBLE + " order by h.id")
 			.param("userId", userId).param("tourId", tourId)
-			.query((rs, _) -> new Highlight(Highlight.idOf(rs.getLong("id")), rs.getString("name"), rs.getString("description"),
-				type(rs), rs.getDouble("lon"), rs.getDouble("lat"), rs.getBoolean("archived"), pictures(rs))).list();
+			.query((rs, _) -> seen(rs)).list();
+	}
+
+	/** What others have shared, except what does not exist any longer. */
+	List<SharedHighlight> findShared(long userId) {
+		return jdbc.sql(SEEN + "where h.user_id is distinct from :userId and h.archived_at is null and " + VISIBLE + " order by lower(h.name), h.id")
+			.param("userId", userId)
+			.query((rs, _) -> new SharedHighlight(rs.getLong("id"), seen(rs), rs.getBoolean("reported"))).list();
+	}
+
+	private static Highlight seen(ResultSet rs) throws SQLException {
+		return new Highlight(Highlight.idOf(rs.getLong("id")), rs.getString("name"), rs.getString("description"), type(rs),
+			rs.getDouble("lon"), rs.getDouble("lat"), rs.getBoolean("archived"), pictures(rs), rs.getBoolean("from_others"),
+			rs.getString("creator"));
 	}
 
 	/** As they were when the recording was imported. */
@@ -76,6 +106,21 @@ public class HighlightRepository {
 			.param("userId", userId).param("id", id).query((rs, _) -> own(rs)).optional();
 	}
 
+	Optional<OwnHighlight> findShared(long userId, long id) {
+		return jdbc.sql(OWN + " where h.id = :id and h.user_id is distinct from :userId and " + VISIBLE)
+			.param("userId", userId).param("id", id).query((rs, _) -> own(rs)).optional();
+	}
+
+	/** Those of others that have been reported, or that nobody else can keep up to date. */
+	List<ReportedHighlight> findReported(long adminId) {
+		return jdbc.sql(OWN + """
+				 where h.visibility = 'PUBLIC' and h.user_id is distinct from :adminId and h.archived_at is null
+				  and (exists (select from highlight_report r where r.highlight_id = h.id) or h.user_id is null and h.problem is not null)
+				order by lower(h.name), h.id""")
+			.param("adminId", adminId)
+			.query((rs, _) -> new ReportedHighlight(own(rs), rs.getString("creator"))).list();
+	}
+
 	/** Those of all users that are a place of OpenStreetMap. */
 	List<OwnHighlight> findLinked() {
 		return jdbc.sql(OWN + " where h.poi_id is not null and h.archived_at is null order by h.id")
@@ -88,7 +133,12 @@ public class HighlightRepository {
 		return new OwnHighlight(rs.getLong("id"), rs.getString("name"), rs.getString("description"), type(rs),
 			rs.getDouble("lon"), rs.getDouble("lat"),
 			poiId == null ? null : new LinkedPoi(poiId, rs.getString("poi_name"), rs.getDouble("poi_lon"), rs.getDouble("poi_lat")),
-			problem == null ? null : Problem.valueOf(problem), rs.getObject("archived_at") != null, rs.getInt("tours"), pictures(rs));
+			problem == null ? null : Problem.valueOf(problem), rs.getObject("archived_at") != null, rs.getInt("tours"), pictures(rs),
+			rs.getString("visibility").equals("PUBLIC"), texts(rs, "reports"), texts(rs, "answered_reports"));
+	}
+
+	private static List<String> texts(ResultSet rs, String column) throws SQLException {
+		return List.of((String[]) rs.getArray(column).getArray());
 	}
 
 	long create(long userId, String name, @Nullable String description, @Nullable PoiType type, double lon, double lat,
@@ -114,21 +164,76 @@ public class HighlightRepository {
 			.query(Long.class).single();
 	}
 
-	/** @return whether the user has such a highlight */
-	public boolean edit(long userId, long id, String name, @Nullable String description) {
-		return jdbc.sql("""
-				update highlight set name = :name, description = :description, kept = true
-				where user_id = :userId and id = :id""")
-			.param("userId", userId).param("id", id).param("name", name).param("description", description, Types.VARCHAR).update() > 0;
+	void edit(long id, String name, @Nullable String description) {
+		jdbc.sql("update highlight set name = :name, description = :description, kept = true where id = :id")
+			.param("id", id).param("name", name).param("description", description, Types.VARCHAR).update();
+	}
+
+	void share(long id) {
+		jdbc.sql("update highlight set visibility = 'PUBLIC', kept = true where id = :id").param("id", id).update();
+	}
+
+	@Transactional
+	public void unshare(long id) {
+		leaveToOthers(id);
+		jdbc.sql("update highlight set visibility = 'PRIVATE' where id = :id").param("id", id).update();
+		deleteReports(id);
+	}
+
+	/**
+	 * The tours of others keep the name and position. Waypoints have them anyway, of highlights next to the route each of these
+	 * users gets an own copy.
+	 */
+	private void leaveToOthers(long id) {
+		Coordinate position = jdbc.sql("select lon, lat from highlight where id = :id").param("id", id)
+			.query((rs, _) -> new Coordinate(rs.getDouble("lon"), rs.getDouble("lat"))).optional().orElse(null);
+		if (position == null) {
+			return;
+		}
+		String others = """
+			from tour_highlight th join tour t on t.id = th.tour_id join highlight h on h.id = th.highlight_id
+			where h.id = :id and t.user_id is distinct from h.user_id
+			  and not t.waypoints @> jsonb_build_array(jsonb_build_object('poiId', 'highlight/' || h.id))
+			""";
+		String key = keyOf(position.lon(), position.lat());
+		jdbc.sql("""
+				insert into highlight (user_id, name, poi_type, lon, lat, archived_at, import_key)
+				select distinct t.user_id, h.name, h.poi_type, h.lon, h.lat, h.archived_at, :key
+				""" + others + "on conflict do nothing")
+			.param("id", id).param("key", key).update();
+		jdbc.sql("""
+				insert into tour_highlight (tour_id, highlight_id)
+				select used.id, copy.id from (select t.id, t.user_id
+				""" + others + ") used join highlight copy on copy.user_id = used.user_id and copy.import_key = :key on conflict do nothing")
+			.param("id", id).param("key", key).update();
+		jdbc.sql("""
+				delete from tour_highlight th using tour t, highlight h
+				where t.id = th.tour_id and h.id = th.highlight_id and h.id = :id and t.user_id is distinct from h.user_id""")
+			.param("id", id).update();
+	}
+
+	/** Another report of the same user takes the place of the first one. */
+	void report(long userId, long id, String text) {
+		jdbc.sql("""
+				insert into highlight_report (highlight_id, user_id, text) values (:id, :userId, :text)
+				on conflict (highlight_id, user_id) do update set text = excluded.text, answered = false, created_at = now()""")
+			.param("id", id).param("userId", userId).param("text", text).update();
+	}
+
+	void answerReports(long id) {
+		jdbc.sql("update highlight_report set answered = true where highlight_id = :id").param("id", id).update();
+	}
+
+	void deleteReports(long id) {
+		jdbc.sql("delete from highlight_report where highlight_id = :id").param("id", id).update();
 	}
 
 	/** There is nothing left to check after that. */
-	void move(long userId, long id, Coordinate position, @Nullable PoiType type, @Nullable LinkedPoi poi) {
+	void move(long id, Coordinate position, @Nullable PoiType type, @Nullable LinkedPoi poi) {
 		jdbc.sql("""
 				update highlight set lon = :lon, lat = :lat, poi_type = :poiType, poi_id = :poiId, poi_name = :poiName,
 				  poi_lon = :poiLon, poi_lat = :poiLat, problem = null, kept = true
-				where user_id = :userId and id = :id""")
-			.param("userId", userId)
+				where id = :id""")
 			.param("id", id)
 			.param("lon", position.lon())
 			.param("lat", position.lat())
@@ -140,11 +245,11 @@ public class HighlightRepository {
 			.update();
 	}
 
-	void setArchived(long userId, long id, boolean archived) {
+	void setArchived(long id, boolean archived) {
 		jdbc.sql("""
 				update highlight set archived_at = case when :archived then now() end, problem = null, kept = true
-				where user_id = :userId and id = :id""")
-			.param("userId", userId).param("id", id).param("archived", archived).update();
+				where id = :id""")
+			.param("id", id).param("archived", archived).update();
 	}
 
 	/** The user may have changed the link in the meantime. */
@@ -169,12 +274,11 @@ public class HighlightRepository {
 			.update();
 	}
 
-	/** Recordings keep their copy. */
+	/** Recordings keep their copy, and the tours of others the name and position. */
 	@Transactional
-	public boolean delete(long userId, long id) {
-		pois.lock(userId);
-		return jdbc.sql("delete from highlight where user_id = :userId and id = :id")
-			.param("userId", userId).param("id", id).update() > 0;
+	public void delete(long id) {
+		leaveToOthers(id);
+		jdbc.sql("delete from highlight where id = :id").param("id", id).update();
 	}
 
 	/**
@@ -189,7 +293,7 @@ public class HighlightRepository {
 		jdbc.sql("""
 				insert into tour_highlight (tour_id, highlight_id)
 				select t.id, h.id from tour t, highlight h
-				where t.user_id = :userId and t.id = :tourId and h.user_id = :userId and h.id = any (:ids)""")
+				where t.user_id = :userId and t.id = :tourId and h.id = any (:ids) and\s""" + VISIBLE)
 			.param("userId", userId).param("tourId", tourId)
 			.param("ids", ids.stream().map(Highlight::parseId).toArray(Long[]::new)).update();
 		deleteUnused(userId);

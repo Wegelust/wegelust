@@ -101,8 +101,15 @@ public class UserRepository {
 		jdbc.sql("update app_user set locked = :locked where id = :id").param("id", id).param("locked", locked).update();
 	}
 
-	/** Together with everything that belongs to them. */
-	void delete(long id) {
+	/** Together with everything that belongs to them. Only shared highlights stay, without anything that tells about the user. */
+	@Transactional
+	public void delete(long id) {
+		jdbc.sql("""
+				update picture set user_id = null, title = null, lon = null, lat = null, taken_at = null
+				where highlight_id in (select id from highlight where user_id = :id and visibility = 'PUBLIC')""")
+			.param("id", id).update();
+		jdbc.sql("update highlight set user_id = null, import_key = null where user_id = :id and visibility = 'PUBLIC'")
+			.param("id", id).update();
 		jdbc.sql("delete from app_user where id = :id").param("id", id).update();
 	}
 

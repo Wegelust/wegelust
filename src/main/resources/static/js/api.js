@@ -67,6 +67,10 @@ export function previewImport(file) {
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const loadHighlights = () => request("/api/highlights", { cache: "no-store" });
+/** Those of others, and for admins what they should check. */
+export const loadSharedHighlights = () => request("/api/highlights/shared", { cache: "no-store" });
+export const reportHighlight = (key, text) =>
+	request(`/api/highlights/${key}/report`, { method: "POST", body: new URLSearchParams({ text }) });
 export const createHighlight = (highlight) => send("POST", "/api/highlights", highlight);
 export const editHighlight = (key, texts) => send("PUT", `/api/highlights/${key}`, texts);
 /** The decision may come with a position, or with the id of the place it is now. */

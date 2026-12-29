@@ -71,13 +71,55 @@ public class HighlightService {
 		return highlights.find(userId, id);
 	}
 
+	/** What others have shared. */
+	public List<SharedHighlight> findShared(long userId) {
+		return highlights.findShared(userId);
+	}
+
+	/** One that somebody else has shared. */
+	public Optional<OwnHighlight> findShared(long userId, long id) {
+		return highlights.findShared(userId, id);
+	}
+
+	/** Those of others an admin should check. */
+	public List<ReportedHighlight> findReported(long adminId) {
+		return highlights.findReported(adminId);
+	}
+
+	/** Only for the creator. Null for shared leaves that as it is. */
+	@Transactional
+	public void edit(OwnHighlight highlight, String name, @Nullable String description, @Nullable Boolean shared) {
+		highlights.edit(highlight.id(), name, description);
+		if (shared != null && shared && !highlight.shared()) {
+			highlights.share(highlight.id());
+		} else if (shared != null && !shared && highlight.shared()) {
+			highlights.unshare(highlight.id());
+		} else {
+			highlights.answerReports(highlight.id());
+		}
+	}
+
+	public void report(long userId, OwnHighlight highlight, String text) {
+		highlights.report(userId, highlight.id(), text);
+	}
+
 	/**
+	 * @param shared whether all users see it
 	 * @param type  what it is besides a highlight, only used if the place is not known
 	 * @param poiId the place it is, null if it is only a point. Then the position is that of the place.
 	 */
 	@Transactional
 	public long create(long userId, String name, @Nullable String description, double lon, double lat, @Nullable PoiType type,
-					   @Nullable String poiId) {
+					   @Nullable String poiId, boolean shared) {
+		long id = create(userId, name, description, lon, lat, type, poiId);
+		if (shared) {
+			highlights.share(id);
+		}
+		return id;
+	}
+
+	private long create(long userId, String name, @Nullable String description, double lon, double lat, @Nullable PoiType type,
+						@Nullable String poiId) {
 		Place place = poiId == null ? null : places.findById(poiId).orElse(null);
 		if (place == null) {
 			return highlights.create(userId, name, description, type, lon, lat, null);
@@ -120,31 +162,37 @@ public class HighlightService {
 	}
 
 	/**
-	 * What the user has found out about a highlight.
+	 * What the creator or an admin has found out about a highlight.
 	 *
+	 * @param admin    whether it is the highlight of somebody else. Reports are only done after that.
 	 * @param position where it is now, only for {@link Decision#MOVED}
 	 * @param poiId    the place it is now, instead of a position
 	 */
 	@Transactional
-	public void decide(OwnHighlight highlight, long userId, Decision decision, @Nullable Coordinate position, @Nullable String poiId) {
+	public void decide(OwnHighlight highlight, boolean admin, Decision decision, @Nullable Coordinate position, @Nullable String poiId) {
+		if (admin || decision == Decision.GONE) {
+			highlights.deleteReports(highlight.id());
+		} else {
+			highlights.answerReports(highlight.id());
+		}
 		switch (decision) {
-			case GONE -> highlights.setArchived(userId, highlight.id(), true);
-			case RESTORE -> highlights.setArchived(userId, highlight.id(), false);
-			case KEEP -> move(userId, highlight, new Coordinate(highlight.lon(), highlight.lat()));
+			case GONE -> highlights.setArchived(highlight.id(), true);
+			case RESTORE -> highlights.setArchived(highlight.id(), false);
+			case KEEP -> move(highlight, new Coordinate(highlight.lon(), highlight.lat()));
 			case RENAMED -> {
 				String name = newName(highlight);
 				if (name != null) {
-					highlights.edit(userId, highlight.id(), name, highlight.description());
+					highlights.edit(highlight.id(), name, highlight.description());
 				}
-				move(userId, highlight, new Coordinate(highlight.lon(), highlight.lat()));
+				move(highlight, new Coordinate(highlight.lon(), highlight.lat()));
 			}
 			case MOVED -> {
 				if (poiId != null) {
 					Place place = places.findById(poiId)
 						.orElseThrow(() -> new HighlightException("Diesen POI gibt es nicht mehr. Lade die Seite neu."));
-					highlights.move(userId, highlight.id(), place.position(), place.type(), linked(place));
+					highlights.move(highlight.id(), place.position(), place.type(), linked(place));
 				} else if (position != null) {
-					move(userId, highlight, position);
+					move(highlight, position);
 				} else {
 					throw new IllegalArgumentException("A new position is missing");
 				}
@@ -153,14 +201,14 @@ public class HighlightService {
 	}
 
 	/** The link stays with the current state of the place, unless that is known to be gone. Otherwise the same question would come again. */
-	private void move(long userId, OwnHighlight highlight, Coordinate position) {
+	private void move(OwnHighlight highlight, Coordinate position) {
 		LinkedPoi poi = highlight.poi();
 		if (poi != null) {
 			Optional<Place> place = places.findById(poi.id());
 			boolean gone = place.isEmpty() && (highlight.problem() == Problem.MISSING || highlight.problem() == Problem.CLOSED);
 			poi = gone ? null : place.map(HighlightService::linked).orElse(poi);
 		}
-		highlights.move(userId, highlight.id(), position, highlight.poiType(), poi);
+		highlights.move(highlight.id(), position, highlight.poiType(), poi);
 	}
 
 	private static LinkedPoi linked(Place place) {

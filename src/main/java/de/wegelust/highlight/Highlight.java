@@ -12,14 +12,16 @@ import java.util.List;
  * @param poiType  what it is besides a highlight, null if that is not known
  * @param archived whether it does not exist any longer
  * @param pictures their ids
+ * @param fromOthers whether somebody else has shared it
+ * @param creator  who that was, null if the account has been deleted
  */
 public record Highlight(String id, String name, @Nullable String description, @Nullable PoiType poiType, double lon, double lat,
-						boolean archived, List<Long> pictures) {
+						boolean archived, List<Long> pictures, boolean fromOthers, @Nullable String creator) {
 
 	private static final String PREFIX = "highlight/";
 
 	public Highlight(String id, String name, @Nullable PoiType poiType, double lon, double lat) {
-		this(id, name, null, poiType, lon, lat, false, List.of());
+		this(id, name, null, poiType, lon, lat, false, List.of(), false, null);
 	}
 
 	/** For those that are stored, waypoints refer to them with it. */

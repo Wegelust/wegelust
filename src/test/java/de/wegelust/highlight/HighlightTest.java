@@ -291,4 +291,147 @@ class HighlightTest {
 		perform(delete("/api/highlights/1/pictures/1")).andExpect(status().isOk());
 		list().andExpect(jsonPath("$[0].pictures", hasSize(0)));
 	}
+
+	private SignedInUser add(String name, Role role) {
+		return new SignedInUser(users.insert(name, "", role), name, role, false, null);
+	}
+
+	private ResultActions performAs(SignedInUser user, MockHttpServletRequestBuilder request) throws Exception {
+		return mvc.perform(request.with(user(user)).with(csrf()));
+	}
+
+	private ResultActions shared(SignedInUser user) throws Exception {
+		return performAs(user, get("/api/highlights/shared")).andExpect(status().isOk());
+	}
+
+	private void share(boolean shared) throws Exception {
+		perform(put("/api/highlights/1").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"name\": \"Bester Kuchen\", \"description\": \"Käse\", \"shared\": " + shared + "}")).andExpect(status().isOk());
+	}
+
+	private void addPicture() throws Exception {
+		mvc.perform(multipart("/api/highlights/1/pictures").file(new MockMultipartFile("file", Photos.plain(300, 200, "jpeg")))
+			.with(user(anna)).with(csrf())).andExpect(status().isOk());
+	}
+
+	/** One tour leads to the first highlight, the other one has it next to the route. */
+	private void createTours(SignedInUser user) throws Exception {
+		for (String values : List.of("\"highlights\": [], \"waypoints\": [{\"lon\": 8.0, \"lat\": 49.0}, "
+				+ "{\"lon\": 8.5, \"lat\": 49.5, \"label\": \"Bester Kuchen\", \"poiId\": \"highlight/1\"}]",
+			"\"highlights\": [\"highlight/1\"], \"waypoints\": [{\"lon\": 8.0, \"lat\": 49.0}, {\"lon\": 8.1, \"lat\": 49.1}]")) {
+			performAs(user, post("/api/tours").contentType(MediaType.APPLICATION_JSON).content("""
+				{"name": "Tour", "mode": "A_TO_B", "profile": "GRAVEL_UNPAVED", "pois": [], "waypointPois": [], %s}""".formatted(values)))
+				.andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	void sharesOnlyWhatTheCreatorWantsTo() throws Exception {
+		SignedInUser ben = add("ben", Role.USER);
+		createShop();
+		addPicture();
+		shared(ben).andExpect(jsonPath("$.highlights", hasSize(0)));
+		performAs(ben, get("/bilder/1")).andExpect(status().isNotFound());
+
+		share(true);
+		shared(ben).andExpect(jsonPath("$.highlights[0].name").value("Bester Kuchen")).andExpect(jsonPath("$.highlights[0].creator").value("anna"))
+			.andExpect(jsonPath("$.highlights[0].fromOthers").value(true)).andExpect(jsonPath("$.highlights[0].key").value(1))
+			.andExpect(jsonPath("$.toCheck", hasSize(0)));
+		performAs(ben, get("/bilder/1")).andExpect(status().isOk());
+		performAs(ben, get("/api/highlights")).andExpect(jsonPath("$", hasSize(0)));
+		shared(anna).andExpect(jsonPath("$.highlights", hasSize(0)));
+
+		// only the creator changes it
+		performAs(ben, put("/api/highlights/1").contentType(MediaType.APPLICATION_JSON).content("{\"name\": \"Neu\"}")).andExpect(status().isNotFound());
+		performAs(ben, delete("/api/highlights/1")).andExpect(status().isNotFound());
+		performAs(ben, post("/api/highlights/1/decision?decision=GONE")).andExpect(status().isNotFound());
+		performAs(ben, delete("/api/highlights/1/pictures/1")).andExpect(status().isNotFound());
+		performAs(ben, post("/bilder/1/delete")).andExpect(status().isNotFound());
+
+		share(false);
+		shared(ben).andExpect(jsonPath("$.highlights", hasSize(0)));
+		performAs(ben, get("/bilder/1")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void theDemoAccountDoesNotTakePart() throws Exception {
+		SignedInUser demo = add("demo", Role.DEMO);
+		createShop();
+		addPicture();
+		share(true);
+		shared(demo).andExpect(jsonPath("$.highlights", hasSize(0)));
+		performAs(demo, get("/bilder/1")).andExpect(status().isNotFound());
+		performAs(demo, post("/api/highlights/1/report?text=Zu")).andExpect(status().isNotFound());
+		createTours(demo);
+		performAs(demo, get("/api/tours/2")).andExpect(jsonPath("$.highlights", hasSize(0)));
+		performAs(demo, post("/api/highlights").contentType(MediaType.APPLICATION_JSON)
+			.content("{\"name\": \"A\", \"lon\": 8, \"lat\": 49, \"shared\": true}")).andExpect(status().isConflict());
+	}
+
+	@Test
+	void theToursOfOthersKeepWhatIsNoLongerShared() throws Exception {
+		SignedInUser ben = add("ben", Role.USER);
+		createShop();
+		share(true);
+		createTours(ben);
+		performAs(ben, get("/api/tours/1")).andExpect(jsonPath("$.waypointPois[0].creator").value("anna"));
+		performAs(ben, get("/api/tours/2")).andExpect(jsonPath("$.highlights[0].description").value("Käse"));
+		list().andExpect(jsonPath("$[0].tours").value(0));
+
+		share(false);
+		performAs(ben, get("/api/tours/1")).andExpect(jsonPath("$.waypointPois", hasSize(0))).andExpect(jsonPath("$.highlights", hasSize(0)))
+			.andExpect(jsonPath("$.waypoints[1].label").value("Bester Kuchen"));
+		performAs(ben, get("/api/tours/2")).andExpect(jsonPath("$.highlights", hasSize(1))).andExpect(jsonPath("$.highlights[0].name").value("Bester Kuchen"))
+			.andExpect(jsonPath("$.highlights[0].description").value(nullValue())).andExpect(jsonPath("$.highlights[0].fromOthers").value(false));
+	}
+
+	@Test
+	void staysWithoutItsCreator() throws Exception {
+		SignedInUser ben = add("ben", Role.USER);
+		SignedInUser chef = add("chef", Role.ADMIN);
+		createShop();
+		addPicture();
+		create("\"lon\": 8.1, \"lat\": 49.1").andExpect(status().isOk());
+		share(true);
+		createTours(ben);
+		users.delete(anna.id());
+
+		assertThat(jdbc.sql("select count(*) from highlight").query(Integer.class).single()).isEqualTo(1);
+		shared(ben).andExpect(jsonPath("$.highlights", hasSize(1))).andExpect(jsonPath("$.highlights[0].fromOthers").value(true))
+			.andExpect(jsonPath("$.highlights[0].creator").value(nullValue()));
+		performAs(ben, get("/bilder/1")).andExpect(status().isOk());
+		performAs(ben, get("/api/tours/2")).andExpect(jsonPath("$.highlights", hasSize(1)));
+
+		// nobody else could answer
+		change("delete from place");
+		shared(ben).andExpect(jsonPath("$.toCheck", hasSize(0)));
+		shared(chef).andExpect(jsonPath("$.toCheck[0].problem").value("MISSING"));
+		performAs(chef, delete("/api/highlights/1")).andExpect(status().isOk());
+		performAs(ben, get("/bilder/1")).andExpect(status().isNotFound());
+		performAs(ben, get("/api/tours/2")).andExpect(jsonPath("$.highlights", hasSize(1)));
+	}
+
+	@Test
+	void othersReportWhatIsWrong() throws Exception {
+		SignedInUser ben = add("ben", Role.USER);
+		SignedInUser chef = add("chef", Role.ADMIN);
+		createShop();
+		performAs(ben, post("/api/highlights/1/report?text=Zu")).andExpect(status().isNotFound());
+		performAs(chef, delete("/api/highlights/1")).andExpect(status().isNotFound());
+		share(true);
+		performAs(ben, post("/api/highlights/1/report?text= ")).andExpect(status().isBadRequest());
+		performAs(ben, post("/api/highlights/1/report?text=Zu")).andExpect(status().isOk());
+
+		shared(ben).andExpect(jsonPath("$.highlights[0].reported").value(true));
+		list().andExpect(jsonPath("$[0].reports[0]").value("Zu"));
+		shared(chef).andExpect(jsonPath("$.toCheck[0].reports[0]").value("Zu")).andExpect(jsonPath("$.toCheck[0].answered").value(false))
+			.andExpect(jsonPath("$.toCheck[0].creator").value("anna"));
+
+		// the creator alone cannot make it disappear
+		decide("decision=KEEP");
+		list().andExpect(jsonPath("$[0].reports", hasSize(0)));
+		shared(chef).andExpect(jsonPath("$.toCheck[0].answered").value(true));
+		performAs(chef, post("/api/highlights/1/decision?decision=KEEP")).andExpect(status().isOk());
+		shared(chef).andExpect(jsonPath("$.toCheck", hasSize(0)));
+	}
 }

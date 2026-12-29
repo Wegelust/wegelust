@@ -1,8 +1,10 @@
 package de.wegelust.web;
 
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.StorageUsage;
 import de.wegelust.highlight.Highlight;
+import de.wegelust.highlight.HighlightException;
 import de.wegelust.highlight.HighlightRepository;
 import de.wegelust.highlight.HighlightService;
 import de.wegelust.highlight.HighlightService.Decision;
@@ -36,6 +38,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /** The highlights of the user. Their page is filled by the script, because the map shows them as well. */
 @RestController
@@ -56,23 +60,60 @@ class HighlightController {
 
 	@GetMapping
 	List<Body> findAll(@AuthenticationPrincipal SignedInUser user) {
-		return service.findAll(user.id()).stream().map(highlight -> new Body(Highlight.idOf(highlight.id()), highlight.id(), "HIGHLIGHT",
+		return service.findAll(user.id()).stream().map(highlight -> body(highlight, false, null)).toList();
+	}
+
+	/** What others have shared. Admins also learn what they should check. */
+	@GetMapping("/shared")
+	Shared findShared(@AuthenticationPrincipal SignedInUser user) {
+		return new Shared(service.findShared(user.id()).stream()
+			.map(shared -> new SharedBody(shared.key(), HighlightBody.of(shared.highlight()), shared.reported())).toList(),
+			user.isAdmin() ? service.findReported(user.id()).stream()
+				.map(reported -> body(reported.highlight(), true, reported.creator())).toList() : List.of());
+	}
+
+	/** Admins also see the reports the creator has already answered. */
+	private Body body(OwnHighlight highlight, boolean fromOthers, @Nullable String creator) {
+		return new Body(Highlight.idOf(highlight.id()), highlight.id(), "HIGHLIGHT",
 			highlight.name(), highlight.description(), highlight.poiType(), highlight.lon(), highlight.lat(), highlight.archived(),
 			highlight.poi() == null ? null : highlight.poi().id(), highlight.problem(), service.newName(highlight),
 			service.replacements(highlight).stream().map(Replacement::of).toList(), highlight.tours(),
-			highlight.pictures())).toList();
+			highlight.pictures(), highlight.shared(),
+			fromOthers ? Stream.concat(highlight.reports().stream(), highlight.answeredReports().stream()).toList() : highlight.reports(),
+			fromOthers && highlight.reports().isEmpty() && !highlight.answeredReports().isEmpty(), fromOthers, creator);
 	}
 
 	@PostMapping
 	Map<String, String> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody NewHighlight request) {
+		checkShared(user, request.shared());
 		storage.check(user.id());
 		return Map.of("id", Highlight.idOf(service.create(user.id(), request.name().strip(), stripped(request.description()),
-			request.lon(), request.lat(), request.poiType(), request.poiId())));
+			request.lon(), request.lat(), request.poiType(), request.poiId(),
+			Boolean.TRUE.equals(request.shared()))));
 	}
 
 	@PutMapping("/{id}")
 	Map<String, String> edit(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @Valid @RequestBody Texts request) {
-		found(highlights.edit(user.id(), id, request.name().strip(), stripped(request.description())));
+		checkShared(user, request.shared());
+		service.edit(find(user, id), request.name().strip(), stripped(request.description()), request.shared());
+		return Map.of("id", Highlight.idOf(id));
+	}
+
+	/** Everybody can use the demo account, so nobody would be responsible. */
+	private static void checkShared(SignedInUser user, @Nullable Boolean shared) {
+		if (user.isDemo() && Boolean.TRUE.equals(shared)) {
+			throw new HighlightException("Mit dem Testkonto kannst du keine Highlights freigeben.");
+		}
+	}
+
+	/** Tells the creator and the admins that something is wrong with a shared highlight. */
+	@PostMapping("/{id}/report")
+	Map<String, String> report(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String text) {
+		OwnHighlight highlight = service.findShared(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		if (text.isBlank() || text.length() > 500) {
+			throw new IllegalArgumentException("The text is missing or too long");
+		}
+		service.report(user.id(), highlight, text.strip());
 		return Map.of("id", Highlight.idOf(id));
 	}
 
@@ -81,17 +122,21 @@ class HighlightController {
 	Map<String, String> decide(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam Decision decision,
 							   @RequestParam(required = false) @Nullable Double lon, @RequestParam(required = false) @Nullable Double lat,
 							   @RequestParam(required = false) @Nullable String poiId) {
-		OwnHighlight highlight = find(user, id);
+		OwnHighlight own = service.find(user.id(), id).orElse(null);
+		OwnHighlight highlight = own == null ? findAsAdmin(user, id) : own;
 		if (lon != null && lat != null && !(Math.abs(lon) <= 180 && Math.abs(lat) <= 90)) {
 			throw new IllegalArgumentException("This is no position");
 		}
-		service.decide(highlight, user.id(), decision, lon == null || lat == null ? null : new Coordinate(lon, lat), poiId);
+		service.decide(highlight, own == null, decision, lon == null || lat == null ? null : new Coordinate(lon, lat), poiId);
 		return Map.of("id", Highlight.idOf(id));
 	}
 
 	@DeleteMapping("/{id}")
 	Map<String, String> delete(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		found(highlights.delete(user.id(), id));
+		if (service.find(user.id(), id).isEmpty()) {
+			findAsAdmin(user, id);
+		}
+		highlights.delete(id);
 		return Map.of();
 	}
 
@@ -114,6 +159,12 @@ class HighlightController {
 		return service.find(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
+	/** Admins are responsible for everything that has been shared. */
+	private OwnHighlight findAsAdmin(SignedInUser user, long id) {
+		return (user.isAdmin() ? service.findShared(user.id(), id) : Optional.<OwnHighlight>empty())
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
 	private static void found(boolean found) {
 		if (!found) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -127,10 +178,11 @@ class HighlightController {
 	/** @param poiId the place it is, null if it is only a point */
 	record NewHighlight(@NotBlank @Size(max = 200) String name, @Nullable @Size(max = 2000) String description,
 						@DecimalMin("-180") @DecimalMax("180") double lon, @DecimalMin("-90") @DecimalMax("90") double lat,
-						@Nullable PoiType poiType, @Nullable @Size(max = 100) String poiId) {
+						@Nullable PoiType poiType, @Nullable @Size(max = 100) String poiId, @Nullable Boolean shared) {
 	}
 
-	record Texts(@NotBlank @Size(max = 200) String name, @Nullable @Size(max = 2000) String description) {
+	/** @param shared null leaves it as it is */
+	record Texts(@NotBlank @Size(max = 200) String name, @Nullable @Size(max = 2000) String description, @Nullable Boolean shared) {
 	}
 
 	/**
@@ -142,10 +194,22 @@ class HighlightController {
 	 * @param replacements where the place may be now
 	 * @param tours        how many planned tours contain it
 	 * @param pictures     their ids
+	 * @param shared       whether all users see it
+	 * @param reports      what others have noticed
+	 * @param answered     whether the creator has already checked the reports
+	 * @param fromOthers   whether it is here only because the user is an admin
+	 * @param creator      in this case, null if the account has been deleted
 	 */
 	record Body(String id, long key, String type, String name, @Nullable String description, @Nullable PoiType poiType,
 				double lon, double lat, boolean archived, @Nullable String poiId, @Nullable Problem problem, @Nullable String newName,
-				List<Replacement> replacements, int tours, List<Long> pictures) {
+				List<Replacement> replacements, int tours, List<Long> pictures, boolean shared, List<String> reports,
+				boolean answered, boolean fromOthers, @Nullable String creator) {
+	}
+
+	record Shared(List<SharedBody> highlights, List<Body> toCheck) {
+	}
+
+	record SharedBody(long key, @JsonUnwrapped HighlightBody highlight, boolean reported) {
 	}
 
 	record Replacement(String poiId, @Nullable String name, double lon, double lat) {

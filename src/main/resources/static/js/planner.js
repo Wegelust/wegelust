@@ -1063,8 +1063,9 @@ function insertPoi(poi) {
 }
 
 /** Without what depends on the route. */
-const storedPoi = ({ id, type, name, openingHours, website, lon, lat, description, poiType, archived, pictures }) => ({
-	id, type, name, openingHours, website, lon, lat, ...(type === "HIGHLIGHT" && { description, poiType, archived, pictures }),
+const storedPoi = ({ id, type, name, openingHours, website, lon, lat, description, poiType, archived, pictures, fromOthers, creator }) => ({
+	id, type, name, openingHours, website, lon, lat,
+	...(type === "HIGHLIGHT" && { description, poiType, archived, pictures, fromOthers, creator }),
 });
 
 /** The route keeps the current state of its highlights. */

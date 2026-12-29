@@ -90,7 +90,7 @@ class AccessTest {
 	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/name", "name=Neu",
 		"POST /aufzeichnungen/{id}/name", "name=Neu", "POST /touren/{id}/bike", "bike=GRAVEL",
 		"POST /aufzeichnungen/{id}/bike", "bike=GRAVEL",
-		"POST /api/highlights/{id}/decision", "decision=GONE");
+		"POST /api/highlights/{id}/decision", "decision=GONE", "POST /api/highlights/{id}/report", "text=Zu");
 
 	@Autowired
 	private MockMvc mvc;

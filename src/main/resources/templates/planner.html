@@ -39,7 +39,7 @@
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
 
-<main class="planner__panel" id="highlights" tabindex="-1" th:hidden="${view != 'highlights'}">
+<main class="planner__panel" id="highlights" tabindex="-1" th:data-admin="${user.isAdmin()}" th:hidden="${view != 'highlights'}">
 	<h1 class="visually-hidden">Highlights</h1>
 	<div class="group tour-filter">
 		<nav th:replace="~{fragments/tours :: listSwitch('highlights')}"></nav>
@@ -58,11 +58,19 @@
 		<h2 class="group__title" id="highlight-problems-title"></h2>
 		<ul class="highlight-checks" id="highlight-problem-list"></ul>
 	</section>
+	<section class="group" id="highlight-to-check" aria-labelledby="highlight-to-check-title" hidden>
+		<h2 class="group__title" id="highlight-to-check-title"></h2>
+		<ul class="highlight-checks" id="highlight-to-check-list"></ul>
+	</section>
 	<section class="group" aria-labelledby="highlight-list-title">
-		<h2 class="group__title" id="highlight-list-title">Highlights</h2>
+		<h2 class="group__title" id="highlight-list-title">Meine Highlights</h2>
 		<p class="hint" id="highlight-empty" hidden>Noch keine. Merke dir hier, was du empfehlen kannst, zum Beispiel eine Aussicht oder den besten Kuchen.</p>
 		<p class="hint" id="highlight-search-empty" role="status" hidden>Kein Highlight mit diesem Namen.</p>
 		<ul class="pois__list" id="highlight-list"></ul>
+	</section>
+	<section class="group" id="highlight-shared" aria-labelledby="highlight-shared-title" hidden>
+		<h2 class="group__title" id="highlight-shared-title"></h2>
+		<ul class="pois__list" id="highlight-shared-list"></ul>
 	</section>
 	<details class="group disclosure" id="highlight-archive" hidden>
 		<summary class="group__title group__bar" id="highlight-archive-title"></summary>
@@ -800,10 +808,30 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 			<span class="field__label">Bilder hinzufügen (JPEG oder PNG)</span>
 			<input class="field__input" type="file" name="files" accept="image/jpeg,image/png" multiple>
 		</label>
+		<div class="highlight-sharing" th:unless="${user.isDemo()}">
+			<label class="check"><input type="checkbox" name="shared" aria-describedby="highlight-sharing-hint"> Für alle freigeben</label>
+			<p class="hint" id="highlight-sharing-hint">Alle Nutzer sehen dann das Highlight mit Beschreibung und Bildern, und dass es von <strong th:text="${user.username}"></strong> kommt. Ohne deinen Namen geht das nicht. Nur wenn du dein Konto löschst, bleibt es ohne Namen stehen.</p>
+		</div>
 		<p class="message message--error" id="highlight-form-error" role="alert" hidden></p>
 		<div class="dialog__actions">
 			<button class="button" type="submit">Speichern</button>
 			<button class="button button--quiet" type="button" id="highlight-dialog-cancel">Abbrechen</button>
+		</div>
+	</form>
+</dialog>
+
+<dialog class="dialog" id="highlight-report-dialog" aria-labelledby="highlight-report-title">
+	<form class="dialog__form" id="highlight-report-form">
+		<h2 class="group__title" id="highlight-report-title"></h2>
+		<label class="field">
+			<span class="field__label">Deine Meldung</span>
+			<textarea class="field__input" name="text" rows="3" maxlength="500" required></textarea>
+		</label>
+		<p class="hint">Der Ersteller und die Admins sehen die Meldung, aber nicht, von wem sie ist.</p>
+		<p class="message message--error" id="highlight-report-error" role="alert" hidden></p>
+		<div class="dialog__actions">
+			<button class="button" type="submit">Melden</button>
+			<button class="button button--quiet" type="button" id="highlight-report-cancel">Abbrechen</button>
 		</div>
 	</form>
 </dialog>
@@ -834,7 +862,7 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 			<label class="check" th:if="${map.cycleRoutesEnabled}"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
 			<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
 			<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
-			<label class="check"><input type="checkbox" id="highlights-toggle"> Meine Highlights</label>
+			<label class="check"><input type="checkbox" id="highlights-toggle"> Highlights</label>
 			<p class="map-popover__note map-popover__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
 		</fieldset>
 	</div>

@@ -1,6 +1,7 @@
 package de.wegelust.picture;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.highlight.HighlightRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -41,8 +42,10 @@ class PictureRepository {
 			.param("userId", userId).param("owner", owner.id()).query(String.class).list());
 	}
 
+	/** Also pictures of highlights that others have shared. */
 	Optional<byte[]> findContent(long userId, long id, boolean thumbnail) {
-		return jdbc.sql("select " + (thumbnail ? "thumbnail" : "content") + " from picture where user_id = :userId and id = :id and content is not null")
+		return jdbc.sql("select " + (thumbnail ? "p.thumbnail" : "p.content") + " from picture p left join highlight h on h.id = p.highlight_id where p.id = :id and p.content is not null and (p.user_id = :userId or "
+				+ HighlightRepository.VISIBLE + ")")
 			.param("userId", userId).param("id", id)
 			.query((rs, _) -> rs.getBytes(1)).optional();
 	}

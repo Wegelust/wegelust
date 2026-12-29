@@ -75,6 +75,7 @@
 	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${deleteError != null}">
 		<summary class="group__title group__bar">Konto löschen</summary>
 		<p>Löscht dein Konto mit allen Touren, Aufzeichnungen, Bildern und Einstellungen. Das lässt sich nicht rückgängig machen.</p>
+		<p>Highlights, die du für alle freigegeben hast, bleiben mit ihren Bildern, aber ohne deinen Namen. Möchtest du das nicht, lösche sie vorher.</p>
 		<p class="message message--error" role="alert" th:if="${deleteError != null}" th:text="${deleteError}"></p>
 		<form class="sheet__form" method="post" th:action="@{/konto/loeschen}">
 			<label class="field">

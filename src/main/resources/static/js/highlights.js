@@ -1,5 +1,6 @@
 import {
 	addHighlightPicture, createHighlight, decideHighlight, deleteHighlight, deleteHighlightPicture, editHighlight, loadHighlights,
+	loadSharedHighlights, reportHighlight,
 } from "./api.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { distance } from "./line.js";
@@ -19,8 +20,9 @@ function button(text, onClick, style = "button--outline") {
 const formatDistance = (meters) => (meters < 1000 ? formatMeters(meters) : formatKilometers(meters));
 
 /**
- * The highlights of the user: their page, where they are created and kept up to date, and their layer on the map.
- * `show` receives those that are visible on the map, with the list for their items. `onChange` receives all of them after each change.
+ * The highlights of the user and those that others share: their page, where they are created and kept up to date, and their layer
+ * on the map. `show` receives those that are visible on the map, with the lists for their items. `onChange` receives all of them
+ * after each change.
  */
 export function createHighlights(routeMap, { show, select, onChange }) {
 	const find = (selector) => document.querySelector(selector);
@@ -33,8 +35,19 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 	const form = find("#highlight-form");
 	const formError = find("#highlight-form-error");
 
-	/** Null until they have been loaded. */
+	const reportDialog = find("#highlight-report-dialog");
+	const reportForm = find("#highlight-report-form");
+	const reportError = find("#highlight-report-error");
+	const admin = panel.dataset.admin === "true";
+
+	/** The own ones, null until they have been loaded. */
 	let all = null;
+	/** What others share. */
+	let shared = [];
+	/** Those of others an admin should check. */
+	let toCheck = [];
+	/** The one that is being reported. */
+	let reported = null;
 	/** Whether the page is open. */
 	let open = false;
 	/** Receives the next position that is clicked on the map. */
@@ -54,20 +67,31 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 	/** What the map and the page show. */
 	function render() {
 		const text = open ? search.value.trim().toLocaleLowerCase("de") : "";
-		const matching = active().filter(({ name }) => name.toLocaleLowerCase("de").includes(text));
-		show(open || toggle.checked ? matching : [], find("#highlight-list"));
+		const matches = ({ name }) => name.toLocaleLowerCase("de").includes(text);
+		const visible = open || toggle.checked;
+		const matching = active().filter(matches);
+		const matchingShared = shared.filter(matches);
+		show([
+			{ highlights: visible ? matching : [], list: find("#highlight-list") },
+			{ highlights: visible ? matchingShared : [], list: find("#highlight-shared-list") },
+		]);
 		if (!open || !all) {
 			return;
 		}
-		const problems = active().filter(({ problem }) => problem);
+		const problems = active().filter(({ problem, reports }) => problem || reports.length > 0);
 		const archived = all.filter((highlight) => highlight.archived);
 		find("#highlight-problems").hidden = problems.length === 0;
 		find("#highlight-problems-title").textContent = `Bitte prüfen (${problems.length})`;
 		find("#highlight-problem-list").replaceChildren(...problems.map(createProblem));
-		find("#highlight-list-title").textContent = `Highlights (${active().length})`;
+		find("#highlight-to-check").hidden = toCheck.length === 0;
+		find("#highlight-to-check-title").textContent = `Von anderen, bitte prüfen (${toCheck.length})`;
+		find("#highlight-to-check-list").replaceChildren(...toCheck.map(createProblem));
+		find("#highlight-shared").hidden = shared.length === 0;
+		find("#highlight-shared-title").textContent = `Von anderen (${matchingShared.length})`;
+		find("#highlight-list-title").textContent = `Meine Highlights (${active().length})`;
 		find("#highlight-empty").hidden = active().length > 0;
-		search.hidden = active().length <= 5 && !text;
-		find("#highlight-search-empty").hidden = !text || matching.length > 0;
+		search.hidden = active().length + shared.length <= 5 && !text;
+		find("#highlight-search-empty").hidden = !text || matching.length + matchingShared.length > 0;
 		find("#highlight-archive").hidden = archived.length === 0;
 		find("#highlight-archive-title").textContent = `Gibt es nicht mehr (${archived.length})`;
 		find("#highlight-archive-list").replaceChildren(...archived.map((highlight) => {
@@ -87,12 +111,14 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 	async function load() {
 		const current = ++loads;
 		try {
-			const loaded = await loadHighlights();
+			const [loaded, others] = await Promise.all([loadHighlights(), loadSharedHighlights()]);
 			if (current === loads) {
 				all = loaded;
+				shared = others.highlights;
+				toCheck = others.toCheck;
 				showError("");
 				render();
-				onChange(all);
+				onChange([...all, ...shared]);
 			}
 		} catch (error) {
 			if (current === loads) {
@@ -116,9 +142,10 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 	const decide = (highlight, decision) => change(() => decideHighlight(highlight.key, decision));
 
 	function remove(highlight) {
-		const { tours, name } = highlight;
+		const { tours = 0, name } = highlight;
 		const text = tours === 0 ? "" : tours === 1 ? " Eine geplante Tour enthält es." : ` ${tours} geplante Touren enthalten es.`;
-		if (confirm(`„${name}“ endgültig löschen?${text} Gefahrene Touren behalten es.`)) {
+		const others = highlight.shared || highlight.fromOthers ? " Es verschwindet für alle. Touren anderer behalten Name und Position." : "";
+		if (confirm(`„${name}“ endgültig löschen?${text} Gefahrene Touren behalten es.${others}`)) {
 			change(() => deleteHighlight(highlight.key));
 		}
 	}
@@ -135,13 +162,13 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 
 	/** Asks what is right. OpenStreetMap does not tell why something has changed, its history may help. */
 	function createProblem(highlight) {
-		const { problem, name, newName, poiId, lon, lat, replacements } = highlight;
+		const { problem, name, newName, poiId, lon, lat, replacements, reports, answered, fromOthers, creator } = highlight;
 		const item = document.createElement("li");
 		item.className = "highlight-check";
 		const title = button(name, () => select(highlight), "button--quiet highlight-check__name");
 		const text = document.createElement("p");
-		text.textContent = `${describe(highlight)} `;
-		if (OSM_ID.test(poiId)) {
+		text.textContent = problem ? `${describe(highlight)} ` : "";
+		if (problem && OSM_ID.test(poiId)) {
 			const link = document.createElement("a");
 			link.href = `https://www.openstreetmap.org/${poiId}/history`;
 			link.target = "_blank";
@@ -149,6 +176,19 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 			link.textContent = "Verlauf ansehen";
 			text.append(link);
 		}
+		const notes = reports.map((report) => `Meldung: „${report}“`);
+		if (fromOthers) {
+			notes.push(creator ? `Freigegeben von ${creator}.` : "Der Ersteller hat kein Konto mehr.");
+		}
+		if (answered) {
+			notes.push("Der Ersteller hat das schon geprüft.");
+		}
+		const details = notes.map((note) => {
+			const paragraph = document.createElement("p");
+			paragraph.className = "highlight-check__note";
+			paragraph.textContent = note;
+			return paragraph;
+		});
 		const actions = document.createElement("div");
 		actions.className = "highlight-check__actions";
 		actions.append(button("Bleibt", () => decide(highlight, { decision: "KEEP" })));
@@ -158,7 +198,7 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 		if (problem === "MOVED" && replacements.length > 0) {
 			actions.append(button("Umgezogen", () => decide(highlight, { decision: "MOVED", poiId: replacements[0].poiId })));
 		}
-		if (problem === "MISSING" || problem === "CLOSED") {
+		if (problem === "MISSING" || problem === "CLOSED" || !problem) {
 			replacements.forEach((place) => {
 				const meters = formatDistance(distance([lon, lat], [place.lon, place.lat]));
 				actions.append(button(`Jetzt „${place.name ?? "ohne Namen"}“, ${meters} entfernt`,
@@ -169,7 +209,10 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 		if (problem !== "RENAMED") {
 			actions.append(button("Gibt es nicht mehr", () => decide(highlight, { decision: "GONE" })));
 		}
-		item.append(title, text, actions);
+		if (fromOthers) {
+			actions.append(button("Löschen", () => remove(highlight), "button--quiet button--danger"));
+		}
+		item.append(title, ...(problem ? [text] : []), ...details, actions);
 		return item;
 	}
 
@@ -192,11 +235,14 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 			decide(highlight, { decision: "MOVED", lon: lng, lat }));
 	}
 
-	function openDialog(title, { name = "", description = "", pictures = [] }, submit) {
+	function openDialog(title, { name = "", description = "", pictures = [], shared: isShared = false }, submit) {
 		find("#highlight-dialog-title").textContent = title;
 		form.elements.name.value = name;
 		form.elements.description.value = description ?? "";
-		// not for the shared account
+		// not for the demo account
+		if (form.elements.shared) {
+			form.elements.shared.checked = isShared;
+		}
 		if (form.elements.files) {
 			form.elements.files.value = "";
 		}
@@ -256,7 +302,10 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 		submit.disabled = true;
 		formError.hidden = true;
 		try {
-			await onSubmit({ name: form.elements.name.value.trim(), description: form.elements.description.value.trim() });
+			await onSubmit({
+				name: form.elements.name.value.trim(), description: form.elements.description.value.trim(),
+				shared: form.elements.shared?.checked ?? null,
+			});
 			dialog.close();
 		} catch (error) {
 			formError.textContent = error.message;
@@ -265,6 +314,27 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 			submit.disabled = false;
 		}
 	});
+	function openReport(highlight) {
+		reported = highlight;
+		reportForm.reset();
+		reportError.hidden = true;
+		find("#highlight-report-title").textContent = `Was stimmt bei „${highlight.name}“ nicht?`;
+		reportDialog.showModal();
+	}
+
+	reportForm.addEventListener("submit", async (event) => {
+		event.preventDefault();
+		reportError.hidden = true;
+		try {
+			await reportHighlight(reported.key, reportForm.elements.text.value.trim());
+			reportDialog.close();
+			await load();
+		} catch (error) {
+			reportError.textContent = error.message;
+			reportError.hidden = false;
+		}
+	});
+	find("#highlight-report-cancel").addEventListener("click", () => reportDialog.close());
 	find("#highlight-dialog-cancel").addEventListener("click", () => dialog.close());
 	find("#highlight-create").addEventListener("click", () =>
 		pick("Klicke auf die Karte, wo das Highlight ist.", ({ lng, lat }) => create({ lon: lng, lat })));
@@ -311,6 +381,13 @@ export function createHighlights(routeMap, { show, select, onChange }) {
 			if (poi.type !== "HIGHLIGHT") {
 				const known = active().some(({ poiId }) => poiId === poi.id);
 				return known ? [] : [button("Als Highlight speichern", () => create({ ...poi, name: nameOf(poi) }), "button--quiet")];
+			}
+			const other = shared.find(({ id }) => id === poi.id);
+			if (other) {
+				return [
+					...(other.reported ? [] : [button("Stimmt nicht?", () => openReport(other), "button--quiet")]),
+					...(admin && open ? [button("Löschen", () => remove(other), "button--quiet button--danger")] : []),
+				];
 			}
 			const own = open && all?.find(({ id }) => id === poi.id);
 			return own ? [
