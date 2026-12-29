@@ -37,6 +37,10 @@ server:
     max-part-count: 2001
 
 radtour:
+  version:
+    # Parameters of the Maven build, which replaces them in this file.
+    commit: "@commit.id@"
+    time: "@commit.time@"
   # GPX files contain times in UTC, they are shown in this zone.
   time-zone: Europe/Berlin
   map:

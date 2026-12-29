@@ -106,6 +106,10 @@ public class Format {
 		return TIME.format(instant.atZone(zone));
 	}
 
+	public String dateTime(Instant instant) {
+		return date(instant) + ", " + time(instant) + " Uhr";
+	}
+
 	public String month(YearMonth month) {
 		return MONTH.format(month);
 	}

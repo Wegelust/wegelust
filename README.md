@@ -81,6 +81,17 @@ Danach läuft Radtour unter http://localhost:8080. Es gibt keinen Login, deshalb
 
 Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
 
+#### Version
+
+Die Hilfe (Einstellungen → Hilfe) zeigt, aus welchem Commit Radtour gebaut ist. Hash und Datum sind Parameter des Maven-Builds, ohne sie ist die Version unbekannt. Beim Entwickeln (IDE oder `spring-boot:run`) sind sie nicht nötig, dann ist es der Commit, auf dem `HEAD` beim Start steht. `%cI` ist der Zeitpunkt der letzten Bearbeitung des Commits:
+
+```shell
+# Docker
+COMMIT_ID=$(git rev-parse --short HEAD) COMMIT_TIME=$(git log -1 --format=%cI) docker compose --profile app up -d --build
+# Maven
+./mvnw package -Dcommit.id=$(git rev-parse --short HEAD) -Dcommit.time=$(git log -1 --format=%cI)
+```
+
 ### Entwickeln
 
 Benötigt Java 25.

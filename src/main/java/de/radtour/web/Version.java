@@ -1,0 +1,47 @@
+package de.radtour.web;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+
+/**
+ * What Radtour has been built from. Both are parameters of the Maven build, empty if they were not given.
+ *
+ * @param commit short hash
+ * @param time   when the commit was created or changed the last time
+ */
+@ConfigurationProperties("radtour.version")
+public record Version(@Nullable String commit, @Nullable Instant time) {
+
+	public boolean isKnown() {
+		return commit != null && !commit.isBlank();
+	}
+
+	/**
+	 * While developing nobody sets the parameters, the version is the current commit then. A packaged application does
+	 * not ask Git, because it may have been built from another commit.
+	 */
+	Version orHead() {
+		try {
+			Path classes = Path.of(Version.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+			return isKnown() || !Files.isDirectory(classes) ? this : head(classes);
+		} catch (IOException | URISyntaxException | RuntimeException e) {
+			// packaged, or there is no Git
+			return this;
+		}
+	}
+
+	private Version head(Path directory) throws IOException {
+		Process git = new ProcessBuilder("git", "log", "-1", "--format=%h %cI").directory(directory.toFile())
+			.redirectError(ProcessBuilder.Redirect.DISCARD).start();
+		String[] head = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim().split(" ");
+		return head.length == 2 ? new Version(head[0], OffsetDateTime.parse(head[1]).toInstant()) : this;
+	}
+}

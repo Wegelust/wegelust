@@ -21,6 +21,9 @@
 	</licenses>
 	<properties>
 		<java.version>25</java.version>
+		<!-- What the help shows as version, to be set by the build: -Dcommit.id=... -Dcommit.time=... -->
+		<commit.id/>
+		<commit.time/>
 		<maplibre-gl.version>6.21.0</maplibre-gl.version>
 		<fontsource-barlow.version>5.2.8</fontsource-barlow.version>
 	</properties>

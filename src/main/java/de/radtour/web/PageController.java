@@ -61,10 +61,11 @@ class PageController {
 	private final RememberedRepository remembered;
 	private final JsonMapper mapper;
 	private final ImportMap importMap;
+	private final Version version;
 
 	PageController(RadtourProperties properties, TourRepository tours, RecordingRepository recordings,
 				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap) {
+				   RememberedRepository remembered, JsonMapper mapper, ImportMap importMap, Version version) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -74,6 +75,7 @@ class PageController {
 		this.remembered = remembered;
 		this.mapper = mapper;
 		this.importMap = importMap;
+		this.version = version.orHead();
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -213,13 +215,19 @@ class PageController {
 		return page("settings", model);
 	}
 
-	/** Planner, tours, import and settings are views of the same page, so that the map stays when switching between them. */
+	@GetMapping("/einstellungen/hilfe")
+	String help(Model model) {
+		return page("help", model);
+	}
+
+	/** Planner, tours, import, settings and help are views of the same page, so that the map stays when switching between them. */
 	private String page(String view, Model model) {
 		model.addAttribute("map", properties.map());
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get());
 		model.addAttribute("defaults", Settings.DEFAULTS);
 		model.addAttribute("remembered", mapper.writeValueAsString(remembered.get()));
+		model.addAttribute("version", version);
 		model.addAttribute("importMap", importMap.imports());
 		return "planner";
 	}

@@ -48,7 +48,12 @@ services:
 
   # Only started with: docker compose --profile app up -d --build
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # Shown as version in the help, see README.
+        COMMIT_ID: ${COMMIT_ID:-}
+        COMMIT_TIME: ${COMMIT_TIME:-}
     profiles: [app]
     environment:
       SERVER_ADDRESS: 0.0.0.0

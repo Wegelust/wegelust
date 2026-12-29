@@ -60,7 +60,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "radtour.suggestions.max-candidates=20")
+@SpringBootTest(properties = {"radtour.suggestions.max-candidates=20", "radtour.version.commit=abc1234",
+	"radtour.version.time=2026-07-29T10:48:59+02:00"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class WebIntegrationTest {
@@ -532,6 +533,15 @@ class WebIntegrationTest {
 			.andExpect(status().isBadRequest());
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("{\"baseMap\": \"MOON\"}"))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void helpShowsTheVersion() throws Exception {
+		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString("href=\"/einstellungen/hilfe\"")));
+		mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"help\"")))
+			.andExpect(content().string(containsString("<dd>abc1234</dd>")))
+			.andExpect(content().string(containsString(", 29.07.2026, 10:48 Uhr</dd>")));
 	}
 
 	@Test

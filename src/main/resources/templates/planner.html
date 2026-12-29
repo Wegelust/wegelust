@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'help' ? 'Über Radtour' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${map.satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
@@ -146,6 +146,43 @@
 			</div>
 		</div>
 	</form>
+	<a class="group forward" th:href="@{/einstellungen/hilfe}">
+		<span class="group__title">Hilfe</span>
+		<span class="hint">Über Radtour</span>
+	</a>
+</main>
+
+<main class="planner__panel" id="help" tabindex="-1" th:hidden="${view != 'help'}">
+	<div class="group tour-head">
+		<a class="tour-head__back" th:href="@{/einstellungen}">← Einstellungen</a>
+		<h1 class="tour-head__name">Über Radtour</h1>
+	</div>
+	<details class="group disclosure">
+		<summary class="group__title group__bar">Version</summary>
+		<dl class="figures" th:if="${version.known}">
+			<div class="figures__item">
+				<dt>Commit</dt>
+				<dd th:text="${version.commit}"></dd>
+			</div>
+			<div class="figures__item" th:if="${version.time != null}">
+				<dt>Stand</dt>
+				<dd th:text="${@format.dateTime(version.time)}"></dd>
+			</div>
+		</dl>
+		<p class="hint" th:unless="${version.known}">Unbekannt, beim Bauen von Radtour wurde keine angegeben.</p>
+	</details>
+	<details class="group disclosure">
+		<summary class="group__title group__bar">Garmin Sync</summary>
+		<p>Kopiert eine geplante Tour auf einen Garmin, mit vorgemerkten Orten und Übernachtungen.</p>
+		<p><strong>Geht bisher nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
+		<ol class="steps">
+			<li>Garmin mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
+			<li>Geplante Tour öffnen und auf „Garmin Sync“ klicken.</li>
+			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
+			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach unter Navigation → Strecken.</li>
+		</ol>
+		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.</p>
+	</details>
 </main>
 
 <main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view != 'planner'}">

@@ -5,8 +5,12 @@ import { setupImportPreview } from "./import-preview.js";
 import { setupPreferences } from "./preferences.js";
 import { createTourLines } from "./tour-lines.js";
 
-const TITLES = { planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen" };
-const VIEWS = { "/": "planner", "/import": "import", "/einstellungen": "settings" };
+const TITLES = {
+	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen", help: "Über Radtour",
+};
+const VIEWS = { "/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/hilfe": "help" };
+/** Views without an own link in the navigation belong to another one. */
+const PARENTS = { help: "settings" };
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
@@ -29,7 +33,7 @@ function parse(path) {
 }
 
 /**
- * Planner, tours, import and settings are views of one page. Links and forms are handled here instead of by the browser,
+ * Planner, tours, import, settings and help are views of one page. Links and forms are handled here instead of by the browser,
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
@@ -39,6 +43,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
 		settings: document.querySelector("#preferences"),
+		help: document.querySelector("#help"),
 	};
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
@@ -83,7 +88,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			panel.hidden = name !== view;
 		});
 		document.querySelectorAll("nav [data-nav]").forEach((link) => {
-			if (link.dataset.nav === view) {
+			if (link.dataset.nav === (PARENTS[view] ?? view)) {
 				link.setAttribute("aria-current", "page");
 			} else {
 				link.removeAttribute("aria-current");

@@ -4,7 +4,9 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN ./mvnw -q dependency:go-offline
 COPY src src
-RUN ./mvnw -q package -DskipTests
+ARG COMMIT_ID=
+ARG COMMIT_TIME=
+RUN ./mvnw -q package -DskipTests "-Dcommit.id=$COMMIT_ID" "-Dcommit.time=$COMMIT_TIME"
 
 FROM eclipse-temurin:25-jre
 RUN useradd --system radtour
