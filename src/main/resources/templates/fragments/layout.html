@@ -40,5 +40,16 @@
 			<circle class="site-header__logo-wheel" cx="52" cy="50" r="8"/>
 		</svg>Wegelust
 </th:block>
+<header class="sheet__header" th:fragment="sheet(active)">
+	<a class="site-header__brand" th:href="@{/}"><th:block th:replace="~{:: brand}"></th:block></a>
+	<nav class="site-header__nav" aria-label="Hauptnavigation">
+		<a class="site-header__link" th:href="@{/konto}" th:attrappend="aria-current=${active == 'account' ? 'page' : null}">Konto</a>
+		<th:block th:if="${user.isAdmin()}">
+			<a class="site-header__link" th:href="@{/verwaltung/nutzer}" th:attrappend="aria-current=${active == 'users' ? 'page' : null}">Nutzer</a>
+			<a class="site-header__link" th:href="@{/verwaltung/regionen}" th:attrappend="aria-current=${active == 'regions' ? 'page' : null}">Regionen</a>
+		</th:block>
+		<a class="site-header__link" th:href="@{/einstellungen}">Zurück zur Karte</a>
+	</nav>
+</header>
 </body>
 </html>

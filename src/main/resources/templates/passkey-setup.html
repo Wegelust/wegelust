@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Passkey einrichten')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<form class="entry__form" id="passkey-create">
+		<h2 class="group__title">Richte einen Passkey ein</h2>
+		<p>Als Admin brauchst du neben dem Passwort einen Passkey. Dafür genügt der Fingerabdruck, das Gesicht oder die PIN deines Geräts.</p>
+		<p class="message message--error" role="alert" id="passkey-error" hidden></p>
+		<label class="field">
+			<span class="field__label">Name des Geräts</span>
+			<input class="field__input" type="text" name="label" required maxlength="50" autocomplete="off" placeholder="z. B. Laptop" autofocus>
+		</label>
+		<button class="button" type="submit">Passkey einrichten</button>
+	</form>
+	<form class="entry__form entry__form--more" method="post" th:action="@{/abmelden}">
+		<button class="button button--quiet" type="submit">Abbrechen und abmelden</button>
+	</form>
+</main>
+<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="module" th:src="@{/js/passkeys.js}"></script>
+</body>
+</html>

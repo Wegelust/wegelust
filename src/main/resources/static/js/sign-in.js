@@ -36,6 +36,7 @@ async function check() {
 
 window.addEventListener("focus", check);
 document.querySelector("#sign-in-later")?.addEventListener("click", () => dialog.close());
+document.querySelector("#other-user-reload")?.addEventListener("click", () => location.assign("/"));
 otherUserDialog?.addEventListener("cancel", (event) => event.preventDefault());
 // browsers close a dialog at the second attempt, even if the first one was prevented
 otherUserDialog?.addEventListener("close", () => otherUserDialog.showModal());

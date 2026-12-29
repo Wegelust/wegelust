@@ -30,7 +30,7 @@ class BRouterClientTest {
 	void start() throws IOException {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.start();
-		client = new BRouterClient(new WegelustProperties(null, null,
+		client = new BRouterClient(new WegelustProperties(null, null, null,
 			new WegelustProperties.Brouter(URI.create("http://localhost:" + server.getAddress().getPort()), 1), null, null, null, null),
 			JsonMapper.shared());
 	}

@@ -109,6 +109,24 @@ Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mi
 
 Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME_ZONE` (Standard: `Europe/Berlin`).
 
+#### Anmeldung und Nutzer
+
+Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und Aufzeichnungen.
+
+- **Erster Admin:** Solange es keinen Admin gibt, steht nach jedem Start ein Link im Log der Anwendung („There is no admin yet“). Er gilt 7 Tage und genau einmal, ein Neustart ersetzt ihn.
+- **Weitere Nutzer** lädt ein Admin unter „Einstellungen → Verwaltung“ ein. Eine Registrierung ohne Einladung gibt es nicht.
+- **Passkey:** Admins brauchen neben dem Passwort einen Passkey, z. B. mit Touch ID. Andere richten ihn freiwillig unter „Einstellungen → Konto“ ein. Er funktioniert nur unter der Adresse in `WEGELUST_BASE_URL` (Standard: `http://localhost:8080`), auch `127.0.0.1` ist eine andere.
+- **Konto:** Dort lassen sich das Passwort ändern, alle eigenen Daten herunterladen und das Konto löschen.
+
+Kommt kein Admin mehr hinein, helfen zwei Befehle auf dem Server. Sie laufen neben der Anwendung:
+
+```sh
+# Link für ein neues Passwort, gilt 24 Stunden
+docker compose exec app java -jar /app/wegelust.jar passwort-link BENUTZERNAME
+# Entfernt alle Passkeys, zum Beispiel nach dem Verlust der Geräte
+docker compose exec app java -jar /app/wegelust.jar passkeys-entfernen BENUTZERNAME
+```
+
 #### Verpflegung und Übernachtungen
 
 Die Orte kommen aus [OpenStreetMap](https://www.openstreetmap.org/copyright). Wegelust lädt dafür Auszüge von [Geofabrik](https://download.geofabrik.de), sucht mit `osmium` die passenden Orte heraus und speichert sie in der eigenen Datenbank. Eine Suche verlässt den Rechner deshalb nicht.

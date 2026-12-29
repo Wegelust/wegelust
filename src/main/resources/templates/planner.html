@@ -110,6 +110,16 @@
 		<span class="hint">Über Wegelust</span>
 		<span class="forward__state is-changed" th:if="${version.known && version.time != null}" th:text="${@format.shortDate(version.time)}"></span>
 	</a>
+	<a class="forward" th:href="@{/konto}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.25"/><path d="M3.75 17c.6-3.3 3-5 6.25-5s5.65 1.7 6.25 5"/></svg>
+		<span class="group__title">Konto</span>
+		<span class="hint">Passwort, Passkeys, eigene Daten</span>
+	</a>
+	<a class="forward" th:href="@{/verwaltung/nutzer}" th:if="${user.isAdmin()}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
+		<span class="group__title">Verwaltung</span>
+		<span class="hint">Nutzer, Regionen</span>
+	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
 		<button class="button button--outline" type="submit">Abmelden</button>
@@ -569,7 +579,7 @@
 		<h2 class="group__title" id="other-user-title">Jemand anderes ist angemeldet</h2>
 		<p>In einem anderen Tab hat sich inzwischen jemand anderes angemeldet. Diese Seite gehört noch zum vorigen Nutzer, deshalb wird hier nichts mehr gespeichert.</p>
 		<div class="dialog__actions">
-			<a class="button" th:href="@{/}">Neu laden</a>
+			<button class="button" type="button" id="other-user-reload">Neu laden</button>
 		</div>
 	</div>
 </dialog>

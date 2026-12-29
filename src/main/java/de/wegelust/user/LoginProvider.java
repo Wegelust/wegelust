@@ -4,11 +4,14 @@ import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
 
+import java.util.Collection;
 import java.util.Optional;
 
 /** Checks name and password, unless there have been too many failed attempts. */
@@ -17,8 +20,9 @@ class LoginProvider extends DaoAuthenticationProvider {
 
 	private final LoginAttempts attempts;
 	private final UserRepository users;
+	private final Passkeys passkeys;
 
-	LoginProvider(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts) {
+	LoginProvider(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts, Passkeys passkeys) {
 		super(username -> users.findForLogin(username).orElseThrow(() -> new UsernameNotFoundException("Unknown user")));
 		setPasswordEncoder(encoder);
 		// Otherwise a locked account could be told from a wrong password without knowing it.
@@ -31,6 +35,7 @@ class LoginProvider extends DaoAuthenticationProvider {
 		});
 		this.attempts = attempts;
 		this.users = users;
+		this.passkeys = passkeys;
 	}
 
 	@Override
@@ -54,6 +59,15 @@ class LoginProvider extends DaoAuthenticationProvider {
 		}
 		attempts.succeeded(name, address);
 		return result;
+	}
+
+	/** The password alone is not enough for an admin, and for everybody who has a passkey. */
+	@Override
+	protected Authentication createSuccessAuthentication(Object principal, Authentication authentication, UserDetails details) {
+		SignedInUser user = (SignedInUser) details;
+		Collection<? extends GrantedAuthority> authorities = passkeys.exist(user.getUsername()) ? SignInStep.PASSKEY.authorities()
+			: user.isAdmin() ? SignInStep.PASSKEY_SETUP.authorities() : user.getAuthorities();
+		return SignIn.withAuthorities(user, authorities, authentication.getDetails());
 	}
 
 	static class TooManyAttemptsException extends AuthenticationException {

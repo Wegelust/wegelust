@@ -61,6 +61,36 @@ public class UserRepository {
 			.optional();
 	}
 
+	/** As it is written in the database. */
+	Optional<User> findByName(String username) {
+		return jdbc.sql("select " + COLUMNS + " from app_user where lower(username) = lower(:username)")
+			.param("username", username).query(User.class).optional();
+	}
+
+	boolean existsAdmin() {
+		return jdbc.sql("select exists (select from app_user where role = 'ADMIN')").query(Boolean.class).single();
+	}
+
+	/** Whether there is another admin who can sign in. Until the end of the transaction nobody else can lock or delete them. */
+	boolean existsOtherAdmin(long id) {
+		return jdbc.sql("select id from app_user where role = 'ADMIN' and not locked order by id for update")
+			.query(Long.class).list().stream().anyMatch(admin -> admin != id);
+	}
+
+	void setPassword(long id, String passwordHash) {
+		jdbc.sql("update app_user set password_hash = :passwordHash, password_changed_at = now() where id = :id")
+			.param("id", id).param("passwordHash", passwordHash).update();
+	}
+
+	void setLocked(long id, boolean locked) {
+		jdbc.sql("update app_user set locked = :locked where id = :id").param("id", id).param("locked", locked).update();
+	}
+
+	/** Together with everything that belongs to them. */
+	void delete(long id) {
+		jdbc.sql("delete from app_user where id = :id").param("id", id).update();
+	}
+
 	void loggedIn(long id) {
 		jdbc.sql("update app_user set last_login_at = now() where id = :id").param("id", id).update();
 	}

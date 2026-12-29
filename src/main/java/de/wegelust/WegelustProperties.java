@@ -9,9 +9,12 @@ import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 
-/** @param timeZone GPX files contain times in UTC, they are shown in this zone */
+/**
+ * @param baseUrl  the address in the browser, for links and passkeys
+ * @param timeZone GPX files contain times in UTC, they are shown in this zone
+ */
 @ConfigurationProperties("wegelust")
-public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Places places,
+public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Places places,
 								Suggestions suggestions, Trips trips, Users users) {
 
 	/**

@@ -10,12 +10,15 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Set;
 
 /**
- * Rejects files of anybody who is not signed in before they are read. The next filters look for a token among the
+ * Rejects files of anybody who may not upload any before they are read. The next filters look for a token among the
  * parameters, and for that the server would first write all files to the disk.
  */
 class UploadFilter extends OncePerRequestFilter {
+
+	private static final Set<String> UPLOADERS = Set.of("ROLE_ADMIN", "ROLE_USER");
 
 	@Override
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -31,6 +34,7 @@ class UploadFilter extends OncePerRequestFilter {
 
 	private static boolean mayUpload() {
 		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-		return authentication != null && authentication.getPrincipal() instanceof SignedInUser;
+		return authentication != null && authentication.getAuthorities().stream()
+			.anyMatch(authority -> UPLOADERS.contains(authority.getAuthority()));
 	}
 }

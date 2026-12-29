@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Konto')}"></head>
+<body class="sheet" th:data-user="${user.id}">
+<header th:replace="~{fragments/layout :: sheet('account')}"></header>
+<main class="sheet__main">
+	<h1 class="sheet__title">Konto</h1>
+	<p>Angemeldet als <strong th:text="${user.username}"></strong><th:block th:if="${user.isAdmin()}">, Admin</th:block></p>
+	<p class="message" th:if="${user.isDemo()}">Das ist das gemeinsame Konto zum Ausprobieren. Passwort, Passkeys und das Konto selbst lassen sich hier nicht ändern.</p>
+
+	<section class="sheet__section" aria-labelledby="password-title" th:unless="${user.isDemo()}">
+		<h2 class="group__title" id="password-title">Passwort</h2>
+		<p class="message" role="status" th:if="${param.passwort != null}">Dein neues Passwort ist gespeichert. Auf anderen Geräten bist du abgemeldet.</p>
+		<p class="message message--error" role="alert" th:if="${passwordError != null}" th:text="${passwordError}"></p>
+		<form class="sheet__form" method="post" th:action="@{/konto/passwort}">
+			<input type="text" name="username" autocomplete="username" th:value="${user.username}" hidden>
+			<label class="field">
+				<span class="field__label">Bisheriges Passwort</span>
+				<input class="field__input" type="password" name="current" required autocomplete="current-password">
+			</label>
+			<label class="field">
+				<span class="field__label">Neues Passwort</span>
+				<input class="field__input" type="password" name="password" required minlength="12" maxlength="72" autocomplete="new-password">
+				<span class="hint">Mindestens 12 Zeichen. Gut sind mehrere Wörter, die nichts miteinander zu tun haben.</span>
+			</label>
+			<label class="field">
+				<span class="field__label">Neues Passwort wiederholen</span>
+				<input class="field__input" type="password" name="repeated" required minlength="12" maxlength="72" autocomplete="new-password">
+			</label>
+			<button class="button" type="submit">Passwort ändern</button>
+		</form>
+	</section>
+
+	<section class="sheet__section" aria-labelledby="passkeys-title" th:unless="${user.isDemo()}">
+		<h2 class="group__title" id="passkeys-title">Passkeys</h2>
+		<p class="message" role="status" th:if="${param.passkey != null}">Der Passkey ist entfernt. Lösche ihn auch auf dem Gerät.</p>
+		<p class="message message--error" role="alert" th:if="${passkeyError != null}" th:text="${passkeyError}"></p>
+		<p th:if="${passkeys.isEmpty()}">Mit einem Passkey ist dein Konto auch dann geschützt, wenn jemand dein Passwort kennt. Wegelust fragt dann bei jeder Anmeldung danach.</p>
+		<p class="message" th:if="${passkeys.size() == 1}">Richte einen zweiten ein, zum Beispiel auf dem Handy. Geht dein einziger verloren, kommst du nicht mehr in dein Konto.</p>
+		<ul class="rows" th:unless="${passkeys.isEmpty()}">
+			<li class="rows__item" th:each="passkey : ${passkeys}">
+				<div>
+					<strong th:text="${passkey.label}"></strong>
+					<p class="hint">Eingerichtet am <th:block th:text="${@format.date(passkey.created)}"></th:block>, zuletzt benutzt am <th:block th:text="${@format.date(passkey.lastUsed)}"></th:block></p>
+				</div>
+				<details class="confirm">
+					<summary class="button button--quiet button--danger">Entfernen</summary>
+					<form class="sheet__form" method="post" th:action="@{/konto/passkeys/entfernen}">
+						<input type="hidden" name="passkey" th:value="${passkey.id}">
+						<label class="field">
+							<span class="field__label">Dein Passwort</span>
+							<input class="field__input" type="password" name="password" required autocomplete="current-password">
+						</label>
+						<button class="button button--outline button--danger" type="submit">Passkey entfernen</button>
+					</form>
+				</details>
+			</li>
+		</ul>
+		<form class="sheet__form" id="passkey-create">
+			<p class="message message--error" role="alert" id="passkey-error" hidden></p>
+			<label class="field">
+				<span class="field__label">Name des Geräts</span>
+				<input class="field__input" type="text" name="label" required maxlength="50" autocomplete="off" placeholder="z. B. Laptop">
+			</label>
+			<label class="field">
+				<span class="field__label">Dein Passwort</span>
+				<input class="field__input" type="password" name="password" required autocomplete="current-password">
+			</label>
+			<button class="button button--outline" type="submit">Passkey einrichten</button>
+		</form>
+	</section>
+
+	<section class="sheet__section" aria-labelledby="export-title">
+		<h2 class="group__title" id="export-title">Eigene Daten</h2>
+		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und Orten.</p>
+		<p class="hint">Es gibt keine Sicherungskopie. Lade deine Daten ab und zu herunter, wenn sie dir wichtig sind.</p>
+		<a class="button button--outline" th:href="@{/konto/export}" download>Daten herunterladen</a>
+	</section>
+
+	<section class="sheet__section" aria-labelledby="delete-title" th:unless="${user.isDemo()}">
+		<h2 class="group__title" id="delete-title">Konto löschen</h2>
+		<p>Löscht dein Konto mit allen Touren, Aufzeichnungen und Einstellungen. Das lässt sich nicht rückgängig machen.</p>
+		<p class="message message--error" role="alert" th:if="${deleteError != null}" th:text="${deleteError}"></p>
+		<details class="confirm" th:open="${deleteError != null}">
+			<summary class="button button--quiet button--danger">Konto löschen …</summary>
+			<form class="sheet__form" method="post" th:action="@{/konto/loeschen}">
+				<label class="field">
+					<span class="field__label">Dein Passwort</span>
+					<input class="field__input" type="password" name="password" required autocomplete="current-password">
+				</label>
+				<button class="button button--outline button--danger" type="submit">Endgültig löschen</button>
+			</form>
+		</details>
+	</section>
+</main>
+<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="module" th:src="@{/js/passkeys.js}"></script>
+</body>
+</html>

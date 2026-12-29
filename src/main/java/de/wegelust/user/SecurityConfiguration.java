@@ -2,12 +2,16 @@ package de.wegelust.user;
 
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
@@ -16,11 +20,14 @@ import org.springframework.security.web.authentication.DelegatingAuthenticationE
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
 import org.springframework.security.web.savedrequest.CookieRequestCache;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcherEntry;
+
+import java.io.IOException;
 
 /** Everything needs a login, unless it is listed here. */
 @Configuration(proxyBeanMethods = false)
@@ -31,20 +38,26 @@ class SecurityConfiguration {
 		request.getRequestURI().startsWith("/api/") || request.getHeader("X-Requested-With") != null;
 
 	@Bean
-	SecurityFilterChain security(HttpSecurity http, UserRepository users) {
-		// In a cookie, because every visitor who is not signed in would otherwise get a session in the database.
-		CookieRequestCache requested = new CookieRequestCache();
-		requested.setRequestMatcher(SecurityConfiguration::isPage);
+	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested) {
 		SavedRequestAwareAuthenticationSuccessHandler toRequested = new SavedRequestAwareAuthenticationSuccessHandler();
 		toRequested.setRequestCache(requested);
+		String[] invited = {Role.ADMIN.name(), Role.USER.name()};
 
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
 				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/favicon.svg", "/robots.txt").permitAll()
-				.requestMatchers("/anmelden", "/error", "/actuator/health").permitAll()
+				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/error", "/actuator/health").permitAll()
 				.requestMatchers("/actuator/**").denyAll()
-				.anyRequest().authenticated())
+				.requestMatchers("/anmelden/passkey", "/anmelden/passkey/**").hasAuthority(SignInStep.PASSKEY.authority())
+				.requestMatchers("/anmelden/einrichten").hasAuthority(SignInStep.PASSKEY_SETUP.authority())
+				.requestMatchers("/passkeys", "/passkeys/**")
+				.hasAnyAuthority(SignInStep.PASSKEY_SETUP.authority(), "ROLE_ADMIN", "ROLE_USER")
+				.requestMatchers("/verwaltung", "/verwaltung/**").hasRole(Role.ADMIN.name())
+				// The shared account must not show the homes of others, or belong to one of them.
+				.requestMatchers("/touren/import", "/api/import/**").hasAnyRole(invited)
+				.requestMatchers(HttpMethod.POST, "/konto/**").hasAnyRole(invited)
+				.anyRequest().hasAnyRole(Role.ADMIN.name(), Role.USER.name(), Role.DEMO.name()))
 			.addFilterBefore(new UploadFilter(), CsrfFilter.class)
 			.addFilterAfter(new OtherUserFilter(), AuthorizationFilter.class)
 			// The scripts read the token from a cookie, so a page that is still open can go on after another login.
@@ -55,6 +68,12 @@ class SecurityConfiguration {
 				.usernameParameter("username")
 				.passwordParameter("password")
 				.successHandler((request, response, authentication) -> {
+					for (SignInStep step : SignInStep.values()) {
+						if (step.isNextFor(authentication)) {
+							response.sendRedirect(request.getContextPath() + step.path());
+							return;
+						}
+					}
 					users.loggedIn(((SignedInUser) authentication.getPrincipal()).id());
 					toRequested.onAuthenticationSuccess(request, response, authentication);
 				})
@@ -63,10 +82,35 @@ class SecurityConfiguration {
 			.logout(logout -> logout.logoutUrl("/abmelden").logoutSuccessUrl("/anmelden?abgemeldet"))
 			.exceptionHandling(errors -> errors
 				.authenticationEntryPoint(new DelegatingAuthenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/anmelden"),
-					new RequestMatcherEntry<>(FROM_SCRIPT, new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))))
+					new RequestMatcherEntry<>(FROM_SCRIPT, new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))
+				.accessDeniedHandler(SecurityConfiguration::denied))
 			.headers(headers -> headers
 				.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN)))
 			.build();
+	}
+
+	/** Who has not finished signing in continues with that, everybody else may not do this. */
+	private static void denied(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e) throws IOException {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		for (SignInStep step : SignInStep.values()) {
+			if (step.isNextFor(authentication) && !(e instanceof CsrfException)) {
+				if (FROM_SCRIPT.matches(request)) {
+					response.sendError(HttpStatus.UNAUTHORIZED.value());
+				} else {
+					response.sendRedirect(request.getContextPath() + step.path());
+				}
+				return;
+			}
+		}
+		response.sendError(HttpStatus.FORBIDDEN.value());
+	}
+
+	/** In a cookie, because every visitor who is not signed in would otherwise get a session in the database. */
+	@Bean
+	CookieRequestCache requestedPage() {
+		CookieRequestCache requested = new CookieRequestCache();
+		requested.setRequestMatcher(SecurityConfiguration::isPage);
+		return requested;
 	}
 
 	private static boolean isPage(HttpServletRequest request) {

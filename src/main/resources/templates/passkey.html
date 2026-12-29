@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Passkey')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<form class="entry__form" id="passkey-check">
+		<h2 class="group__title">Bestätige die Anmeldung</h2>
+		<p>Dein Konto ist zusätzlich mit einem Passkey geschützt, zum Beispiel auf deinem Handy, Laptop oder Sicherheitsschlüssel.</p>
+		<p class="message message--error" role="alert" id="passkey-error" hidden></p>
+		<button class="button" type="submit" autofocus>Mit Passkey bestätigen</button>
+	</form>
+	<form class="entry__form entry__form--more" method="post" th:action="@{/abmelden}">
+		<button class="button button--quiet" type="submit">Abbrechen und abmelden</button>
+	</form>
+</main>
+<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="module" th:src="@{/js/passkeys.js}"></script>
+</body>
+</html>

@@ -116,6 +116,10 @@ public class Format {
 		return date(instant) + ", " + time(instant) + " Uhr";
 	}
 
+	public String count(long count) {
+		return number(count, 0);
+	}
+
 	public String month(YearMonth month) {
 		return MONTH.format(month);
 	}

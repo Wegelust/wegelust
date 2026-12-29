@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Einladung')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<form class="entry__form" method="post" th:if="${valid}" th:action="@{/einladung/{token}(token=${token})}">
+		<h2 class="group__title">Willkommen bei Wegelust</h2>
+		<p>Mit dieser Einladung legst du dir ein eigenes Konto an.</p>
+		<p class="message message--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+		<label class="field">
+			<span class="field__label">Benutzername</span>
+			<input class="field__input" type="text" name="username" required minlength="2" maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false"
+				   th:value="${username}" autofocus>
+			<span class="hint">Buchstaben, Ziffern, Punkt, Minus und Unterstrich. Nur du und der Admin sehen ihn.</span>
+		</label>
+		<label class="field">
+			<span class="field__label">Neues Passwort</span>
+			<input class="field__input" type="password" name="password" required minlength="12" maxlength="72" autocomplete="new-password">
+			<span class="hint">Mindestens 12 Zeichen. Gut sind mehrere Wörter, die nichts miteinander zu tun haben.</span>
+		</label>
+		<label class="field">
+			<span class="field__label">Neues Passwort wiederholen</span>
+			<input class="field__input" type="password" name="repeated" required minlength="12" maxlength="72" autocomplete="new-password">
+		</label>
+		<button class="button" type="submit">Konto anlegen</button>
+		<p class="hint">Es gibt keine Sicherungskopie deiner Daten. Unter „Konto“ kannst du sie jederzeit herunterladen.</p>
+	</form>
+	<div class="entry__form" th:unless="${valid}">
+		<h2 class="group__title">Dieser Link gilt nicht mehr</h2>
+		<p>Er ist abgelaufen oder wurde schon benutzt. Lass dir einen neuen geben.</p>
+		<p><a th:href="@{/anmelden}">Zur Anmeldung</a></p>
+	</div>
+</main>
+</body>
+</html>

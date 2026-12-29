@@ -53,6 +53,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -78,7 +79,8 @@ class AccessTest {
 	private static final RememberedPoi BAKERY = new RememberedPoi("node/1", PoiType.BAKERY, "Annas Bäcker", null, null, 8, 49);
 
 	/** Everything else needs a login. */
-	private static final Set<String> PUBLIC = Set.of("GET /anmelden", "/error");
+	private static final Set<String> PUBLIC = Set.of("GET /anmelden", "/error", "GET /einladung/{token}", "POST /einladung/{token}",
+		"GET /passwort/{token}", "POST /passwort/{token}");
 
 	private static final String TOUR = """
 		{"name": "Fremd", "mode": "A_TO_B", "profile": "GRAVEL_UNPAVED", "pois": [], "waypointPois": [],
@@ -162,16 +164,57 @@ class AccessTest {
 		}
 		assertThat(open).isEmpty();
 		assertThat(endpoints()).hasSizeGreaterThan(30).containsAll(PUBLIC);
+		mvc.perform(post("/einladung/1").with(csrf()).param("username", "eve").param("password", PASSWORD).param("repeated", PASSWORD))
+			.andExpect(content().string(containsString("gilt nicht mehr")));
+		assertThat(users.findByName("eve")).isEmpty();
 		mvc.perform(get("/actuator/env")).andExpect(status().is3xxRedirection());
 		mvc.perform(get("/actuator/env").with(user(anna))).andExpect(status().isForbidden());
 		mvc.perform(get("/touren").header("X-Requested-With", "fetch")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
+	void theAdministrationIsOnlyForAdmins() throws Exception {
+		SignedInUser admin = new SignedInUser(users.insert("chef", "", Role.ADMIN), "chef", Role.ADMIN, false, null);
+		Set<String> administration = new TreeSet<>(endpoints().stream().filter(endpoint -> endpoint.contains("/verwaltung")).toList());
+		assertThat(administration).hasSizeGreaterThan(7);
+		for (String endpoint : administration) {
+			for (SignedInUser user : List.of(anna, new SignedInUser(99, "demo", Role.DEMO, false, null))) {
+				assertThat(mvc.perform(requestFor(endpoint).with(user(user)).with(csrf())).andReturn().getResponse().getStatus())
+					.as(endpoint).isEqualTo(403);
+			}
+		}
+		mvc.perform(get("/verwaltung/nutzer").with(user(admin))).andExpect(status().isOk())
+			.andExpect(content().string(not(containsString("Annas Tour"))));
+	}
+
+	/** Knowing the password of an account with a second factor is not enough for anything. */
+	@Test
+	void nothingWorksBeforeTheSecondFactor() throws Exception {
+		for (SignInStep step : SignInStep.values()) {
+			SignedInUser admin = new SignedInUser(anna.id(), "Anna", Role.ADMIN, false, null);
+			for (String endpoint : endpoints()) {
+				boolean allowed = PUBLIC.contains(endpoint) || (step == SignInStep.PASSKEY ? endpoint.contains(" /anmelden/passkey")
+					: endpoint.contains(" /passkeys") || endpoint.contains(" /anmelden/einrichten"));
+				if (allowed) {
+					continue;
+				}
+				MvcResult result = mvc.perform(requestFor(endpoint).with(csrf())
+					.with(authentication(SignIn.withAuthorities(admin, step.authorities(), null)))).andReturn();
+				assertThat(result.getResponse().getStatus()).as(step + " " + endpoint).isIn(302, 401);
+				if (result.getResponse().getStatus() == 302) {
+					assertThat(result.getResponse().getRedirectedUrl()).as(step + " " + endpoint).isEqualTo(step.path());
+				}
+			}
+		}
+		assertThat(tours.findAll(anna.id())).hasSize(1);
+	}
+
+	@Test
 	void everyChangeNeedsAToken() throws Exception {
 		for (String endpoint : endpoints()) {
 			if (!endpoint.startsWith("GET ") && endpoint.contains(" ")) {
-				mvc.perform(requestFor(endpoint).with(user(anna))).andExpect(status().isForbidden());
+				assertThat(mvc.perform(requestFor(endpoint).with(user(anna))).andReturn().getResponse().getStatus())
+					.as(endpoint).isEqualTo(403);
 			}
 		}
 		assertThat(tours.findAll(anna.id())).hasSize(1);

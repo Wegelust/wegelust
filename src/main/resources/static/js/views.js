@@ -53,7 +53,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
 	};
-	const pageLinks = [...panels.settings.querySelectorAll(".forward")];
+	const pageLinks = [...panels.settings.querySelectorAll(".forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");

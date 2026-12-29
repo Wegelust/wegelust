@@ -111,7 +111,7 @@ class PageController {
 			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(user, tour), Instant.now()));
 	}
 
-	private static List<GpxPlace> places(Tour tour) {
+	static List<GpxPlace> places(Tour tour) {
 		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
 	}
 

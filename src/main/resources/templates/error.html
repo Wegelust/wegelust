@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Fehler')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<div class="entry__form">
+		<h2 class="group__title" th:text="${status == 404 ? 'Das gibt es nicht' : status == 403 ? 'Das darfst du nicht' : status == 422 || status == 413 ? 'Das geht so nicht' : 'Da ist etwas schiefgegangen'}"></h2>
+		<p th:if="${status == 404}">Vielleicht wurde es gelöscht, oder es gehört jemand anderem.</p>
+		<p th:if="${status == 403}">Vielleicht ist die Seite veraltet. Lade sie neu und versuche es noch einmal.</p>
+		<p th:if="${status == 422 || status == 413}">Die Datei ist zu groß, oder dein Speicherplatz ist voll.</p>
+		<p><a th:href="@{/}">Zurück zur Karte</a></p>
+	</div>
+</main>
+</body>
+</html>

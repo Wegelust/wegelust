@@ -58,6 +58,8 @@ wegelust:
     # Parameters of the Maven build, which replaces them in this file.
     commit: "@commit.id@"
     time: "@commit.time@"
+  # The address in the browser. Links to create an account begin with it, and passkeys only work there.
+  base-url: http://localhost:8080
   # GPX files contain times in UTC, they are shown in this zone.
   time-zone: Europe/Berlin
   map:
