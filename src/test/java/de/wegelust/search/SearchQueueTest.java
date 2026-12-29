@@ -34,14 +34,13 @@ class SearchQueueTest {
 		CompletableFuture<String> first = start("a", false);
 		CompletableFuture<String> demo = start("demo", true);
 		CompletableFuture<String> second = start("b", false);
-		CompletableFuture<String> third = start("c", false);
 		assertThat(queue.progress("b").step()).isEqualTo(SearchStep.WAITING);
 		assertThat(order).containsExactly("a");
 
 		finish.countDown();
 
-		CompletableFuture.allOf(first, second, third, demo).get();
-		assertThat(order).containsExactly("a", "b", "c", "demo");
+		CompletableFuture.allOf(first, second, demo).get();
+		assertThat(order).containsExactly("a", "b", "demo");
 		assertThat(queue.progress("a")).isNull();
 	}
 
@@ -51,8 +50,7 @@ class SearchQueueTest {
 		start("demo", true);
 		assertThatThrownBy(() -> queue.run("other demo", true, _ -> "")).isInstanceOf(SearchQueueFullException.class);
 		start("b", false);
-		start("c", false);
-		assertThatThrownBy(() -> queue.run("d", false, _ -> "")).isInstanceOf(SearchQueueFullException.class);
+		assertThatThrownBy(() -> queue.run("c", false, _ -> "")).isInstanceOf(SearchQueueFullException.class);
 	}
 
 	@Test

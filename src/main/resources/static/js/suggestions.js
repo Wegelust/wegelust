@@ -7,6 +7,7 @@ import { createSearchAnimation } from "./search-animation.js";
 
 /** Of the supplies in the description of a round trip. */
 const MAX_NAMES = 4;
+const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 
 function element(name, className, text) {
@@ -138,7 +139,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 			}
 			if (waiting !== (step === "WAITING")) {
 				waiting = !waiting;
-				showStatus(waiting ? "Eine andere Suche läuft noch, deine beginnt danach." : "");
+				showStatus(waiting ? "Eine andere Suche läuft noch, deine beginnt danach." : SEARCHING);
 			}
 		} while (waiting);
 	}
@@ -320,6 +321,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		button.disabled = true;
 		routeMap.fit(animation.area(start, searchedDistance), { animate: true });
 		showSearch();
+		showStatus(SEARCHING);
 		tellWaiting(current.signal);
 		try {
 			const result = await findSuggestions(criteria, current.signal);

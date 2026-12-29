@@ -65,11 +65,20 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	}
 
 	/**
-	 * @param timeBudget    round trips that are not calculated by then are not considered
+	 * @param timeBudget    for round trips of up to 100 km, longer ones get more in proportion to their length
+	 * @param maxTimeBudget the search continues until then if there is no round trip yet that matches the criteria
 	 * @param maxCandidates upper limit of calculated round trips, for computers that are faster than necessary
 	 * @param supplyBudget  additional time to look for supplies along the best round trips
 	 */
-	public record Suggestions(Duration timeBudget, int maxCandidates, Duration supplyBudget) {
+	public record Suggestions(Duration timeBudget, Duration maxTimeBudget, int maxCandidates, Duration supplyBudget) {
+
+		private static final double METERS_OF_TIME_BUDGET = 100_000;
+
+		/** Routes take longer to calculate the longer they are. */
+		public Duration timeBudgetFor(double distanceMeters) {
+			Duration wanted = Duration.ofMillis((long) (timeBudget.toMillis() * Math.max(1, distanceMeters / METERS_OF_TIME_BUDGET)));
+			return wanted.compareTo(maxTimeBudget) < 0 ? wanted : maxTimeBudget;
+		}
 	}
 
 	/**

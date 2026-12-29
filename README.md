@@ -160,11 +160,12 @@ Ohne Key ist die Nutzung nicht eindeutig erlaubt. `WEGELUST_MAP_SATELLITE_ENABLE
 
 #### Rechenzeit für „Auf gut Glück“
 
-Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden, die Wartezeit bleibt gleich.
+Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden. Lange Runden bekommen mehr Zeit, z. B. 60 Sekunden bei 300 km. Passt bis dahin keine zu Länge und Höhenmetern, rechnet Wegelust weiter, bis es eine gibt oder die Höchstzeit erreicht ist.
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
-| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden |
+| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden bis 100 km, bei längeren entsprechend mehr |
+| `WEGELUST_SUGGESTIONS_MAX_TIME_BUDGET` | `110s` | Höchstzeit, wenn noch keine Runde passt |
 | `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
 | `WEGELUST_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
 | `WEGELUST_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |

@@ -19,8 +19,11 @@ import java.util.function.Function;
 @Component
 public class SearchQueue {
 
-	/** Browsers give up after five minutes, and a search may take more than one. */
-	static final int MAX_WAITING = 3;
+	/**
+	 * Browsers give up after five minutes, and a search may take almost two and a half. The shared account does not count,
+	 * so that it never takes the place of others.
+	 */
+	static final int MAX_WAITING = 1;
 
 	private final ReentrantLock lock = new ReentrantLock();
 	private final Condition changed = lock.newCondition();
@@ -76,7 +79,12 @@ public class SearchQueue {
 	private void enqueue(String searcher, Search search) {
 		stop(bySearcher.get(searcher));
 		if (running != null || !waiting.isEmpty()) {
-			if (waiting.size() >= MAX_WAITING || search.isDemo() && waiting.stream().anyMatch(Search::isDemo)) {
+			long others = waiting.stream().filter(other -> !other.isDemo()).count();
+			// one that has been stopped ends soon, so there is room for its replacement
+			if (running != null && !running.isStopped()) {
+				others++;
+			}
+			if (others > MAX_WAITING || search.isDemo() && waiting.stream().anyMatch(Search::isDemo)) {
 				throw new SearchQueueFullException();
 			}
 		}

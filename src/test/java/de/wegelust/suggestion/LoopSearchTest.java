@@ -1,5 +1,6 @@
 package de.wegelust.suggestion;
 
+import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.heatmap.RiddenWays;
@@ -36,7 +37,7 @@ class LoopSearchTest {
 	@Test
 	void findsDifferentRoundTripsOfTheWantedLength() {
 		LoopSearch.Result result = search(LoopSearchTest::straight, null, Criteria.Ways.ANY, RiddenWays.of(List.of()))
-			.run(LONG, 2);
+			.run(LONG, LONG, 2);
 
 		assertThat(result.best()).hasSize(6).allSatisfy(loop -> {
 			assertThat(loop.distance()).isBetween(55_000.0, 65_000.0);
@@ -48,7 +49,7 @@ class LoopSearchTest {
 	@Test
 	void findsTheHillsByItself() {
 		LoopSearch.Result result = search(LoopSearchTest::hillyInTheSouth, new Criteria.Target(800, 100),
-			Criteria.Ways.ANY, RiddenWays.of(List.of())).run(LONG, 1);
+			Criteria.Ways.ANY, RiddenWays.of(List.of())).run(LONG, LONG, 1);
 
 		Candidate best = result.best().getFirst();
 		assertThat(best.fits()).isTrue();
@@ -59,9 +60,9 @@ class LoopSearchTest {
 	void prefersNewOrKnownWays() {
 		RiddenWays north = RiddenWays.of(allWaysInTheNorth());
 
-		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.NEW, north).run(LONG, 1).best().getFirst()
+		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.NEW, north).run(LONG, LONG, 1).best().getFirst()
 			.riddenShare()).isLessThan(0.1);
-		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.KNOWN, north).run(LONG, 1).best().getFirst()
+		assertThat(search(LoopSearchTest::straight, null, Criteria.Ways.KNOWN, north).run(LONG, LONG, 1).best().getFirst()
 			.riddenShare()).isGreaterThan(0.3);
 	}
 
@@ -76,10 +77,46 @@ class LoopSearchTest {
 		};
 		long startedAt = System.nanoTime();
 		LoopSearch.Result result = search(slowAfterTwoLoops, null, Criteria.Ways.ANY, RiddenWays.of(List.of()))
-			.run(Duration.ofMillis(500), 1);
+			.run(Duration.ofMillis(500), Duration.ofMillis(500), 1);
 
 		assertThat(result.calculated()).isEqualTo(2);
 		assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofSeconds(3));
+	}
+
+	@Test
+	void continuesUntilThereIsAMatch() {
+		LoopSearch.Result result = search((from, to, _) -> {
+			sleep(100);
+			return straight(from, to, null);
+		}, null, Criteria.Ways.ANY, RiddenWays.of(List.of())).run(Duration.ofMillis(10), LONG, 1);
+
+		assertThat(result.best().getFirst().fits()).isTrue();
+		// far fewer than without a limit
+		assertThat(result.calculated()).isLessThan(40);
+	}
+
+	@Test
+	void returnsTheBestWithoutAMatchAfterTheMaximum() {
+		long startedAt = System.nanoTime();
+		LoopSearch.Result result = search((from, to, _) -> {
+			sleep(20);
+			return straight(from, to, null);
+		}, new Criteria.Target(5_000, 10), Criteria.Ways.ANY, RiddenWays.of(List.of()))
+			.run(Duration.ofMillis(100), Duration.ofMillis(800), 1);
+
+		assertThat(result.best()).isNotEmpty().noneMatch(Candidate::fits);
+		assertThat(Duration.ofNanos(System.nanoTime() - startedAt))
+			.isBetween(Duration.ofMillis(800), Duration.ofSeconds(3));
+	}
+
+	@Test
+	void longerRoundTripsGetMoreTime() {
+		WegelustProperties.Suggestions limits = new WegelustProperties.Suggestions(Duration.ofSeconds(20),
+			Duration.ofSeconds(50), 150, Duration.ofSeconds(30));
+
+		assertThat(limits.timeBudgetFor(30_000)).isEqualTo(Duration.ofSeconds(20));
+		assertThat(limits.timeBudgetFor(200_000)).isEqualTo(Duration.ofSeconds(40));
+		assertThat(limits.timeBudgetFor(300_000)).isEqualTo(Duration.ofSeconds(50));
 	}
 
 	@Test
@@ -89,7 +126,7 @@ class LoopSearchTest {
 			throw new IllegalStateException();
 		}, null, Criteria.Ways.ANY, RiddenWays.of(List.of()));
 
-		assertThatThrownBy(() -> search.run(Duration.ofMillis(50), 1))
+		assertThatThrownBy(() -> search.run(Duration.ofMillis(50), Duration.ofMillis(100), 1))
 			.isInstanceOf(RoutingException.class).hasMessageContaining("keine Runde fertig");
 	}
 
@@ -99,7 +136,7 @@ class LoopSearchTest {
 			throw RoutingException.noRoute("Kein Weg");
 		}, null, Criteria.Ways.ANY, RiddenWays.of(List.of()));
 
-		assertThatThrownBy(() -> search.run(LONG, 1)).isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
+		assertThatThrownBy(() -> search.run(LONG, LONG, 1)).isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
 	}
 
 	@Test

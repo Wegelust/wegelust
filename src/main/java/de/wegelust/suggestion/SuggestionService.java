@@ -61,7 +61,8 @@ public class SuggestionService {
 		// each round trip consists of several legs, two at a time are enough to keep all threads busy
 		int parallelism = Math.min(2, properties.brouter().searchParallelism());
 		long startedAt = System.nanoTime();
-		LoopSearch.Result found = loops.run(properties.suggestions().timeBudget(), parallelism);
+		LoopSearch.Result found = loops.run(
+			properties.suggestions().timeBudgetFor(criteria.distance().value()), properties.suggestions().maxTimeBudget(), parallelism);
 		LOG.info("Calculated {} round trips in {} ms", found.calculated(),
 			Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
 

@@ -48,6 +48,8 @@ class LoopSearch {
 	private int started;
 	private int failures;
 	private @Nullable RoutingException lastFailure;
+	/** The regular time is up, the first round trip that matches the criteria ends the search. */
+	private boolean overtime;
 	private volatile boolean stopped;
 
 	LoopSearch(RouteService routes, RiddenWays riddenWays, Criteria criteria, int maxSuggestions, int maxCandidates,
@@ -62,8 +64,11 @@ class LoopSearch {
 		this.firstBearing = random.nextDouble(2 * Math.PI / DIRECTIONS);
 	}
 
-	/** Returns when the time is up, or earlier if there are enough good round trips. */
-	Result run(Duration timeBudget, int parallelism) {
+	/**
+	 * Returns when the time is up, or earlier if there are enough good round trips. Without any that matches the criteria it
+	 * continues until there is one, but not longer than the maximum.
+	 */
+	Result run(Duration timeBudget, Duration maxTimeBudget, int parallelism) {
 		CountDownLatch running = new CountDownLatch(parallelism);
 		for (int i = 0; i < parallelism; i++) {
 			Thread.ofVirtual().name("loop-search-", i).start(() -> {
@@ -75,13 +80,25 @@ class LoopSearch {
 			});
 		}
 		try {
-			running.await(timeBudget.toMillis(), TimeUnit.MILLISECONDS);
+			if (!running.await(timeBudget.toMillis(), TimeUnit.MILLISECONDS) && needsOvertime()) {
+				running.await(maxTimeBudget.minus(timeBudget).toMillis(), TimeUnit.MILLISECONDS);
+			}
 		} catch (InterruptedException e) {
 			Thread.currentThread().interrupt();
 		} finally {
 			stop();
 		}
 		return result();
+	}
+
+	private synchronized boolean needsOvertime() {
+		overtime = !hasMatch();
+		return overtime;
+	}
+
+	/** Those that match the criteria come first. */
+	private boolean hasMatch() {
+		return !best.isEmpty() && best.getFirst().fits();
 	}
 
 	void stop() {
@@ -156,6 +173,9 @@ class LoopSearch {
 		}
 		candidates.add(candidate);
 		best = selectBest();
+		if (overtime && hasMatch()) {
+			stop();
+		}
 		if (candidates.size() >= DIRECTIONS && best.size() == maxSuggestions
 			&& best.stream().allMatch(suggestion -> suggestion.fits() && suggestion.cost() <= GOOD_COST)) {
 			stop();

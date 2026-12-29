@@ -105,8 +105,12 @@ wegelust:
     osmium: [osmium]
     osmium-cleanup: []
   suggestions:
-    # Round trips are calculated until the time is up, so a faster computer compares more of them.
+    # Round trips are calculated until the time is up, so a faster computer compares more of them. This is for up to 100 km,
+    # longer ones get more in proportion to their length.
     time-budget: 20s
+    # Without a round trip that matches the criteria the search continues until then. Browsers wait for five minutes, also for
+    # the search of somebody else that may have to finish first.
+    max-time-budget: 110s
     max-candidates: 150
     # Additional time to search supplies for the best round trips, only if that is asked for.
     supply-budget: 30s

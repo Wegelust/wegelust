@@ -406,7 +406,8 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Fehlversuche:** In 15 Minuten höchstens 10 pro IP (bei IPv6 pro /64-Netz) und 30 pro Account. Die Zahl pro Account ist höher, damit nicht eine einzelne IP jemanden aussperren kann.
 - **Sitzungen** enden nach 14 Tagen ohne Nutzung.
 - **CSRF-Token** steht in einem eigenen Cookie, das die Skripte lesen dürfen. So funktioniert eine offene Seite nach einer neuen Anmeldung in einem anderen Tab weiter. Das Cookie der Sitzung bleibt `HttpOnly`.
-- **Warteschlange:** Eine Suche rechnet, höchstens 3 warten. Mehr würde länger dauern, als ein Browser wartet (5 Minuten). Pro Nutzer, beim Testnutzer pro Sitzung, gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
+- **Warteschlange:** Eine Suche rechnet, höchstens eine wartet, dazu eine des Testnutzers, die allen anderen den Vortritt lässt. Mehr würde länger dauern, als ein Browser wartet (5 Minuten), denn eine Suche braucht bis zu 140 Sekunden. Pro Nutzer, beim Testnutzer pro Sitzung, gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
+- **Rechenzeit für „Auf gut Glück“ (29.12.2026):** Auf dem Server wurde in 20 Sekunden keine Gravel-Runde von 300 km fertig. Die Zeit wächst jetzt mit der Länge, und ohne passende Runde rechnet die Suche bis zu 110 Sekunden.
 - **Eigene Daten je Migration:** `V13` bricht ab, wenn es Touren oder Aufzeichnungen gibt, und lässt dann alles unverändert.
 - **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
 - **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie den Puls. Höchstens 500 Strecken und 1000 Orte pro Datei.
