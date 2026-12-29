@@ -125,7 +125,7 @@ class AccessTest {
 		ben = new SignedInUser(users.insert("ben", hash, Role.USER), "ben", Role.USER, false, null);
 		tour = tours.insertImported(anna.id(), "Annas Tour", Bike.ROAD, List.of(BAKERY), LINE, 11_000, 0, "hash").orElseThrow();
 		recording = recordings.insert(anna.id(), new NewRecording("Annas Fahrt", Bike.ROAD, Instant.now(), LINE, List.of(), 11_000, 0,
-			null, "<gpx/>".getBytes(StandardCharsets.UTF_8), "hash")).orElseThrow();
+			null, "<gpx/>".getBytes(StandardCharsets.UTF_8), null, "hash")).orElseThrow();
 		when(routing.route(any(), any(), any())).thenReturn(new RoutingProvider.Leg(LINE, 0));
 	}
 

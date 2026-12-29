@@ -68,7 +68,7 @@
 	</details>
 	<details class="group disclosure" th:open="${user.isDemo()}">
 		<summary class="group__title group__bar">Eigene Daten</summary>
-		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und Orten.</p>
+		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und Orten, und importierte FIT-Dateien im Original.</p>
 		<p class="hint">Es gibt keine Sicherungskopie, aus der sich einzelne Konten wiederherstellen lassen. Lade deine Daten ab und zu herunter, wenn sie dir wichtig sind.</p>
 		<a class="button button--outline" th:href="@{/konto/export}" download>Daten herunterladen</a>
 	</details>

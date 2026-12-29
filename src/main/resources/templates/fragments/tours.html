@@ -6,11 +6,12 @@
 		<p class="message" role="status" th:with="planned=${#lists.size(importResult.tours)}, ridden=${#lists.size(importResult.recordings)}">
 			<th:block th:if="${ridden > 0}" th:text="${ridden == 1 ? '1 gefahrene Strecke importiert.' : ridden + ' gefahrene Strecken importiert.'}"></th:block>
 			<th:block th:if="${planned > 0}" th:text="${planned == 1 ? '1 geplante Strecke importiert.' : planned + ' geplante Strecken importiert.'}"></th:block>
-			<th:block th:if="${ridden + planned == 0}">Nichts Neues importiert.</th:block>
+			<th:block th:if="${ridden + planned + importResult.replaced == 0}">Nichts Neues importiert.</th:block>
+			<th:block th:if="${importResult.replaced > 0}" th:text="${importResult.replaced == 1 ? '1 vorhandene Fahrt durch die bessere Aufzeichnung ersetzt.' : importResult.replaced + ' vorhandene Fahrten durch die bessere Aufzeichnung ersetzt.'}"></th:block>
 			<th:block th:if="${importResult.duplicates > 0}" th:text="${importResult.duplicates + ' bereits vorhanden und übersprungen.'}"></th:block>
 		</p>
 		<div class="message message--error" role="alert" th:unless="${#lists.isEmpty(importResult.failed)}">
-			Keine lesbare GPX-Datei:
+			Keine lesbare GPX- oder FIT-Datei:
 			<ul><li th:each="file : ${importResult.failed}" th:text="${file}"></li></ul>
 		</div>
 		<div class="message message--error" role="alert" th:unless="${#lists.isEmpty(importResult.tooMuch)}">
@@ -168,7 +169,7 @@
 
 	<section class="group" aria-labelledby="times-title">
 		<h3 class="group__title" id="times-title">Zeit</h3>
-		<p class="hint" th:if="${ride == null}">Die GPX-Datei enthält keine Zeiten. Fahrzeit und Pausen sind deshalb nicht bekannt.</p>
+		<p class="hint" th:if="${ride == null}">Die Datei enthält keine Zeiten. Fahrzeit und Pausen sind deshalb nicht bekannt.</p>
 		<th:block th:if="${ride != null}">
 			<div class="timeline" aria-hidden="true">
 				<span class="timeline__part" th:each="part : ${ride.timeline}" th:classappend="${part.pause ? 'timeline__part--pause' : ''}"

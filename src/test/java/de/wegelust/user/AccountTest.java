@@ -268,7 +268,7 @@ class AccountTest {
 		long ben = users.insert("ben", "", Role.USER);
 		for (long user : List.of(anna, ben)) {
 			tours.insertImported(user, "Tour", Bike.ROAD, List.of(), LINE, 1, 0, "hash");
-			recordings.insert(user, new NewRecording("Fahrt", Bike.ROAD, Instant.now(), LINE, List.of(), 1, 0, null, null, "hash"));
+			recordings.insert(user, new NewRecording("Fahrt", Bike.ROAD, Instant.now(), LINE, List.of(), 1, 0, null, null, null, "hash"));
 		}
 		addPasskey("ben", "aaaa");
 		Cookie session = session("anna", PASSWORD);
@@ -416,7 +416,7 @@ class AccountTest {
 	void exportsTheirOwnData() throws Exception {
 		tours.insertImported(anna, "Runde: A/B", Bike.ROAD, List.of(), LINE, 1, 0, "hash");
 		recordings.insert(anna, new NewRecording("Fahrt", Bike.ROAD, Instant.now(), LINE, List.of(), 1, 0, null,
-			"<gpx>original</gpx>".getBytes(StandardCharsets.UTF_8), "hash"));
+			"<gpx>original</gpx>".getBytes(StandardCharsets.UTF_8), null, "hash"));
 		tours.insertImported(users.insert("ben", "", Role.USER), "Geheim", Bike.ROAD, List.of(), LINE, 1, 0, "hash");
 
 		Map<String, String> files = unzip(perform(get("/konto/export"), session("anna", PASSWORD))

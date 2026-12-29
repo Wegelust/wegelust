@@ -10,7 +10,7 @@ import { isEnded } from "./sign-in.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
-	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen",
+	planner: "Route planen", tours: "Touren", import: "Dateien importieren", settings: "Einstellungen",
 	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 	account: "Konto", administration: "Verwaltung",
 };
@@ -398,7 +398,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				return;
 			}
 			importForm.hidden = true;
-			importPreview.show(files[0], bikeOf(content), preview);
+			importPreview.show(files[0], preview.bike ?? bikeOf(content), preview);
 			showImport(preview);
 			panels.import.scrollTop = 0;
 			panels.import.focus({ preventScroll: true });

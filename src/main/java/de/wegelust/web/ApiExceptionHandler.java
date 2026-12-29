@@ -31,7 +31,7 @@ class ApiExceptionHandler {
 	@ExceptionHandler
 	ProblemDetail handle(GpxException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
-			"Das ist keine lesbare GPX-Datei, oder sie enthält keine Strecke.");
+			"Das ist keine lesbare GPX- oder FIT-Datei, oder sie enthält keine Strecke.");
 	}
 
 	@ExceptionHandler

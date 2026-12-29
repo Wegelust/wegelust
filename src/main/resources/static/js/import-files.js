@@ -4,6 +4,11 @@ function containsTimes(gpx) {
 	return track !== -1 && /<(?:\w+:)?time>/.test(gpx.slice(track));
 }
 
+/** Devices write FIT files while riding. Garmin Connect puts them into a ZIP file. */
+function isFromDevice(file) {
+	return /\.(fit|zip)$/i.test(file.name);
+}
+
 /** The bike according to the type of the track, which not every device writes. Otherwise a road bike. */
 export function bikeOf(gpx) {
 	const type = gpx.match(/<(?:\w+:)?type>([^<]*)</)?.[1] ?? "";
@@ -59,7 +64,7 @@ export function setupImportFiles(form, onSingle) {
 			const name = document.createElement("span");
 			name.className = "import-files__name";
 			name.textContent = file.name;
-			const ridden = containsTimes(contents[index]);
+			const ridden = isFromDevice(file) || containsTimes(contents[index]);
 			const bike = bikeOf(contents[index]);
 			item.append(name,
 				choiceOf(`${file.name}: Art`, option(`type-${index}`, "RIDDEN", "Gefahren", ridden),

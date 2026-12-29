@@ -158,6 +158,10 @@ class AccountController {
 				write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".gpx",
 					recordings.findGpx(user.id(), recording.id()).orElseGet(() ->
 						Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
+				byte[] fit = recordings.findFit(user.id(), recording.id()).orElse(null);
+				if (fit != null) {
+					write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".fit", fit);
+				}
 			}
 		}
 		zip.finish();
