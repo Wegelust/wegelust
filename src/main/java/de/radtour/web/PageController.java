@@ -215,12 +215,22 @@ class PageController {
 		return page("settings", model);
 	}
 
+	@GetMapping("/einstellungen/allgemein")
+	String generalSettings(Model model) {
+		return page("general", model);
+	}
+
+	@GetMapping("/einstellungen/fahrrad")
+	String equipment(Model model) {
+		return page("equipment", model);
+	}
+
 	@GetMapping("/einstellungen/hilfe")
 	String help(Model model) {
 		return page("help", model);
 	}
 
-	/** Planner, tours, import, settings and help are views of the same page, so that the map stays when switching between them. */
+	/** Planner, tours, import, settings and their pages are views of the same page, so that the map stays when switching between them. */
 	private String page(String view, Model model) {
 		model.addAttribute("map", properties.map());
 		model.addAttribute("view", view);

@@ -6,6 +6,7 @@ export function setupPreferences() {
 	const status = document.querySelector("#preferences-status");
 	const errorMessage = document.querySelector("#preferences-error");
 	const inputs = [...form.querySelectorAll("input")];
+	const state = document.querySelector("#preferences-state");
 
 	function show(element, message) {
 		element.textContent = message;
@@ -15,6 +16,13 @@ export function setupPreferences() {
 	function clearMessages() {
 		show(status, "");
 		show(errorMessage, "");
+	}
+
+	/** In the list of the settings, for the values that have been saved. */
+	function showState() {
+		const changed = inputs.some((input) => Number(input.defaultValue) !== Number(input.dataset.default));
+		state.textContent = changed ? "Angepasst" : "Standard";
+		state.classList.toggle("is-changed", changed);
 	}
 
 	form.addEventListener("input", clearMessages);
@@ -35,6 +43,7 @@ export function setupPreferences() {
 			inputs.forEach((input) => {
 				input.defaultValue = input.value;
 			});
+			showState();
 			show(status, "Gespeichert.");
 		} catch (error) {
 			show(errorMessage, error.message);

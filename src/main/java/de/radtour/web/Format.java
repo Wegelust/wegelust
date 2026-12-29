@@ -19,6 +19,7 @@ import java.util.Locale;
 public class Format {
 
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EE, dd.MM.yyyy", Locale.GERMAN);
+	private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMAN);
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EE, dd.MM.", Locale.GERMAN);
 	private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMAN);
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMAN);
@@ -92,6 +93,11 @@ public class Format {
 
 	public String date(Instant instant) {
 		return DATE.format(instant.atZone(zone));
+	}
+
+	/** Without the day of the week, where there is little space. */
+	public String shortDate(Instant instant) {
+		return SHORT_DATE.format(instant.atZone(zone));
 	}
 
 	public String day(OffsetDateTime time) {

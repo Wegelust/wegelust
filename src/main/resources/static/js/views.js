@@ -6,11 +6,16 @@ import { setupPreferences } from "./preferences.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
-	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen", help: "Über Radtour",
+	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen",
+	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 };
-const VIEWS = { "/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/hilfe": "help" };
-/** Views without an own link in the navigation belong to another one. */
-const PARENTS = { help: "settings" };
+const VIEWS = {
+	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/allgemein": "general",
+	"/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
+};
+/** Pages of a view. They are shown next to it and have no own link in the navigation. */
+const PARENTS = { general: "settings", equipment: "settings", help: "settings" };
+const SETTINGS = "/einstellungen";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
@@ -33,7 +38,7 @@ function parse(path) {
 }
 
 /**
- * Planner, tours, import, settings and help are views of one page. Links and forms are handled here instead of by the browser,
+ * Planner, tours, import, settings and their pages are views of one page. Links and forms are handled here instead of by the browser,
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
@@ -43,8 +48,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
 		settings: document.querySelector("#preferences"),
+		general: document.querySelector("#general"),
+		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
 	};
+	const pageLinks = [...panels.settings.querySelectorAll(".forward")];
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");
@@ -80,13 +88,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	}
 
 	function show(view) {
+		const previous = document.body.dataset.view;
+		const visible = (name) => name === view || name === PARENTS[view];
 		const hadFocus = Object.entries(panels)
-			.some(([name, panel]) => name !== view && panel.contains(document.activeElement));
+			.some(([name, panel]) => !visible(name) && panel.contains(document.activeElement));
 		document.body.dataset.view = view;
 		document.title = TITLES[view];
 		Object.entries(panels).forEach(([name, panel]) => {
-			panel.hidden = name !== view;
+			panel.hidden = !visible(name);
 		});
+		// only the content changes if another page has been open
+		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[previous]));
 		document.querySelectorAll("nav [data-nav]").forEach((link) => {
 			if (link.dataset.nav === (PARENTS[view] ?? view)) {
 				link.setAttribute("aria-current", "page");
@@ -94,8 +106,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				link.removeAttribute("aria-current");
 			}
 		});
+		pageLinks.forEach((link) => {
+			if (parse(link.pathname).view === view) {
+				link.setAttribute("aria-current", "page");
+			} else {
+				link.removeAttribute("aria-current");
+			}
+		});
 		if (hadFocus) {
-			panels[view].focus({ preventScroll: true });
+			// closing a page leads back to its link
+			const link = PARENTS[previous] === view && pageLinks.find(({ pathname }) => parse(pathname).view === previous);
+			(link || panels[view]).focus({ preventScroll: true });
 		}
 	}
 
@@ -236,7 +257,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			planner.close();
 			showError(importError, "");
-			if (target.view === "settings") {
+			if (target.view === "general") {
 				preferences.open();
 			}
 			closeImportPreview();
@@ -411,7 +432,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			|| event.altKey || link.origin !== location.origin) {
 			return;
 		}
-		const target = parse(link.pathname);
+		// the link of an open page closes it
+		const opened = pageLinks.includes(link) && link.pathname === current.path;
+		const target = parse(opened ? SETTINGS : link.pathname);
 		if (target) {
 			event.preventDefault();
 			navigate(target, true);
@@ -433,6 +456,14 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	panels.tours.addEventListener("click", ({ target }) => {
 		if (target.closest("#tour-group-clear")) {
 			lines.closePreview();
+		}
+	});
+	/** Closes the page of the settings, also while typing. */
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && !event.defaultPrevented && !dialog.open && PARENTS[current.view]
+			&& !document.querySelector(":popover-open")) {
+			event.preventDefault();
+			navigate(parse(SETTINGS), true);
 		}
 	});
 	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */

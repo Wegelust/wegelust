@@ -494,8 +494,8 @@ class WebIntegrationTest {
 
 	@Test
 	void showsAndChecksSettings() throws Exception {
-		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
-			.andExpect(content().string(containsString("data-view=\"settings\"")))
+		mvc.perform(get("/einstellungen/allgemein")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"general\"")))
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
 			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
@@ -536,8 +536,31 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void settingsLeadToTheirPages() throws Exception {
+		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"settings\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/allgemein\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/hilfe\"")));
+		mvc.perform(get("/einstellungen/fahrrad")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"equipment\"")))
+			.andExpect(content().string(containsString("href=\"/einstellungen/fahrrad\" aria-current=\"page\"")));
+	}
+
+	@Test
+	void settingsShowTheStateOfTheirPages() throws Exception {
+		mvc.perform(get("/einstellungen"))
+			.andExpect(content().string(not(containsString(">Angepasst</span>"))))
+			.andExpect(content().string(containsString(">Noch keins</span>")))
+			.andExpect(content().string(containsString(">29.07.2026</span>")));
+
+		settings.update(new Settings(5, 500, 3, 28, 18));
+
+		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
+	}
+
+	@Test
 	void helpShowsTheVersion() throws Exception {
-		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString("href=\"/einstellungen/hilfe\"")));
 		mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"help\"")))
 			.andExpect(content().string(containsString("<dd>abc1234</dd>")))

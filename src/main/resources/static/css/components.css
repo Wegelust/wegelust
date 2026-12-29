@@ -186,25 +186,83 @@
 	background: var(--color-surface);
 }
 
-/* forward: a group that leads to another page of the panel */
+/* forward: leads to a page next to the panel. The one of the open page has the shape of a signpost that points to it. */
 .forward {
-	grid-template-columns: 1fr auto;
-	row-gap: 0;
-	border-top: 1px solid var(--color-line);
+	--forward-color: transparent;
+	--forward-tip: 1.375rem;
+
+	position: relative;
+	isolation: isolate;
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	align-content: center;
+	align-items: center;
+	column-gap: var(--space-3);
+	height: 3.75rem;
+	margin: var(--space-2) var(--space-3);
+	padding: 0 calc(var(--forward-tip) + var(--space-2)) 0 var(--space-3);
+	border-radius: 0.5rem;
 	color: inherit;
 	text-decoration: none;
 }
 
+.group:has(+ .forward) {
+	border-bottom: 1px solid var(--color-line);
+}
+
+/* the sign, below the text and the focus ring. Its tip overlaps the rest, so that there is no gap. */
 .forward::after {
-	content: "›";
-	grid-area: 1 / 2 / span 2;
-	align-self: center;
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	border-radius: 0.5rem 0 0 0.5rem;
+	background: var(--forward-color);
+	mask:
+		linear-gradient(#000 0 0) left / calc(100% - var(--forward-tip)) 100% no-repeat,
+		url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 23 60' preserveAspectRatio='none'%3E%3Cpath d='M0 0h2q7 0 10 6l9 19q2.5 5 0 10l-9 19q-3 6-10 6H0z'/%3E%3C/svg%3E") right / calc(var(--forward-tip) + 1px) 100% no-repeat;
+}
+
+.forward__icon {
+	grid-row: span 2;
+	width: 1.375rem;
+	height: 1.375rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.forward > .hint {
+	grid-column: 2;
+}
+
+/* What is usual stays in the background. */
+.forward__state {
+	grid-area: 1 / 3 / span 2;
 	color: var(--color-text-muted);
-	font-size: var(--font-size-l);
+	font-size: var(--font-size-s);
+	font-variant-numeric: tabular-nums;
+}
+
+.forward__state.is-changed {
+	color: inherit;
+	font-weight: 600;
 }
 
 .forward:hover {
-	background: var(--color-ground);
+	--forward-color: var(--color-ground);
+}
+
+.forward[aria-current] {
+	--forward-color: color-mix(in srgb, var(--color-sign) 14%, var(--color-surface));
+
+	color: var(--color-sign-dark);
+}
+
+.forward[aria-current]:hover {
+	--forward-color: color-mix(in srgb, var(--color-sign) 20%, var(--color-surface));
 }
 
 .forward:focus-visible {
@@ -634,6 +692,78 @@ a.switch__option {
 
 .planner__panel:focus {
 	outline: none;
+}
+
+/* subpanel: a page of the panel, next to it */
+.planner__panel:has(> .forward) {
+	anchor-name: --settings;
+}
+
+.subpanel {
+	--subpanel-head-height: 2.875rem;
+
+	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
+	/* not shorter than the panel, so that it is next to each link */
+	min-height: anchor-size(--settings height);
+	scroll-padding-top: var(--subpanel-head-height);
+}
+
+.subpanel__head {
+	position: sticky;
+	top: 0;
+	z-index: 3;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: var(--subpanel-head-height);
+	padding: 0 var(--space-2) 0 var(--space-4);
+	background: var(--color-surface);
+}
+
+.subpanel__head .icon-button {
+	display: grid;
+}
+
+.subpanel__head ~ .group {
+	border-top: 1px solid var(--color-line);
+}
+
+.group.subpanel__intro {
+	padding-top: 0;
+}
+
+.subpanel .group__bar {
+	top: var(--subpanel-head-height);
+}
+
+.planner__panel.subpanel:has(.group__bar) {
+	scroll-padding-top: calc(var(--subpanel-head-height) + 3.5rem);
+}
+
+/* Next to the panel it would cover the box for the map. It covers the panel instead, whose title and icons stay visible. */
+@media (48rem < width <= 64.25rem) {
+	.subpanel {
+		--subpanel-top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--subpanel-head-height));
+
+		top: var(--subpanel-top);
+		/* up to the text next to the icons */
+		left: calc(var(--gap) + 3.5rem);
+		min-height: calc(anchor-size(--settings height) - var(--subpanel-head-height));
+		max-height: calc(100dvh - var(--subpanel-top) - var(--gap));
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.subpanel:not(.is-replacing) {
+		animation: subpanel-open 0.15s ease-out;
+	}
+
+	@keyframes subpanel-open {
+		from {
+			opacity: 0;
+			translate: -0.5rem;
+		}
+	}
 }
 
 /* group: one topic in the panel */

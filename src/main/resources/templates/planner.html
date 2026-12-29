@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'help' ? 'Über Radtour' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'general' ? 'Allgemein' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${map.satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
@@ -86,14 +86,45 @@
 	</form>
 </main>
 
-<main class="planner__panel" id="preferences" tabindex="-1" th:hidden="${view != 'settings'}">
+<main class="planner__panel" id="preferences" tabindex="-1"
+	  th:hidden="${view != 'settings' && view != 'general' && view != 'equipment' && view != 'help'}">
+	<div class="group">
+		<h1 class="group__title">Einstellungen</h1>
+	</div>
+	<a class="forward" th:href="@{/einstellungen/allgemein}" th:attrappend="aria-current=${view == 'general' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
+		<span class="group__title">Allgemein</span>
+		<span class="hint">Pausen, Anstiege, Tempo</span>
+		<span class="forward__state" id="preferences-state" th:classappend="${settings.equals(defaults) ? '' : 'is-changed'}"
+			  th:text="${settings.equals(defaults) ? 'Standard' : 'Angepasst'}"></span>
+	</a>
+	<a class="forward" th:href="@{/einstellungen/fahrrad}" th:attrappend="aria-current=${view == 'equipment' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.75" cy="13" r="3.25"/><circle cx="15.25" cy="13" r="3.25"/><path d="M4.75 13 7.5 7h5.25l2.5 6M7.5 7 10 13H4.75M10 13l2.75-6L12 4.75h2M6.25 5H8.5"/></svg>
+		<span class="group__title">Fahrrad und Zubehör</span>
+		<span class="hint">Ketten, Kettenblätter</span>
+		<span class="forward__state">Noch keins</span>
+	</a>
+	<a class="forward" th:href="@{/einstellungen/hilfe}" th:attrappend="aria-current=${view == 'help' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M7.9 8a2.15 2.15 0 1 1 3.2 1.9c-.7.4-1.1.8-1.1 1.6M10 14.1v.1"/></svg>
+		<span class="group__title">Hilfe</span>
+		<span class="hint">Über Radtour</span>
+		<span class="forward__state is-changed" th:if="${version.known && version.time != null}" th:text="${@format.shortDate(version.time)}"></span>
+	</a>
+</main>
+
+<section class="planner__panel subpanel" id="general" tabindex="-1" aria-labelledby="general-title" th:hidden="${view != 'general'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="general-title">Allgemein</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
 	<form id="preferences-form">
-		<div class="group">
-			<h1 class="group__title">Einstellungen</h1>
+		<div class="group subpanel__intro">
 			<p class="hint">Gilt für alle Touren, auch für bereits importierte.</p>
 		</div>
 		<section class="group" aria-labelledby="preferences-pause">
-			<h2 class="group__title" id="preferences-pause">Pausen</h2>
+			<h3 class="group__title" id="preferences-pause">Pausen</h3>
 			<p class="hint">Kürzere Stopps, zum Beispiel an Ampeln, zählen nur zur Standzeit.</p>
 			<div class="measure">
 				<label class="measure__label" for="pause-minutes">Pause ab</label>
@@ -103,7 +134,7 @@
 			</div>
 		</section>
 		<section class="group" aria-labelledby="preferences-climb">
-			<h2 class="group__title" id="preferences-climb">Anstiege</h2>
+			<h3 class="group__title" id="preferences-climb">Anstiege</h3>
 			<p class="hint">Kurze flache Stücke unterbrechen einen Anstieg nicht.</p>
 			<div class="measure">
 				<label class="measure__label" for="climb-length">Länge ab</label>
@@ -120,7 +151,7 @@
 			</div>
 		</section>
 		<section class="group" aria-labelledby="preferences-speed">
-			<h2 class="group__title" id="preferences-speed">Geschwindigkeit</h2>
+			<h3 class="group__title" id="preferences-speed">Geschwindigkeit</h3>
 			<p class="hint">Im Schnitt mit Anstiegen. Gilt für Touren, bei denen du beim Planen keine eigene eingibst.</p>
 			<div class="measure">
 				<label class="measure__label" for="road-speed">Rennrad</label>
@@ -146,17 +177,27 @@
 			</div>
 		</div>
 	</form>
-	<a class="group forward" th:href="@{/einstellungen/hilfe}">
-		<span class="group__title">Hilfe</span>
-		<span class="hint">Über Radtour</span>
-	</a>
-</main>
+</section>
 
-<main class="planner__panel" id="help" tabindex="-1" th:hidden="${view != 'help'}">
-	<div class="group tour-head">
-		<a class="tour-head__back" th:href="@{/einstellungen}">← Einstellungen</a>
-		<h1 class="tour-head__name">Über Radtour</h1>
+<section class="planner__panel subpanel" id="equipment" tabindex="-1" aria-labelledby="equipment-title" th:hidden="${view != 'equipment'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="equipment-title">Fahrrad und Zubehör</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<div class="group">
+		<p>Hier lassen sich später Fahrräder und Zubehör wie Kette und Kettenblatt pflegen.</p>
 	</div>
+</section>
+
+<section class="planner__panel subpanel" id="help" tabindex="-1" aria-labelledby="help-title" th:hidden="${view != 'help'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="help-title">Hilfe</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>
 		<dl class="figures" th:if="${version.known}">
@@ -183,7 +224,7 @@
 		</ol>
 		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.</p>
 	</details>
-</main>
+</section>
 
 <main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view != 'planner'}">
 	<h1 class="visually-hidden">Route planen</h1>
