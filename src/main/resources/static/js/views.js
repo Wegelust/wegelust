@@ -1,3 +1,4 @@
+import "./administration.js";
 import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
@@ -9,14 +10,17 @@ import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "GPX importieren", settings: "Einstellungen",
-	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe", account: "Konto",
+	general: "Allgemein", equipment: "Fahrrad und Zubehör", help: "Hilfe", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
 	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/allgemein": "general",
 	"/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help", "/konto": "account",
+	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
-const PARENTS = { general: "settings", equipment: "settings", help: "settings", account: "settings" };
+const PARENTS = { general: "settings", equipment: "settings", help: "settings", account: "settings", administration: "settings" };
+/** What pages contain is loaded when they are opened, because it may have changed and does not belong into every page. */
+const PAGE_CONTENTS = { account: "#account-content", administration: "#administration-content" };
 const SETTINGS = "/einstellungen";
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
@@ -55,11 +59,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
 		account: document.querySelector("#account"),
+		administration: document.querySelector("#administration"),
 	};
 	const pageLinks = [...panels.settings.querySelectorAll(".forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
-	const accountError = document.querySelector("#account-error");
 	const dialog = document.querySelector("#leave");
 	const dialogForm = document.querySelector("#leave-form");
 	const dialogError = document.querySelector("#leave-error");
@@ -72,8 +76,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const importPreview = setupImportPreview(previewForm);
 	const preferences = setupPreferences();
 
-	// a form of the account that was sent without this script has its own address
-	let current = parse(location.pathname) ?? parse(ACCOUNT);
+	// a form that was sent without this script has its own address
+	let current = parse(location.pathname) ?? { path: location.pathname, view: document.body.dataset.view, id: null };
 	/** What the panel of the tours contains. */
 	let content = current.view === "tours" ? current.path : null;
 	/** The paths of the only rides in the list, after their common line has been clicked. Null for all. */
@@ -140,7 +144,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
-			return { url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content) };
+			return {
+				url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content),
+				satelliteUrl: page.body.dataset.satelliteUrl,
+			};
 		} catch (error) {
 			showError(errorElement, error.message);
 			return null;
@@ -251,16 +258,15 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		rememberList();
 		current = target;
 		showImport(null);
-		if (target.view === "account") {
-			// the page appears together with its content, which may have changed on another device
-			const next = loaded ?? await loadAccount(target.path);
+		if (PAGE_CONTENTS[target.view]) {
+			// the page appears together with its content
+			const next = loaded ?? await loadPage(target.view, target.path);
 			if (navigation !== navigations) {
 				return;
 			}
-			showAccount(next?.element);
+			showPage(target.view, next?.element);
 		} else {
-			// also what has been typed there, such as a password
-			showAccount(null);
+			showPage(null);
 		}
 		if (target.view !== "tours") {
 			lines.hide();
@@ -305,29 +311,45 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	}
 
-	function loadAccount(url, options) {
-		showError(accountError, "");
-		return load(url, options, accountError, "#account-content");
+	function loadPage(view, url, options) {
+		const errorElement = document.querySelector(`#${view}-error`);
+		showError(errorElement, "");
+		return load(url, options, errorElement, PAGE_CONTENTS[view]);
 	}
 
-	/** Without an element it is empty. */
-	function showAccount(element) {
-		const content = document.querySelector("#account-content");
-		if (element) {
-			content.replaceWith(element);
-		} else {
-			content.replaceChildren();
+	/** Only the page of this view keeps something, also what has been typed there would stay, such as a password. */
+	function showPage(view, element) {
+		Object.entries(PAGE_CONTENTS).forEach(([name, selector]) => {
+			const content = document.querySelector(selector);
+			const hadFocus = content.contains(document.activeElement);
+			if (name === view && element) {
+				content.replaceWith(element);
+			} else {
+				content.replaceChildren();
+			}
+			if (name === view && hadFocus) {
+				panels[name].focus({ preventScroll: true });
+			}
+		});
+	}
+
+	/** Changes something on a page and shows the answer, unless something else has been opened in the meantime. */
+	async function updatePage(view, url, options) {
+		const navigation = navigations;
+		const answer = await loadPage(view, url, options);
+		if (!answer) {
+			return;
 		}
-	}
-
-	/** After something has been changed there. Whoever has deleted the account is no longer signed in. */
-	function updateAccount(answer) {
-		if (answer && !answer.element) {
+		if (!answer.element) {
+			// whoever has deleted the account is no longer signed in
 			location.assign(answer.url);
-		} else if (answer && current.view === "account") {
-			showAccount(answer.element);
-			panels.account.focus({ preventScroll: true });
-			panels.account.querySelector("#account-content .message[role]:not([hidden])")?.scrollIntoView({ block: "nearest" });
+		} else if (answer.satelliteUrl !== document.body.dataset.satelliteUrl) {
+			// the map gets its layers only once
+			location.reload();
+		} else if (navigation === navigations) {
+			showPage(view, answer.element);
+			panels[view].focus({ preventScroll: true });
+			panels[view].querySelector(".message[role]:not([hidden]), .group--result")?.scrollIntoView({ block: "nearest" });
 		}
 	}
 
@@ -477,7 +499,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			return;
 		}
 		// the link of an open page closes it
-		const opened = pageLinks.includes(link) && link.pathname === current.path;
+		const opened = pageLinks.includes(link) && parse(link.pathname).view === current.view;
 		const target = parse(opened ? SETTINGS : link.pathname);
 		if (target) {
 			event.preventDefault();
@@ -566,7 +588,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 
-	panels.account.addEventListener("submit", async (event) => {
+	Object.keys(PAGE_CONTENTS).forEach((view) => panels[view].addEventListener("submit", async (event) => {
 		const form = event.target;
 		if (form.method !== "post") {
 			// for the passkeys
@@ -575,12 +597,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		event.preventDefault();
 		const button = form.querySelector("[type=submit]");
 		button.disabled = true;
-		updateAccount(await loadAccount(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) }));
+		await updatePage(view, form.action, { method: "POST", body: new URLSearchParams(new FormData(form)) });
 		button.disabled = false;
-	});
-	document.addEventListener("passkey-done", async (event) => {
+	}));
+	document.addEventListener("passkey-done", (event) => {
 		event.preventDefault();
-		updateAccount(await loadAccount(`${ACCOUNT}?eingerichtet`));
+		updatePage("account", `${ACCOUNT}?eingerichtet`);
 	});
 
 	/** The answer is the imported tour, or a list that tells what has been imported. */
@@ -600,7 +622,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	if (toursVisible()) {
 		showTours(current, ++navigations, false);
 	} else {
-		open(current, current.view === "account" ? { element: document.querySelector("#account-content") } : null);
+		const content = PAGE_CONTENTS[current.view];
+		open(current, content ? { element: document.querySelector(content) } : null);
 	}
 
 	return { plannerVisible: () => document.body.dataset.view === "planner", tourSaved };

@@ -34,22 +34,19 @@ class AdministrationController {
 	private final AccountService accounts;
 	private final RegionService regions;
 	private final SatelliteImages satellite;
-	private final ImportMap importMap;
+	private final MapPage page;
 
 	AdministrationController(AccountService accounts, RegionService regions, SatelliteImages satellite,
-							 ImportMap importMap) {
+							 MapPage page) {
 		this.accounts = accounts;
 		this.regions = regions;
 		this.satellite = satellite;
-		this.importMap = importMap;
+		this.page = page;
 	}
 
 	@ModelAttribute
-	void everyPage(@AuthenticationPrincipal SignedInUser user, HttpServletResponse response, Model model) {
+	void neverCache(HttpServletResponse response) {
 		response.setHeader(HttpHeaders.CACHE_CONTROL, CacheControl.noStore().getHeaderValue());
-		model.addAttribute("user", user);
-		model.addAttribute("warning", satellite.warning().orElse(null));
-		model.addAttribute("importMap", importMap.imports());
 	}
 
 	@GetMapping
@@ -58,25 +55,26 @@ class AdministrationController {
 	}
 
 	@GetMapping("/nutzer")
-	String users(Model model) {
+	String users(@AuthenticationPrincipal SignedInUser admin, Model model) {
 		model.addAttribute("users", accounts.users());
 		model.addAttribute("invitations", accounts.openInvitations());
 		model.addAttribute("notes", accounts.usedInvitations().stream()
 			.collect(toMap(OneTimeLink::userId, OneTimeLink::note, (first, _) -> first)));
-		return "users";
+		return show("users", admin, model);
 	}
 
 	/** The link is part of this answer instead of a redirect, so it is not stored anywhere. */
 	@PostMapping("/nutzer/einladen")
-	String invite(@RequestParam String note, @RequestParam(defaultValue = "false") boolean admin, Model model) {
+	String invite(@AuthenticationPrincipal SignedInUser admin, @RequestParam String note,
+				  @RequestParam(name = "admin", defaultValue = "false") boolean asAdmin, Model model) {
 		if (note.isBlank() || note.length() > 100) {
 			model.addAttribute("error", "Schreibe dazu, für wen die Einladung ist.");
-			return users(model);
+			return users(admin, model);
 		}
-		model.addAttribute("link", accounts.invite(note, admin));
+		model.addAttribute("link", accounts.invite(note, asAdmin));
 		model.addAttribute("linkTitle", "Einladung für " + note.strip());
 		model.addAttribute("linkHint", "Gilt 7 Tage und nur einmal.");
-		return users(model);
+		return users(admin, model);
 	}
 
 	@PostMapping("/nutzer/einladung-zurueckziehen")
@@ -86,7 +84,8 @@ class AdministrationController {
 	}
 
 	@PostMapping("/nutzer/passwort-link")
-	String passwordLink(@RequestParam("user") long userId, @RequestParam String username, Model model) {
+	String passwordLink(@AuthenticationPrincipal SignedInUser admin, @RequestParam("user") long userId,
+						@RequestParam String username, Model model) {
 		try {
 			model.addAttribute("link", accounts.createPasswordLink(userId));
 			model.addAttribute("linkTitle", "Neues Passwort für " + username);
@@ -94,7 +93,7 @@ class AdministrationController {
 		} catch (AccountException e) {
 			model.addAttribute("error", e.getMessage());
 		}
-		return users(model);
+		return users(admin, model);
 	}
 
 	@PostMapping("/nutzer/sperren")
@@ -122,7 +121,7 @@ class AdministrationController {
 	}
 
 	@GetMapping("/regionen")
-	String regions(Model model) {
+	String regions(@AuthenticationPrincipal SignedInUser admin, Model model) {
 		model.addAttribute("regions", regions.findAll());
 		model.addAttribute("progress", regions.progress().orElse(null));
 		try {
@@ -131,7 +130,7 @@ class AdministrationController {
 			model.addAttribute("available", List.of());
 			model.addAttribute("directoryError", e.getMessage());
 		}
-		return "regions";
+		return show("regions", admin, model);
 	}
 
 	/** Imports a region for the first time, or again. */
@@ -146,9 +145,9 @@ class AdministrationController {
 	}
 
 	@GetMapping("/karten")
-	String maps(Model model) {
+	String maps(@AuthenticationPrincipal SignedInUser admin, Model model) {
 		model.addAttribute("key", satellite.key().orElse(null));
-		return "maps";
+		return show("maps", admin, model);
 	}
 
 	@PostMapping("/karten")
@@ -171,5 +170,11 @@ class AdministrationController {
 	String removeRegion(@RequestParam String region) {
 		regions.remove(region);
 		return "redirect:/verwaltung/regionen";
+	}
+
+	/** @param tab name of the fragment in administration.html */
+	private String show(String tab, SignedInUser admin, Model model) {
+		model.addAttribute("tab", tab);
+		return page.show("administration", admin, model);
 	}
 }

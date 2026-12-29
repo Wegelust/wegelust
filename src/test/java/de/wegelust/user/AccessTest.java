@@ -185,6 +185,11 @@ class AccessTest {
 		}
 		mvc.perform(get("/verwaltung/nutzer").with(user(admin))).andExpect(status().isOk())
 			.andExpect(content().string(not(containsString("Annas Tour"))));
+		for (String tab : List.of("nutzer", "regionen", "karten")) {
+			mvc.perform(get("/verwaltung/" + tab).with(user(admin))).andExpect(status().isOk())
+				.andExpect(content().string(containsString("data-view=\"administration\"")))
+				.andExpect(content().string(containsString("href=\"/verwaltung/" + tab + "\" aria-current=\"page\"")));
+		}
 	}
 
 	/** Knowing the password of an account with a second factor is not enough for anything. */

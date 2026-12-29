@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'general' ? 'Allgemein' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'general' ? 'Allgemein' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -95,7 +95,7 @@
 </main>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
-	  th:hidden="${view != 'settings' && view != 'general' && view != 'equipment' && view != 'help' && view != 'account'}">
+	  th:hidden="${view != 'settings' && view != 'general' && view != 'equipment' && view != 'help' && view != 'account' && view != 'administration'}">
 	<div class="group">
 		<h1 class="group__title">Einstellungen</h1>
 	</div>
@@ -123,7 +123,7 @@
 		<span class="group__title">Konto</span>
 		<span class="hint">Passwort, Passkeys, eigene Daten</span>
 	</a>
-	<a class="forward" th:href="@{/verwaltung/nutzer}" th:if="${user.isAdmin()}">
+	<a class="forward" th:href="@{/verwaltung/nutzer}" th:if="${user.isAdmin()}" th:attrappend="aria-current=${view == 'administration' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
 		<span class="group__title">Verwaltung</span>
 		<span class="hint">Nutzer, Regionen, Karten</span>
@@ -260,6 +260,18 @@
 	<p class="message message--error" id="account-error" role="alert" hidden></p>
 	<div id="account-content" th:if="${view != 'account'}"></div>
 	<th:block th:if="${view == 'account'}"><div th:replace="~{fragments/account :: account}"></div></th:block>
+</section>
+
+<section class="planner__panel subpanel" id="administration" tabindex="-1" aria-labelledby="administration-title" th:hidden="${view != 'administration'}">
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="administration-title">Verwaltung</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<p class="message message--error" id="administration-error" role="alert" hidden></p>
+	<div id="administration-content" th:if="${view != 'administration'}"></div>
+	<th:block th:if="${view == 'administration'}"><div th:replace="~{fragments/administration :: administration}"></div></th:block>
 </section>
 
 <main class="planner__panel" id="panel" tabindex="-1" th:hidden="${view != 'planner'}">

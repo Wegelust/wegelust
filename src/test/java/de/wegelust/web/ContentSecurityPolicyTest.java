@@ -3,6 +3,7 @@ package de.wegelust.web;
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.user.Role;
 import de.wegelust.user.SignedInUser;
+import de.wegelust.user.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -10,6 +11,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -32,6 +34,8 @@ class ContentSecurityPolicyTest {
 
 	@Autowired
 	private MockMvc mvc;
+	@Autowired
+	private UserRepository users;
 
 	private String policy(String path) throws Exception {
 		return mvc.perform(get(path)).andReturn().getResponse().getHeader("Content-Security-Policy");
@@ -49,9 +53,11 @@ class ContentSecurityPolicyTest {
 	}
 
 	@Test
+	@Transactional
 	void theImportMapHasTheNonceOfTheAnswer() throws Exception {
-		MockHttpServletResponse response = mvc.perform(get("/verwaltung/regionen")
-			.with(user(new SignedInUser(1, "chef", Role.ADMIN, false, null)))).andReturn().getResponse();
+		long id = users.insert("nonce", "", Role.USER);
+		MockHttpServletResponse response = mvc.perform(get("/")
+			.with(user(new SignedInUser(id, "nonce", Role.USER, false, null)))).andReturn().getResponse();
 		Matcher nonce = NONCE.matcher(response.getHeader("Content-Security-Policy"));
 		assertThat(nonce.find()).isTrue();
 		assertThat(response.getContentAsString()).contains("<script type=\"importmap\" nonce=\"" + nonce.group(1) + "\"");

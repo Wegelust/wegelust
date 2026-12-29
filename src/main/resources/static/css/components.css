@@ -813,6 +813,11 @@ a.switch__option {
 	border-top: 1px solid var(--color-line);
 }
 
+/* something that is only shown once */
+.group--result {
+	background: var(--color-ground);
+}
+
 .group__head {
 	display: flex;
 	align-items: center;
@@ -2779,7 +2784,7 @@ button.line-label {
 	padding-top: 0;
 }
 
-/* sheet: a page without a map, for the administration */
+/* sheet: a page without a map */
 .sheet__header {
 	display: flex;
 	flex-wrap: wrap;
@@ -2801,28 +2806,6 @@ button.line-label {
 .sheet__title {
 	font-size: var(--font-size-xl);
 	line-height: 1.2;
-}
-
-.sheet__section {
-	display: grid;
-	gap: var(--space-3);
-	justify-items: start;
-	padding: var(--space-4);
-	border-radius: var(--radius-sign);
-	background: var(--color-surface);
-}
-
-.sheet__section > :is(.rows, .message, .copy) {
-	justify-self: stretch;
-}
-
-.sheet__section .message, .sheet__section--result {
-	background: var(--color-ground);
-}
-
-.sheet__section--result {
-	border: 2px solid var(--color-sign);
-	background: var(--color-surface);
 }
 
 .sheet__form {
@@ -2941,10 +2924,6 @@ button.line-label {
 	gap: var(--space-4);
 	padding: var(--space-3) var(--space-4);
 	font-size: var(--font-size-s);
-}
-
-.sheet__main > .legal-links {
-	padding-inline: 0;
 }
 
 /* prose: longer texts to read */

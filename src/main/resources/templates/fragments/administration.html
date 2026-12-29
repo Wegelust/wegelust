@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div id="administration-content" th:fragment="administration">
+	<div class="group">
+		<nav class="switch" aria-label="Verwaltung">
+			<div class="switch__options">
+				<a class="switch__option" th:href="@{/verwaltung/nutzer}" th:attrappend="aria-current=${tab == 'users' ? 'page' : null}"><span>Nutzer</span></a>
+				<a class="switch__option" th:href="@{/verwaltung/regionen}" th:attrappend="aria-current=${tab == 'regions' ? 'page' : null}"><span>Regionen</span></a>
+				<a class="switch__option" th:href="@{/verwaltung/karten}" th:attrappend="aria-current=${tab == 'maps' ? 'page' : null}"><span>Karten</span></a>
+			</div>
+		</nav>
+		<p class="message" th:if="${warning != null}"><th:block th:text="${warning}"></th:block>
+			<th:block th:if="${tab == 'maps'}">Trage hier einen neuen ein.</th:block><a th:if="${tab != 'maps'}" th:href="@{/verwaltung/karten}">Neuen eintragen</a></p>
+		<p class="message message--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
+	</div>
+	<th:block th:if="${tab == 'users'}">
+		<section class="group group--result" aria-labelledby="link-title" th:if="${link != null}">
+			<h3 class="group__title" id="link-title" th:text="${linkTitle}"></h3>
+			<p><th:block th:text="${linkHint}"></th:block> Schicke den Link selbst weiter, er wird nur dieses eine Mal angezeigt.</p>
+			<div class="copy">
+				<input class="field__input" type="text" readonly aria-label="Link" id="link" th:value="${link}">
+				<button class="button" type="button" id="copy-link">Kopieren</button>
+			</div>
+		</section>
+
+		<section class="group" aria-labelledby="users-title">
+			<h3 class="group__title" id="users-title">Konten</h3>
+			<ul class="rows">
+				<li class="rows__item" th:each="account : ${users}">
+					<div>
+						<strong th:text="${account.username}"></strong>
+						<span class="tag" th:if="${account.role.name() == 'ADMIN'}">Admin</span>
+						<span class="tag" th:if="${account.role.name() == 'DEMO'}">Testnutzer</span>
+						<span class="tag tag--warning" th:if="${account.locked}">Gesperrt</span>
+						<p class="hint">
+							<th:block th:if="${notes.containsKey(account.id)}">Eingeladen: <th:block th:text="${notes.get(account.id)}"></th:block> · </th:block>
+							Seit <th:block th:text="${@format.date(account.createdAt)}"></th:block> ·
+							<th:block th:if="${account.lastLoginAt != null}">Zuletzt angemeldet am <th:block th:text="${@format.date(account.lastLoginAt)}"></th:block></th:block>
+							<th:block th:if="${account.lastLoginAt == null}">Noch nie angemeldet</th:block>
+						</p>
+					</div>
+					<div class="rows__actions" th:if="${account.id != user.id}">
+						<form method="post" th:action="@{/verwaltung/nutzer/passwort-link}" th:if="${account.role.name() != 'DEMO'}">
+							<input type="hidden" name="user" th:value="${account.id}">
+							<input type="hidden" name="username" th:value="${account.username}">
+							<button class="button button--quiet" type="submit">Neues Passwort</button>
+						</form>
+						<form method="post" th:action="@{/verwaltung/nutzer/sperren}">
+							<input type="hidden" name="user" th:value="${account.id}">
+							<input type="hidden" name="locked" th:value="${!account.locked}">
+							<button class="button button--quiet" type="submit" th:text="${account.locked ? 'Entsperren' : 'Sperren'}"></button>
+						</form>
+						<details class="confirm" th:if="${account.role.name() != 'DEMO'}">
+							<summary class="button button--quiet button--danger">Löschen</summary>
+							<form class="sheet__form" method="post" th:action="@{/verwaltung/nutzer/loeschen}">
+								<input type="hidden" name="user" th:value="${account.id}">
+								<p>Alle Touren und Aufzeichnungen gehen verloren.</p>
+								<button class="button button--outline button--danger" type="submit">Endgültig löschen</button>
+							</form>
+						</details>
+					</div>
+					<p class="hint" th:if="${account.id == user.id}">Das bist du</p>
+				</li>
+			</ul>
+		</section>
+
+		<details class="group disclosure" th:open="${error != null or !invitations.isEmpty()}">
+			<summary class="group__title group__bar">Einladen</summary>
+			<ul class="rows" th:unless="${invitations.isEmpty()}">
+				<li class="rows__item" th:each="invitation : ${invitations}">
+					<div>
+						<strong th:text="${invitation.note}"></strong>
+						<span class="tag" th:if="${invitation.role.name() == 'ADMIN'}">Admin</span>
+						<p class="hint" th:text="${(invitation.expired ? 'Abgelaufen am ' : 'Offen, gültig bis ') + @format.dateTime(invitation.expiresAt)}"></p>
+					</div>
+					<form method="post" th:action="@{/verwaltung/nutzer/einladung-zurueckziehen}">
+						<input type="hidden" name="invitation" th:value="${invitation.id}">
+						<button class="button button--quiet" type="submit" th:text="${invitation.expired ? 'Entfernen' : 'Zurückziehen'}"></button>
+					</form>
+				</li>
+			</ul>
+			<form class="sheet__form" method="post" th:action="@{/verwaltung/nutzer/einladen}">
+				<label class="field">
+					<span class="field__label">Für wen?</span>
+					<input class="field__input" type="text" name="note" required maxlength="100" autocomplete="off">
+					<span class="hint">Nur für dich, damit du das Konto später zuordnen kannst.</span>
+				</label>
+				<label class="check"><input type="checkbox" name="admin" value="true"> Als Admin</label>
+				<button class="button" type="submit">Link erstellen</button>
+			</form>
+		</details>
+	</th:block>
+	<th:block th:if="${tab == 'regions'}">
+		<section class="group" aria-label="Vorhandene Regionen" id="regions" th:data-importing="${progress != null || regions.?[state.name() == 'WAITING'].size() > 0}">
+			<p class="hint">Verpflegung und Unterkünfte findet Wegelust nur in diesen Regionen. Sie werden jeden Monat aktualisiert.</p>
+			<p th:if="${regions.isEmpty()}">Noch keine.</p>
+			<ul class="rows" th:unless="${regions.isEmpty()}">
+				<li class="rows__item" th:each="region : ${regions}" th:with="current=${progress != null && progress.region == region.id ? progress : null}">
+					<div>
+						<strong th:text="${region.name}"></strong>
+						<p class="hint" th:if="${region.importedAt != null}">
+							<th:block th:text="${@format.count(region.placeCount)}"></th:block> Orte<th:block th:if="${region.dataFrom != null}">, Stand <th:block th:text="${@format.date(region.dataFrom)}"></th:block></th:block>
+						</p>
+						<p class="hint" th:if="${current != null}" role="status"
+						   th:text="${current.step.label() + (current.step.name() == 'DOWNLOAD' ? ', ' + @format.count(T(java.lang.Math).floor(current.done * 100).longValue()) + ' %' : '')} + ' …'"></p>
+						<p class="hint" th:if="${current == null && region.state.name() == 'WAITING'}">Wartet auf den Import</p>
+						<p class="message message--error" th:if="${region.state.name() == 'FAILED'}" th:text="${region.error}"></p>
+					</div>
+					<div class="rows__actions">
+						<form method="post" th:action="@{/verwaltung/regionen/importieren}" th:if="${region.state.name() == 'DONE' || region.state.name() == 'FAILED'}">
+							<input type="hidden" name="region" th:value="${region.id}">
+							<button class="button button--quiet" type="submit" th:text="${region.state.name() == 'FAILED' ? 'Noch einmal' : 'Aktualisieren'}"></button>
+						</form>
+						<details class="confirm">
+							<summary class="button button--quiet button--danger">Entfernen</summary>
+							<form class="sheet__form" method="post" th:action="@{/verwaltung/regionen/entfernen}">
+								<input type="hidden" name="region" th:value="${region.id}">
+								<p>Dort werden keine Orte mehr gefunden.</p>
+								<button class="button button--outline button--danger" type="submit">Region entfernen</button>
+							</form>
+						</details>
+					</div>
+				</li>
+			</ul>
+		</section>
+
+		<details class="group disclosure" th:open="${regions.isEmpty() or directoryError != null}">
+			<summary class="group__title group__bar">Region hinzufügen</summary>
+			<p class="message message--error" th:if="${directoryError != null}" th:text="${directoryError}"></p>
+			<form class="sheet__form" method="post" th:action="@{/verwaltung/regionen/importieren}" th:unless="${available.isEmpty()}">
+				<label class="field">
+					<span class="field__label">Auszug von Geofabrik</span>
+					<select class="field__input" name="region" required>
+						<option value="">Bitte wählen</option>
+						<option th:each="extract : ${available}" th:value="${extract.id}" th:text="${extract.name}"></option>
+					</select>
+				</label>
+				<p class="hint">Es wird immer nur eine Region importiert, die anderen warten. Bei großen Regionen dauert das Herunterladen am längsten.</p>
+				<button class="button" type="submit">Importieren</button>
+			</form>
+		</details>
+	</th:block>
+	<th:block th:if="${tab == 'maps'}">
+		<section class="group" aria-labelledby="satellite-title">
+			<h3 class="group__title" id="satellite-title">Satellitenbilder</h3>
+			<ul class="rows" th:if="${key != null}">
+				<li class="rows__item">
+					<div>
+						<strong>API-Key von Esri</strong>
+						<p class="hint"><th:block th:text="${key.shortened()}"></th:block>, gültig bis <th:block th:text="${@format.date(key.expiresOn)}"></th:block></p>
+					</div>
+					<form method="post" th:action="@{/verwaltung/karten/entfernen}">
+						<button class="button button--quiet button--danger" type="submit">Entfernen</button>
+					</form>
+				</li>
+			</ul>
+			<p th:if="${key == null}">Mit einem API-Key von Esri lassen sich Satellitenbilder als Karte wählen. Der Browser lädt sie direkt bei Esri.</p>
+			<ol class="steps">
+				<li>Bei der <a href="https://location.arcgis.com" target="_blank" rel="noopener">ArcGIS Location Platform</a> anmelden und einen API-Key anlegen. Er bekommt nur das Recht für Basiskarten („Basemaps“).</li>
+				<li>Ihn als „Referrer“ auf die Adresse von Wegelust beschränken, denn jeder Browser bekommt ihn zu sehen.</li>
+				<li>Die Abrechnung über das kostenlose Kontingent hinaus ausgeschaltet lassen, dann entstehen keine Kosten.</li>
+			</ol>
+			<form class="sheet__form" method="post" th:action="@{/verwaltung/karten}">
+				<label class="field">
+					<span class="field__label" th:text="${key == null ? 'API-Key' : 'Neuer API-Key'}"></span>
+					<input class="field__input" type="text" name="key" required autocomplete="off" spellcheck="false">
+				</label>
+				<label class="field">
+					<span class="field__label">Läuft ab am</span>
+					<input class="field__input" type="date" name="expiresOn" required>
+					<span class="hint">Höchstens ein Jahr. 30 Tage vorher steht hier ein Hinweis.</span>
+				</label>
+				<button class="button" type="submit">Prüfen und speichern</button>
+			</form>
+		</section>
+	</th:block>
+</div>
+</body>
+</html>
