@@ -125,6 +125,12 @@ wegelust:
     # For each address, more than anybody needs. Scripts, styles and the tiles of the maps do not count.
     requests-per-minute: 600
     sign-in-requests-per-minute: 30
+  garmin:
+    # Users can fetch their rides with an own API key of Garmin.
+    url: https://personal.connectapi.garmin.com
+    # Encrypts these keys in the database, at least 32 random characters: openssl rand -hex 32
+    # Nobody can enter a key as long as it is empty. If it changes, everybody has to enter their key again.
+    encryption-key: ""
   demo:
     # An account for everybody who wants to try Wegelust, with tours and rides. There is none without a password.
     username: demo

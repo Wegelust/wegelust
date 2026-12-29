@@ -1,7 +1,7 @@
 # Fahrten übernehmen
 
 Wie gefahrene Strecken von Garmin, Apple Watch und anderen Geräten nach Wegelust kommen. Den umgekehrten Weg, Touren auf den Garmin, beschreibt [GARMIN-SYNC.md](GARMIN-SYNC.md).
-Stand: 29.12.2026. Gebaut sind der Import von FIT-Dateien und die Erkennung doppelter Fahrten, der Rest ist ein Plan. Die Schnittstelle von Garmin ist mit einem echten Key getestet.
+Stand: 29.12.2026. Gebaut sind der Import von FIT-Dateien, die Erkennung doppelter Fahrten und der Abruf von Garmin. Apple Watch ist ein Plan. Die Schnittstelle von Garmin ist mit einem echten Key getestet, der Abruf in Wegelust bisher nur gegen einen nachgebauten Server.
 
 Die Angaben sind so gekennzeichnet:
 
@@ -29,13 +29,13 @@ Vorgeschlagen, noch nicht entschieden: Apple Watch über die App Health Auto Exp
 1. Der Nutzer erzeugt den Key in [Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken) und trägt ihn in Wegelust unter „Einstellungen → Verbundene Dienste“ ein. Wegelust prüft ihn beim Speichern mit einer Anfrage.
 2. Der Edge lädt Fahrten wie bisher über das Handy zu Garmin Connect hoch.
 3. Der Nutzer startet auf der Importseite den Abruf.
-4. Wegelust fragt zuerst nur die Liste der Aktivitäten ab und zählt die neuen Radfahrten.
+4. Wegelust fragt zuerst nur die Liste der Aktivitäten ab und zählt die neuen Radfahrten. Fahrten ohne Startpunkt, z. B. auf der Rolle, lässt es aus.
 5. Danach lädt es für jede neue Fahrt die FIT-Datei und speichert sie als Aufzeichnung.
 6. Am Ende zeigt es, wie viele Fahrten neu, doppelt oder fehlgeschlagen sind.
 
 Der **erste Abruf** holt alle alten Radfahrten:
 
-- In Abschnitten, mit Fortschritt und „Abbrechen“. Das können hunderte Dateien sein.
+- Eine nach der anderen, mit Fortschritt und „Abbrechen“. Das können hunderte Dateien sein.
 - Wegelust merkt sich, wie weit es gekommen ist. Nach Abbruch, Fehler oder erreichtem Limit macht der nächste Start dort weiter.
 - Das Speicherlimit des Nutzers gilt auch hier. Ist es erreicht, hält der Abruf an und sagt das.
 - Die Erkennung [doppelter Fahrten](#doppelte-fahrten) gilt ebenso, auch gegen schon importierte GPX-Dateien.
@@ -48,28 +48,35 @@ Der **erste Abruf** holt alle alten Radfahrten:
 | API-Key vorhanden | Knopf aktiv, darunter der Zeitpunkt des letzten Abrufs |
 | Zählen | „Suche neue Fahrten …“ |
 | Wenige Fahrten, in Sekunden fertig | Keine Vorhersage, direkt das Ergebnis |
-| Viele Fahrten | „120 neue Fahrten, dauert etwa 4 Minuten“, Fortschritt und „Abbrechen“ |
-| Fertig | „Fertig: 12 neu, 3 doppelt“, Fehler einzeln genannt |
+| Viele Fahrten | „120 neue Fahrten, das dauert etwa 2 Minuten.“, Fortschritt und „Abbrechen“ |
+| Fertig | „Fertig: 12 neu, 3 schon vorhanden.“, nicht lesbare Fahrten einzeln genannt |
 | Key ungültig oder abgelaufen | Meldung mit Link auf „Verbundene Dienste“ |
 
 - Der Abruf läuft auf dem Server weiter, auch wenn der Nutzer die Seite verlässt. Kommt er zurück, sieht er den aktuellen Stand.
 - Pro Nutzer läuft höchstens ein Abruf. Ein zweiter Klick, auch in einem anderen Tab, zeigt den laufenden.
 - Damit schnell klar ist, ob es länger dauert: Die Antwort auf den Klick wartet bis zu 3 s. Ist der Abruf dann fertig, enthält sie das Ergebnis. Sonst fragt der Browser alle 3 s nach dem Stand, bis „Fertig“ erscheint.
-- Die Vorhersage ist Anzahl mal Dauer pro Fahrt. Die Dauer pro Fahrt wird beim Laden gemessen und die Restzeit damit laufend angepasst. Startwert ist 0,5 s, siehe [Messung](#messung).
+- Die Vorhersage ist Anzahl mal Dauer pro Fahrt. Die Dauer pro Fahrt wird beim Laden gemessen und die Restzeit damit laufend angepasst. Startwert ist 0,7 s mit Pause, siehe [Messung](#messung).
+- Der Stand liegt im Speicher. Startet Wegelust neu, bricht der Abruf ab, und der nächste macht dort weiter.
+- Einzelne Fahrten, die nicht lesbar sind oder sich nicht laden lassen, versucht der nächste Abruf wieder. Scheitern drei Downloads nacheinander, hält der Abruf an.
 
 ### Neue Fahrten erkennen
 
-Vorschlag: Wegelust holt bei jedem Abruf die ganze Liste und lässt bekannte Aktivitäts-IDs aus.
+Wegelust holt bei jedem Abruf die ganze Liste und lässt bekannte Aktivitäts-IDs aus.
 
 - Das dauert bei 325 Fahrten nur wenige Sekunden (**geprüft**).
 - Die Liste lässt sich nur nach dem Tag der Fahrt einschränken, nicht nach dem Hochladen (**geprüft**). Mit „seit dem letzten Abruf“ würden Fahrten fehlen, die der Edge erst später hochlädt.
 - Auch nach einem abgebrochenen oder fehlgeschlagenen Abruf fehlt nichts.
 
-Die Liste enthält Start, Ende und Startpunkt (`startTimeGMT`, `endTimeGMT`, `startLatitude`, **geprüft**). Fahrten ohne GPS und mögliche [doppelte](#doppelte-fahrten) sind deshalb schon vor dem Download zu erkennen. Doppelte lädt Wegelust nur, wenn die Datei von Garmin die vorhandene ersetzen soll.
+Die Liste enthält Start, Ende und Startpunkt (`startTimeGMT`, `endTimeGMT`, `startLatitude`, **geprüft**). Fahrten ohne GPS erkennt Wegelust deshalb schon vor dem Download. [Doppelte](#doppelte-fahrten) erkennt es erst danach, denn dafür braucht es den Track.
 
 ### Umgang mit dem Key
 
 Der Key wird verschlüsselt gespeichert, nie wieder angezeigt und nicht geloggt. Der Nutzer kann ihn jederzeit entfernen.
+
+- Verschlüsselt wird mit AES-GCM. Den Schlüssel dafür setzt der Betreiber als `WEGELUST_GARMIN_ENCRYPTION_KEY`, z. B. mit `openssl rand -hex 32`. Er steht nicht in der Datenbank, ein Backup allein verrät also keinen Key.
+- Ist er leer, ist der Abruf aus: Der Block auf der Importseite fehlt, und niemand kann einen Key eintragen. Das ist der Normalfall auf dem Server, bis die [Nutzungsbedingungen](#nutzungsbedingungen) geklärt sind.
+- Ändert er sich, muss jeder seinen Key neu eintragen.
+- Das Ablaufdatum ist freiwillig und steht nur in „Verbundene Dienste“. Eine Erinnerung vor dem Ablauf gibt es noch nicht.
 
 Die Personal API liefert Aktivitäten als JSON und FIT, nur per Abruf (**dokumentiert**, [Übersicht](https://developer.garmin.com/gc-developer-program/overview)). Einen Webhook gibt es nur mit den Zugängen für Firmen (Starter, Enterprise).
 
@@ -139,14 +146,14 @@ Eine Fahrt kann mehrere Quellen haben, z. B. Garmin und Apple Health. Die IDs st
 | `external_id` | ID der Aktivität bei dieser Quelle |
 | `recording_id` | Aufzeichnung in Wegelust, leer nach dem Löschen oder wenn die Fahrt nicht übernommen wurde |
 
-`user_id`, `source` und `external_id` sind zusammen eindeutig. An der Aufzeichnung selbst steht nur, von welcher Quelle der aktuelle Track stammt (auch `UPLOAD`). Das braucht die Regel, welche von zwei Fahrten bleibt.
+`user_id`, `source` und `external_id` sind zusammen eindeutig. Welche von zwei Fahrten bleibt, hängt nicht von der Quelle ab, sondern davon, ob die Aufzeichnung eine FIT-Datei hat. Die Tabelle heißt `recording_source`. Entfernt der Nutzer seinen Key, bleibt sie erhalten.
 
 Das Wissen dient dazu:
 
 - bekannte Fahrten beim Abruf auszulassen, ohne ihre Datei zu laden. Das macht auch die Vorhersage der Dauer genauer.
 - gelöschte Fahrten nicht zurückzuholen
-- eine Fahrt später neu zu laden, z. B. wenn Wegelust mehr aus der FIT-Datei lesen kann
-- in der Detailansicht „Von Garmin“ zu zeigen, möglichst mit Link auf die Aktivität in Garmin Connect
+- eine Fahrt später neu laden zu können, z. B. wenn Wegelust mehr aus der FIT-Datei lesen kann
+- später in der Detailansicht „Von Garmin“ zu zeigen, möglichst mit Link auf die Aktivität in Garmin Connect
 
 Offen ist, ob die ID der API dieselbe ist wie in der Adresse von Garmin Connect. Sonst entfällt der Link.
 
@@ -176,5 +183,5 @@ Die Grenzen (die Hälfte, 1 km, 10 %) sind Startwerte und an echten Fahrten zu p
 
 1. ~~Mit einem echten Key die offenen Fragen zu Garmin klären~~ erledigt, siehe [Messung](#messung)
 2. ~~FIT-Dateien lesen und doppelte Fahrten erkennen~~ erledigt, auch für den Upload von Hand
-3. Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Fahrten von Garmin holen“
+3. ~~Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Fahrten von Garmin holen“~~ erledigt, der erste Abruf mit einem echten Key steht aus
 4. Eingang mit Token, danach Apple Watch

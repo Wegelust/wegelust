@@ -1,6 +1,7 @@
 package de.wegelust.web;
 
 import de.wegelust.WegelustProperties;
+import de.wegelust.garmin.GarminService;
 import de.wegelust.map.SatelliteImages;
 import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.RememberedRepository;
@@ -22,9 +23,10 @@ class MapPage {
 	private final ImportMap importMap;
 	private final Version version;
 	private final SatelliteImages satellite;
+	private final GarminService garmin;
 
 	MapPage(WegelustProperties properties, SettingsRepository settings, RememberedRepository remembered, JsonMapper mapper,
-			ImportMap importMap, Version version, SatelliteImages satellite) {
+			ImportMap importMap, Version version, SatelliteImages satellite, GarminService garmin) {
 		this.properties = properties;
 		this.settings = settings;
 		this.remembered = remembered;
@@ -32,6 +34,7 @@ class MapPage {
 		this.importMap = importMap;
 		this.version = version.orHead();
 		this.satellite = satellite;
+		this.garmin = garmin;
 	}
 
 	/** Returns the name of the template. */
@@ -40,6 +43,7 @@ class MapPage {
 		model.addAttribute("map", properties.map());
 		model.addAttribute("satelliteUrl", satellite.url().orElse(null));
 		model.addAttribute("warning", user.isAdmin() ? satellite.warning().orElse(null) : null);
+		model.addAttribute("garminAvailable", garmin.isAvailable());
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get(user.id()));
 		model.addAttribute("defaults", Settings.DEFAULTS);

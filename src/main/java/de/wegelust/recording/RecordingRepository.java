@@ -105,9 +105,9 @@ public class RecordingRepository {
 			.optional();
 	}
 
-	public boolean exists(long userId, String hash) {
-		return jdbc.sql("select exists (select from recording where user_id = :userId and content_hash = :hash)")
-			.param("userId", userId).param("hash", hash).query(Boolean.class).single();
+	public Optional<Long> findByHash(long userId, String hash) {
+		return jdbc.sql("select id from recording where user_id = :userId and content_hash = :hash")
+			.param("userId", userId).param("hash", hash).query(Long.class).optional();
 	}
 
 	/** Recordings that were made at the same time, for at least half of the shorter one. */

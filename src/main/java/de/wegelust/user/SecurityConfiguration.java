@@ -59,7 +59,7 @@ class SecurityConfiguration {
 				.requestMatchers("/verwaltung", "/verwaltung/**").hasRole(Role.ADMIN.name())
 				// The shared account must not show the homes of others, or belong to one of them.
 				.requestMatchers("/touren/import", "/api/import/**").hasAnyRole(invited)
-				.requestMatchers(HttpMethod.POST, "/konto/**").hasAnyRole(invited)
+				.requestMatchers(HttpMethod.POST, "/konto/**", "/einstellungen/dienste/**").hasAnyRole(invited)
 				.anyRequest().hasAnyRole(Role.ADMIN.name(), Role.USER.name(), Role.DEMO.name()))
 			.addFilterBefore(new CurrentUserFilter(users), AnonymousAuthenticationFilter.class)
 			.addFilterBefore(new UploadFilter(), CsrfFilter.class)
