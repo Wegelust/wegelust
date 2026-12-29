@@ -191,6 +191,14 @@ Auch hier vergleicht ein langsamer Rechner weniger Wege.
 
 Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
 
+## Auf einem Server
+
+Alles dafür liegt in `deploy/`. Die Einrichtung und was vor der ersten Einladung zu tun ist, steht in [docs/ONLINE.md](docs/ONLINE.md#phase-e-deployment).
+
+Impressum und Datenschutzerklärung (`/impressum`, `/datenschutz`) bekommen ihre Angaben aus der Konfiguration, nie aus Git: `WEGELUST_LEGAL_NAME`, `WEGELUST_LEGAL_STREET`, `WEGELUST_LEGAL_CITY`, `WEGELUST_LEGAL_EMAIL`, optional `WEGELUST_LEGAL_PHONE`. Ohne sie stehen dort Platzhalter. Die Texte sind Entwürfe. `WEGELUST_LEGAL_REVIEWED=true` blendet die Hinweise aus, was rechtlich zu prüfen ist.
+
+`WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false` schaltet die Ebene „Radrouten“ ab.
+
 ## Fremde Dienste und Daten
 
 Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen und Nutzungsbedingungen.

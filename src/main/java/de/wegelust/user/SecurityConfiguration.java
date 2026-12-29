@@ -48,7 +48,7 @@ class SecurityConfiguration {
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
 				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/favicon.svg", "/robots.txt").permitAll()
-				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/error", "/actuator/health").permitAll()
+				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/datenschutz", "/error", "/actuator/health").permitAll()
 				.requestMatchers("/actuator/**").denyAll()
 				.requestMatchers("/anmelden/passkey", "/anmelden/passkey/**").hasAuthority(SignInStep.PASSKEY.authority())
 				.requestMatchers("/anmelden/einrichten").hasAuthority(SignInStep.PASSKEY_SETUP.authority())

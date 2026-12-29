@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Datenschutz')}"></head>
+<body>
+<header class="sheet__header">
+	<a class="site-header__brand" th:href="@{/}"><th:block th:replace="~{fragments/layout :: brand}"></th:block></a>
+	<nav class="site-header__nav" aria-label="Hauptnavigation">
+		<a class="site-header__link" th:href="@{/impressum}">Impressum</a>
+		<a class="site-header__link" th:href="@{/datenschutz}" aria-current="page">Datenschutz</a>
+		<a class="site-header__link" th:href="@{/}">Zu Wegelust</a>
+	</nav>
+</header>
+<main class="sheet__main">
+	<h1 class="sheet__title">Datenschutzerklärung</h1>
+	<p th:replace="~{fragments/legal :: draft}"></p>
+	<section class="prose">
+		<h2>Wer verantwortlich ist</h2>
+		<address th:replace="~{fragments/legal :: address}"></address>
+		<p th:replace="~{fragments/legal :: contact}"></p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Ob die DSGVO gilt oder die Ausnahme für rein persönliche und familiäre Tätigkeiten greift. Für eine Seite im Internet mit eingeladenen Nutzern ist im Zweifel davon auszugehen, dass sie gilt.</p>
+	</section>
+	<section class="prose">
+		<h2>Kurz gesagt</h2>
+		<ul>
+			<li>Wegelust speichert, was du selbst einträgst oder hochlädst, und was zum Anmelden nötig ist.</li>
+			<li>Es gibt keine Werbung, keine Statistik über dein Verhalten und keine Cookies, die dafür da sind.</li>
+			<li>Die Karten lädt dein Browser direkt bei anderen Diensten. Sie sehen dabei deine IP-Adresse und welchen Ausschnitt du ansiehst.</li>
+			<li>Du kannst deine Daten jederzeit herunterladen und dein Konto selbst löschen.</li>
+		</ul>
+	</section>
+	<section class="prose">
+		<h2>Beim Aufruf der Seite</h2>
+		<p>Dein Browser überträgt technisch notwendig deine IP-Adresse. Wegelust führt kein Protokoll der Zugriffe. Um Überlastung und das Erraten von Passwörtern zu verhindern, zählt es Anfragen und fehlgeschlagene Anmeldungen pro IP-Adresse. Das steht nur im Arbeitsspeicher und verfällt nach höchstens 15 Minuten. Bei Fehlern schreibt die Anwendung technische Meldungen in ein Protokoll. IP-Adressen, Strecken und Orte gehören nicht hinein.</p>
+		<p>Rechtsgrundlage ist das berechtigte Interesse an einem sicheren Betrieb (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
+	</section>
+	<section class="prose">
+		<h2>Dein Konto</h2>
+		<ul>
+			<li><strong>Anmeldung:</strong> Benutzername, Passwort als Hash, wann das Konto angelegt, das Passwort geändert und die letzte Anmeldung war. Eine E-Mail-Adresse ist nicht nötig.</li>
+			<li><strong>Passkeys</strong>, falls du welche einrichtest: öffentlicher Schlüssel, Bezeichnung, wann er eingerichtet und zuletzt benutzt wurde. Fingerabdruck oder Gesicht bleiben auf deinem Gerät.</li>
+			<li><strong>Einladung:</strong> eine Notiz des Admins, für wen sie ist, und welches Konto daraus entstanden ist.</li>
+			<li><strong>Sitzung:</strong> eine Kennung, dein Benutzername und die IP-Adresse der Anmeldung. Sie wird beim Abmelden gelöscht, sonst nach 14 Tagen ohne Nutzung.</li>
+		</ul>
+		<p>Rechtsgrundlage ist die Bereitstellung des Kontos, um das du gebeten hast (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Ob Buchstabe b (Vertrag) auch für ein kostenloses privates Angebot passt oder besser Buchstabe a oder f genannt wird.</p>
+	</section>
+	<section class="prose">
+		<h2>Touren und Aufzeichnungen</h2>
+		<p>Wegelust speichert geplante Touren mit Wegpunkten und vorgemerkten Orten, deine Einstellungen und zuletzt benutzte Eingaben wie den Startort. Importierst du GPX-Dateien, kommen die Strecke mit Zeiten und die Datei selbst dazu.</p>
+		<p><strong>Aufzeichnungen verraten viel:</strong> zum Beispiel wo du wohnst und wann du unterwegs bist. Die Originaldatei kann auch Werte wie den Puls enthalten. Wegelust wertet sie nicht aus, bewahrt sie aber mit der Datei auf. Lade nur hoch, was du hier speichern möchtest.</p>
+		<p>Andere Nutzer sehen deine Daten nicht, und auch in der Verwaltung sind sie nicht zu sehen. Wer den Server betreibt, hat technisch Zugriff auf die Datenbank. Sie ist nicht zusätzlich verschlüsselt.</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Puls und ähnliche Werte können Gesundheitsdaten nach Art. 9 DSGVO sein. Dann wäre eine ausdrückliche Einwilligung nötig, oder Wegelust müsste sie beim Import entfernen.</p>
+		<th:block th:if="${demo}">
+			<p><strong>Gemeinsames Testkonto:</strong> Was dort gespeichert wird, sehen alle, die sein Passwort kennen. Jede Nacht wird es zurückgesetzt. Dateien lassen sich dort nicht hochladen.</p>
+		</th:block>
+	</section>
+	<section class="prose">
+		<h2>Wie lange</h2>
+		<p>Deine Daten bleiben gespeichert, bis du sie oder dein Konto löschst. Vor einer neuen Version von Wegelust entsteht auf demselben Server eine Kopie der Datenbank, die letzten drei bleiben erhalten. Gelöschtes ist darin noch enthalten, bis sie durch neuere ersetzt sind.</p>
+		<p>Weitere Sicherungskopien gibt es nicht. Lade deine Daten ab und zu herunter, wenn sie dir wichtig sind.</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Ob die Kopien nach einer festen Frist gelöscht werden müssen. Bisher hängt es davon ab, wie oft es neue Versionen gibt.</p>
+	</section>
+	<section class="prose">
+		<h2>Cookies und Speicher im Browser</h2>
+		<ul>
+			<li><strong>SESSION</strong> hält dich angemeldet.</li>
+			<li><strong>XSRF-TOKEN</strong> verhindert, dass andere Seiten in deinem Namen etwas ändern.</li>
+			<li><strong>REDIRECT_URI</strong> merkt sich bis zur Anmeldung, welche Seite du öffnen wolltest.</li>
+			<li>Im Speicher des Browsers stehen der zuletzt gezeigte Kartenausschnitt und, falls du Garmin Sync benutzt, welches Laufwerk du ausgewählt hast.</li>
+		</ul>
+		<p>Alles davon ist für die Funktionen nötig, die du benutzt (§ 25 Abs. 2 Nr. 2 TDDDG). Eine Einwilligung ist deshalb nicht erforderlich.</p>
+	</section>
+	<section class="prose">
+		<h2>Karten von anderen Diensten</h2>
+		<p>Dein Browser lädt die Karten direkt bei den folgenden Diensten. Sie erhalten deine IP-Adresse, Angaben zu deinem Browser, die Adresse von Wegelust und welche Kartenausschnitte du ansiehst. Deine Touren, Aufzeichnungen und dein Benutzername werden nicht übertragen.</p>
+		<ul>
+			<li><a href="https://openfreemap.org">OpenFreeMap</a>: Standardkarte, bei jeder Ansicht mit Karte</li>
+			<li th:if="${cycleRoutes}"><a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a>: nur wenn du die Ebene „Radrouten“ einschaltest</li>
+			<li><a href="https://mapterhorn.com">Mapterhorn</a>: nur wenn du „Relief“ oder „Höhenlinien“ einschaltest</li>
+			<li th:if="${satellite}"><a href="https://www.esri.com/en-us/privacy/overview">Esri</a> (USA): nur wenn du „Satellit“ auswählst</li>
+		</ul>
+		<p>Rechtsgrundlage ist das berechtigte Interesse, eine Karte zu zeigen, ohne die Wegelust nicht benutzbar wäre (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Sitz und Datenschutzhinweise der Dienste, eingesetzte Unterauftragnehmer wie ein CDN und eine mögliche Übertragung in Länder außerhalb der EU.</p>
+		<p class="prose__check" th:if="${satellite and not legal.reviewed}"><strong>Zu prüfen:</strong> Grundlage für die Übertragung an Esri in die USA, zum Beispiel das EU-US Data Privacy Framework, und ob dafür eine Einwilligung nötig ist.</p>
+		<p>Routen und Orte entlang der Strecke berechnet Wegelust auf dem eigenen Server. Dafür verlässt keine Position den Server.</p>
+	</section>
+	<section class="prose">
+		<h2>Wo die Daten liegen</h2>
+		<p>Der Server steht bei der Hetzner Online GmbH, Industriestr. 25, 91710 Gunzenhausen. Sie verarbeitet die Daten im Auftrag des Betreibers (Art. 28 DSGVO).</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Den Vertrag zur Auftragsverarbeitung mit Hetzner abschließen, und den Standort des Servers ergänzen.</p>
+	</section>
+	<section class="prose">
+		<h2>Deine Rechte</h2>
+		<ul>
+			<li><strong>Auskunft und Mitnahme:</strong> Unter „Konto“ kannst du alle deine Daten herunterladen.</li>
+			<li><strong>Löschung:</strong> Touren und Aufzeichnungen löschst du einzeln, unter „Konto“ alles auf einmal.</li>
+			<li><strong>Berichtigung, Einschränkung und Widerspruch</strong> gegen eine Verarbeitung aus berechtigtem Interesse: Schreib an die Adresse oben.</li>
+			<li><strong>Beschwerde</strong> bei einer Aufsichtsbehörde für den Datenschutz, zum Beispiel an deinem Wohnort.</li>
+		</ul>
+		<p>Du musst keine Daten angeben. Ohne Benutzername und Passwort gibt es aber kein Konto. Automatisierte Entscheidungen über dich gibt es nicht.</p>
+		<p class="prose__check" th:unless="${legal.reviewed}"><strong>Zu prüfen:</strong> Die zuständige Aufsichtsbehörde nennen (richtet sich nach dem Wohnsitz des Betreibers) und das Datum dieser Fassung ergänzen.</p>
+	</section>
+</main>
+</body>
+</html>

@@ -352,13 +352,23 @@ Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und 
 
 ### Phase F: Vor der ersten Einladung
 
-- [ ] Datenschutzerklärung und Impressum. Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
+- [ ] Datenschutzerklärung und Impressum: Seiten und Entwürfe sind fertig, Angaben und rechtliche Prüfung fehlen. Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
 - [ ] Vertrag zur Auftragsverarbeitung mit Hetzner
-- [ ] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
+- [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in die Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [ ] Danach Basic Auth abschalten
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
+
+#### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
+
+1. **Impressum und Datenschutz:** In `/opt/wegelust/.env` `WEGELUST_LEGAL_NAME`, `_STREET`, `_CITY` (mit Postleitzahl), `_EMAIL` und bei Bedarf `_PHONE` eintragen, dann `docker compose up -d`. Alle Hinweise „Zu prüfen“ auf `/impressum` und `/datenschutz` klären, Texte in `legal-notice.html` und `privacy.html` anpassen. Erst danach `WEGELUST_LEGAL_REVIEWED=true`. Persönliche Angaben nie in eine Datei aus Git schreiben.
+2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
+3. **Hetzner:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
+4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.
+5. **Von außen prüfen:** `nmap -Pn wegelust.de` (nur 22, 80, 443), TLS mit einem Test wie SSL Labs, Header mit `curl -I`.
+6. **Basic Auth abschalten:** Zeile `import password` im `deploy/Caddyfile` entfernen und deployen.
+7. **Überwachung:** einen Dienst auf `https://wegelust.de/anmelden` ansetzen. Er bekommt 401, solange Basic Auth an ist. Für den freien Platz fehlt noch etwas, z. B. ein Timer, der sich bei einem solchen Dienst meldet, solange mehr als 15 GB frei sind.
 
 ## Umsetzung
 
@@ -411,6 +421,8 @@ Phase A bis D sind fertig und geprüft, Phase E ist vorbereitet, soweit es ohne 
 - **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
+- **Impressum und Datenschutz** stehen unter `/impressum` und `/datenschutz`, sind auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Fehlende Angaben und Hinweise zur Prüfung sind gestrichelt umrandet. Die Datenschutzerklärung nennt Radrouten, Satellitenbilder und Testkonto nur, wenn sie eingeschaltet sind.
+- **Radrouten abschalten:** `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false`. Der Browser darf sich dann auch nicht mehr mit dem Dienst verbinden.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte

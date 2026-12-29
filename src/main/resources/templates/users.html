@@ -82,6 +82,7 @@
 			<button class="button" type="submit">Link erstellen</button>
 		</form>
 	</section>
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
 </main>
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/administration.js}"></script>

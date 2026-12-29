@@ -479,7 +479,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			},
 			paint: { "text-halo-width": 1.5 },
 		}, names);
-		addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
+		if (cycleRoutesUrl) {
+			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
+		}
 		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
@@ -688,7 +690,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.setPaintProperty("contours", "line-color", contourColor);
 			map.setPaintProperty("contour-labels", "text-color", contourColor);
 			map.setPaintProperty("contour-labels", "text-halo-color", satellite ? "#000000" : "#ffffff");
-			show("cycle-routes", cycleRoutes);
+			if (cycleRoutesUrl) {
+				show("cycle-routes", cycleRoutes);
+			}
 			map.setPaintProperty("heatmap", "heatmap-color", heatColor(satellite ? "--color-heat-satellite" : "--color-heat"));
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),

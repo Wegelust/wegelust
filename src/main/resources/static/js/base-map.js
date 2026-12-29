@@ -14,7 +14,9 @@ export function setupBaseMap(routeMap) {
 	const options = [...choices.querySelectorAll("input")];
 	const contours = document.querySelector("#contours-toggle");
 	const contoursNote = document.querySelector("#contours-note");
-	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }));
+	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }))
+		// the cycle routes can be switched off by the server
+		.filter(({ toggle }) => toggle);
 
 	const chosenMap = () => options.find(({ checked }) => checked).value;
 	const shownLayers = () => Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked]));

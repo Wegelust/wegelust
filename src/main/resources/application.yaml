@@ -72,6 +72,8 @@ wegelust:
     satellite-key-url: https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}
     # Answers with an error if the key is not valid for maps, unlike the tiles.
     satellite-check-url: https://basemapstyles-api.arcgis.com/arcgis/rest/services/styles/v2/styles/arcgis/imagery
+    # The service is for non-commercial open source applications, so it can be switched off if there are objections.
+    cycle-routes-enabled: true
     # Transparent tiles with nothing but signposted cycle routes, drawn on top of the chosen map.
     cycle-routes-url: https://tile.waymarkedtrails.org/cycling/{z}/{x}/{y}.png
     # Elevation data in terrarium encoding, used for shaded hills and contour lines.
@@ -123,3 +125,12 @@ wegelust:
     password: ""
     # What others have stored there is deleted every night.
     reset-cron: "0 30 3 * * *"
+  legal:
+    # Who is responsible, for the legal notice and the privacy policy. Never put real data into this file, it is public.
+    name: ""
+    street: ""
+    city: ""
+    email: ""
+    phone: ""
+    # Both pages are drafts. As long as they have not been checked, they show what has to be.
+    reviewed: false

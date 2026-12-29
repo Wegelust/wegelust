@@ -11,6 +11,7 @@
 		<p th:if="${status == 422 || status == 413}">Die Datei ist zu groß, oder dein Speicherplatz ist voll.</p>
 		<p><a th:href="@{/}">Zurück zur Karte</a></p>
 	</div>
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
 </main>
 </body>
 </html>

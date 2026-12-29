@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.Objects;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -30,7 +31,9 @@ class ContentSecurityPolicy extends OncePerRequestFilter {
 
 	ContentSecurityPolicy(WegelustProperties properties) {
 		WegelustProperties.Map map = properties.map();
-		this.mapServices = Stream.of(map.styleUrl().toString(), map.satelliteUrl(), map.satelliteKeyUrl(), map.cycleRoutesUrl(), map.terrainUrl())
+		this.mapServices = Stream.of(map.styleUrl().toString(), map.satelliteUrl(), map.satelliteKeyUrl(),
+				map.cycleRoutesEnabled() ? map.cycleRoutesUrl() : null, map.terrainUrl())
+			.filter(Objects::nonNull)
 			.map(ContentSecurityPolicy::origin).distinct().collect(Collectors.joining(" "));
 	}
 

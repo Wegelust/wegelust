@@ -13,6 +13,7 @@
 	<form class="entry__form entry__form--more" method="post" th:action="@{/abmelden}">
 		<button class="button button--quiet" type="submit">Abbrechen und abmelden</button>
 	</form>
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
 </main>
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/passkeys.js}"></script>

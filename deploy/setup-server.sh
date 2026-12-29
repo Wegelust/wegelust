@@ -90,6 +90,14 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 WEGELUST_DEMO_USERNAME=demo
 # Leave it empty to remove the demo account
 WEGELUST_DEMO_PASSWORD=$demo_password
+# For the legal notice and the privacy policy, in quotes if there are spaces
+WEGELUST_LEGAL_NAME=
+WEGELUST_LEGAL_STREET=
+WEGELUST_LEGAL_CITY=
+WEGELUST_LEGAL_EMAIL=
+WEGELUST_LEGAL_PHONE=
+# true hides the notes about what has to be checked
+WEGELUST_LEGAL_REVIEWED=false
 CONF
   )
 fi
