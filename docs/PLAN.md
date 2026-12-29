@@ -54,7 +54,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Geplante Routen speichern, auflisten, bearbeiten und löschen
 - [x] GPX-Export für Garmin
-- [x] „Garmin Sync“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Radtour auf einem Server läuft. Die Datei enthält nur die Strecke, keine Orte. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
+- [x] „Garmin Sync“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Radtour auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - [x] GPX-Import mit mehreren Dateien, Auswahl geplant oder gefahren, Erkennung von Duplikaten
 - Importierte Planungen behalten ihren Verlauf und haben keine Wegpunkte. Sie lassen sich umbenennen, aber nicht umplanen.
 

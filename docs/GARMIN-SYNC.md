@@ -44,6 +44,7 @@ Der Dateiname enthält die Nummer der Tour. Erneutes Kopieren ersetzt die Datei,
 - **geprüft:** Alle 68 damals gespeicherten Touren ergeben FIT-Dateien mit gültigen Prüfsummen, von einem unabhängigen Decoder gelesen.
 - **geprüft:** Kopieren, erneutes Kopieren, falsches Laufwerk und „nicht angeschlossen“ in Chrome. Statt des Laufwerks diente ein Ordner im privaten Dateisystem des Browsers.
 - **offen:** Der ganze Weg mit dem echten Edge: Auswahl des Laufwerks in Chrome, Übernahme aus `NewFiles`, Navigation mit der Strecke.
+- **offen:** Wie der Edge die Orte anzeigt, und wie viel er von ihrem Namen zeigt.
 - **offen:** Ob der Edge eine schon übernommene Strecke beim nächsten Mal ersetzt oder doppelt anlegt. Jede Datei hat einen neuen Zeitpunkt der Erstellung (`time_created`).
 
 ## FIT-Strecken
@@ -55,7 +56,9 @@ Der Dateiname enthält die Nummer der Tour. Erneutes Kopieren ersetzt die Datei,
 - Der Name hat höchstens 49 Bytes in UTF-8.
 - Der Stopp steht hinter allen Punkten. Laut Gadgetbridge frieren manche Geräte sonst ein (**berichtet**).
 - Größe: 11 bis 174 KB. Die Strecken von Garmin Connect auf dem Edge waren bis 255 KB groß.
-- Verpflegung und Übernachtungen fehlen noch. Sie ließen sich als `course_point` ergänzen.
+- Vorgemerkte Orte und Übernachtungen stehen als `course_point` in der Datei, dieselben wie im GPX. Sie gehören zu einer Stelle auf der Strecke. Ein Ort abseits davon bekommt deshalb die nächstgelegene Stelle, und sein Name nennt die Entfernung: „Bäckerei, 200 m abseits“. Bis 30 m gilt er als an der Strecke.
+- Führt die Strecke mehrmals gleich nah an einem Ort vorbei, zählt das erste Mal.
+- Genutzt werden nur die Typen Wasser, Essen und Allgemein. Es gibt neuere, z. B. für Campingplätze, aber es ist offen, ob der Edge 530 sie kennt.
 
 ## Bluetooth vom MacBook (verworfen)
 

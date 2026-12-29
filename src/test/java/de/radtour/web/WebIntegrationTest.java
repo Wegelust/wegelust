@@ -216,7 +216,8 @@ class WebIntegrationTest {
 
 		mvc.perform(get("/touren/1/fit"))
 			.andExpect(header().string("Content-Disposition", containsString(".fit")))
-			.andExpect(content().string(containsString(".FIT")));
+			.andExpect(content().string(containsString(".FIT")))
+			.andExpect(content().string(containsString("Friedhof, 730 m abseits")));
 
 		mvc.perform(post("/touren/1/delete")).andExpect(redirectedUrl("/touren"));
 		mvc.perform(get("/touren/1")).andExpect(status().isNotFound());
@@ -274,6 +275,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/touren/1/gpx"))
 			.andExpect(content().string(containsString("<wpt lat=\"48.8\" lon=\"8.0\"><name>Gasthof Linde</name>")))
 			.andExpect(content().string(containsString("bernachtung</name><sym>Lodging</sym>")));
+		mvc.perform(get("/touren/1/fit")).andExpect(content().string(containsString("Gasthof Linde")));
 
 		// another kind of route has no days
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(trip.replace("MULTI_DAY", "A_TO_B")))

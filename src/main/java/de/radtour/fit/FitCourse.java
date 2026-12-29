@@ -2,13 +2,17 @@ package de.radtour.fit;
 
 import de.radtour.geo.Coordinate;
 import de.radtour.geo.Geo;
+import de.radtour.gpx.GpxPlace;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Writes a route as a FIT course, the format in which Garmin devices keep their routes.
@@ -24,6 +28,12 @@ public final class FitCourse {
 	/** Including the zero at its end. */
 	private static final int NAME_SIZE = 50;
 	private static final long UNKNOWN_ALTITUDE = 0xFFFF;
+	/** Places that are closer are treated as if they were on the route. */
+	private static final int ON_ROUTE_METERS = 30;
+
+	private static final int GENERIC = 0;
+	private static final int WATER = 3;
+	private static final int FOOD = 4;
 
 	private static final int[] CRC_TABLE = {
 		0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401,
@@ -56,7 +66,9 @@ public final class FitCourse {
 			new Field(9, Type.UINT32), new Field(21, Type.UINT16), new Field(22, Type.UINT16), new Field(25, Type.ENUM)),
 		EVENT(21, new Field(253, Type.UINT32), new Field(0, Type.ENUM), new Field(1, Type.ENUM), new Field(4, Type.ENUM)),
 		RECORD(20, new Field(253, Type.UINT32), new Field(0, Type.SINT32), new Field(1, Type.SINT32),
-			new Field(5, Type.UINT32), new Field(2, Type.UINT16));
+			new Field(5, Type.UINT32), new Field(2, Type.UINT16)),
+		COURSE_POINT(32, new Field(254, Type.UINT16), new Field(1, Type.UINT32), new Field(2, Type.SINT32),
+			new Field(3, Type.SINT32), new Field(4, Type.UINT32), new Field(5, Type.ENUM), new Field(6, Type.STRING));
 
 		private final int number;
 		private final Field[] fields;
@@ -67,13 +79,22 @@ public final class FitCourse {
 		}
 	}
 
+	/** A place together with the position on the route that is closest to it. */
+	private record Stop(GpxPlace place, Geo.Projection projection) {
+	}
+
 	private final ByteArrayOutputStream data = new ByteArrayOutputStream();
 
 	private FitCourse() {
 	}
 
-	/** Courses need a time for every point, which comes from the average speed in km/h. */
-	public static byte[] write(String name, List<Coordinate> line, double speed, Instant createdAt) {
+	/**
+	 * Courses need a time for every point, which comes from the speed.
+	 *
+	 * @param places devices expect them on the route, so they are moved there and their name tells how far away they are
+	 * @param speed  average in km/h, for the times
+	 */
+	public static byte[] write(String name, List<Coordinate> line, List<GpxPlace> places, double speed, Instant createdAt) {
 		if (line.size() < 2) {
 			throw new IllegalArgumentException("A course needs at least two points");
 		}
@@ -90,7 +111,7 @@ public final class FitCourse {
 		// manufacturer and product are those of Garmin Connect
 		course.add(Message.FILE_ID, 1, start, 1, 65534, COURSE_FILE);
 		course.define(Message.COURSE);
-		course.addName(name);
+		course.add(Message.COURSE, shorten(name, NAME_SIZE - 1), CYCLING);
 		course.define(Message.LAP);
 		course.add(Message.LAP, start, start, semicircles(first.lat()), semicircles(first.lon()), semicircles(last.lat()),
 			semicircles(last.lon()), duration * 1000, duration * 1000, Math.round(length * 100),
@@ -98,6 +119,7 @@ public final class FitCourse {
 		course.define(Message.EVENT);
 		// the timer starts, and stops at the end
 		course.add(Message.EVENT, start, 0, 0, 0);
+		course.addPlaces(places, line, distances, start, metersPerSecond);
 		course.define(Message.RECORD);
 		for (int i = 0; i < distances.length; i++) {
 			Coordinate point = line.get(i);
@@ -106,6 +128,54 @@ public final class FitCourse {
 		}
 		course.add(Message.EVENT, start + duration, 0, 4, 0);
 		return course.toFile();
+	}
+
+	private void addPlaces(List<GpxPlace> places, List<Coordinate> line, double[] distances, long start, double metersPerSecond) {
+		if (places.isEmpty()) {
+			return;
+		}
+		List<Stop> stops = places.stream().map(place -> new Stop(place, Geo.project(place.position(), line, distances)))
+			.sorted(Comparator.comparingDouble(stop -> stop.projection().along())).toList();
+		define(Message.COURSE_POINT);
+		for (int i = 0; i < stops.size(); i++) {
+			Stop stop = stops.get(i);
+			double along = stop.projection().along();
+			Coordinate position = positionAt(along, line, distances);
+			add(Message.COURSE_POINT, nameOf(stop), i, start + Math.round(along / metersPerSecond), semicircles(position.lat()),
+				semicircles(position.lon()), Math.round(along * 100), typeOf(stop.place()));
+		}
+	}
+
+	private static Coordinate positionAt(double along, List<Coordinate> line, double[] distances) {
+		int next = 1;
+		while (next < distances.length - 1 && distances[next] < along) {
+			next++;
+		}
+		Coordinate from = line.get(next - 1);
+		Coordinate to = line.get(next);
+		double length = distances[next] - distances[next - 1];
+		double fraction = length == 0 ? 0 : Math.clamp((along - distances[next - 1]) / length, 0, 1);
+		return new Coordinate(from.lon() + fraction * (to.lon() - from.lon()), from.lat() + fraction * (to.lat() - from.lat()));
+	}
+
+	/** Shortens the name of the place, but never the distance. */
+	private static byte[] nameOf(Stop stop) {
+		double meters = stop.projection().distance();
+		String away = meters < ON_ROUTE_METERS ? ""
+			: meters < 995 ? ", %d m abseits".formatted(Math.round(meters / 10) * 10)
+			: String.format(Locale.GERMAN, ", %.1f km abseits", meters / 1000);
+		byte[] name = shorten(Objects.requireNonNullElse(stop.place().name(), "Ort"), NAME_SIZE - 1 - away.length());
+		return ByteBuffer.allocate(name.length + away.length()).put(name).put(away.getBytes(StandardCharsets.UTF_8)).array();
+	}
+
+	/** Only types that old devices know as well. */
+	private static int typeOf(GpxPlace place) {
+		return switch (Objects.requireNonNullElse(place.symbol(), "")) {
+			case "Drinking Water" -> WATER;
+			// at a gas station cyclists get something to eat
+			case "Shopping Center", "Restaurant", "Gas Station" -> FOOD;
+			default -> GENERIC;
+		};
 	}
 
 	private static long semicircles(double degrees) {
@@ -137,20 +207,20 @@ public final class FitCourse {
 		}
 	}
 
-	private void addName(String name) {
-		data.write(Message.COURSE.ordinal());
-		data.write(CYCLING);
-		data.writeBytes(ByteBuffer.allocate(NAME_SIZE).put(shorten(name)).array());
+	/** For messages whose last field is a text. */
+	private void add(Message message, byte[] text, long... values) {
+		add(message, values);
+		data.writeBytes(ByteBuffer.allocate(NAME_SIZE).put(text).array());
 	}
 
 	/** Does not cut a character into pieces. */
-	private static byte[] shorten(String name) {
+	private static byte[] shorten(String name, int maxSize) {
 		StringBuilder result = new StringBuilder();
 		int size = 0;
 		for (int character : name.codePoints().toArray()) {
 			String text = Character.toString(character);
 			size += text.getBytes(StandardCharsets.UTF_8).length;
-			if (size >= NAME_SIZE) {
+			if (size > maxSize) {
 				break;
 			}
 			result.append(text);

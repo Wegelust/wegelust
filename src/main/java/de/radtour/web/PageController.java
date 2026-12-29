@@ -96,8 +96,7 @@ class PageController {
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@PathVariable long id) {
 		Tour tour = find(id);
-		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(),
-			Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList()));
+		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(), places(tour)));
 	}
 
 	/** A course for Garmin devices. */
@@ -105,7 +104,11 @@ class PageController {
 	ResponseEntity<byte[]> exportCourse(@PathVariable long id) {
 		Tour tour = find(id);
 		return download(tour.name(), ".fit", "application/vnd.ant.fit",
-			FitCourse.write(tour.name(), tour.coordinates(), speed(tour), Instant.now()));
+			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(tour), Instant.now()));
+	}
+
+	private static List<GpxPlace> places(Tour tour) {
+		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
 	}
 
 	/** The usual one of the bike, unless the tour has its own. */
