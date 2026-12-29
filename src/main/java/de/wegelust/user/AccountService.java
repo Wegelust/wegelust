@@ -22,8 +22,8 @@ public class AccountService {
 
 	public static final int MIN_PASSWORD_LENGTH = 12;
 	/** BCrypt does not look at more. */
-	private static final int MAX_PASSWORD_BYTES = 72;
-	private static final Pattern USERNAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{1,49}");
+	static final int MAX_PASSWORD_BYTES = 72;
+	static final Pattern USERNAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N}._-]{1,49}");
 
 	static final Duration INVITATION_VALIDITY = Duration.ofDays(7);
 	static final Duration PASSWORD_VALIDITY = Duration.ofHours(24);

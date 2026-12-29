@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -58,6 +59,7 @@ class SecurityConfiguration {
 				.requestMatchers("/touren/import", "/api/import/**").hasAnyRole(invited)
 				.requestMatchers(HttpMethod.POST, "/konto/**").hasAnyRole(invited)
 				.anyRequest().hasAnyRole(Role.ADMIN.name(), Role.USER.name(), Role.DEMO.name()))
+			.addFilterBefore(new CurrentUserFilter(users), AnonymousAuthenticationFilter.class)
 			.addFilterBefore(new UploadFilter(), CsrfFilter.class)
 			.addFilterAfter(new OtherUserFilter(), AuthorizationFilter.class)
 			// The scripts read the token from a cookie, so a page that is still open can go on after another login.
@@ -115,7 +117,9 @@ class SecurityConfiguration {
 
 	private static boolean isPage(HttpServletRequest request) {
 		String accept = request.getHeader("Accept");
+		// the pages for signing in are not where somebody wants to go
 		return HttpMethod.GET.matches(request.getMethod()) && !FROM_SCRIPT.matches(request)
+			&& !request.getRequestURI().startsWith(request.getContextPath() + "/anmelden")
 			&& accept != null && accept.contains("text/html");
 	}
 

@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import java.time.Duration;
 import com.webauthn4j.util.exception.WebAuthnException;
 import com.webauthn4j.verifier.exception.VerificationException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -29,15 +30,20 @@ class PasskeyController {
 	private static final Logger LOG = LoggerFactory.getLogger(PasskeyController.class);
 
 	private static final String OPTIONS = PasskeyController.class.getName() + ".options";
+	private static final String OPTIONS_CREATED = OPTIONS + ".created";
+	/** The browser waits for five minutes. */
+	private static final Duration OPTIONS_VALIDITY = Duration.ofMinutes(6);
 
 	private final Passkeys passkeys;
 	private final SignIn signIn;
 	private final PasswordCheck passwordCheck;
+	private final UserSessions sessions;
 
-	PasskeyController(Passkeys passkeys, SignIn signIn, PasswordCheck passwordCheck) {
+	PasskeyController(Passkeys passkeys, SignIn signIn, PasswordCheck passwordCheck, UserSessions sessions) {
 		this.passkeys = passkeys;
 		this.signIn = signIn;
 		this.passwordCheck = passwordCheck;
+		this.sessions = sessions;
 	}
 
 	@PostMapping(path = "/passkeys/optionen", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -50,7 +56,7 @@ class PasskeyController {
 			checkIsFirst(user);
 		}
 		PublicKeyCredentialCreationOptions options = passkeys.creationOptions(user);
-		session.setAttribute(OPTIONS, options);
+		keep(session, options);
 		return passkeys.toJson(options);
 	}
 
@@ -60,7 +66,15 @@ class PasskeyController {
 		if (SignInStep.PASSKEY_SETUP.isNextFor(user)) {
 			checkIsFirst(user);
 		}
-		passkeys.register(options(request.getSession(), PublicKeyCredentialCreationOptions.class), answer);
+		PublicKeyCredentialCreationOptions options = options(request.getSession(), PublicKeyCredentialCreationOptions.class);
+		// somebody else may have signed in since then, in the same session
+		if (!options.getUser().getName().equals(user.getName())) {
+			LOG.warn("The options belong to somebody else, not to {}", user.getPrincipal());
+			throw new IllegalArgumentException("Options of somebody else");
+		}
+		passkeys.register(options, answer);
+		// whoever got in with nothing but the password must not stay, and could even remove the passkey
+		sessions.end(user.getName(), request.getSession().getId());
 		if (SignInStep.PASSKEY_SETUP.isNextFor(user)) {
 			signIn.complete(request, response, user);
 		}
@@ -77,7 +91,7 @@ class PasskeyController {
 	@PostMapping(path = "/anmelden/passkey/optionen", produces = MediaType.APPLICATION_JSON_VALUE)
 	String requestOptions(Authentication user, HttpSession session) {
 		PublicKeyCredentialRequestOptions options = passkeys.requestOptions(user);
-		session.setAttribute(OPTIONS, options);
+		keep(session, options);
 		return passkeys.toJson(options);
 	}
 
@@ -88,11 +102,17 @@ class PasskeyController {
 		return Map.of("location", signIn.destination(request, response));
 	}
 
-	/** Each can only be answered once. */
+	private static void keep(HttpSession session, Object options) {
+		session.setAttribute(OPTIONS, options);
+		session.setAttribute(OPTIONS_CREATED, System.currentTimeMillis());
+	}
+
+	/** Each can only be answered once, and not much later. */
 	private static <T> T options(HttpSession session, Class<T> type) {
 		Object options = session.getAttribute(OPTIONS);
 		session.removeAttribute(OPTIONS);
-		if (!type.isInstance(options)) {
+		if (!type.isInstance(options) || !(session.getAttribute(OPTIONS_CREATED) instanceof Long created)
+			|| System.currentTimeMillis() - created > OPTIONS_VALIDITY.toMillis()) {
 			throw new IllegalArgumentException("There are no options to answer");
 		}
 		return type.cast(options);

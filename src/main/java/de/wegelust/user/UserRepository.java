@@ -1,5 +1,8 @@
 package de.wegelust.user;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -54,11 +57,19 @@ public class UserRepository {
 		if (username.length() > MAX_NAME_LENGTH || username.chars().anyMatch(Character::isISOControl)) {
 			return Optional.empty();
 		}
-		return jdbc.sql("select id, username, role, locked, password_hash from app_user where lower(username) = lower(:username)")
+		return jdbc.sql("select id, username, role, locked, password_hash, password_changed_at from app_user where lower(username) = lower(:username)")
 			.param("username", username)
 			.query((row, _) -> new SignedInUser(row.getLong("id"), row.getString("username"), Role.valueOf(row.getString("role")),
-				row.getBoolean("locked"), row.getString("password_hash")))
+				row.getBoolean("locked"), row.getString("password_hash"),
+				row.getObject("password_changed_at", OffsetDateTime.class).toInstant()))
 			.optional();
+	}
+
+	/** Whether the account still is as it was when the user signed in. */
+	boolean maySignedInContinue(long id, Instant passwordChangedAt) {
+		return jdbc.sql("""
+				select exists (select from app_user where id = :id and not locked and password_changed_at = :passwordChangedAt)""")
+			.param("id", id).param("passwordChangedAt", passwordChangedAt.atOffset(ZoneOffset.UTC)).query(Boolean.class).single();
 	}
 
 	/** As it is written in the database. */

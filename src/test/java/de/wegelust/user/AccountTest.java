@@ -331,6 +331,40 @@ class AccountTest {
 		perform(post("/passkeys/optionen"), session).andExpect(status().isUnprocessableContent());
 	}
 
+	/** The options for the passkey of an admin must not be answered by somebody else who has signed in since then. */
+	@Test
+	void aPasskeyIsOnlyForWhoeverHasAskedForIt(CapturedOutput output) throws Exception {
+		users.insert("chefin", encoder.encode(PASSWORD), Role.ADMIN);
+		Cookie admin = session("chefin", PASSWORD);
+		perform(post("/passkeys/optionen"), admin).andExpect(status().isOk());
+		Cookie sameSession = perform(post("/anmelden").param("username", "anna").param("password", PASSWORD), admin)
+			.andExpect(redirectedUrl("/")).andReturn().getResponse().getCookie("SESSION");
+		perform(post("/passkeys").contentType(MediaType.APPLICATION_JSON).content("{}"), sameSession)
+			.andExpect(status().isUnprocessableContent());
+		assertThat(output).contains("options belong to somebody else");
+	}
+
+	/** Locked while the password was being checked, so the session did not exist yet when all were ended. */
+	@Test
+	void aLateSessionOfALockedUserEnds() throws Exception {
+		Cookie session = session("anna", PASSWORD);
+		jdbc.sql("update app_user set locked = true where id = :id").param("id", anna).update();
+		perform(get("/api/session"), session).andExpect(status().isUnauthorized());
+		jdbc.sql("update app_user set locked = false").update();
+		perform(get("/api/session"), session).andExpect(status().isUnauthorized());
+
+		Cookie other = session("anna", PASSWORD);
+		users.setPassword(anna, encoder.encode(OTHER_PASSWORD));
+		perform(get("/touren").accept(MediaType.TEXT_HTML), other).andExpect(redirectedUrl("/anmelden"));
+	}
+
+	@Test
+	void doesNotReturnToTheStepsOfSigningIn() throws Exception {
+		Cookie[] cookies = perform(get("/anmelden/passkey").accept(MediaType.TEXT_HTML)).andExpect(redirectedUrl("/anmelden"))
+			.andReturn().getResponse().getCookies();
+		perform(post("/anmelden").param("username", "anna").param("password", PASSWORD), cookies).andExpect(redirectedUrl("/"));
+	}
+
 	@Test
 	void passkeysAreVoluntaryForOthers() throws Exception {
 		Cookie session = session("anna", PASSWORD);
@@ -372,8 +406,17 @@ class AccountTest {
 		Map<String, String> files = unzip(perform(get("/konto/export"), session("anna", PASSWORD))
 			.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
 		assertThat(files.keySet().stream().map(name -> name.replaceAll("\\d+ ", ""))).containsExactly(
-			"aufzeichnungen/Fahrt.gpx", "einstellungen.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
+			"aufzeichnungen/Fahrt.gpx", "einstellungen.json", "gemerkt.json", "konto.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
 		assertThat(files.values()).anyMatch("<gpx>original</gpx>"::equals).noneMatch(content -> content.contains("Geheim"));
+	}
+
+	/** An emoji takes two characters, half of one can not be written into a ZIP file. */
+	@Test
+	void exportsLongNames() throws Exception {
+		tours.insertImported(anna, "x".repeat(79) + "\uD83D\uDEB2 und mehr", Bike.ROAD, List.of(), LINE, 1, 0, "hash");
+		Map<String, String> files = unzip(perform(get("/konto/export"), session("anna", PASSWORD))
+			.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
+		assertThat(files.keySet()).anyMatch(name -> name.endsWith("x\uD83D\uDEB2.gpx"));
 	}
 
 	private static Map<String, String> unzip(byte[] content) throws IOException {

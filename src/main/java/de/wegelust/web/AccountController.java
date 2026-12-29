@@ -1,5 +1,12 @@
 package de.wegelust.web;
 
+import org.springframework.security.core.Authentication;
+import de.wegelust.settings.RememberedRepository;
+import de.wegelust.user.SignIn;
+import de.wegelust.user.UserRepository;
+import de.wegelust.user.User;
+import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
@@ -44,9 +51,13 @@ class AccountController {
 	private final SettingsRepository settings;
 	private final JsonMapper mapper;
 	private final ImportMap importMap;
+	private final UserRepository users;
+	private final RememberedRepository remembered;
+	private final SignIn signIn;
 
 	AccountController(AccountService accounts, PasswordCheck passwordCheck, Passkeys passkeys, TourRepository tours,
-					  RecordingRepository recordings, SettingsRepository settings, JsonMapper mapper, ImportMap importMap) {
+					  RecordingRepository recordings, SettingsRepository settings, JsonMapper mapper, ImportMap importMap,
+					  UserRepository users, RememberedRepository remembered, SignIn signIn) {
 		this.accounts = accounts;
 		this.passwordCheck = passwordCheck;
 		this.passkeys = passkeys;
@@ -55,6 +66,9 @@ class AccountController {
 		this.settings = settings;
 		this.mapper = mapper;
 		this.importMap = importMap;
+		this.users = users;
+		this.remembered = remembered;
+		this.signIn = signIn;
 	}
 
 	@ModelAttribute
@@ -71,11 +85,13 @@ class AccountController {
 	}
 
 	@PostMapping("/konto/passwort")
-	String changePassword(@AuthenticationPrincipal SignedInUser user, @RequestParam String current, @RequestParam String password,
+	String changePassword(@AuthenticationPrincipal SignedInUser user, Authentication authentication, HttpServletResponse response,
+						  @RequestParam String current, @RequestParam String password,
 						  @RequestParam String repeated, HttpServletRequest request, Model model) {
 		try {
 			passwordCheck.check(user, current, request);
 			accounts.changePassword(user, password, repeated, request.getSession().getId());
+			signIn.passwordChanged(request, response, authentication);
 			return "redirect:/konto?passwort";
 		} catch (AccountException e) {
 			model.addAttribute("passwordError", e.getMessage());
@@ -115,38 +131,50 @@ class AccountController {
 	void export(@AuthenticationPrincipal SignedInUser user, HttpServletResponse response) throws IOException {
 		response.setContentType("application/zip");
 		response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"wegelust.zip\"");
-		try (ZipOutputStream zip = new ZipOutputStream(response.getOutputStream())) {
-			write(zip, "einstellungen.json", mapper.writeValueAsBytes(settings.get(user.id())));
-			for (TourSummary summary : tours.findAll(user.id())) {
-				Tour tour = tours.findById(user.id(), summary.id()).orElse(null);
-				if (tour == null) {
-					// deleted in the meantime
-					continue;
-				}
-				String name = "touren/" + fileName(tour.id(), tour.name());
-				write(zip, name + ".gpx", Gpx.write(tour.name(), tour.coordinates(), PageController.places(tour)));
-				// GPX does not contain what is needed to go on planning
-				write(zip, name + ".json", mapper.writeValueAsBytes(tour));
+		// Not closed after an exception: that would complete the file, and nobody would notice that something is missing.
+		ZipOutputStream zip = new ZipOutputStream(response.getOutputStream());
+		User account = users.findById(user.id()).orElseThrow();
+		write(zip, "konto.json", mapper.writeValueAsBytes(new Account(account.username(), account.createdAt(), account.lastLoginAt(),
+			passkeys.find(account.username()))));
+		// the last choices for the map, the start of round trips and the form for trips
+		write(zip, "gemerkt.json", mapper.writeValueAsBytes(remembered.get(user.id())));
+		write(zip, "einstellungen.json", mapper.writeValueAsBytes(settings.get(user.id())));
+		for (TourSummary summary : tours.findAll(user.id())) {
+			Tour tour = tours.findById(user.id(), summary.id()).orElse(null);
+			if (tour == null) {
+				// deleted in the meantime
+				continue;
 			}
-			for (RecordingSummary summary : recordings.findAll(user.id())) {
-				Recording recording = recordings.findById(user.id(), summary.id()).orElse(null);
-				if (recording != null) {
-					write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".gpx",
-						recordings.findGpx(user.id(), recording.id()).orElseGet(() ->
-							Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
-				}
+			String name = "touren/" + fileName(tour.id(), tour.name());
+			write(zip, name + ".gpx", Gpx.write(tour.name(), tour.coordinates(), PageController.places(tour)));
+			// GPX does not contain what is needed to go on planning
+			write(zip, name + ".json", mapper.writeValueAsBytes(tour));
+		}
+		for (RecordingSummary summary : recordings.findAll(user.id())) {
+			Recording recording = recordings.findById(user.id(), summary.id()).orElse(null);
+			if (recording != null) {
+				write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".gpx",
+					recordings.findGpx(user.id(), recording.id()).orElseGet(() ->
+						Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
 			}
 		}
+		zip.finish();
 	}
 
 	/** Names are not unique, so the id is a part of it. */
 	private static String fileName(long id, String name) {
-		return id + " " + name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").substring(0, Math.min(name.length(), 80));
+		String safe = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_");
+		// never a half of a character that takes two, such as an emoji
+		int length = Math.min(safe.codePointCount(0, safe.length()), 80);
+		return id + " " + safe.substring(0, safe.offsetByCodePoints(0, length));
 	}
 
 	private static void write(ZipOutputStream zip, String name, byte[] content) throws IOException {
 		zip.putNextEntry(new ZipEntry(name));
 		zip.write(content);
 		zip.closeEntry();
+	}
+
+	private record Account(String username, Instant createdAt, @Nullable Instant lastLoginAt, List<Passkeys.Passkey> passkeys) {
 	}
 }

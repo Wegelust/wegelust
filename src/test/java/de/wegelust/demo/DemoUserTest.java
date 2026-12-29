@@ -153,6 +153,14 @@ class DemoUserTest {
 		assertThat(users.findById(id).orElseThrow().locked()).isTrue();
 	}
 
+	/** The application has to start nevertheless. */
+	@Test
+	void withoutAValidConfigurationThereIsNone() {
+		assertThat(account.create("demo", "x".repeat(73))).isEmpty();
+		assertThat(account.create("x".repeat(51), PASSWORD)).isEmpty();
+		assertThat(account.find()).isEmpty();
+	}
+
 	@Test
 	void theConfigurationDecidesAboutNameAndPassword() throws Exception {
 		assertThat(account.create("demo", "ein neues")).isEmpty();

@@ -17,7 +17,7 @@ import java.util.Collection;
 
 /** The last step of signing in. */
 @Component
-class SignIn {
+public class SignIn {
 
 	private final UserRepository users;
 	private final CookieRequestCache requested;
@@ -44,6 +44,16 @@ class SignIn {
 		SecurityContextHolder.setContext(context);
 		contexts.saveContext(context, request, response);
 		users.loggedIn(user.id());
+	}
+
+	/** The session goes on with the new password, which the user has just chosen. */
+	public void passwordChanged(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
+		SignedInUser user = users.findForLogin(authentication.getName()).orElseThrow();
+		user.eraseCredentials();
+		SecurityContext context = SecurityContextHolder.createEmptyContext();
+		context.setAuthentication(withAuthorities(user, authentication.getAuthorities(), authentication.getDetails()));
+		SecurityContextHolder.setContext(context);
+		contexts.saveContext(context, request, response);
 	}
 
 	/** The page that has been asked for before signing in. */

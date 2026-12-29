@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import java.time.Instant;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.CredentialsContainer;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,18 +21,29 @@ public final class SignedInUser implements UserDetails, CredentialsContainer {
 	private final String username;
 	private final Role role;
 	private final boolean locked;
+	private final @Nullable Instant passwordChangedAt;
 	private @Nullable String passwordHash;
 
 	public SignedInUser(long id, String username, Role role, boolean locked, @Nullable String passwordHash) {
+		this(id, username, role, locked, passwordHash, null);
+	}
+
+	SignedInUser(long id, String username, Role role, boolean locked, @Nullable String passwordHash, @Nullable Instant passwordChangedAt) {
 		this.id = id;
 		this.username = username;
 		this.role = role;
 		this.locked = locked;
 		this.passwordHash = passwordHash;
+		this.passwordChangedAt = passwordChangedAt;
 	}
 
 	public long id() {
 		return id;
+	}
+
+	/** Of the password that has been used to sign in. Always known, except in tests. */
+	@Nullable Instant passwordChangedAt() {
+		return passwordChangedAt;
 	}
 
 	public Role role() {

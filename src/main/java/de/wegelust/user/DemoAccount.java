@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import java.nio.charset.StandardCharsets;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -27,6 +28,13 @@ public class DemoAccount {
 	/** Returns the id if the account is new. An existing one gets the password, but stays locked if it is. */
 	@Transactional
 	public Optional<Long> create(String username, String password) {
+		if (!AccountService.USERNAME.matcher(username).matches()
+			|| password.getBytes(StandardCharsets.UTF_8).length > AccountService.MAX_PASSWORD_BYTES) {
+			LOG.error("There is no demo user, because the configured name is not valid or the password is longer than {} bytes",
+				AccountService.MAX_PASSWORD_BYTES);
+			remove();
+			return Optional.empty();
+		}
 		Optional<User> existing = users.findDemo();
 		if (existing.isPresent() && existing.get().username().equals(username)) {
 			SignedInUser demo = users.findForLogin(username).orElseThrow();
