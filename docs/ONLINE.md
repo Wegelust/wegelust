@@ -1,0 +1,353 @@
+# Plan: Wegelust im Internet
+
+Stand: 2026-12-29. Ergänzt den [Umsetzungsplan](PLAN.md). Noch nichts davon ist umgesetzt.
+
+## Ziel
+
+- Wegelust läuft unter https://wegelust.de auf einem Hetzner CAX21 (4 ARM-Kerne, 8 GB RAM, 80 GB) für rund 10 Leute.
+- Zugang nur mit Einladung durch den Admin.
+- Routen weltweit. Verpflegung und Übernachtungen für DACH und den Osten Frankreichs, weitere Regionen ergänzt der Admin.
+- Ein Testnutzer mit Demodaten zum Ausprobieren.
+- Deployment per GitHub Action.
+
+Nicht enthalten: Teilen von Touren, Ansicht für kleine Bildschirme und alles unter [Später](#später).
+
+## Entscheidungen
+
+| Thema | Entscheidung | Begründung |
+|---|---|---|
+| Anmeldung | Benutzername und Passwort, Spring Security | Ohne E-Mail braucht es keine Adresse. Kein Keycloak: Für eine Anwendung mit rund 10 Nutzern wäre es ein weiterer Dienst mit über 1 GB RAM, eigenen Updates und eigener Angriffsfläche. |
+| Zweiter Faktor | Passkey (WebAuthn) mit Spring Security, Pflicht für den Admin, freiwillig für alle anderen | Spring Security bringt Passkeys mit, TOTP nicht. Ein Passkey lässt sich außerdem nicht auf einer gefälschten Seite abfangen. |
+| Einladung | Einmal-Link, den der Admin selbst weitergibt | Er kennt die Leute. Der Versand per E-Mail folgt später. |
+| Erster Admin | Gibt es noch keinen Nutzer, steht beim Start ein Einmal-Link im Log | Kein voreingestelltes Passwort |
+| Sitzungen | In der Datenbank (Spring Session JDBC) | Ein Deployment meldet niemanden ab |
+| Verschlüsselung in der Datenbank | Vorerst nicht | Sie schützt nur Kopien der Datenbank, nicht den Server selbst, denn dort liegt auch der Schlüssel. Ohne Backups gibt es kaum Kopien. Wird mit dem Backup neu bewertet. |
+| Orte | Tabelle in PostgreSQL, Import aus Geofabrik-Auszügen. Overpass entfällt. | In den 5,7 GB des Overpass-Servers für DACH stecken nur rund 520.000 Orte. Nichts geht mehr an fremde Server. |
+| Routing | BRouter mit allen 1142 Kacheln, 10,1 GB | Neue Kacheln findet BRouter ohne Neustart (getestet) |
+| HTTPS | Caddy | Holt und erneuert Zertifikate selbst |
+| Vorhandene Daten | Werden nicht übernommen | Es gibt noch keine. Die Migration bricht ab, wenn `tour` oder `recording` nicht leer ist, damit nichts verloren geht. |
+
+## Benutzerverwaltung
+
+### Einladung
+
+1. Der Admin legt unter „Verwaltung → Nutzer“ eine Einladung an, mit einer Notiz, für wen sie ist.
+2. Wegelust zeigt einen Link mit einem zufälligen Token (32 Byte) zum Kopieren. Er gilt 7 Tage und genau einmal. In der Datenbank steht nur der SHA-256-Hash, der Link ist deshalb nur dieses eine Mal zu sehen.
+3. Der Link öffnet ein Formular für Benutzername und Passwort.
+4. Erst das Absenden legt den Account an und verbraucht das Token. Das bloße Öffnen nicht, denn Messenger rufen Links für eine Vorschau vorab auf.
+
+Wer den Link hat, kann ihn einlösen. Der Admin sieht, welcher Account daraus entstanden ist, und kann offene Einladungen zurückziehen. Eine Registrierung ohne Einladung gibt es nicht. Einzige Ausnahme beim Zugang ist der [Testnutzer](#testnutzer).
+
+**Passwort vergessen:** Der Admin erzeugt auf dieselbe Weise einen Link für ein neues Passwort. Er gilt 24 Stunden.
+
+### Funktionen
+
+| Wer | Was |
+|---|---|
+| Admin | Einladen, Einladung zurückziehen, Link für ein neues Passwort erzeugen, Nutzer sperren und löschen, Regionen verwalten |
+| Alle | Anmelden, abmelden, Passwort ändern, alle eigenen Daten exportieren, Account löschen |
+
+Der Admin sieht in der Oberfläche keine Touren anderer. Den letzten Admin kann niemand sperren oder löschen. Vergisst er sein Passwort, erzeugt ein Befehl auf dem Server einen Link.
+
+### Regeln
+
+- Sperren, Löschen und ein neues Passwort beenden alle Sitzungen des Nutzers.
+- Passwörter mindestens 12 Zeichen, gespeichert als Argon2id oder bcrypt. Fehlversuche werden pro Account und IP gebremst.
+- Cookies `Secure`, `HttpOnly`, `SameSite=Lax`. CSRF-Schutz bleibt an.
+- Links entstehen aus der konfigurierten Adresse (`WEGELUST_BASE_URL`), nie aus dem `Host`-Header.
+- Seiten mit Token laden nichts von fremden Servern und senden keinen Referrer.
+
+### Umbau im Code
+
+- **Besitzer:** Jede Abfrage auf Nutzerdaten filtert nach `user_id`. Eine fremde ID ergibt 404. Betroffen sind `TourRepository`, `RecordingRepository`, `SettingsRepository`, `RememberedRepository` und `PoiRepository`.
+- **Tabelle `poi`:** Sie gilt heute für alle gemeinsam, und jeder Client kann ihre Einträge überschreiben, auch die Website. Sie wird pro Nutzer geführt.
+- **Caches:** `HeatmapService` und `TourOverviewService` halten einen Stand für alle. Künftig pro Nutzer, nach 30 Minuten ohne Nutzung verworfen. `RecordingsChanged` bekommt die `user_id`.
+- **Suchen:** `SuggestionService` und `TripService` kennen nur eine laufende Suche. Sie wird pro Sitzung verwaltet, auch für Fortschritt und Abbrechen.
+- **Last:** Nur eine große Suche rechnet gleichzeitig, weitere warten mit einem Hinweis. Sie nutzt höchstens 3 der 4 BRouter-Threads, damit das Planen flüssig bleibt.
+- **JavaScript:** `api.js` und `views.js` senden das CSRF-Token mit. Bei abgelaufener Sitzung antwortet `/api` mit 401, und die Seite bittet um Anmeldung, ohne die geplante Route zu verwerfen.
+- **Import:** Obergrenze für den Speicher pro Nutzer, z. B. 1 GB. Bisher sind 500 MB pro Anfrage erlaubt.
+
+### Schema
+
+| Tabelle | Änderung |
+|---|---|
+| `app_user` | neu: Benutzername (eindeutig, ohne Groß- und Kleinschreibung), Passwort-Hash, Rolle, Status, Zeitpunkte |
+| Passkeys | neu: Tabellen von Spring Security mit den öffentlichen Schlüsseln |
+| `one_time_link` | neu: Hash des Tokens, Art (Einladung, neues Passwort), Notiz, Ablauf, Nutzer |
+| `tour`, `recording` | `user_id`. `content_hash` ist nur noch pro Nutzer eindeutig. |
+| `poi` | `user_id` wird Teil des Schlüssels |
+| `settings`, `trip_form` | eine Zeile pro Nutzer statt einer für alle |
+| `map_key` | neu: API-Key von Esri mit Ablaufdatum |
+| `region`, `place` | neu, ohne Nutzer, siehe unten |
+
+Wird ein Account gelöscht, verschwinden alle seine Zeilen. Logs enthalten weder Koordinaten noch Tokens, das gilt auch für die Fehlermeldungen von BRouter. Einzige Ausnahme ist der Link für den ersten Admin.
+
+## Testnutzer
+
+Wer die Zugangsdaten kennt, kann sich anmelden und Wegelust mit fertigen Touren ausprobieren. Eine Einladung ist dafür nicht nötig.
+
+- `WEGELUST_DEMO_USERNAME` und `WEGELUST_DEMO_PASSWORD` legen den Nutzer beim Start an. Ohne Passwort gibt es ihn nicht. Auf dem Server steht es in der geschützten Konfiguration, ein geändertes Passwort gilt ab dem nächsten Start. Das Profil `dev` bringt eines mit.
+- Er ist nie Admin. Der Admin kann ihn sperren wie jeden anderen.
+
+### Ein Konto für mehrere Leute
+
+- **Gesperrt:** Passwort ändern, Account löschen, GPX hochladen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
+- **Erlaubt:** alles andere, auch Touren planen, ändern und löschen. Jede Nacht werden alle Daten auf den Ausgangszustand zurückgesetzt.
+- Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und nachts wird es gelöscht.
+- Suchen werden pro Sitzung verwaltet, nicht pro Nutzer. Sonst würden sich Leute mit demselben Konto die Suche abbrechen.
+- Fehlversuche bremsen hier nur die IP, damit niemand das Konto für alle blockiert.
+- Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
+
+### Demodaten
+
+Die Strecken verlaufen auf echten Straßen und Wegen. BRouter hat sie berechnet, Längen und Höhenmeter sind geprüft:
+
+| Tour | Rad | Länge | Höhenmeter |
+|---|---|---|---|
+| Karlsruhe: Turmberg | Rennrad | 39 km | 235 |
+| Karlsruhe: Rheinauen | Gravel | 60 km | 54 |
+| Karlsruhe: Hardtwald und Bruchsal | Gravel | 57 km | 13 |
+| Karlsruhe: Albtal und Dobel | Rennrad | 79 km | 831 |
+| Karlsruhe: Südpfalz | Rennrad | 89 km | 318 |
+| Karlsruhe: Kraichgau | Rennrad | 98 km | 734 |
+| Karlsruhe: Kaltenbronn | Rennrad | 121 km | 1688 |
+| Schweiz: Emmental | Rennrad | 44 km | 237 |
+| Schweiz: Klausenpass | Rennrad | 61 km | 1556 |
+| Schweiz: Furka, Grimsel, Susten | Rennrad | 133 km | 3900 |
+| Österreich: Großglockner | Rennrad | 38 km | 1696 |
+| Österreich: Bregenzerwald und Hochtannberg | Rennrad | 84 km | 1864 |
+| Österreich: Silvretta | Rennrad | 104 km | 2294 |
+
+- Dazu kommen eine Mehrtagestour ab Karlsruhe und einige gemerkte Orte.
+- **Fahrten:** rund 25 über zwei Jahre, die meisten um Karlsruhe und mehrere auf denselben Wegen, damit Heatmap und „neue Wege“ etwas zeigen. Zeiten, Pausen und leichte GPS-Abweichungen sind erzeugt. Es sind also keine wirklich gefahrenen Aufzeichnungen.
+- Die Daten liegen fertig im Repository, geplante Touren als JSON, damit sie sich im Planer bearbeiten lassen, Fahrten als GPX. Ein Skript hat sie erzeugt und liegt daneben. Das Anlegen braucht weder BRouter noch Internet.
+- Vor dem Übernehmen wird jede Strecke auf der Karte angesehen, z. B. auf Umwege und gesperrte Straßen.
+
+## Orte in der Datenbank
+
+### Import einer Region
+
+1. Der Admin wählt eine Region aus dem [Verzeichnis von Geofabrik](https://download.geofabrik.de/index-v1-nogeom.json) (derzeit 554). Freie Adressen sind nicht möglich.
+2. Wegelust prüft den freien Platz: Größe des Auszugs plus 15 GB Reserve.
+3. Herunterladen, Prüfsumme vergleichen.
+4. `osmium tags-filter` mit den Filtern aus `compose.yaml`, danach `osmium export`. Beides läuft im Container der Anwendung.
+5. Java bestimmt Art, Mittelpunkt und Radius und schreibt in eine Zwischentabelle.
+6. Eine Transaktion ersetzt die Orte der Region. Bis dahin gilt der alte Stand.
+7. Der Auszug wird gelöscht, auch nach einem Fehler.
+
+Es läuft immer nur ein Import. Die Verwaltung zeigt Schritt, Stand der Daten, Anzahl und Fehler. Nach einem Neustart beginnt ein unterbrochener Import von vorn.
+
+### Regionen
+
+| Region | Auszug | |
+|---|---|---|
+| `dach` | 6,3 GB | automatisch beim ersten Start |
+| `alsace` | 133 MB | automatisch beim ersten Start |
+| `lorraine`, mit dem Westen der Vogesen | 173 MB | automatisch beim ersten Start |
+| `franche-comte`, mit dem französischen Jura | 126 MB | automatisch beim ersten Start |
+| übrige Regionen Frankreichs | je 35 bis 540 MB | bei Bedarf, einzeln wählbar |
+| `japan` | 2,6 GB | Beispiel für später |
+
+Die Voreinstellung steht in `WEGELUST_PLACES_DEFAULT_REGIONS`. Zum Entwickeln genügt eine kleine Region. Aktualisiert wird monatlich nachts, eine Region nach der anderen.
+
+### Suche
+
+- `place` hat einen Index auf den Kacheln aus `Tile`. Eine neue Implementierung von `PoiProvider` ersetzt `OverpassClient`.
+- Regionen überschneiden sich an Grenzen, doppelte Orte werden beim Lesen entfernt.
+- Zu jeder Region wird ihr Umriss gespeichert. Führt eine Route durch ein Gebiet ohne Daten, sagt Wegelust das, statt „nichts gefunden“ zu melden.
+- Die Erkennung der Arten zieht aus `OverpassClient` in eine eigene Klasse um. IDs wie `way/123` bleiben gleich.
+- Das Auslassen von Anfang und Ende der Route entfällt, denn keine Anfrage verlässt mehr den Server.
+- Für Japan kommt `shop=convenience` dazu. Es muss vor dem Import im Filter stehen, deshalb gleich zu Beginn.
+
+**Abnahme:** Der vorhandene Overpass-Server für DACH dient als Vergleich. Für mehrere Testgebiete müssen beide dieselben Orte liefern, Unterschiede müssen erklärbar sein. Erst danach entfallen `OverpassClient` und der Dienst in `compose.yaml`.
+
+## BRouter weltweit
+
+- `download-segments.sh` bekommt die Option `--all` und liest die Liste der Kacheln vom Server. Geladen wird nacheinander, um brouter.de zu schonen.
+- Auf dem Server läuft das Skript einmal bei der Einrichtung und danach monatlich als systemd-Timer. Es lädt nur geänderte Kacheln und tauscht jede in einem Schritt aus.
+- Die Kacheln werden nicht mit deployt.
+
+## Satellitenbilder
+
+Ausgeschaltet, bis der Admin unter „Verwaltung → Karten“ einen API-Key von Esri einträgt. Ein eigener Dienst ist nicht nötig, der Browser lädt die Bilder direkt bei Esri.
+
+- **Account:** ArcGIS Location Platform. 2 Millionen Kacheln pro Monat sind frei, das genügt für 10 Leute bei Weitem. Die Abrechnung darüber hinaus ist anfangs aus und bleibt es, dann entstehen keine Kosten.
+- **Adresse:** Mit Key kommen die Bilder von `ibasemaps-api.arcgis.com` statt von `server.arcgisonline.com`, der Key hängt als `token` an.
+- **Der Key ist im Browser sichtbar**, das ist bei Esri so vorgesehen. Er wird deshalb bei Esri auf `https://wegelust.de` beschränkt und bekommt nur das Recht für Basiskarten. Damit die Beschränkung wirkt, muss der Browser die Herkunft mitsenden (`Referrer-Policy: strict-origin-when-cross-origin`). Seiten mit Einmal-Link sind davon ausgenommen.
+- **Ablauf:** Der Key gilt höchstens ein Jahr. Die Verwaltung speichert das Ablaufdatum und warnt 30 Tage vorher. Lehnt Esri den Key ab, zeigt Wegelust die Standardkarte mit einem Hinweis.
+- **Quellenangabe:** Esri verlangt die Nennung von Esri und den Datenquellen. Der genaue Wortlaut ist beim Umsetzen zu prüfen.
+- Der Key steht in der Datenbank, nicht in Git. Er wird beim Eintragen mit einer Kachel getestet.
+- Zum Entwickeln bleibt `WEGELUST_MAP_SATELLITE_ENABLED` wie bisher.
+
+## Kartendienste
+
+Geprüft am 2026-12-29:
+
+| Dienst | Ergebnis |
+|---|---|
+| OpenFreeMap | Erlaubt, auch kommerziell. Kein Limit, keine garantierte Verfügbarkeit. |
+| [Mapterhorn](https://mapterhorn.com/faq/) | Erlaubt, auch kommerziell. Derzeit kein Limit. Die Quellen müssen genannt werden, ein Link auf die Liste genügt und ist vorhanden. |
+| Waymarked Trails | **Nur für nicht kommerzielle Open-Source-Anwendungen**, laut [Beitrag von „Lonvia“](https://community.openstreetmap.org/t/find-cycle-routes-near-you-try-my-android-app-built-on-osm/149188) vom 2026-10-23. Werbung und Affiliate-Links gelten als kommerziell. Zugriffe in Maßen, der Browser muss die Herkunft mitsenden. |
+
+Wegelust ist nicht kommerziell und steht unter der AGPL, aber das Repository ist privat. Bis es öffentlich ist, ist die Bedingung für Waymarked Trails nicht sicher erfüllt. Entschieden: Die Ebene „Radrouten“ bleibt trotzdem an. Sie bekommt einen Schalter in der Konfiguration, um sie bei Einwänden sofort abzuschalten.
+
+## Server
+
+```
+Internet ── 80/443 ── Caddy ── app ─┬─ postgres
+                                    └─ brouter (Kacheln, nur lesend)
+app ── ausgehend ── Geofabrik
+```
+
+Nur Caddy ist von außen erreichbar. Alle anderen Dienste haben keine Ports auf dem Host.
+
+| | RAM-Grenze | Platte |
+|---|---|---|
+| System, Docker-Images | | ca. 10 GB |
+| Swap | | 4 GB |
+| app, mit `osmium` | 3 GB, davon Java 1 GB | |
+| brouter | 1,5 GB, davon Java 1 GB | 10,1 GB |
+| postgres | 1 GB | ca. 4 GB |
+| Import, vorübergehend | in app enthalten | ca. 7 GB |
+| **Summe** | **5,5 GB** | **ca. 35 GB von 80** |
+
+Der Speicherbedarf von `osmium` und die Größe der Datenbank sind geschätzt. Phase B misst beides.
+
+### Einmalig einrichten
+
+1. CAX21 mit Debian anlegen, Firewall von Hetzner: nur 22, 80 und 443.
+2. DNS-Einträge (A, AAAA) für `wegelust.de` und `www.wegelust.de` auf den Server. `www` leitet auf `wegelust.de` um.
+3. `deploy/setup-server.sh` ausführen. Es richtet Docker, Swap, automatische Sicherheitsupdates, die Nutzer und den Timer ein. SSH nur mit Schlüssel.
+4. Auf dem Server das Datenbankpasswort und das Passwort des Testnutzers erzeugen und den Lesezugriff auf die Registry eintragen.
+5. BRouter-Kacheln laden.
+6. Erstes Deployment starten. Der Import der Regionen beginnt von selbst, der Link für den Admin steht im Log der Anwendung.
+
+## Schutz vor Angriffen
+
+### Einbruch
+
+- Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
+- Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
+- SSH nur mit Schlüssel, kein Login als root. Datenbank und BRouter haben keine Ports auf dem Host.
+- Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
+- Sicherheitsupdates: Debian automatisch, Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
+- Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
+- `robots.txt` und `noindex` halten Suchmaschinen fern. Das ist kein Schutz, bringt aber weniger Besuch.
+
+### Überlastung
+
+- Gegen große Angriffe auf das Netz hilft nur der Anbieter. Hetzner filtert laut eigener Angabe automatisch.
+- Anfragen pro IP sind begrenzt, bei Anmeldung und Einmal-Links besonders streng.
+- Teure Berechnungen gibt es nur nach der Anmeldung, und nur eine gleichzeitig. Die Warteschlange ist begrenzt.
+- RAM-Grenzen pro Container, damit ein Dienst nicht den ganzen Server mitreißt.
+- Ein gezielter Angriff kann Wegelust trotzdem lahmlegen. Für 10 Leute ist das hinnehmbar. Notfalls lässt sich ein Dienst wie Cloudflare davorschalten, der dann allerdings den ganzen Verkehr mitliest.
+
+### Zusätzliches Passwort vor der ganzen Seite
+
+Bis Phase F abgeschlossen ist, verlangt Caddy ein gemeinsames Passwort (Basic Auth, wie `.htaccess`). Danach entfällt es: Eingeladene müssten sich sonst zweimal anmelden, und gegen Überlastung hilft es kaum. Es lässt sich mit einer Zeile wieder einschalten, falls eine Sicherheitslücke bekannt wird.
+
+## Deployment
+
+### Dateien
+
+| Datei | Zweck |
+|---|---|
+| `.github/workflows/ci.yml` | `./mvnw verify` bei jedem Push und Pull Request |
+| `.github/workflows/deploy.yml` | Deployment, von Hand gestartet |
+| `deploy/compose.yaml` | Dienste auf dem Server |
+| `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt |
+| `deploy/setup-server.sh` | Einrichtung des Servers |
+
+### Ablauf der Action
+
+Gestartet über „Run workflow“, optional mit einem früheren Commit:
+
+1. Tests ausführen.
+2. Images für `app` und `brouter` für ARM64 bauen und mit dem Commit-Hash in die GitHub Container Registry legen.
+3. Compose-Datei und Caddyfile per SSH kopieren.
+4. Auf dem Server die Datenbank in eine lokale Datei sichern, die letzten 3 bleiben liegen. Das hilft bei einer misslungenen Migration, ersetzt aber kein Backup.
+5. `docker compose pull` und `docker compose up -d --wait`.
+6. Prüfen, dass die Anmeldeseite über HTTPS antwortet. Sonst schlägt die Action fehl.
+
+Wegelust ist beim Wechsel kurz nicht erreichbar, laufende Suchen brechen ab.
+
+**Zurück zur alten Version:** Action mit dem früheren Commit starten. Das klappt nur, wenn das Schema noch passt. Spalten werden deshalb erst eine Version später gelöscht, als sie überflüssig werden.
+
+**ARM64:** Das Repository ist privat, ob dort ARM-Runner nutzbar sind, ist nicht geklärt. Nötig sind sie nicht: Die Build-Stufe im `Dockerfile` läuft mit `--platform=$BUILDPLATFORM` nativ, denn das Jar ist unabhängig von der Architektur. Nur die kleinen Schritte der letzten Stufe laufen emuliert.
+
+### Geheimnisse
+
+| Wo | Was |
+|---|---|
+| GitHub Environment `production`, nur für `main` | SSH-Schlüssel, Host-Key und Adresse des Servers |
+| Server, nur für root und Docker lesbar | Datenbankpasswort, Passwort des Testnutzers, Lesezugriff auf die Registry |
+
+Wer deployen darf, kontrolliert faktisch den Server und damit alle Daten. GitHub-Accounts mit Schreibrecht brauchen deshalb 2FA.
+
+## Phasen
+
+Jede Phase ist für sich lauffähig und getestet.
+
+### Phase A: CI
+
+- [ ] `ci.yml` mit `./mvnw verify`
+
+### Phase B: Orte in der Datenbank
+
+- [ ] Erkennung der Arten aus `OverpassClient` herauslösen, `shop=convenience` ergänzen
+- [ ] Tabellen `region` und `place`, Import mit `osmium`
+- [ ] Neuer `PoiProvider`, Hinweis bei fehlenden Daten
+- [ ] Vergleich mit Overpass, Speicher und Platz messen
+- [ ] Overpass entfernen, README und Datenschutz anpassen
+
+### Phase C: Nutzer
+
+- [ ] Neues Schema, Repositories mit `user_id`
+- [ ] Anmeldung, Sitzungen, CSRF, 401 für `/api`
+- [ ] Caches pro Nutzer, Suchen pro Sitzung, Warteschlange
+- [ ] Test für jeden Endpunkt mit ID: Nutzer B bekommt für Daten von A 404
+
+### Phase D: Einladung und Verwaltung
+
+- [ ] Erster Admin, Einladung, Account anlegen, neues Passwort
+- [ ] Verwaltung der Nutzer und Regionen
+- [ ] Satellitenbilder mit API-Key
+- [ ] Passkey als zweiter Faktor, Pflicht für den Admin
+- [ ] Eigene Daten exportieren, Account löschen
+- [ ] Demodaten erzeugen und ansehen
+- [ ] Testnutzer mit Sperren, Hinweis und nächtlichem Zurücksetzen, Test für jede Sperre
+
+### Phase E: Deployment
+
+- [ ] `download-segments.sh --all`
+- [ ] Dateien unter `deploy/`, `deploy.yml`, Dependabot
+- [ ] Basic Auth in Caddy, Begrenzung der Anfragen, Sicherheits-Header
+- [ ] Server einrichten, erstes Deployment
+- [ ] Rückkehr zur alten Version einmal ausprobieren
+
+### Phase F: Vor der ersten Einladung
+
+- [ ] Datenschutzerklärung und Impressum. Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
+- [ ] Vertrag zur Auftragsverarbeitung mit Hetzner
+- [ ] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
+- [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in die Datenschutzerklärung.
+- [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
+- [ ] Danach Basic Auth abschalten
+- [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
+
+## Risiken
+
+| Risiko | Umgang |
+|---|---|
+| **Kein Backup:** Ein defekter Server oder ein Fehler kostet alle Daten aller Nutzer | Bewusst so entschieden. Eingeladene darauf hinweisen, der Export der eigenen Daten hilft. |
+| Zugangsdaten des Testnutzers verbreiten sich | Er sieht nur Demodaten und hat bei Suchen keinen Vorrang. Passwort ändern oder Nutzer sperren. |
+| CAX21 ausverkauft | CX33 (x86). Die Action baut dann für `linux/amd64`. |
+| Einladungslink gerät in falsche Hände | Nur einmal gültig, Ablauf nach 7 Tagen. Der Admin sieht neue Accounts und kann sie sperren. |
+| `osmium` braucht mehr RAM als gedacht | Größere Auszüge auf dem Mac filtern oder kleinere Regionen wählen |
+
+## Später
+
+- **Repository öffentlich machen:** vorher die ganze Historie auf Geheimnisse prüfen (z. B. mit `gitleaks`), danach in der Hilfe auf den Quellcode verlinken. Damit ist auch die Bedingung von Waymarked Trails erfüllt.
+- **Backup:** tägliche Kopie der Datenbank auf einen anderen Rechner, vor dem Hochladen verschlüsselt. Der Schlüssel darf nicht nur auf dem Server liegen. Die Wiederherstellung wird geübt. Ohne `region` und `place`, die lassen sich neu importieren.
+- **E-Mail:** Einladungen und Links für ein neues Passwort verschicken. Nötig sind eine freiwillige Adresse pro Nutzer und ein externer SMTP-Anbieter über Port 587, denn Hetzner sperrt 25 und 465 laut Forenberichten standardmäßig.
+- **Touren von Komoot übernehmen:** Komoot bietet laut [PLAN.md](PLAN.md) keinen offiziellen Massen-Export. Der Weg ist vorher zu klären, der GPX-Upload mehrerer Dateien geht schon heute.
