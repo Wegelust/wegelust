@@ -2,14 +2,14 @@ import { call } from "./api.js";
 
 const REFRESH_INTERVAL = 3000;
 
-/** The content of the administration is loaded later, and again after each change. */
+/** The content of the administration and the settings is loaded later, and again after each change. */
 document.addEventListener("click", async ({ target }) => {
-	if (target.id !== "copy-link") {
+	if (!target.dataset?.copy) {
 		return;
 	}
-	const link = document.querySelector("#link");
-	link.select();
-	await navigator.clipboard.writeText(link.value);
+	const field = document.querySelector(target.dataset.copy);
+	field.select();
+	await navigator.clipboard.writeText(field.value);
 	target.textContent = "Kopiert";
 });
 

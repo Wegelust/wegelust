@@ -3,6 +3,7 @@ package de.wegelust.web;
 import de.wegelust.garmin.GarminException;
 import de.wegelust.garmin.GarminService;
 import de.wegelust.user.SignedInUser;
+import de.wegelust.user.UploadTokens;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
@@ -25,10 +26,14 @@ import java.time.LocalDate;
 class ServicesController {
 
 	private final GarminService garmin;
+	private final UploadTokens uploadTokens;
+	private final Site site;
 	private final MapPage page;
 
-	ServicesController(GarminService garmin, MapPage page) {
+	ServicesController(GarminService garmin, UploadTokens uploadTokens, Site site, MapPage page) {
 		this.garmin = garmin;
+		this.uploadTokens = uploadTokens;
+		this.site = site;
 		this.page = page;
 	}
 
@@ -40,6 +45,7 @@ class ServicesController {
 	@GetMapping
 	String services(@AuthenticationPrincipal SignedInUser user, Model model) {
 		model.addAttribute("garmin", garmin.account(user.id()).orElse(null));
+		model.addAttribute("uploadToken", uploadTokens.find(user.id()).orElse(null));
 		return page.show("services", user, model);
 	}
 
@@ -58,6 +64,20 @@ class ServicesController {
 	@PostMapping("/garmin/entfernen")
 	String removeGarminKey(@AuthenticationPrincipal SignedInUser user) {
 		garmin.removeKey(user.id());
+		return "redirect:/einstellungen/dienste";
+	}
+
+	/** The token is part of this answer instead of a redirect, so it is not stored anywhere. */
+	@PostMapping("/apple")
+	String createUploadToken(@AuthenticationPrincipal SignedInUser user, Model model) {
+		model.addAttribute("newUploadToken", uploadTokens.create(user.id()));
+		model.addAttribute("uploadAddress", site.address(""));
+		return services(user, model);
+	}
+
+	@PostMapping("/apple/entfernen")
+	String revokeUploadToken(@AuthenticationPrincipal SignedInUser user) {
+		uploadTokens.revoke(user.id());
 		return "redirect:/einstellungen/dienste";
 	}
 }

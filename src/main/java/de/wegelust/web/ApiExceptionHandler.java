@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.concurrent.CancellationException;
 
 /** The detail of the response is shown to the user. */
-@RestControllerAdvice(assignableTypes = ApiController.class)
+@RestControllerAdvice(assignableTypes = {ApiController.class, RidesController.class})
 class ApiExceptionHandler {
 
 	@ExceptionHandler

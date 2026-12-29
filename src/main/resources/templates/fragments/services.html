@@ -38,6 +38,37 @@
 			</form>
 		</th:block>
 	</section>
+	<section class="group" aria-labelledby="apple-title" th:if="${!user.isDemo()}">
+		<h3 class="group__title" id="apple-title">Apple Watch</h3>
+		<p>Die Wegelust-App auf dem iPhone schickt deine Radfahrten aus Apple Health. Dafür braucht sie einen Token.</p>
+		<th:block th:if="${newUploadToken != null}">
+			<p>Trage beides in der App ein. Der Token wird nur dieses eine Mal angezeigt.</p>
+			<label class="field">
+				<span class="field__label">Adresse</span>
+				<input class="field__input" type="text" readonly th:value="${uploadAddress}">
+			</label>
+			<label class="field__label" for="upload-token">Token</label>
+			<div class="copy">
+				<input class="field__input" type="text" readonly id="upload-token" th:value="${newUploadToken}">
+				<button class="button" type="button" data-copy="#upload-token">Kopieren</button>
+			</div>
+		</th:block>
+		<ul class="rows" th:if="${uploadToken != null}">
+			<li class="rows__item">
+				<div>
+					<strong>Token</strong>
+					<p class="hint">Erstellt am <th:block th:text="${@format.date(uploadToken.createdAt)}"></th:block>, <th:block th:text="${uploadToken.lastUsedAt == null ? 'noch nicht benutzt' : 'zuletzt benutzt am ' + @format.dateTime(uploadToken.lastUsedAt)}"></th:block></p>
+				</div>
+				<form method="post" th:action="@{/einstellungen/dienste/apple/entfernen}">
+					<button class="button button--quiet button--danger" type="submit">Widerrufen</button>
+				</form>
+			</li>
+		</ul>
+		<form method="post" th:action="@{/einstellungen/dienste/apple}">
+			<button class="button" type="submit" th:text="${uploadToken == null ? 'Token erstellen' : 'Neuen Token erstellen'}"></button>
+			<p class="hint" th:if="${uploadToken != null}">Der bisherige gilt dann nicht mehr.</p>
+		</form>
+	</section>
 </div>
 </body>
 </html>

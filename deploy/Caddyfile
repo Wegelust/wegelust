@@ -35,11 +35,11 @@ www.{$DOMAIN} {
 	respond @actuator 404
 
 	# Only imports are large.
-	@import path /touren/import /api/import/*
+	@import path /touren/import /api/import/* /api/rides
 	request_body @import {
 		max_size 500MB
 	}
-	@other not path /touren/import /api/import/*
+	@other not path /touren/import /api/import/* /api/rides
 	request_body @other {
 		max_size 10MB
 	}

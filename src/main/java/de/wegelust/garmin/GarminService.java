@@ -6,6 +6,8 @@ import de.wegelust.gpx.GpxException;
 import de.wegelust.gpx.GpxImportService;
 import de.wegelust.gpx.GpxImportService.Stored;
 import de.wegelust.gpx.StorageFullException;
+import de.wegelust.recording.RecordingSources;
+import de.wegelust.recording.RecordingSources.Source;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,15 +36,18 @@ public class GarminService {
 
 	private final GarminClient client;
 	private final GarminRepository repository;
+	private final RecordingSources sources;
 	private final GpxImportService importService;
 	private final Clock clock;
 	private final @Nullable SecretBox secrets;
 	/** The last fetch of each user, also after it has ended. */
 	private final Map<Long, GarminFetch> fetches = new ConcurrentHashMap<>();
 
-	GarminService(GarminClient client, GarminRepository repository, GpxImportService importService, WegelustProperties properties) {
+	GarminService(GarminClient client, GarminRepository repository, RecordingSources sources, GpxImportService importService,
+				  WegelustProperties properties) {
 		this.client = client;
 		this.repository = repository;
+		this.sources = sources;
 		this.importService = importService;
 		this.clock = Clock.system(properties.timeZone());
 		String key = properties.garmin().encryptionKey();
@@ -131,10 +136,10 @@ public class GarminService {
 		String key = repository.findKey(userId).flatMap(encrypted -> secrets().decrypt(encrypted, owner(userId)))
 			.orElseThrow(() -> new GarminException("Trage deinen API-Key von Garmin neu ein.", Reason.KEY_REJECTED));
 		String token = client.token(key);
-		Set<Long> known = repository.findKnownIds(userId);
-		var rides = client.rides(token).stream().filter(ride -> !known.contains(ride.id())).toList();
+		Set<String> known = sources.findIds(userId, Source.GARMIN);
+		var rides = client.rides(token).stream().filter(ride -> !known.contains(String.valueOf(ride.id()))).toList();
 		// rides on a trainer would not be visible on the map
-		rides.stream().filter(ride -> !ride.located()).forEach(ride -> repository.remember(userId, ride.id(), null));
+		rides.stream().filter(ride -> !ride.located()).forEach(ride -> remember(userId, ride, null));
 		var located = rides.stream().filter(GarminRide::located).toList();
 		fetch.counted(located.size());
 		int failures = 0;
@@ -145,7 +150,7 @@ public class GarminService {
 				byte[] file = client.download(token, ride.id());
 				failures = 0;
 				Stored stored = importService.importFromDevice(userId, file, ride.name(), ride.bike());
-				repository.remember(userId, ride.id(), stored.id());
+				remember(userId, ride, stored.id());
 				fetch.finished(stored.outcome());
 			} catch (GpxException e) {
 				fetch.unreadable(name);
@@ -156,6 +161,10 @@ public class GarminService {
 				fetch.unreadable(name);
 			}
 		}
+	}
+
+	private void remember(long userId, GarminRide ride, @Nullable Long recordingId) {
+		sources.remember(userId, Source.GARMIN, String.valueOf(ride.id()), recordingId);
 	}
 
 	private SecretBox secrets() {

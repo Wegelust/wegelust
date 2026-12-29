@@ -19,6 +19,7 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Import gefahrener Strecken als FIT-Datei, auch als ZIP aus Garmin Connect
 - „Fahrten von Garmin holen“ lädt neue Radfahrten aus Garmin Connect, mit einem eigenen API-Key
   - nur wenn `WEGELUST_GARMIN_ENCRYPTION_KEY` gesetzt ist, siehe [RIDE-SYNC.md](docs/RIDE-SYNC.md#umgang-mit-dem-key)
+- Fahrten der Apple Watch kommen über eine [App für das iPhone](ios/README.md), bisher nur zum Testen
   - dieselbe Fahrt aus mehreren Quellen erscheint nur einmal
 - Export von GPX Tracks
   - zum Übertragen auf das Garmin Navi 

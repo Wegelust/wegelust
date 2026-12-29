@@ -6,11 +6,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
+import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -21,6 +25,7 @@ import org.springframework.security.web.authentication.DelegatingAuthenticationE
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.LoginUrlAuthenticationEntryPoint;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
+import org.springframework.security.web.context.NullSecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy;
@@ -37,6 +42,27 @@ class SecurityConfiguration {
 	/** The scripts can not show the login page, they ask for a login in their own way. */
 	private static final RequestMatcher FROM_SCRIPT = request ->
 		request.getRequestURI().startsWith("/api/") || request.getHeader("X-Requested-With") != null;
+
+	/** Apps send rides with a token. A session does not count here, so other pages can not make use of it. */
+	@Bean
+	@Order(1)
+	SecurityFilterChain ridesOfApps(HttpSecurity http, UploadTokens tokens) {
+		return http
+			.securityMatcher("/api/rides", "/api/rides/**")
+			.authorizeHttpRequests(requests -> requests
+				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
+				.anyRequest().hasAuthority(UploadTokenFilter.AUTHORITY))
+			.addFilterBefore(new UploadTokenFilter(tokens), AnonymousAuthenticationFilter.class)
+			.csrf(CsrfConfigurer::disable)
+			.logout(LogoutConfigurer::disable)
+			.requestCache(RequestCacheConfigurer::disable)
+			.securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.exceptionHandling(errors -> errors
+				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+				.accessDeniedHandler((_, response, _) -> response.sendError(HttpStatus.UNAUTHORIZED.value())))
+			.build();
+	}
 
 	@Bean
 	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested) {

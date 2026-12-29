@@ -1,7 +1,7 @@
 # Fahrten übernehmen
 
 Wie gefahrene Strecken von Garmin, Apple Watch und anderen Geräten nach Wegelust kommen. Den umgekehrten Weg, Touren auf den Garmin, beschreibt [GARMIN-SYNC.md](GARMIN-SYNC.md).
-Stand: 29.12.2026. Gebaut sind der Import von FIT-Dateien, die Erkennung doppelter Fahrten und der Abruf von Garmin. Apple Watch ist ein Plan. Die Schnittstelle von Garmin ist mit einem echten Key getestet, der Abruf in Wegelust bisher nur gegen einen nachgebauten Server.
+Stand: 29.12.2026. Gebaut sind der Import von FIT-Dateien, die Erkennung doppelter Fahrten und der Abruf von Garmin. Für die Apple Watch gibt es einen Eingang und eine erste App. Die Schnittstelle von Garmin ist mit einem echten Key getestet, der Abruf in Wegelust bisher nur gegen einen nachgebauten Server.
 
 Die Angaben sind so gekennzeichnet:
 
@@ -22,7 +22,7 @@ Die Angaben sind so gekennzeichnet:
 | Ort des API-Keys | Neue Seite „Verbundene Dienste“ in den Einstellungen, darin ein Block „Garmin“ | Später können andere Dienste dazukommen |
 | Dauer | Erst zählen, dann laden. So lässt sich die Dauer vorhersagen. | Vorgabe |
 
-Vorgeschlagen, noch nicht entschieden: Apple Watch über die App Health Auto Export und die Regeln für [doppelte Fahrten](#doppelte-fahrten).
+Vorgeschlagen, noch nicht entschieden: der dauerhafte Weg für die Apple Watch und die Regeln für [doppelte Fahrten](#doppelte-fahrten).
 
 ## Garmin
 
@@ -126,14 +126,35 @@ Die Limits sind nicht dokumentiert. Laut Bedingungen darf Garmin sie jederzeit �
 
 ## Apple Watch
 
-Eine Webanwendung kann Apple Health nicht lesen, eine App auf dem iPhone muss die Fahrten schicken. Kandidat ist Health Auto Export:
+Eine Webanwendung kann Apple Health nicht lesen, eine App auf dem iPhone muss die Fahrten schicken. Für den ersten Test gibt es dafür eine eigene App in [`ios/`](../ios/README.md). Auf der Watch ist nichts zu installieren: Apples Trainings-App zeichnet auf, das Workout landet mit seiner Route in Apple Health auf dem iPhone.
+
+1. Der Nutzer erstellt in Wegelust unter „Einstellungen → Verbundene Dienste → Apple Watch“ einen Token.
+2. Er trägt Adresse und Token in der App ein.
+3. Die App zeigt die Radfahrten aus Apple Health und schickt die neuen auf Knopfdruck. Von selbst sendet sie noch nicht.
+
+### Eingang für Apps
+
+| Anfrage | Antwort |
+|---|---|
+| `GET /api/rides?source=APPLE_HEALTH` | `{"ids": […]}`, die schon bekannten Fahrten, auch gelöschte |
+| `POST /api/rides?source=APPLE_HEALTH&id=…`, Inhalt ist eine GPX- oder FIT-Datei bis 25 MB | `{"outcome": …}` mit `NEW`, `DUPLICATE`, `REPLACED` oder `KNOWN` (ID schon bekannt) |
+
+- Angemeldet wird mit `Authorization: Bearer <Token>`. Eine Sitzung im Browser zählt hier nicht, deshalb ist kein CSRF-Token nötig.
+- Der Token kann nur das. Wer ihn hat, kann Fahrten schicken und die IDs der bekannten sehen, sonst nichts.
+- Jeder Nutzer hat höchstens einen. Ein neuer ersetzt den alten. In der Datenbank steht nur sein Hash, angezeigt wird er einmal.
+- Er läuft nicht ab und gilt auch nach einem neuen Passwort weiter. Widerrufen kann ihn der Nutzer. Bei gesperrten Nutzern gilt er nicht.
+- 401 heißt Token ungültig, 413 zu groß, 422 nicht lesbar oder Speicher voll, 429 zu viele Anfragen.
+- Fahrten kommen als Rennrad an, das Rad lässt sich danach ändern.
+
+### Alternative Health Auto Export
+
+Nur nötig, wenn die eigene App nicht reicht. Mit einer kostenlosen Apple-ID läuft sie nach jeder Installation 7 Tage.
 
 - Sendet Workouts mit GPS-Route als JSON per POST, ein eigener `Authorization`-Header ist möglich (**dokumentiert**, [REST API](https://help.healthyapps.dev/en/health-auto-export/automations/rest-api)).
 - Läuft nur bei entsperrtem iPhone und ohne festen Zeitpunkt (**dokumentiert**, [Automations](https://help.healthyapps.dev/en/health-auto-export/automations)).
 - Braucht Premium: 24,99 $ einmalig oder 6,99 $ pro Jahr (**dokumentiert**, [Preise](https://help.healthyapps.dev/en/health-auto-export/purchases/pricing)).
 - Ein Filter nach Sportart oder Quelle ist für Workouts nicht dokumentiert. Wegelust muss selbst filtern.
-
-Wegelust braucht dafür einen Eingang mit einem Token pro Nutzer, der nur zum Hochladen berechtigt und widerrufbar ist. Andere Geräte und Apps können ihn mit FIT oder GPX ebenfalls nutzen.
+- Wegelust müsste dafür zusätzlich dieses JSON lesen.
 
 ## Herkunft einer Fahrt
 
@@ -184,4 +205,5 @@ Die Grenzen (die Hälfte, 1 km, 10 %) sind Startwerte und an echten Fahrten zu p
 1. ~~Mit einem echten Key die offenen Fragen zu Garmin klären~~ erledigt, siehe [Messung](#messung)
 2. ~~FIT-Dateien lesen und doppelte Fahrten erkennen~~ erledigt, auch für den Upload von Hand
 3. ~~Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Fahrten von Garmin holen“~~ erledigt, der erste Abruf mit einem echten Key steht aus
-4. Eingang mit Token, danach Apple Watch
+4. ~~Eingang mit Token, danach eine erste App für das iPhone~~ erledigt, der Test auf einem iPhone steht aus
+5. Entscheiden, ob die eigene App bleibt oder Health Auto Export sie ersetzt
