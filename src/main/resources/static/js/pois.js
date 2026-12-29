@@ -15,7 +15,8 @@ const TYPES = {
 	GUEST_HOUSE: { label: "Pension", icon: "🏡" },
 	HOSTEL: { label: "Hostel", icon: "🛏️" },
 	CAMP_SITE: { label: "Campingplatz", icon: "⛺" },
-	OTHER: { label: "Ort", icon: "📍" },
+	HIGHLIGHT: { label: "Highlight", icon: "⭐" },
+	OTHER: { label: "Sonstiger POI", icon: "📍" },
 };
 
 /** A box with an arrow that leaves it. */
@@ -39,12 +40,14 @@ export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine
 const LODGINGS = ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"];
 
 export const isLodging = ({ type }) => LODGINGS.includes(type);
-export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+/** A highlight can be something else at the same time. */
+const labelOf = ({ type, poiType }) => [type, poiType].filter(Boolean).map((name) => TYPES[name].label).join(", ");
+export const nameOf = (poi) => poi.name ?? labelOf(poi);
 export const iconOf = (poi) => TYPES[poi.type].icon;
 /** The name together with what it is. */
-export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
+export const titleOf = (poi) => (poi.name ? `${poi.name} (${labelOf(poi)})` : labelOf(poi));
 /** `distance` tells how far away the place is, or how long the detour. */
-const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
+const detailOf = (poi, distance) => [labelOf(poi), distance, poi.openingHours].filter(Boolean).join(", ");
 const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
@@ -163,7 +166,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 
 	function openPopup(poi, withActions = !readOnly.includes(poi)) {
 		closePopup();
-		const { label } = TYPES[poi.type];
+		const label = labelOf(poi);
 		const content = element("div", "poi-popup");
 		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", label));
 		if (poi.openingHours) {
@@ -210,7 +213,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		const marker = routeMap.addMarker(pin, [poi.lon, poi.lat]);
 		pin.tabIndex = 0;
 		pin.setAttribute("role", "button");
-		pin.setAttribute("aria-label", `${TYPES[poi.type].label}: ${nameOf(poi)}`);
+		pin.setAttribute("aria-label", `${labelOf(poi)}: ${nameOf(poi)}`);
 		const toggle = () => (opened?.id === poi.id ? closePopup() : openPopup(poi));
 		// the click must not set a waypoint as well
 		pin.addEventListener("click", (event) => {
@@ -345,11 +348,11 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		const messages = [];
 		const missing = uncovered.reduce((sum, { from, to }) => sum + to - from, 0);
 		if (missing >= distances.at(-1) - 1 && uncovered.length > 0) {
-			return "Für dieses Gebiet gibt es noch keine Daten zu Orten. Der Admin kann die Region ergänzen.";
+			return "Für dieses Gebiet gibt es noch keine Daten zu POIs. Der Admin kann die Region ergänzen.";
 		}
 		if (uncovered.length > 0) {
 			const parts = uncovered.map(({ from, to }) => `km ${kilometer.format(from / 1000)} bis ${kilometer.format(to / 1000)}`);
-			messages.push(`Keine Daten zu Orten von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
+			messages.push(`Keine Daten zu POIs von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
 		}
 		if (pois.length === 0) {
 			messages.unshift("Nichts gefunden. Suche mit größerem Abstand erneut.");

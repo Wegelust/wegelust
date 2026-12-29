@@ -1,6 +1,7 @@
 package de.wegelust.gpx;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.highlight.Highlight;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
 import org.jspecify.annotations.Nullable;
@@ -15,13 +16,26 @@ public final class PoiPlaces {
 
 	private static final int MAX_TEXT = 255;
 	private static final int MAX_WEBSITE = 500;
+	private static final String OLD_OTHER = "Ort";
 
 	private PoiPlaces() {
 	}
 
 	public static GpxPlace toPlace(RememberedPoi poi) {
 		String label = label(poi.type());
-		String symbol = switch (poi.type()) {
+		return new GpxPlace(poi.name() == null ? label : poi.name(),
+			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbolOf(poi.type()), poi.website(),
+			new Coordinate(poi.lon(), poi.lat()));
+	}
+
+	public static GpxPlace toPlace(Highlight highlight) {
+		PoiType type = highlight.poiType();
+		return new GpxPlace(highlight.name(), type == null ? null : label(type), type == null ? "Scenic Area" : symbolOf(type), null,
+			new Coordinate(highlight.lon(), highlight.lat()), true);
+	}
+
+	private static String symbolOf(PoiType type) {
+		return switch (type) {
 			case SUPERMARKET, CONVENIENCE -> "Shopping Center";
 			case BAKERY, HUT -> "Restaurant";
 			case FUEL -> "Gas Station";
@@ -31,26 +45,43 @@ public final class PoiPlaces {
 			case CAMP_SITE -> "Campground";
 			case OTHER -> "Flag, Blue";
 		};
-		return new GpxPlace(poi.name() == null ? label : poi.name(),
-			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbol, poi.website(),
-			new Coordinate(poi.lon(), poi.lat()));
 	}
 
+	/** Without the highlights. */
 	public static List<RememberedPoi> toPois(List<GpxPlace> places) {
-		return IntStream.range(0, places.size()).mapToObj(i -> toPoi("gpx/" + (i + 1), places.get(i))).toList();
+		List<GpxPlace> pois = places.stream().filter(place -> !place.highlight()).toList();
+		return IntStream.range(0, pois.size()).mapToObj(i -> toPoi("gpx/" + (i + 1), pois.get(i))).toList();
+	}
+
+	/** Descriptions and links stay behind. In files of Komoot they contain what other people have written. */
+	public static List<Highlight> toHighlights(List<GpxPlace> places) {
+		List<GpxPlace> highlights = places.stream().filter(GpxPlace::highlight).toList();
+		return IntStream.range(0, highlights.size()).mapToObj(i -> {
+			GpxPlace place = highlights.get(i);
+			String name = shorten(place.name());
+			return new Highlight("highlight/gpx/" + (i + 1), name == null ? "Highlight" : name, described(place),
+				place.position().lon(), place.position().lat());
+		}).toList();
+	}
+
+	/** Files of Wegelust start with the type, which is more precise than the symbol. Null for other files. */
+	private static @Nullable PoiType described(GpxPlace place) {
+		String description = place.description() == null ? "" : place.description();
+		return Arrays.stream(PoiType.values())
+			.filter(type -> description.equals(label(type)) || description.startsWith(label(type) + ", "))
+			.findFirst()
+			// the name of this type until December 2026
+			.orElse(description.equals(OLD_OTHER) || description.startsWith(OLD_OTHER + ", ") ? PoiType.OTHER : null);
 	}
 
 	private static RememberedPoi toPoi(String id, GpxPlace place) {
 		String description = place.description() == null ? "" : place.description();
-		// files of Wegelust start with the type, which is more precise than the symbol
-		PoiType described = Arrays.stream(PoiType.values())
-			.filter(type -> description.equals(label(type)) || description.startsWith(label(type) + ", "))
-			.findFirst()
-			.orElse(null);
+		PoiType described = described(place);
 		PoiType type = described == null ? typeOf(place.symbol()) : described;
-		String openingHours = described == null || description.equals(label(described)) ? null
-			: description.substring(label(described).length() + 2);
-		String name = place.name() == null || place.name().equals(label(type)) ? null : place.name();
+		int comma = described == null ? -1 : description.indexOf(", ");
+		String openingHours = comma == -1 ? null : description.substring(comma + 2);
+		String name = place.name() == null || place.name().equals(label(type)) || (type == PoiType.OTHER && place.name().equals(OLD_OTHER))
+			? null : place.name();
 		return new RememberedPoi(id, type, shorten(name), shorten(openingHours), website(place.website()),
 			place.position().lon(), place.position().lat());
 	}
@@ -79,7 +110,7 @@ public final class PoiPlaces {
 			case GUEST_HOUSE -> "Pension";
 			case HOSTEL -> "Hostel";
 			case CAMP_SITE -> "Campingplatz";
-			case OTHER -> "Ort";
+			case OTHER -> "Sonstiger POI";
 		};
 	}
 

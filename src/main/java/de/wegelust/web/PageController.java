@@ -11,6 +11,10 @@ import de.wegelust.gpx.GpxImportService.ImportResult;
 import de.wegelust.gpx.GpxImportService.ImportType;
 import de.wegelust.gpx.GpxPlace;
 import de.wegelust.gpx.PoiPlaces;
+import de.wegelust.highlight.Highlight;
+import de.wegelust.highlight.HighlightRepository;
+import de.wegelust.picture.PictureOwner;
+import de.wegelust.picture.PictureService;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.region.RegionService;
@@ -63,10 +67,13 @@ class PageController {
 	private final RegionService regions;
 	private final RoutingData routingData;
 	private final MapPage page;
+	private final HighlightRepository highlights;
+	private final PictureService pictures;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   RegionService regions, RoutingData routingData, MapPage page) {
+				   RegionService regions, RoutingData routingData, MapPage page,
+				   HighlightRepository highlights, PictureService pictures) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -76,6 +83,8 @@ class PageController {
 		this.regions = regions;
 		this.routingData = routingData;
 		this.page = page;
+		this.highlights = highlights;
+		this.pictures = pictures;
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -98,7 +107,7 @@ class PageController {
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
-		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(), places(tour)));
+		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(), places(tour, highlights.findByTour(user.id(), id))));
 	}
 
 	/** A course for Garmin devices. */
@@ -106,11 +115,12 @@ class PageController {
 	ResponseEntity<byte[]> exportCourse(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
 		return download(tour.name(), ".fit", "application/vnd.ant.fit",
-			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(user, tour), Instant.now()));
+			FitCourse.write(tour.name(), tour.coordinates(), places(tour, highlights.findByTour(user.id(), id)), speed(user, tour), Instant.now()));
 	}
 
-	static List<GpxPlace> places(Tour tour) {
-		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
+	static List<GpxPlace> places(Tour tour, List<Highlight> highlights) {
+		return Stream.of(tour.pois().stream().map(PoiPlaces::toPlace), highlights.stream().map(PoiPlaces::toPlace), lodgings(tour))
+			.flatMap(places -> places).toList();
 	}
 
 	/** The usual one of the bike, unless the tour has its own. */
@@ -134,7 +144,8 @@ class PageController {
 	ResponseEntity<byte[]> exportRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Recording recording = findRecording(user, id);
 		return download(recording.name(), recordings.findGpx(user.id(), id)
-			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
+			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), recording.times(),
+				highlights.findByRecording(user.id(), id).stream().map(PoiPlaces::toPlace).toList())));
 	}
 
 	private static ResponseEntity<byte[]> download(String name, byte[] gpx) {
@@ -168,6 +179,8 @@ class PageController {
 		Tour tour = find(user, id);
 		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
 		model.addAttribute("tour", tour);
+		model.addAttribute("highlights", highlights.findByTour(user.id(), id));
+		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
 		Settings rules = settings.get(user.id());
@@ -181,6 +194,8 @@ class PageController {
 		Recording recording = findRecording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
+		model.addAttribute("highlights", highlights.findByRecording(user.id(), id));
+		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
 			.map(times -> RideView.of(times, recording.distanceMeters(), Duration.ofMinutes(rules.pauseMinutes())))
 			.orElse(null));

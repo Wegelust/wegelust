@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.concurrent.CancellationException;
 
 /** The detail of the response is shown to the user. */
-@RestControllerAdvice(assignableTypes = {ApiController.class, RidesController.class})
+@RestControllerAdvice(assignableTypes = {ApiController.class, RidesController.class, KomootController.class})
 class ApiExceptionHandler {
 
 	@ExceptionHandler
@@ -24,7 +24,7 @@ class ApiExceptionHandler {
 
 	@ExceptionHandler
 	ProblemDetail handle(PoiException e) {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Es können keine Orte angezeigt werden. "
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Es können keine POIs angezeigt werden. "
 			+ e.problem() + " Deine Route bleibt unverändert. " + e.advice());
 	}
 

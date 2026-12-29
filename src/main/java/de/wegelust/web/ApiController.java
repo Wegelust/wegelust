@@ -10,6 +10,7 @@ import de.wegelust.geo.Geo;
 import de.wegelust.gpx.GpxImportService;
 import de.wegelust.gpx.StorageUsage;
 import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.highlight.HighlightRepository;
 import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
@@ -102,12 +103,13 @@ class ApiController {
 	private final GpxImportService importService;
 	private final SearchQueue searches;
 	private final StorageUsage storage;
+	private final HighlightRepository highlights;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
 				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
-				  StorageUsage storage) {
+				  StorageUsage storage, HighlightRepository highlights) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -121,6 +123,7 @@ class ApiController {
 		this.importService = importService;
 		this.searches = searches;
 		this.storage = storage;
+		this.highlights = highlights;
 	}
 
 	@PostMapping("/routes")
@@ -154,7 +157,7 @@ class ApiController {
 	TourResponse tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
-			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			tour.pois(), tour.waypointPois(), HighlightBody.of(highlights.findByTour(user.id(), id)), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
 			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
 	}
 
@@ -200,7 +203,7 @@ class ApiController {
 	@GetMapping("/recordings/{id}")
 	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		return new RecordingResponse(toArrays(recordings.findById(user.id(), id)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
+			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()), HighlightBody.of(highlights.findByRecording(user.id(), id)));
 	}
 
 	@PostMapping("/tours")
@@ -241,7 +244,7 @@ class ApiController {
 		GpxImportService.Preview preview = importService.preview(file);
 		List<Coordinate> line = preview.coordinates();
 		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.bike(), preview.pois(),
-			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));
+			HighlightBody.of(preview.highlights()), toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));
 	}
 
 	@PutMapping("/settings")
@@ -416,17 +419,18 @@ class ApiController {
 	}
 
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
+						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<HighlightBody> highlights,
+						List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
 						@Nullable DayLimits limits, @Nullable Double speed) {
 	}
 
 	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type, @Nullable Bike bike,
-								 List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
+								 List<RememberedPoi> pois, List<HighlightBody> highlights, List<double[]> coordinates, double distanceMeters,
 								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
-	record RecordingResponse(List<double[]> coordinates) {
+	record RecordingResponse(List<double[]> coordinates, List<HighlightBody> highlights) {
 	}
 
 	/** @param ascentMeters null if any ascent is fine */

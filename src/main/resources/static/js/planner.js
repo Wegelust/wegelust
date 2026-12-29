@@ -11,6 +11,7 @@ import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
+import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
@@ -720,7 +721,7 @@ function showImport(file) {
 	previewingImport = Boolean(file);
 	drawRoute(file);
 	drawSlopes();
-	poiSearch.setReadOnly(file?.pois ?? [], route, $("#import-places-list"));
+	poiSearch.setReadOnly(file ? [...file.pois, ...file.highlights] : [], route, $("#import-places-list"));
 	if (file) {
 		markClimbs();
 		routeMap.fit(route.coordinates, { animate: true });
@@ -804,22 +805,24 @@ function showDetours() {
 		: detoursOf({ ...stops(), profile: bikeProfile(), pois }, route));
 }
 
-/** Shows the remembered places of a saved tour like while planning, but they can not be changed. Null removes them. */
+/** Shows the remembered places and highlights of a saved tour or ride, but they can not be changed. Null removes them. */
 async function showTourPois(tour) {
 	tourDetours?.abort();
 	const current = new AbortController();
 	tourDetours = current;
-	const places = tour?.pois ?? [];
+	const places = [...(tour?.pois ?? []), ...(tour?.highlights ?? [])];
+	// rides have no mode
+	const planned = Boolean(tour?.mode) && tour.mode !== "IMPORTED";
 	detours.show([], []);
 	// those of an imported route have never been chosen
-	poiSearch.setReadOnly(places, route, $("#tour-pois"), tour?.mode === "IMPORTED" ? undefined : true);
+	poiSearch.setReadOnly(places, route, $("#tour-pois"), planned ? true : undefined);
 	if (places.length === 0) {
 		return;
 	}
 	const shown = route;
 	try {
 		// an imported route has no waypoints, so there is no way to calculate it with another one
-		if (tour.mode !== "IMPORTED") {
+		if (planned) {
 			// the saved route does not tell where its waypoints are
 			const { waypoints: saved, mode: savedMode, profile: savedProfile } = tour;
 			const calculated = await calculateRoute({ waypoints: saved, mode: savedMode, profile: savedProfile }, current.signal);
@@ -1237,6 +1240,7 @@ function hasUnsavedChanges() {
 	return waypoints.length > 1 && editorState() !== savedState;
 }
 
+const pictures = createPictures(routeMap, $("#tours"));
 const views = setupViews({
 	routeMap,
 	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
@@ -1244,6 +1248,7 @@ const views = setupViews({
 		detail.show(null);
 		drawRoute(tour);
 		detail.show(route);
+		pictures.show(Boolean(tour));
 		showTourPois(tour);
 		showTourStops(tour);
 		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart,

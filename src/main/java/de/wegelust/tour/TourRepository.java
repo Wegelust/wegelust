@@ -2,6 +2,7 @@ package de.wegelust.tour;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.CoordinateJson;
+import de.wegelust.highlight.HighlightRepository;
 import de.wegelust.poi.PoiRepository;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.routing.Bike;
@@ -31,12 +32,14 @@ public class TourRepository {
 
 	private final JdbcClient jdbc;
 	private final PoiRepository pois;
+	private final HighlightRepository highlights;
 	private final CoordinateJson coordinateJson;
 	private final JsonMapper mapper;
 
-	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson, JsonMapper mapper) {
+	TourRepository(JdbcClient jdbc, PoiRepository pois, HighlightRepository highlights, CoordinateJson coordinateJson, JsonMapper mapper) {
 		this.jdbc = jdbc;
 		this.pois = pois;
+		this.highlights = highlights;
 		this.coordinateJson = coordinateJson;
 		this.mapper = mapper;
 	}
@@ -226,6 +229,27 @@ public class TourRepository {
 		return id;
 	}
 
+	/** The route has been changed where it comes from. The user may have changed the name and the bike here, so they stay. */
+	@Transactional
+	public void replaceImported(long userId, long id, List<RememberedPoi> remembered, List<Coordinate> coordinates,
+								double distance, double ascent, String hash) {
+		pois.lock(userId);
+		pois.save(userId, remembered);
+		jdbc.sql("""
+				update tour set pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance,
+				  ascent_meters = :ascent, content_hash = :hash, updated_at = now()
+				where user_id = :userId and id = :id and mode = 'IMPORTED'""")
+			.param("userId", userId)
+			.param("id", id)
+			.param("pois", idsOf(remembered))
+			.param("coordinates", coordinateJson.write(coordinates))
+			.param("distance", distance)
+			.param("ascent", ascent)
+			.param("hash", hash)
+			.update();
+		pois.deleteUnused(userId);
+	}
+
 	public Optional<Long> findImported(long userId, String hash) {
 		return jdbc.sql("select id from tour where user_id = :userId and content_hash = :hash")
 			.param("userId", userId)
@@ -239,6 +263,7 @@ public class TourRepository {
 		pois.lock(userId);
 		jdbc.sql("delete from tour where user_id = :userId and id = :id").param("userId", userId).param("id", id).update();
 		pois.deleteUnused(userId);
+		highlights.deleteUnused(userId);
 	}
 
 	/** @param remembered the ids of the remembered places, which the tour does not contain yet */

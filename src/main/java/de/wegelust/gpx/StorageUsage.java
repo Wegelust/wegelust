@@ -4,7 +4,7 @@ import de.wegelust.WegelustProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Limits how much space the tours and rides of a user need in the database. */
+/** Limits how much space the tours, rides and pictures of a user need in the database. */
 @Repository
 public class StorageUsage {
 
@@ -26,12 +26,14 @@ public class StorageUsage {
 				         + coalesce(pg_column_size(times), 0)), 0) from recording where user_id = :userId)
 				     + (select coalesce(sum(200 + pg_column_size(name) + pg_column_size(coordinates) + pg_column_size(waypoints)
 				         + pg_column_size(pois)), 0) from tour where user_id = :userId)
-				     + (select coalesce(sum(pg_column_size(p.*)), 0) from poi p where user_id = :userId)""")
+				     + (select coalesce(sum(pg_column_size(p.*)), 0) from poi p where user_id = :userId)
+				     + (select coalesce(sum(200 + coalesce(pg_column_size(content), 0) + coalesce(pg_column_size(thumbnail), 0)), 0)
+				        from picture where user_id = :userId)""")
 			.param("userId", userId).query(Long.class).single();
 	}
 
 	/** Whether there is space for so many bytes more. */
-	boolean fits(long userId, long bytes) {
+	public boolean fits(long userId, long bytes) {
 		return bytes(userId) + bytes <= limit && meters(userId) <= MAX_METERS;
 	}
 

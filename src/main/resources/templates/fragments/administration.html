@@ -100,7 +100,7 @@
 					<div>
 						<strong th:text="${region.name}"></strong>
 						<p class="hint" th:if="${region.importedAt != null}">
-							<th:block th:text="${@format.count(region.placeCount)}"></th:block> Orte<th:block th:if="${region.dataFrom != null}">, Stand <th:block th:text="${@format.date(region.dataFrom)}"></th:block></th:block>
+							<th:block th:text="${@format.count(region.placeCount)}"></th:block> POIs<th:block th:if="${region.dataFrom != null}">, Stand <th:block th:text="${@format.date(region.dataFrom)}"></th:block></th:block>
 						</p>
 						<p class="hint" th:if="${current != null}" role="status"
 						   th:text="${current.step.label() + (current.step.name() == 'DOWNLOAD' ? ', ' + @format.count(T(java.lang.Math).floor(current.done * 100).longValue()) + ' %' : '')} + ' …'"></p>
@@ -116,7 +116,7 @@
 							<summary class="button button--quiet button--danger">Entfernen</summary>
 							<form class="sheet__form" method="post" th:action="@{/verwaltung/regionen/entfernen}">
 								<input type="hidden" name="region" th:value="${region.id}">
-								<p>Dort werden keine Orte mehr gefunden.</p>
+								<p>Dort werden keine POIs mehr gefunden.</p>
 								<button class="button button--outline button--danger" type="submit">Region entfernen</button>
 							</form>
 						</details>

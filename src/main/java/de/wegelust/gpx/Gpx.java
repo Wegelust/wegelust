@@ -17,11 +17,16 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Reads and writes GPX 1.1. */
 public final class Gpx {
 
 	private static final String NAMESPACE = "http://www.topografix.com/GPX/1/1";
+	private static final String HIGHLIGHT = "Highlight";
+	private static final Pattern KOMOOT_TOUR = Pattern.compile("https?://www\\.komoot\\.(?:de|com)/(?:[a-z-]+/)?tour/(\\d{1,20})(?:[/?#].*)?");
 
 	private Gpx() {
 	}
@@ -36,18 +41,26 @@ public final class Gpx {
 			XMLStreamReader reader = factory.createXMLStreamReader(input);
 			List<GpxTrack> tracks = new ArrayList<>();
 			List<GpxPlace> places = new ArrayList<>();
+			String komootId = null;
 			while (reader.hasNext()) {
 				if (reader.next() == XMLStreamConstants.START_ELEMENT) {
 					switch (reader.getLocalName()) {
 						case "trk" -> addIfUsable(tracks, readTrack(reader, "trk", "trkpt"));
 						case "rte" -> addIfUsable(tracks, readTrack(reader, "rte", "rtept"));
 						case "wpt" -> places.add(readPlace(reader));
+						// those of tracks and places have been read with them, so this one belongs to the whole file
+						case "link" -> {
+							Matcher tour = KOMOOT_TOUR.matcher(Objects.requireNonNullElse(reader.getAttributeValue(null, "href"), ""));
+							if (tour.matches()) {
+								komootId = tour.group(1);
+							}
+						}
 						default -> {
 						}
 					}
 				}
 			}
-			return new GpxFile(tracks, places);
+			return new GpxFile(tracks, places, komootId);
 		} catch (XMLStreamException | IllegalArgumentException e) {
 			throw new GpxException("Not a readable GPX file", e);
 		}
@@ -117,6 +130,7 @@ public final class Gpx {
 		String description = null;
 		String symbol = null;
 		String website = null;
+		boolean highlight = false;
 		while (reader.hasNext()) {
 			int event = reader.next();
 			if (event == XMLStreamConstants.START_ELEMENT) {
@@ -124,6 +138,7 @@ public final class Gpx {
 					case "name" -> name = reader.getElementText().strip();
 					case "desc" -> description = reader.getElementText().strip();
 					case "sym" -> symbol = reader.getElementText().strip();
+					case "type" -> highlight = reader.getElementText().strip().equalsIgnoreCase(HIGHLIGHT);
 					case "link" -> {
 						website = reader.getAttributeValue(null, "href");
 						skip(reader);
@@ -135,7 +150,7 @@ public final class Gpx {
 				break;
 			}
 		}
-		return new GpxPlace(name, description, symbol, website, new Coordinate(lon, lat));
+		return new GpxPlace(name, description, symbol, website, new Coordinate(lon, lat), highlight);
 	}
 
 	private static double coordinateAttribute(XMLStreamReader reader, String attribute) {
@@ -243,6 +258,9 @@ public final class Gpx {
 		}
 		if (place.symbol() != null) {
 			writeText(writer, "sym", place.symbol());
+		}
+		if (place.highlight()) {
+			writeText(writer, "type", HIGHLIGHT);
 		}
 		writer.writeEndElement();
 	}

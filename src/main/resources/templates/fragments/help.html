@@ -31,7 +31,7 @@
 		<li class="rows__item data-source" th:each="region : ${regions}">
 			<div>
 				<strong>Verpflegung und Unterkünfte</strong>
-				<p class="hint"><th:block th:text="${region.name}"></th:block>, <th:block th:text="${@format.count(region.placeCount)}"></th:block> Orte</p>
+				<p class="hint"><th:block th:text="${region.name}"></th:block>, <th:block th:text="${@format.count(region.placeCount)}"></th:block> POIs</p>
 				<p class="hint">Quelle: <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a></p>
 			</div>
 			<span class="data-source__date" th:text="${region.dataFrom == null ? 'Unbekannt' : @format.shortDate(region.dataFrom.toInstant())}"></span>

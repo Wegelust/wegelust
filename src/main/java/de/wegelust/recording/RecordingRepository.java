@@ -2,6 +2,7 @@ package de.wegelust.recording;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.CoordinateJson;
+import de.wegelust.highlight.HighlightRepository;
 import de.wegelust.routing.Bike;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -28,13 +29,15 @@ public class RecordingRepository {
 	private final CoordinateJson coordinateJson;
 	private final JsonMapper mapper;
 	private final ApplicationEventPublisher events;
+	private final HighlightRepository highlights;
 
 	RecordingRepository(JdbcClient jdbc, CoordinateJson coordinateJson, JsonMapper mapper,
-						ApplicationEventPublisher events) {
+						ApplicationEventPublisher events, HighlightRepository highlights) {
 		this.jdbc = jdbc;
 		this.coordinateJson = coordinateJson;
 		this.mapper = mapper;
 		this.events = events;
+		this.highlights = highlights;
 	}
 
 	public List<RecordingSummary> findAll(long userId) {
@@ -210,6 +213,7 @@ public class RecordingRepository {
 	public void delete(long userId, long id) {
 		jdbc.sql("delete from recording where user_id = :userId and id = :id")
 			.param("userId", userId).param("id", id).update();
+		highlights.deleteUnused(userId);
 		events.publishEvent(new RecordingsChanged(userId));
 	}
 }
