@@ -1,0 +1,5 @@
+// Must be unique at Apple. Set another one in Local.xcconfig if it is taken.
+PRODUCT_BUNDLE_IDENTIFIER = de.wegelust.rides
+
+// Not in git: DEVELOPMENT_TEAM and what else is personal
+#include? "Local.xcconfig"

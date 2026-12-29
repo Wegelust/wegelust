@@ -1,0 +1,7 @@
+# personal signing settings, see README.md
+Config/Local.xcconfig
+
+xcuserdata/
+DerivedData/
+build/
+*.xcresult
