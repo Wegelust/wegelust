@@ -715,17 +715,31 @@ a.switch__option {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	height: var(--subpanel-head-height);
+	/* with the line */
+	height: calc(var(--subpanel-head-height) + 1px);
 	padding: 0 var(--space-2) 0 var(--space-4);
+	border-bottom: 1px solid transparent;
 	background: var(--color-surface);
+	container-type: scroll-state;
 }
 
 .subpanel__head .icon-button {
 	display: grid;
 }
 
-.subpanel__head ~ .group {
-	border-top: 1px solid var(--color-line);
+/* part of the title, so that it stays while scrolling */
+.subpanel__head:has(+ .group) {
+	border-bottom-color: var(--color-line);
+}
+
+/* without a line at first, as the introduction belongs to the title */
+@container scroll-state(stuck: top) {
+	.subpanel__head::after {
+		content: "";
+		position: absolute;
+		inset: auto 0 -1px;
+		border-bottom: 1px solid var(--color-line);
+	}
 }
 
 .group.subpanel__intro {
@@ -733,7 +747,7 @@ a.switch__option {
 }
 
 .subpanel .group__bar {
-	top: var(--subpanel-head-height);
+	top: calc(var(--subpanel-head-height) + 1px);
 }
 
 .planner__panel.subpanel:has(.group__bar) {
