@@ -79,7 +79,7 @@ docker compose --profile app up -d --build
 
 Danach läuft Wegelust unter http://localhost:8080. Es gibt keinen Login, deshalb ist die Anwendung nur vom eigenen Rechner aus erreichbar.
 
-Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
+`scripts/download-segments.sh --all` lädt die ganze Welt (rund 10 GB). Weitere Gebiete lassen sich als Kacheln von 5° × 5° nachladen, z. B. `scripts/download-segments.sh E0_N45`.
 
 #### Version
 
