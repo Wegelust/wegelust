@@ -43,7 +43,7 @@
 						<input type="hidden" name="locked" th:value="${!account.locked}">
 						<button class="button button--quiet" type="submit" th:text="${account.locked ? 'Entsperren' : 'Sperren'}"></button>
 					</form>
-					<details class="confirm">
+					<details class="confirm" th:if="${account.role.name() != 'DEMO'}">
 						<summary class="button button--quiet button--danger">Löschen</summary>
 						<form class="sheet__form" method="post" th:action="@{/verwaltung/nutzer/loeschen}">
 							<input type="hidden" name="user" th:value="${account.id}">

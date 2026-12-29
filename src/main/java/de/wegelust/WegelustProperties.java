@@ -15,7 +15,7 @@ import java.util.List;
  */
 @ConfigurationProperties("wegelust")
 public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Places places,
-								Suggestions suggestions, Trips trips, Users users) {
+								Suggestions suggestions, Trips trips, Users users, Demo demo) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -74,6 +74,15 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	 * @param poiBudget  how long to wait for lodgings, and for supplies
 	 */
 	public record Trips(Duration timeBudget, Duration poiBudget) {
+	}
+
+	/**
+	 * The account for everybody who wants to try Wegelust.
+	 *
+	 * @param password  empty if there is no such account
+	 * @param resetCron when everything that others have stored there is deleted
+	 */
+	public record Demo(String username, String password, String resetCron) {
 	}
 
 	/** @param storageLimit for the imported files of each user */

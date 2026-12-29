@@ -3,6 +3,7 @@
 <head th:replace="~{fragments/layout :: head('Konto')}"></head>
 <body class="sheet" th:data-user="${user.id}">
 <header th:replace="~{fragments/layout :: sheet('account')}"></header>
+<th:block th:if="${user.isDemo()}"><p th:replace="~{fragments/layout :: demo-note}"></p></th:block>
 <main class="sheet__main">
 	<h1 class="sheet__title">Konto</h1>
 	<p>Angemeldet als <strong th:text="${user.username}"></strong><th:block th:if="${user.isAdmin()}">, Admin</th:block></p>

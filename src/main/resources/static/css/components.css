@@ -2916,3 +2916,21 @@ button.line-label {
 	box-shadow: var(--shadow-floating);
 	font-size: var(--font-size-s);
 }
+
+/* demo-note: on every page of the shared account */
+.demo-note {
+	padding: var(--space-2) var(--space-4);
+	border-left: 4px solid var(--color-logo-heart);
+	background: var(--color-surface);
+	font-size: var(--font-size-s);
+}
+
+/* between the navigation and the box for the map */
+.planner > .demo-note {
+	position: absolute;
+	top: var(--gap);
+	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
+	max-width: calc(100vw - 2 * var(--gap) - var(--panel-width) - 20rem);
+	border-radius: var(--radius-control);
+	box-shadow: var(--shadow-floating);
+}

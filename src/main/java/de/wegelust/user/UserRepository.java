@@ -67,6 +67,10 @@ public class UserRepository {
 			.param("username", username).query(User.class).optional();
 	}
 
+	Optional<User> findDemo() {
+		return jdbc.sql("select " + COLUMNS + " from app_user where role = 'DEMO'").query(User.class).optional();
+	}
+
 	boolean existsAdmin() {
 		return jdbc.sql("select exists (select from app_user where role = 'ADMIN')").query(Boolean.class).single();
 	}

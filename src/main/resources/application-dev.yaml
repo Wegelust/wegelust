@@ -30,3 +30,5 @@ wegelust:
     # Not everyone has it installed, so it runs in a container. See compose.yaml.
     osmium: [docker, compose, run, --rm, --no-TTY, --quiet-build, --name, wegelust-osmium, osmium]
     osmium-cleanup: [docker, rm, --force, wegelust-osmium]
+  demo:
+    password: wegelust-testen

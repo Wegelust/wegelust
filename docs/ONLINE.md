@@ -105,18 +105,18 @@ Die Strecken verlaufen auf echten Straßen und Wegen. BRouter hat sie berechnet,
 | Tour | Rad | Länge | Höhenmeter |
 |---|---|---|---|
 | Karlsruhe: Turmberg | Rennrad | 39 km | 235 |
-| Karlsruhe: Rheinauen | Gravel | 60 km | 54 |
-| Karlsruhe: Hardtwald und Bruchsal | Gravel | 57 km | 13 |
-| Karlsruhe: Albtal und Dobel | Rennrad | 79 km | 831 |
-| Karlsruhe: Südpfalz | Rennrad | 89 km | 318 |
-| Karlsruhe: Kraichgau | Rennrad | 98 km | 734 |
-| Karlsruhe: Kaltenbronn | Rennrad | 121 km | 1688 |
-| Schweiz: Emmental | Rennrad | 44 km | 237 |
+| Karlsruhe: Rheinauen | Gravel | 53 km | 43 |
+| Karlsruhe: Hardtwald und Bruchsal | Gravel | 56 km | 11 |
+| Karlsruhe: Albtal und Dobel | Rennrad | 78 km | 823 |
+| Karlsruhe: Südpfalz | Rennrad | 88 km | 318 |
+| Karlsruhe: Kraichgau | Rennrad | 86 km | 553 |
+| Karlsruhe: Kaltenbronn | Rennrad | 114 km | 1417 |
+| Schweiz: Emmental | Rennrad | 65 km | 612 |
 | Schweiz: Klausenpass | Rennrad | 61 km | 1556 |
-| Schweiz: Furka, Grimsel, Susten | Rennrad | 133 km | 3900 |
-| Österreich: Großglockner | Rennrad | 38 km | 1696 |
-| Österreich: Bregenzerwald und Hochtannberg | Rennrad | 84 km | 1864 |
-| Österreich: Silvretta | Rennrad | 104 km | 2294 |
+| Schweiz: Furka, Grimsel, Susten | Rennrad | 121 km | 3687 |
+| Österreich: Großglockner | Rennrad | 37 km | 1575 |
+| Österreich: Bregenzerwald und Hochtannberg | Rennrad | 79 km | 1688 |
+| Österreich: Silvretta | Rennrad | 80 km | 1457 |
 
 - Dazu kommen eine Mehrtagestour ab Karlsruhe und einige gemerkte Orte.
 - **Fahrten:** rund 25 über zwei Jahre, die meisten um Karlsruhe und mehrere auf denselben Wegen, damit Heatmap und „neue Wege“ etwas zeigen. Zeiten, Pausen und leichte GPS-Abweichungen sind erzeugt. Es sind also keine wirklich gefahrenen Aufzeichnungen.
@@ -309,13 +309,13 @@ Jede Phase ist für sich lauffähig und getestet.
 
 ### Phase D: Einladung und Verwaltung
 
-- [ ] Erster Admin, Einladung, Account anlegen, neues Passwort
-- [ ] Verwaltung der Nutzer und Regionen
-- [ ] Satellitenbilder mit API-Key
-- [ ] Passkey als zweiter Faktor, Pflicht für den Admin
-- [ ] Eigene Daten exportieren, Account löschen
-- [ ] Demodaten erzeugen und ansehen
-- [ ] Testnutzer mit Sperren, Hinweis und nächtlichem Zurücksetzen, Test für jede Sperre
+- [x] Erster Admin, Einladung, Account anlegen, neues Passwort
+- [x] Verwaltung der Nutzer und Regionen
+- [x] Satellitenbilder mit API-Key
+- [x] Passkey als zweiter Faktor, Pflicht für den Admin
+- [x] Eigene Daten exportieren, Account löschen
+- [x] Demodaten erzeugen und ansehen
+- [x] Testnutzer mit Sperren, Hinweis und nächtlichem Zurücksetzen, Test für jede Sperre
 
 ### Phase E: Deployment
 
@@ -356,7 +356,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A bis C sind fertig und geprüft. Nächster Schritt: Phase D.
+Phase A bis C sind fertig und geprüft, Phase D ist fertig. Nächster Schritt: Prüfung von Phase D durch einen Agent, danach Phase E.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -374,6 +374,12 @@ Phase A bis C sind fertig und geprüft. Nächster Schritt: Phase D.
 - **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
 - **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie den Puls. Höchstens 500 Strecken und 1000 Orte pro Datei.
 - **Offene Seite eines anderen Nutzers:** Die Skripte schicken mit, wem die Seite gehört. Ist inzwischen jemand anderes angemeldet, lehnt der Server mit 412 ab, und die Seite lässt sich nur noch neu laden.
+- **Passkeys** laufen über eigene Adressen statt über den Filter von Spring Security, denn der meldet jemanden allein mit dem Passkey an. Hier kommt er erst nach dem Passwort. Einen Passkey hinzuzufügen verlangt das Passwort, außer beim ersten eines Admins direkt nach der Anmeldung.
+- **Befehle auf dem Server:** `passwort-link NAME` für ein vergessenes Passwort und `passkeys-entfernen NAME` für ein verlorenes Gerät.
+- **Key von Esri:** Der Dienst für die Kacheln liefert auch bei erfundenen Keys Bilder. Deshalb prüft Wegelust einen neuen Key zusätzlich bei einem anderen Dienst von Esri. Mit einem gültigen Key ist das noch nicht getestet, dafür braucht es einen von Benjamin.
+- **Demodaten:** `scripts/create-demo-data.py` erzeugt sie mit einer laufenden Anwendung. Beim Ansehen fielen Stichwege auf, weil einige Wegpunkte neben der Strecke lagen, und die Silvretta-Tour fuhr nicht über die Hochalpenstraße. Die Wegpunkte sind verlegt, die Tabelle oben nennt die neuen Werte. Emmental und Kraichgau sind jetzt echte Runden. Ob Straßen gerade gesperrt sind, z. B. Pässe im Winter, ist nicht geprüft.
+- **Bilder der Demo-Strecken** liegen in `data/demo-bilder` (nicht in Git).
+- **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird um 3:30 Uhr.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte

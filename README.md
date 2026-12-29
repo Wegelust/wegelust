@@ -118,6 +118,8 @@ Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und A
 - **Passkey:** Admins brauchen neben dem Passwort einen Passkey, z. B. mit Touch ID. Andere richten ihn freiwillig unter „Einstellungen → Konto“ ein. Er funktioniert nur unter der Adresse in `WEGELUST_BASE_URL` (Standard: `http://localhost:8080`), auch `127.0.0.1` ist eine andere.
 - **Konto:** Dort lassen sich das Passwort ändern, alle eigenen Daten herunterladen und das Konto löschen.
 
+**Testnutzer:** Ein gemeinsames Konto mit fertigen Touren und Fahrten zum Ausprobieren. Es entsteht beim Start, wenn `WEGELUST_DEMO_PASSWORD` gesetzt ist, der Name steht in `WEGELUST_DEMO_USERNAME` (Standard: `demo`). Ein geändertes Passwort gilt ab dem nächsten Start, ohne Passwort verschwindet das Konto. Beim Profil `dev` heißt das Passwort `wegelust-testen`. GPX-Dateien hochladen, das Passwort ändern und das Konto löschen geht dort nicht, und jede Nacht wird alles zurückgesetzt.
+
 Kommt kein Admin mehr hinein, helfen zwei Befehle auf dem Server. Sie laufen neben der Anwendung:
 
 ```sh

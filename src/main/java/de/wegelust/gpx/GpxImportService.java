@@ -127,6 +127,12 @@ public class GpxImportService {
 			poi.lon(), poi.lat());
 	}
 
+	/** A ride that comes with the application instead of from the user. */
+	public void importRide(long userId, Bike bike, byte[] content) {
+		GpxTrack track = Gpx.read(new ByteArrayInputStream(content)).tracks().getFirst();
+		storeRecording(userId, name(track, "GPX"), bike, track, content);
+	}
+
 	/** What an import of the file would store, without doing so. */
 	public Preview preview(MultipartFile file) {
 		GpxFile gpx;

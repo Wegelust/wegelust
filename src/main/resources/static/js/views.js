@@ -329,7 +329,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		navigate({ ...parse("/import"), files }, true);
 	}
 
-	setupFileDrop(document.querySelector("#file-drop"), openFiles);
+	// others would see where somebody lives
+	if (document.body.dataset.demo !== "true") {
+		setupFileDrop(document.querySelector("#file-drop"), openFiles);
+	}
 
 	function showTours(target, navigation, animate) {
 		showLines();
