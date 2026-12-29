@@ -2,6 +2,8 @@ package de.wegelust.web;
 
 import de.wegelust.gpx.GpxException;
 import de.wegelust.gpx.StorageFullException;
+import de.wegelust.highlight.HighlightException;
+import de.wegelust.picture.PictureException;
 import de.wegelust.poi.PoiException;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.search.SearchQueueFullException;
@@ -13,7 +15,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.concurrent.CancellationException;
 
 /** The detail of the response is shown to the user. */
-@RestControllerAdvice(assignableTypes = {ApiController.class, RidesController.class, KomootController.class})
+@RestControllerAdvice(assignableTypes = {ApiController.class, RidesController.class, KomootController.class, HighlightController.class})
 class ApiExceptionHandler {
 
 	@ExceptionHandler
@@ -44,6 +46,16 @@ class ApiExceptionHandler {
 	ProblemDetail handle(SearchQueueFullException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
 			"Gerade warten schon andere Suchen. Versuche es in ein paar Minuten noch einmal.");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(HighlightException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(PictureException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT, "Das ist kein lesbares Bild (JPEG oder PNG).");
 	}
 
 	/** Nobody waits for the answer, unless the same user searches in another tab. */

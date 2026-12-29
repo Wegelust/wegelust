@@ -10,6 +10,7 @@ import de.wegelust.geo.Geo;
 import de.wegelust.gpx.GpxImportService;
 import de.wegelust.gpx.StorageUsage;
 import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.highlight.Highlight;
 import de.wegelust.highlight.HighlightRepository;
 import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
@@ -73,6 +74,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
@@ -156,8 +158,13 @@ class ApiController {
 	@GetMapping("/tours/{id}")
 	TourResponse tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
+		List<Highlight> found = highlights.findByTour(user.id(), id);
+		// a waypoint can be a highlight, the others are next to the route
+		List<Object> passed = Stream.<Object>concat(tour.waypointPois().stream(),
+			HighlightBody.of(found.stream().filter(highlight -> tour.passes(highlight.id())).toList()).stream()).toList();
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
-			tour.pois(), tour.waypointPois(), HighlightBody.of(highlights.findByTour(user.id(), id)), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
+			tour.pois(), passed, HighlightBody.of(found.stream().filter(highlight -> !tour.passes(highlight.id())).toList()),
+			toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
 			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
 	}
 
@@ -211,8 +218,10 @@ class ApiController {
 		checkPlaces(request);
 		storage.check(user.id());
 		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
-		return Map.of("id", tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
+		long id = tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
+			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
+		highlights.setForTour(user.id(), id, highlightsOf(request));
+		return Map.of("id", id);
 	}
 
 	@PutMapping("/tours/{id}")
@@ -227,13 +236,21 @@ class ApiController {
 		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		tours.update(user.id(), id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
 			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
+		highlights.setForTour(user.id(), id, highlightsOf(request));
 		return Map.of("id", id);
+	}
+
+	/** Next to the route and as waypoints. */
+	private static Set<String> highlightsOf(TourRequest request) {
+		return Stream.concat(request.highlights().stream(), request.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull))
+			.filter(Highlight::isId).collect(toSet());
 	}
 
 	/** Otherwise a waypoint would refer to nothing. */
 	private static void checkPlaces(TourRequest request) {
 		Set<String> places = request.waypointPois().stream().map(RememberedPoi::id).collect(toSet());
-		if (!request.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).allMatch(places::contains)) {
+		if (!request.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull)
+			.allMatch(id -> places.contains(id) || Highlight.isId(id))) {
 			throw new IllegalArgumentException("A waypoint refers to an unknown place");
 		}
 	}
@@ -407,19 +424,27 @@ class ApiController {
 	}
 
 	/**
-	 * @param limits null unless it is a trip of several days
-	 * @param speed  average in km/h, null for that of the bike
+	 * @param highlights the ids of those next to the route
+	 * @param limits     null unless it is a trip of several days
+	 * @param speed      average in km/h, null for that of the bike
 	 */
 	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
 					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
 					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
 					   @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid RememberedPoi> waypointPois,
+					   @Nullable @Size(max = 200) List<@NotNull @Size(max = 100) String> highlights,
 					   @Nullable @Valid DayLimits limits,
 					   @Nullable @DecimalMin("5") @DecimalMax("60") Double speed) {
+
+		/** Pages that were opened before there were highlights do not send any. */
+		TourRequest {
+			highlights = Objects.requireNonNullElse(highlights, List.of());
+		}
 	}
 
+	/** @param waypointPois the places and highlights the route leads to */
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
-						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<HighlightBody> highlights,
+						List<RememberedPoi> pois, List<Object> waypointPois, List<HighlightBody> highlights,
 						List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
 						@Nullable DayLimits limits, @Nullable Double speed) {

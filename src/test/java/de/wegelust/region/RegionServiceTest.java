@@ -261,7 +261,7 @@ class RegionServiceTest {
 		extract("north", "broken");
 		request("north", "south");
 		assertThat(service.findAll()).extracting(Region::state).containsExactly(State.FAILED, State.DONE);
-		assertThat(service.findAll().getFirst().error()).contains("Orte heraussuchen");
+		assertThat(service.findAll().getFirst().error()).contains("POIs heraussuchen");
 	}
 
 	@Test

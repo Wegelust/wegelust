@@ -423,7 +423,7 @@ class AccountTest {
 			.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
 		assertThat(files.keySet().stream().map(name -> name.replaceAll("\\d+ ", ""))).containsExactly(
 			"aufzeichnungen.json", "aufzeichnungen/Fahrt.gpx", "einstellungen-karte.json", "einstellungen.json",
-			"gemerkt.json", "konto.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
+			"gemerkt.json", "highlights.json", "konto.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
 		assertThat(files.values()).anyMatch("<gpx>original</gpx>"::equals).noneMatch(content -> content.contains("Geheim"));
 	}
 

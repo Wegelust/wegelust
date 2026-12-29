@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'highlights' ? 'Highlights' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -37,6 +37,37 @@
 	<p class="message message--error" id="tours-error" role="alert" hidden></p>
 	<div id="tours-content" th:if="${view != 'tours'}"></div>
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
+</main>
+
+<main class="planner__panel" id="highlights" tabindex="-1" th:hidden="${view != 'highlights'}">
+	<h1 class="visually-hidden">Highlights</h1>
+	<div class="group tour-filter">
+		<nav th:replace="~{fragments/tours :: listSwitch('highlights')}"></nav>
+		<input class="field__input" type="search" id="highlight-search" autocomplete="off" placeholder="Nach Namen suchen" aria-label="Nach Namen suchen" hidden>
+	</div>
+	<p class="message message--error" id="highlights-error" role="alert" hidden></p>
+	<section class="group">
+		<button class="button" type="button" id="highlight-create">Highlight erstellen</button>
+		<div class="message highlight-check" id="highlight-picking" hidden>
+			<p role="status" id="highlight-picking-text"></p>
+			<button class="button button--quiet" type="button" id="highlight-picking-stop">Abbrechen</button>
+		</div>
+		<p class="hint">Geht auch beim Planen: mit einem Rechtsklick auf die Karte oder bei einem gefundenen POI.</p>
+	</section>
+	<section class="group" id="highlight-problems" aria-labelledby="highlight-problems-title" hidden>
+		<h2 class="group__title" id="highlight-problems-title"></h2>
+		<ul class="highlight-checks" id="highlight-problem-list"></ul>
+	</section>
+	<section class="group" aria-labelledby="highlight-list-title">
+		<h2 class="group__title" id="highlight-list-title">Highlights</h2>
+		<p class="hint" id="highlight-empty" hidden>Noch keine. Merke dir hier, was du empfehlen kannst, zum Beispiel eine Aussicht oder den besten Kuchen.</p>
+		<p class="hint" id="highlight-search-empty" role="status" hidden>Kein Highlight mit diesem Namen.</p>
+		<ul class="pois__list" id="highlight-list"></ul>
+	</section>
+	<details class="group disclosure" id="highlight-archive" hidden>
+		<summary class="group__title group__bar" id="highlight-archive-title"></summary>
+		<ul class="highlight-checks" id="highlight-archive-list"></ul>
+	</details>
 </main>
 
 <main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
@@ -597,6 +628,13 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 		<ol class="days" id="day-list"></ol>
 	</section>
 
+	<div class="group" id="moved-highlights" hidden>
+		<div class="message highlight-check">
+			<p role="status" id="moved-highlights-text"></p>
+			<button class="button button--outline" type="button" id="moved-highlights-apply">Route anpassen</button>
+		</div>
+	</div>
+
 	<section class="group" id="stops" aria-labelledby="stops-title">
 		<div class="group__head group__bar">
 			<h2 class="group__title" id="stops-title">Wegpunkte</h2>
@@ -743,6 +781,33 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 	</div>
 </dialog>
 
+<dialog class="dialog" id="highlight-dialog" aria-labelledby="highlight-dialog-title">
+	<form class="dialog__form" id="highlight-form">
+		<h2 class="group__title" id="highlight-dialog-title"></h2>
+		<label class="field">
+			<span class="field__label">Name</span>
+			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
+		</label>
+		<label class="field">
+			<span class="field__label">Warum lohnt es sich? (freiwillig)</span>
+			<textarea class="field__input" name="description" rows="4" maxlength="2000"></textarea>
+		</label>
+		<fieldset class="highlight-pictures" id="highlight-pictures" hidden>
+			<legend class="field__label">Bilder zum Löschen auswählen</legend>
+			<div class="highlight-pictures__list" id="highlight-pictures-list"></div>
+		</fieldset>
+		<label class="field" th:unless="${user.isDemo()}">
+			<span class="field__label">Bilder hinzufügen (JPEG oder PNG)</span>
+			<input class="field__input" type="file" name="files" accept="image/jpeg,image/png" multiple>
+		</label>
+		<p class="message message--error" id="highlight-form-error" role="alert" hidden></p>
+		<div class="dialog__actions">
+			<button class="button" type="submit">Speichern</button>
+			<button class="button button--quiet" type="button" id="highlight-dialog-cancel">Abbrechen</button>
+		</div>
+	</form>
+</dialog>
+
 <div class="map-control">
 	<p class="map-control__note message" id="satellite-note" role="status" hidden>Esri liefert gerade keine Satellitenbilder. Du siehst die Standardkarte.</p>
 	<fieldset class="switch" id="base-map">
@@ -769,6 +834,7 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 			<label class="check" th:if="${map.cycleRoutesEnabled}"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
 			<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
 			<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
+			<label class="check"><input type="checkbox" id="highlights-toggle"> Meine Highlights</label>
 			<p class="map-popover__note map-popover__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
 		</fieldset>
 	</div>

@@ -2716,6 +2716,67 @@ button.line-label {
 	user-select: all;
 }
 
+/* highlight-check: a question about a highlight with its possible answers */
+.highlight-checks {
+	display: grid;
+	gap: var(--space-3);
+	padding: 0;
+	list-style: none;
+}
+
+.highlight-check {
+	display: grid;
+	gap: var(--space-2);
+	justify-items: start;
+}
+
+.highlight-checks > .highlight-check ~ .highlight-check {
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--color-line);
+}
+
+.highlight-check__name {
+	padding: 0;
+	text-align: left;
+}
+
+.highlight-check__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.highlight-pictures {
+	padding: 0;
+	border: 0;
+}
+
+.highlight-pictures__list, .poi-popup__pictures {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.highlight-pictures__list img, .poi-popup__pictures img {
+	display: block;
+	width: 4rem;
+	height: 4rem;
+	border-radius: var(--radius-control);
+	object-fit: cover;
+}
+
+.poi-popup__pictures {
+	max-width: 13.5rem;
+}
+
+.poi-popup__text {
+	max-width: 16rem;
+	max-height: 10rem;
+	overflow-y: auto;
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
 /* pictures: of a tour, small ones next to each other */
 .pictures {
 	display: grid;

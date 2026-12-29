@@ -539,12 +539,12 @@ class WebIntegrationTest {
 			 "lodgingDistanceMeters": 1000, "supply": true, "supplyTypes": [], "supplyDistanceMeters": 300,
 			 "supplyGapMeters": 30000}""";
 		remember("map", """
-			{"baseMap": "SATELLITE", "cycleRoutes": true, "hillshading": false, "contours": true, "heatmap": "GRAVEL"}""");
+			{"baseMap": "SATELLITE", "cycleRoutes": true, "hillshading": false, "contours": true, "highlights": true, "heatmap": "GRAVEL"}""");
 		remember("start", "{\"lon\": 8.5, \"lat\": 49.5}");
 		remember("trip", trip);
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
-			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, false, true, Remembered.Heatmap.GRAVEL),
+			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, false, true, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.Place(8.5, 49.5),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000)));

@@ -9,6 +9,7 @@ import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
+import { createHighlights } from "./highlights.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
 import { createPictures } from "./pictures.js";
@@ -30,6 +31,8 @@ import { createTrips } from "./trips.js";
 import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
+/** From here on a highlight is no longer where the waypoint is. The server uses the same one. */
+const MOVED_METERS = 1;
 const settings = $("#settings");
 const saveForm = $("#save");
 const saveError = $("#save-error");
@@ -122,6 +125,7 @@ const profile = createElevationProfile($("#profile"), {
 });
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
+	canPlan: () => views.plannerVisible(), actionsFor: (poi) => highlights.actionsFor(poi),
 });
 const detours = createDetours(routeMap, calculateRoute, (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops) =>
@@ -146,13 +150,20 @@ createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
+const highlights = createHighlights(routeMap, {
+	show: poiSearch.setHighlights, select: ({ id }) => poiSearch.show(id), onChange: updateHighlights,
+});
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({
-	name, mode: routeMode, profile: bikeProfile(), waypoints, pois, limits: routeMode === "MULTI_DAY" ? limits : null, speed: ownSpeed,
-	waypointPois: [...new Set(waypoints.map(({ poiId }) => poiId))].filter((id) => waypointPois.has(id)).map((id) => waypointPois.get(id)),
+	name, mode: routeMode, profile: bikeProfile(), waypoints, pois: pois.filter((poi) => !isHighlight(poi)),
+	highlights: pois.filter(isHighlight).map(({ id }) => id), limits: routeMode === "MULTI_DAY" ? limits : null, speed: ownSpeed,
+	waypointPois: [...new Set(waypoints.map(({ poiId }) => poiId))].filter((id) => waypointPois.has(id)).map((id) => waypointPois.get(id))
+		.filter((poi) => !isHighlight(poi)),
 });
+/** Highlights are stored on their own, a tour only refers to them. */
+const isHighlight = ({ type }) => type === "HIGHLIGHT";
 /** What tells between which waypoints a new one belongs. */
 const stops = () => ({ waypoints, mode: mode() });
 const editorState = () => JSON.stringify(editedTour(enteredName()));
@@ -828,7 +839,7 @@ async function showTourPois(tour) {
 			const calculated = await calculateRoute({ waypoints: saved, mode: savedMode, profile: savedProfile }, current.signal);
 			if (!current.signal.aborted) {
 				const distances = cumulativeDistances(calculated.coordinates);
-				detours.show(shown.coordinates, detoursOf(tour, { ...calculated, distances }));
+				detours.show(shown.coordinates, detoursOf({ ...tour, pois: places }, { ...calculated, distances }));
 			}
 			return;
 		}
@@ -939,6 +950,7 @@ async function updateRoute() {
 	showSaveError("");
 	panel.dataset.loading = "";
 	showPois();
+	showMovedHighlights();
 	if (waypoints.length < 2 || searching()) {
 		delete panel.dataset.loading;
 		showRoute(null);
@@ -1040,14 +1052,59 @@ function insertPoi(poi) {
 		return;
 	}
 	waypoints.splice(poiIndex(poi), 0,
-		{ lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id, ...(planningTrip() && isLodging(poi) && { nights: 1 }) });
+		{
+			// a highlight may be deleted, then its name is still known
+			lon: poi.lon, lat: poi.lat, label: isHighlight(poi) ? poi.name.slice(0, 200) : null, poiId: poi.id,
+			...(planningTrip() && isLodging(poi) && { nights: 1 }),
+		});
 	waypointPois.set(poi.id, storedPoi(poi));
 	pois = pois.filter(({ id }) => id !== poi.id);
 	waypointsChanged();
 }
 
 /** Without what depends on the route. */
-const storedPoi = ({ id, type, name, openingHours, website, lon, lat }) => ({ id, type, name, openingHours, website, lon, lat });
+const storedPoi = ({ id, type, name, openingHours, website, lon, lat, description, poiType, archived, pictures }) => ({
+	id, type, name, openingHours, website, lon, lat, ...(type === "HIGHLIGHT" && { description, poiType, archived, pictures }),
+});
+
+/** The route keeps the current state of its highlights. */
+function updateHighlights(all) {
+	const current = new Map(all.map((highlight) => [highlight.id, storedPoi(highlight)]));
+	if (!views.plannerVisible()) {
+		return;
+	}
+	waypointPois = new Map([...waypointPois].map(([id, poi]) => [id, current.get(id) ?? poi]));
+	if (pois.some(({ id }) => current.has(id))) {
+		pois = pois.map((poi) => current.get(poi.id) ?? poi);
+		showPois();
+	}
+	showMovedHighlights();
+}
+
+/** The indexes of waypoints whose highlight is somewhere else now. */
+const movedHighlights = () => waypoints.flatMap(({ poiId, lon, lat }, index) => {
+	const poi = waypointPois.get(poiId);
+	return poi && isHighlight(poi) && distance([lon, lat], [poi.lon, poi.lat]) > MOVED_METERS ? [index] : [];
+});
+
+/** The route does not change by itself, the user decides about that. */
+function showMovedHighlights() {
+	const names = searching() ? [] : [...new Set(movedHighlights().map((index) => waypointPois.get(waypoints[index].poiId).name))];
+	$("#moved-highlights").hidden = names.length === 0;
+	$("#moved-highlights-text").textContent = `${names.join(", ")} ${names.length === 1 ? "ist" : "sind"} umgezogen. Die Route führt noch an der alten Stelle vorbei.`;
+}
+
+$("#moved-highlights-apply").addEventListener("click", () => {
+	if (!canChangePois()) {
+		return;
+	}
+	const moved = new Set(movedHighlights());
+	waypoints = waypoints.map((waypoint, index) => {
+		const { lon, lat } = moved.has(index) ? waypointPois.get(waypoint.poiId) : waypoint;
+		return { ...waypoint, lon, lat };
+	});
+	waypointsChanged();
+});
 
 function rememberPoi(poi) {
 	changePois([...pois, storedPoi(poi)]);
@@ -1099,7 +1156,7 @@ document.addEventListener("keydown", (event) => {
 	const key = event.key.toLowerCase();
 	const redoing = (key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey);
 	// text fields have their own history
-	const inTextField = event.target.matches("input:not([type=radio], [type=checkbox])");
+	const inTextField = event.target.matches("input:not([type=radio], [type=checkbox]), textarea");
 	if (!(event.metaKey || event.ctrlKey) || event.altKey || !(key === "z" || redoing) || inTextField || !views.plannerVisible()) {
 		return;
 	}
@@ -1191,7 +1248,7 @@ async function open(id) {
 	panel.inert = false;
 	tourId = tour ? id : null;
 	waypoints = tour?.waypoints ?? [];
-	pois = tour?.pois ?? [];
+	pois = [...(tour?.pois ?? []), ...(tour?.highlights ?? []).map(storedPoi)];
 	waypointPois = poisById(tour?.waypointPois);
 	saveForm.elements.name.value = tour?.name ?? "";
 	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
@@ -1260,6 +1317,7 @@ const views = setupViews({
 	showImport,
 	deselectPlace: detail.deselect,
 	recordingsChanged: reloadHeatmap,
+	viewChanged: (view) => highlights.setOpen(view === "highlights"),
 });
 setupGarminSync(document.querySelector("#tours"));
 
@@ -1270,7 +1328,41 @@ routeMap.map.on("zoomend", () => {
 	}
 });
 
+let highlightPopup = null;
+routeMap.map.on("contextmenu", (event) => {
+	event.preventDefault();
+	poiSearch.deselect();
+	highlightPopup?.remove();
+	const { lng, lat } = event.lngLat.wrap();
+	const content = element("div", "poi-popup");
+	const create = element("button", "button button--outline", "Highlight hier erstellen");
+	create.type = "button";
+	create.addEventListener("click", () => {
+		highlightPopup.remove();
+		highlights.create({ lon: lng, lat });
+	});
+	content.append(create);
+	highlightPopup = routeMap.openPopup(content, [lng, lat]);
+	highlightPopup.on("close", () => {
+		highlightPopup = null;
+	});
+});
+document.addEventListener("keydown", (event) => {
+	if (event.key === "Escape" && highlightPopup && !event.defaultPrevented) {
+		event.preventDefault();
+		highlightPopup.remove();
+	}
+}, true);
+
 routeMap.map.on("click", (event) => {
+	// the click only closes the popup
+	if (highlightPopup) {
+		highlightPopup.remove();
+		return;
+	}
+	if (highlights.clickMap(event)) {
+		return;
+	}
 	// the click only deselects the place
 	if (poiSearch.deselect()) {
 		return;

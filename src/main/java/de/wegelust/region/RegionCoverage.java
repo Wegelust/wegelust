@@ -4,6 +4,8 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.poi.PoiCoverage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -19,7 +21,9 @@ class RegionCoverage implements PoiCoverage {
 		this.regions = regions;
 	}
 
+	/** Before others that react to the change ask for the new areas. */
 	@EventListener
+	@Order(Ordered.HIGHEST_PRECEDENCE)
 	synchronized void on(RegionsChanged event) {
 		outlines = null;
 	}

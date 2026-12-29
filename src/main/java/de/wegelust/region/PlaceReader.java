@@ -5,11 +5,13 @@ import de.wegelust.geo.Geo;
 import de.wegelust.poi.PlaceTags;
 import de.wegelust.poi.PoiProvider.Place;
 import de.wegelust.poi.PoiType;
-import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -22,18 +24,22 @@ final class PlaceReader {
 		this.mapper = mapper;
 	}
 
-	/** One for each category the feature belongs to, so usually one or none. */
-	Stream<Place> read(String feature) {
+	/** Passes one for each category the feature belongs to, so usually one or none. Or the id of what is not in use any longer. */
+	void read(String feature, Consumer<Place> places, Consumer<String> closed) {
 		JsonNode node = mapper.readTree(feature);
 		Map<String, String> properties = node.path("properties").propertyStream()
 			.collect(Collectors.toMap(Map.Entry::getKey, property -> property.getValue().asString("")));
 		PlaceTags tags = new PlaceTags(properties);
-		return Stream.of(PoiType.Category.SUPPLY, PoiType.Category.LODGING).map(tags::type)
-			.mapMulti((@Nullable PoiType type, java.util.function.Consumer<Place> places) -> {
-				if (type != null) {
-					places.accept(place(type, tags, node));
-				}
-			});
+		List<PoiType> types = Stream.of(PoiType.Category.SUPPLY, PoiType.Category.LODGING).map(tags::type).filter(Objects::nonNull).toList();
+		types.forEach(type -> places.accept(place(type, tags, node)));
+		// a hotel may only have closed its restaurant
+		if (types.isEmpty() && tags.isClosed()) {
+			closed.accept(id(tags));
+		}
+	}
+
+	private static String id(PlaceTags tags) {
+		return tags.tags().get("@type") + "/" + tags.tags().get("@id");
 	}
 
 	private static Place place(PoiType type, PlaceTags tags, JsonNode feature) {
@@ -41,7 +47,7 @@ final class PlaceReader {
 		bounds.add(feature.path("geometry").path("coordinates"));
 		Coordinate min = new Coordinate(bounds.west, bounds.south);
 		Coordinate max = new Coordinate(bounds.east, bounds.north);
-		return new Place(tags.tags().get("@type") + "/" + tags.tags().get("@id"), type, tags.name(), tags.openingHours(),
+		return new Place(id(tags), type, tags.name(), tags.openingHours(),
 			tags.website(), new Coordinate((min.lon() + max.lon()) / 2, (min.lat() + max.lat()) / 2), Geo.distance(min, max) / 2);
 	}
 

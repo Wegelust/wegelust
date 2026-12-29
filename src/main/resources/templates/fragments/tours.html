@@ -26,10 +26,11 @@
 </div>
 
 <div class="group tour-filter" th:fragment="listHead(active, count)">
-	<nav class="switch" aria-label="Touren">
+	<nav class="switch" aria-label="Touren" th:fragment="listSwitch(active)">
 		<div class="switch__options">
 			<a class="switch__option" th:href="@{/aufzeichnungen}" th:attrappend="aria-current=${active == 'ridden' ? 'page' : null}"><span>Gefahren</span></a>
 			<a class="switch__option" th:href="@{/touren}" th:attrappend="aria-current=${active == 'planned' ? 'page' : null}"><span>Geplant</span></a>
+			<a class="switch__option" th:href="@{/highlights}" th:attrappend="aria-current=${active == 'highlights' ? 'page' : null}"><span>Highlights</span></a>
 		</div>
 	</nav>
 	<input class="field__input" type="search" id="tour-search" autocomplete="off" placeholder="Nach Namen suchen"
@@ -115,6 +116,8 @@
 			<div class="figures__item"><dt>Anstieg</dt><dd th:text="${@format.ascent(tour.ascentMeters)}"></dd></div>
 			<div class="figures__item"><dt th:text="${'Bei ' + @format.plannedSpeed(speed)}"></dt><dd th:text="${@format.duration(tour.distanceMeters, speed)}"></dd></div>
 		</dl>
+		<p class="message" th:unless="${#lists.isEmpty(movedHighlights)}"
+		   th:text="${#strings.listJoin(movedHighlights, ', ') + (#lists.size(movedHighlights) == 1 ? ' ist' : ' sind') + ' umgezogen. Unter „Bearbeiten“ kannst du die Route anpassen.'}"></p>
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
 	<section class="group" th:if="${#lists.size(tour.days) > 1}" aria-labelledby="days-title">

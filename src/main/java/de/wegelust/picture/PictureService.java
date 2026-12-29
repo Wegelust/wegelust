@@ -65,12 +65,15 @@ public class PictureService {
 
 	/** The time in files of Komoot is probably that of the upload, long after the ride. */
 	private @Nullable Instant passingTime(long userId, PictureOwner owner, @Nullable Coordinate position) {
-		return owner.isTour() || position == null ? null : recordings.findById(userId, owner.id())
+		return owner.kind() != PictureOwner.Kind.RECORDING || position == null ? null : recordings.findById(userId, owner.id())
 			.map(ride -> PassingTime.of(position, ride.coordinates(), ride.times())).orElse(null);
 	}
 
-	/** In the order of the line, those without a position at the end. */
+	/** In the order of the line, those without a position at the end. Without a line in the order in which they have been added. */
 	public List<Picture> find(long userId, PictureOwner owner, List<Coordinate> line) {
+		if (line.isEmpty()) {
+			return pictures.find(userId, owner);
+		}
 		double[] distances = Geo.cumulativeDistances(line);
 		return pictures.find(userId, owner).stream()
 			.map(picture -> new Located(picture, along(picture, line, distances)))
@@ -95,7 +98,7 @@ public class PictureService {
 		return pictures.findContent(userId, id, thumbnail);
 	}
 
-	/** @return the tour or recording it belonged to, empty if there is no such picture */
+	/** @return what it belonged to, empty if there is no such picture */
 	public Optional<PictureOwner> delete(long userId, long id) {
 		return pictures.delete(userId, id);
 	}

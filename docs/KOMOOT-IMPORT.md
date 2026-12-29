@@ -1,6 +1,6 @@
 # Highlights, Bilder und Import von Komoot
 
-Stand: 29.12.2026. Die Schritte 1 bis 5 sind gebaut, 6 und 7 folgen später.
+Stand: 29.12.2026. Die Schritte 1 bis 6 sind gebaut, 7 folgt später.
 
 Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern und Highlights. Wegelust erfährt dabei nie die Zugangsdaten zu Komoot.
 
@@ -24,11 +24,11 @@ Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern u
 
 ## Vorschläge, noch nicht bestätigt
 
-So ist es gebaut, soweit es die Schritte 1 bis 5 betrifft. Die Regel mit den 50 m gehört zu Schritt 6.
+So ist es gebaut, soweit es die Schritte 1 bis 6 betrifft.
 
 - Gleiche Koordinaten (5 Nachkommastellen, etwa 1 m) beim selben Nutzer sind dasselbe Highlight. Was nur in der Nähe liegt, bleibt getrennt. Der Name zählt nicht, er hängt von der Sprache des Exports ab.
 - Bis 50 m wandert ein Highlight mit seinem POI automatisch mit, darüber fragt Wegelust nach.
-- Importierte Highlights sind privat und erscheinen zuerst nur in ihrer Tour. Eine eigene Ebene auf der Karte folgt mit Schritt 6.
+- Alle Highlights sind privat. Man sieht sie auf der Seite „Highlights“ und, wenn die Ebene „Meine Highlights“ an ist, auch beim Planen.
 - Wurde eine schon importierte Tour in Komoot geändert, überschreibt der Import sie nicht. Er zeigt „geändert“ an und lässt den Nutzer wählen.
 - `OTHER` heißt „Sonstiger POI“ statt „Ort“. Wo die Oberfläche mit „Orte“ Punkte meint, steht „POIs“.
 
@@ -64,7 +64,7 @@ Noch offen: ob dasselbe Highlight in zwei Touren genau dieselben Koordinaten hat
 - [x] Gefahrene Touren behalten Name und Position von damals als Kopie. Andere Wegpunkte einer Fahrt verwirft der Import weiterhin.
 - [x] `Gpx` liest den Typ der Wegpunkte. Der Export schreibt `<type>Highlight</type>` und die Art des POI in `<desc>`, damit beim erneuten Import beides erhalten bleibt.
 - [x] Eigenes Icon auf der Karte, in der Liste und im Höhenprofil
-- [x] Ein importiertes Highlight verschwindet, sobald keine Tour es mehr enthält
+- [x] Ein importiertes Highlight verschwindet, sobald keine Tour es mehr enthält. Was der Nutzer selbst erstellt oder geändert hat, bleibt.
 - [x] „Sonstiger POI“ statt „Ort“. Ältere GPX-Dateien von Wegelust mit „Ort“ werden weiter erkannt.
 
 ### Schritt 3: Bilder
@@ -73,7 +73,7 @@ Noch offen: ob dasselbe Highlight in zwei Touren genau dieselben Koordinaten hat
 - [x] Einordnung über den nächsten Punkt der Strecke. Führt sie mehrmals dort vorbei, bleibt die Zeit leer. Nur bei Bildern direkt aus einer Kamera zählt die Zeit im EXIF, deshalb wird die Herkunft gespeichert. Weiter als 200 m von der Strecke entfernt bleibt die Zeit ebenfalls leer.
 - [x] Speicherplatz: Wegelust speichert Bilder mit höchstens 1600 Pixeln Kantenlänge und ein kleines Vorschaubild, nicht das Original. `StorageUsage` zählt sie mit. Die EXIF-Daten fallen dabei weg.
 - [x] Ein gelöschtes Bild von Komoot kommt beim nächsten Import nicht zurück
-- [ ] Bilder an Highlights, zusammen mit Schritt 6
+- [x] Bilder an Highlights, beim Erstellen oder Bearbeiten
 
 ### Schritt 4: Import von Komoot
 
@@ -97,12 +97,13 @@ Noch offen: ob dasselbe Highlight in zwei Touren genau dieselben Koordinaten hat
 
 ### Schritt 6: Highlights erstellen und aktuell halten
 
-- [ ] Highlights erstellen und bearbeiten, an einer freien Stelle oder an einem POI
-- [ ] Nach jedem Import einer Region die verknüpften POIs vergleichen. Fehlt einer, ist er weit verschoben oder heißt er anders, steht am Highlight „Bitte prüfen“. Es bleibt sichtbar.
-- [ ] Geschlossene Läden an Tags wie `disused:shop` erkennen. Der Import wertet sie bisher nicht aus, sie fehlen einfach.
-- [ ] Der Ersteller wählt „Bleibt“, „Umgezogen“ oder „Gibt es nicht mehr“, mit Link zur Historie bei OpenStreetMap. Ein fehlender POI kann auch nur neu eingezeichnet sein und eine andere ID haben.
-- [ ] Was es nicht mehr gibt, wird archiviert statt gelöscht
-- [ ] Zieht ein Highlight um, das Wegpunkt einer geplanten Tour ist, ändert sich die Route nicht von selbst. Ein Hinweis bietet die neue Berechnung an.
+- [x] Highlights erstellen und bearbeiten, an einer freien Stelle oder an einem POI: auf der Seite „Highlights“, beim Planen mit Rechtsklick auf die Karte oder am gefundenen POI
+- [x] Highlights zur Route hinzufügen oder vormerken. Eine Tour verweist auf sie. Wird eins gelöscht, bleibt der Name am Wegpunkt.
+- [x] Nach jedem Import einer Region die verknüpften POIs vergleichen. Fehlt einer, ist er weit verschoben oder heißt er anders, steht am Highlight „Bitte prüfen“. Es bleibt sichtbar.
+- [x] Geschlossene Läden an Tags wie `disused:shop` erkennen. Der Import merkt sich ihre IDs in `closed_place`. Bis zur nächsten Aktualisierung einer Region fehlen sie dort.
+- [x] Der Ersteller wählt „Bleibt“, „Umgezogen“ oder „Gibt es nicht mehr“, mit Link zur Historie bei OpenStreetMap. Ein fehlender POI kann auch nur neu eingezeichnet sein und eine andere ID haben, deshalb schlägt Wegelust bis zu drei gleichartige im Umkreis von 500 m vor. Nach „Bleibt“ fragt es zum selben Grund nicht noch einmal.
+- [x] Was es nicht mehr gibt, wird archiviert statt gelöscht
+- [x] Zieht ein Highlight um, das Wegpunkt einer geplanten Tour ist, ändert sich die Route nicht von selbst. Ein Hinweis bietet die neue Berechnung an.
 
 ### Schritt 7: Highlights teilen
 

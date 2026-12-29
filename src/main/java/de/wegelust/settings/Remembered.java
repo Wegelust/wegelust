@@ -28,7 +28,7 @@ public record Remembered(MapChoice map, @Nullable Place start, TripForm trip) {
 		OFF, ALL, ROAD, GRAVEL
 	}
 
-	public record MapChoice(@NotNull BaseMap baseMap, boolean cycleRoutes, boolean hillshading, boolean contours,
+	public record MapChoice(@NotNull BaseMap baseMap, boolean cycleRoutes, boolean hillshading, boolean contours, boolean highlights,
 							@NotNull Heatmap heatmap) {
 	}
 

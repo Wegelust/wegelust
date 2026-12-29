@@ -89,7 +89,8 @@ class AccessTest {
 	/** What the endpoints with an id need to get as far as looking for it. */
 	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/name", "name=Neu",
 		"POST /aufzeichnungen/{id}/name", "name=Neu", "POST /touren/{id}/bike", "bike=GRAVEL",
-		"POST /aufzeichnungen/{id}/bike", "bike=GRAVEL");
+		"POST /aufzeichnungen/{id}/bike", "bike=GRAVEL",
+		"POST /api/highlights/{id}/decision", "decision=GONE");
 
 	@Autowired
 	private MockMvc mvc;
@@ -235,9 +236,9 @@ class AccessTest {
 		for (String endpoint : withId) {
 			String[] parts = endpoint.split(" ");
 			long id = parts[1].contains("aufzeichnungen") || parts[1].contains("recordings") ? recording : tour;
-			String path = parts[1].replace("{id}", "" + id);
-			if (path.endsWith("/bilder")) {
-				mvc.perform(multipart(path).file(new MockMultipartFile("files", new byte[]{1})).with(user(ben)).with(csrf()))
+			String path = parts[1].replace("{id}", "" + id).replace("{picture}", "1");
+			if (path.endsWith("/bilder") || path.endsWith("/pictures")) {
+				mvc.perform(multipart(path).file(new MockMultipartFile(path.endsWith("/bilder") ? "files" : "file", new byte[]{1})).with(user(ben)).with(csrf()))
 					.andExpect(status().isNotFound());
 				continue;
 			}

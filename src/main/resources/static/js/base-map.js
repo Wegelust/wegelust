@@ -6,6 +6,8 @@ const LAYERS = [
 	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle" },
 	{ name: "hillshading", toggle: "#hillshading-toggle" },
 	{ name: "contours", toggle: "#contours-toggle" },
+	// shown by highlights.js, here it is only remembered
+	{ name: "highlights", toggle: "#highlights-toggle" },
 ];
 
 /** Lets the user choose the map and the layers on top of it. The choice is remembered. */

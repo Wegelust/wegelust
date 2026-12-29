@@ -245,7 +245,7 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
   - Wird eine Fahrt als Plan übernommen, ihren Schnitt mitnehmen.
   - Ohne Zeiten, oder wenn der Schnitt nicht zwischen 5 und 60 km/h liegt, bleibt es bei der Geschwindigkeit des Rads.
   - Eingabefeld in der Detailansicht, weil sich importierte Pläne nicht im Planer bearbeiten lassen.
-- Phase 6: Highlights selbst erstellen und teilen. Bilder und der Import von Komoot sind fertig, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md).
+- Phase 6: Highlights mit anderen teilen. Eigene Highlights, Bilder und der Import von Komoot sind fertig, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md).
 - Zu Phase 7: Rundreisen über mehrere Tage.
 
 ## Datenschutz

@@ -66,6 +66,19 @@ export function previewImport(file) {
 /** Counts only rides with this bike, or all without one. */
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
+export const loadHighlights = () => request("/api/highlights", { cache: "no-store" });
+export const createHighlight = (highlight) => send("POST", "/api/highlights", highlight);
+export const editHighlight = (key, texts) => send("PUT", `/api/highlights/${key}`, texts);
+/** The decision may come with a position, or with the id of the place it is now. */
+export const decideHighlight = (key, decision) =>
+	request(`/api/highlights/${key}/decision`, { method: "POST", body: new URLSearchParams(decision) });
+export function addHighlightPicture(key, file) {
+	const body = new FormData();
+	body.append("file", file);
+	return request(`/api/highlights/${key}/pictures`, { method: "POST", body });
+}
+export const deleteHighlightPicture = (key, picture) => request(`/api/highlights/${key}/pictures/${picture}`, { method: "DELETE" });
+export const deleteHighlight = (key) => request(`/api/highlights/${key}`, { method: "DELETE" });
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
 /** Takes up to about a minute, or longer if others are searching. */
 export const findTrips = (body, signal) => send("POST", "/api/trips", body, signal);

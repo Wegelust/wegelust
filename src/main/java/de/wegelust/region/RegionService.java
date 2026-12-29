@@ -168,8 +168,9 @@ public class RegionService {
 		current.start(Step.READ);
 		places.clearCollected();
 		List<Place> batch = new ArrayList<>();
+		List<String> closed = new ArrayList<>();
 		osmium.export(directory, PLACES, feature -> {
-			reader.read(feature).forEach(batch::add);
+			reader.read(feature, batch::add, closed::add);
 			if (batch.size() >= BATCH) {
 				places.collect(batch);
 				batch.clear();
@@ -180,7 +181,7 @@ public class RegionService {
 		current.start(Step.STORE);
 		// what was read until it was cancelled is incomplete
 		if (!current.isCancelled()) {
-			regions.complete(current.id, outline, dataFrom);
+			regions.complete(current.id, outline, dataFrom, closed);
 		}
 		places.clearCollected();
 	}
@@ -241,7 +242,7 @@ public class RegionService {
 	}
 
 	public enum Step {
-		DOWNLOAD("Herunterladen"), FILTER("Orte heraussuchen"), READ("Orte lesen"), STORE("Speichern");
+		DOWNLOAD("Herunterladen"), FILTER("POIs heraussuchen"), READ("POIs lesen"), STORE("Speichern");
 
 		private final String label;
 

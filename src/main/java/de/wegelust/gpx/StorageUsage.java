@@ -27,6 +27,7 @@ public class StorageUsage {
 				     + (select coalesce(sum(200 + pg_column_size(name) + pg_column_size(coordinates) + pg_column_size(waypoints)
 				         + pg_column_size(pois)), 0) from tour where user_id = :userId)
 				     + (select coalesce(sum(pg_column_size(p.*)), 0) from poi p where user_id = :userId)
+				     + (select coalesce(sum(pg_column_size(h.*)), 0) from highlight h where user_id = :userId)
 				     + (select coalesce(sum(200 + coalesce(pg_column_size(content), 0) + coalesce(pg_column_size(thumbnail), 0)), 0)
 				        from picture where user_id = :userId)""")
 			.param("userId", userId).query(Long.class).single();

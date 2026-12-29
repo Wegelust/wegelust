@@ -71,15 +71,20 @@ class PictureRepository {
 			.update();
 	}
 
-	/** @return the tour or recording it belonged to */
+	/** @return what it belonged to */
 	Optional<PictureOwner> delete(long userId, long id) {
 		Optional<PictureOwner> owner = jdbc.sql("""
 				update picture set content = null, thumbnail = null, title = null, lon = null, lat = null, taken_at = null
-				where user_id = :userId and id = :id and content is not null returning tour_id, recording_id""")
+				where user_id = :userId and id = :id and content is not null returning tour_id, recording_id, highlight_id""")
 			.param("userId", userId).param("id", id)
 			.query((rs, _) -> {
-				Long tour = rs.getObject("tour_id", Long.class);
-				return tour == null ? PictureOwner.recording(rs.getLong("recording_id")) : PictureOwner.tour(tour);
+				for (PictureOwner.Kind kind : PictureOwner.Kind.values()) {
+					Long owned = rs.getObject(new PictureOwner(kind, 0).column(), Long.class);
+					if (owned != null) {
+						return new PictureOwner(kind, owned);
+					}
+				}
+				throw new IllegalStateException("The picture belongs to nothing");
 			}).optional();
 		// only another import could bring it back
 		jdbc.sql("delete from picture where user_id = :userId and id = :id and source <> 'KOMOOT'")

@@ -26,13 +26,15 @@ class Osmium {
 
 	private static final Logger LOG = LoggerFactory.getLogger(Osmium.class);
 
-	/** Everything {@link de.wegelust.poi.PlaceTags} may recognize as a place. */
+	/** Everything {@link de.wegelust.poi.PlaceTags} may recognize as a place, or as a former one. */
 	private static final List<String> FILTERS = List.of(
 		"nwr/shop=supermarket,convenience,bakery",
 		"nwr/amenity=fuel,grave_yard,drinking_water,restaurant,cafe,biergarten,pub,fast_food",
 		"nwr/landuse=cemetery",
 		"nwr/tourism=alpine_hut,hotel,motel,guest_house,hostel,camp_site",
-		"nwr/drinking_water=yes");
+		"nwr/drinking_water=yes",
+		"nwr/disused:shop", "nwr/disused:amenity", "nwr/disused:tourism",
+		"nwr/abandoned:shop", "nwr/abandoned:amenity", "nwr/abandoned:tourism");
 
 	private final List<String> command;
 	private final List<String> cleanup;

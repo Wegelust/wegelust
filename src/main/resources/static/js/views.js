@@ -13,11 +13,11 @@ import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "Dateien importieren", settings: "Einstellungen",
-	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
+	highlights: "Highlights", "map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
-	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
+	"/": "planner", "/import": "import", "/highlights": "highlights", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
 	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
@@ -33,6 +33,8 @@ const PAGE_CONTENTS = {
 };
 /** Where it is said that something in the settings needs attention. */
 const NOTICES = ["#settings-notice", "#services-state", "#administration-state"];
+/** Views without an own link in the navigation. Highlights are a list next to those of the tours. */
+const NAVIGATION = { ...PARENTS, highlights: "tours" };
 const SETTINGS = "/einstellungen";
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
@@ -61,11 +63,12 @@ function parse(path) {
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged, viewChanged }) {
 	const panels = {
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
+		highlights: document.querySelector("#highlights"),
 		settings: document.querySelector("#preferences"),
 		"map-settings": document.querySelector("#map-settings"),
 		"tour-settings": document.querySelector("#tour-settings"),
@@ -138,7 +141,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		// only the content changes if another page has been open
 		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[previous]));
 		document.querySelectorAll("nav [data-nav]").forEach((link) => {
-			if (link.dataset.nav === (PARENTS[view] ?? view)) {
+			if (link.dataset.nav === (NAVIGATION[view] ?? view)) {
 				link.setAttribute("aria-current", "page");
 			} else {
 				link.removeAttribute("aria-current");
@@ -151,6 +154,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				link.removeAttribute("aria-current");
 			}
 		});
+		viewChanged(view);
 		if (hadFocus) {
 			// closing a page leads back to its link
 			const link = PARENTS[previous] === view && pageLinks.find(({ pathname }) => parse(pathname).view === previous);

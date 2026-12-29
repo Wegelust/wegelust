@@ -51,7 +51,7 @@ class DemoData {
 	/** Replaces everything the user has stored, including the settings. Until this is complete others see what was there before. */
 	@Transactional
 	void reset(long userId) {
-		for (String table : List.of("tour", "recording", "poi", "settings", "trip_form")) {
+		for (String table : List.of("tour", "recording", "highlight", "poi", "settings", "trip_form")) {
 			jdbc.sql("delete from " + table + " where user_id = :userId").param("userId", userId).update();
 		}
 		jdbc.sql("insert into settings (user_id) values (:userId)").param("userId", userId).update();

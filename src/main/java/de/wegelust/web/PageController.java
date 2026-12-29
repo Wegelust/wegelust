@@ -5,6 +5,7 @@ import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.RideTimes;
 import de.wegelust.fit.FitCourse;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.gpx.GpxImportService;
 import de.wegelust.gpx.GpxImportService.ImportResult;
@@ -57,6 +58,9 @@ import java.util.stream.Stream;
 
 @Controller
 class PageController {
+
+	/** The script uses the same one. */
+	private static final double MOVED_METERS = 1;
 
 	private final WegelustProperties properties;
 	private final TourRepository tours;
@@ -179,7 +183,9 @@ class PageController {
 		Tour tour = find(user, id);
 		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
 		model.addAttribute("tour", tour);
-		model.addAttribute("highlights", highlights.findByTour(user.id(), id));
+		List<Highlight> found = highlights.findByTour(user.id(), id);
+		model.addAttribute("highlights", found.stream().filter(highlight -> !tour.passes(highlight.id())).toList());
+		model.addAttribute("movedHighlights", found.stream().filter(highlight -> hasLeftRoute(highlight, tour)).map(Highlight::name).toList());
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
@@ -187,6 +193,18 @@ class PageController {
 		model.addAttribute("speed", speed(user, tour));
 		addClimbs(tour.coordinates(), rules, model);
 		return toursPage("tour", user, model);
+	}
+
+	/** The route does not change by itself, the user decides about that. */
+	private static boolean hasLeftRoute(Highlight highlight, Tour tour) {
+		return tour.waypoints().stream().anyMatch(waypoint -> highlight.id().equals(waypoint.poiId())
+			&& Geo.distance(waypoint.toCoordinate(), new Coordinate(highlight.lon(), highlight.lat())) > MOVED_METERS);
+	}
+
+	/** Filled by the script. */
+	@GetMapping("/highlights")
+	String highlights(@AuthenticationPrincipal SignedInUser user, Model model) {
+		return page.show("highlights", user, model);
 	}
 
 	@GetMapping("/aufzeichnungen/{id}")

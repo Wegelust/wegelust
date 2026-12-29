@@ -26,4 +26,9 @@ public record Tour(long id, String name, RouteMode mode, Bike bike, @Nullable Bi
 				   List<Waypoint> waypoints, List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
 				   double distanceMeters, double ascentMeters, @Nullable DayLimits limits, @Nullable Double speed,
 				   List<TripDay> days) {
+
+	/** Whether the route leads to the place with this id. */
+	public boolean passes(String placeId) {
+		return waypoints.stream().anyMatch(waypoint -> placeId.equals(waypoint.poiId()));
+	}
 }

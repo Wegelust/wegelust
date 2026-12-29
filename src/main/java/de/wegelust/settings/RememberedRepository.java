@@ -35,7 +35,8 @@ public class RememberedRepository {
 			.param("userId", userId)
 			.query((rs, _) -> new Remembered(
 				new MapChoice(BaseMap.valueOf(rs.getString("base_map")), rs.getBoolean("cycle_routes"),
-					rs.getBoolean("hillshading"), rs.getBoolean("contours"), Heatmap.valueOf(rs.getString("heatmap"))),
+					rs.getBoolean("hillshading"), rs.getBoolean("contours"), rs.getBoolean("highlights"),
+					Heatmap.valueOf(rs.getString("heatmap"))),
 				place(rs, "round_trip_start"),
 				trip))
 			.single();
@@ -44,12 +45,13 @@ public class RememberedRepository {
 	public void updateMap(long userId, MapChoice map) {
 		jdbc.sql("""
 				update settings set base_map = :baseMap, cycle_routes = :cycleRoutes, hillshading = :hillshading,
-				  contours = :contours, heatmap = :heatmap where user_id = :userId""")
+				  contours = :contours, highlights = :highlights, heatmap = :heatmap where user_id = :userId""")
 			.param("userId", userId)
 			.param("baseMap", map.baseMap().name())
 			.param("cycleRoutes", map.cycleRoutes())
 			.param("hillshading", map.hillshading())
 			.param("contours", map.contours())
+			.param("highlights", map.highlights())
 			.param("heatmap", map.heatmap().name())
 			.update();
 	}

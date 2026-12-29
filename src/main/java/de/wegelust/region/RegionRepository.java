@@ -77,14 +77,19 @@ class RegionRepository {
 			.param("id", id).param("state", state.name()).param("error", error, Types.VARCHAR).update();
 	}
 
-	/** Replaces the places by those that have been collected. Until then the previous ones can be found. */
-	void complete(String id, String outline, @Nullable Instant dataFrom) {
+	/**
+	 * Replaces the places by those that have been collected. Until then the previous ones can be found.
+	 *
+	 * @param closed the ids of what is not in use any longer
+	 */
+	void complete(String id, String outline, @Nullable Instant dataFrom, List<String> closed) {
 		transaction.executeWithoutResult(_ -> {
 			// the region may have been removed in the meantime, the lock prevents that from now on
 			if (jdbc.sql("select id from region where id = :id for update").param("id", id).query(String.class).optional().isEmpty()) {
 				return;
 			}
 			int count = places.replace(id);
+			places.replaceClosed(id, closed);
 			jdbc.sql("""
 					update region set state = 'DONE', error = null, imported_at = now(), data_from = :dataFrom,
 					  place_count = :count, outline = :outline where id = :id""")

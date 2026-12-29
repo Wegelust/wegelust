@@ -4,6 +4,7 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.gpx.PoiPlaces;
 import de.wegelust.highlight.HighlightRepository;
+import de.wegelust.highlight.OwnHighlight;
 import de.wegelust.picture.Picture;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
@@ -149,6 +150,11 @@ class AccountController {
 		write(zip, "gemerkt.json", mapper.writeValueAsBytes(remembered.get(user.id())));
 		write(zip, "einstellungen.json", mapper.writeValueAsBytes(settings.get(user.id())));
 		write(zip, "einstellungen-karte.json", mapper.writeValueAsBytes(settings.getMap(user.id())));
+		List<OwnHighlight> own = highlights.findAll(user.id());
+		write(zip, "highlights.json", mapper.writeValueAsBytes(own));
+		for (OwnHighlight highlight : own) {
+			writePictures(zip, user, "highlights/" + fileName(highlight.id(), highlight.name()), PictureOwner.highlight(highlight.id()), List.of());
+		}
 		for (TourSummary summary : tours.findAll(user.id())) {
 			Tour tour = tours.findById(user.id(), summary.id()).orElse(null);
 			if (tour == null) {

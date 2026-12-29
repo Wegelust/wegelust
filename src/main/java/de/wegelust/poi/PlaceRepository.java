@@ -6,10 +6,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /** Places from OpenStreetMap. They are the same for all users and belong to regions, which are imported as a whole. */
@@ -37,13 +40,38 @@ public class PlaceRepository {
 			.param("x", tiles.stream().map(Tile::x).toArray(Integer[]::new))
 			.param("y", tiles.stream().map(Tile::y).toArray(Integer[]::new))
 			.param("categories", categories.stream().map(PoiType.Category::name).toArray(String[]::new))
-			.query((rs, _) -> new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
-				rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
-				rs.getDouble("radius")))
+			.query((rs, _) -> read(rs))
 			.list();
 		Map<String, Place> places = new LinkedHashMap<>();
 		found.forEach(place -> places.putIfAbsent(place.id(), place));
 		return List.copyOf(places.values());
+	}
+
+	/** The newest data about a single place. If it belongs to several categories, as in {@link #find}. */
+	public Optional<Place> findById(String id) {
+		return jdbc.sql("""
+				select place.id, type, place.name, opening_hours, website, lon, lat, radius
+				from place join region on region.id = region_id
+				where place.id = :id order by category desc, data_from desc nulls last limit 1""")
+			.param("id", id).query((rs, _) -> read(rs)).optional();
+	}
+
+	/** Whether it was a place that is out of use now. */
+	public boolean isClosed(String id) {
+		return jdbc.sql("select exists (select from closed_place where id = :id)").param("id", id).query(Boolean.class).single();
+	}
+
+	/** Replaces the former places of the region. Has to be part of a transaction. */
+	public void replaceClosed(String region, Collection<String> ids) {
+		jdbc.sql("delete from closed_place where region_id = :region").param("region", region).update();
+		jdbc.sql("insert into closed_place (region_id, id) select distinct :region, id from unnest(:ids::text[]) as closed (id)")
+			.param("region", region).param("ids", ids.toArray(String[]::new)).update();
+	}
+
+	private static Place read(ResultSet rs) throws SQLException {
+		return new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
+			rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
+			rs.getDouble("radius"));
 	}
 
 	/** Forgets what has been collected for a region. */

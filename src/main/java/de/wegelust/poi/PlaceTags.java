@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /** Tells from the tags of OpenStreetMap what a place is. */
 public record PlaceTags(Map<String, String> tags) {
@@ -23,6 +24,12 @@ public record PlaceTags(Map<String, String> tags) {
 			case LODGING -> lodgingType();
 			case OTHER -> null;
 		};
+	}
+
+	/** Whether it is out of use now, but once was something that may have been a place. */
+	public boolean isClosed() {
+		return Stream.of("disused:", "abandoned:").flatMap(state -> Stream.of("shop", "amenity", "tourism").map(state::concat))
+			.anyMatch(tags::containsKey);
 	}
 
 	public @Nullable String name() {
