@@ -159,6 +159,36 @@ public class GpxImportService {
 			poi.lon(), poi.lat());
 	}
 
+	/**
+	 * A ride that is fetched from another service.
+	 *
+	 * @param content a file like the ones that can be uploaded
+	 * @param name    null to use the date
+	 * @throws GpxException         if the file is not readable
+	 * @throws StorageFullException if there is no space left
+	 */
+	public Stored importFromDevice(long userId, byte[] content, @Nullable String name, Bike bike) {
+		UploadedFile file = UploadedFile.read(content);
+		if (file.gpx().tracks().size() != 1) {
+			throw new GpxException("Not exactly one track");
+		}
+		GpxTrack track = file.gpx().tracks().getFirst();
+		if (Geo.isTooLong(track.coordinates())) {
+			throw new GpxException("The track is too long");
+		}
+		Lock lock = importing[(int) (userId % importing.length)];
+		lock.lock();
+		try {
+			if (!storage.fits(userId, file.content().length)) {
+				throw new StorageFullException();
+			}
+			String shortName = name(new GpxTrack(name == null || name.isBlank() ? null : name, track.coordinates(), track.times()), "0");
+			return storeRecording(userId, shortName, file.bike() == null ? bike : file.bike(), track, file.content(), file.fit());
+		} finally {
+			lock.unlock();
+		}
+	}
+
 	/** A ride that comes with the application instead of from the user. */
 	public void importRide(long userId, Bike bike, byte[] content) {
 		GpxTrack track = UploadedFile.read(content).gpx().tracks().getFirst();
@@ -220,23 +250,24 @@ public class GpxImportService {
 			fit ? null : content, fit ? content : null,
 			// the same way ridden on two days is not a duplicate
 			hash(line, String.valueOf(track.startedAt())));
-		if (recordings.exists(userId, recording.hash())) {
-			return Stored.DUPLICATE;
+		Optional<Long> identical = recordings.findByHash(userId, recording.hash());
+		if (identical.isPresent()) {
+			return new Stored(Outcome.DUPLICATE, identical.get());
 		}
 		List<Overlap> same = findSameRide(userId, recording);
 		if (same.isEmpty()) {
-			return recordings.insert(userId, recording).map(id -> new Stored(Outcome.NEW, id)).orElse(Stored.DUPLICATE);
+			return new Stored(Outcome.NEW, recordings.insert(userId, recording).orElseThrow());
 		}
 		// Several ones could be the parts of this ride, and each of them may have its own name.
+		long id = same.getFirst().id();
 		if (same.size() == 1) {
-			long id = same.getFirst().id();
 			double meters = recordings.findById(userId, id).orElseThrow().distanceMeters();
 			if (SameRide.isBetter(recording.distanceMeters(), fit, meters, same.getFirst().fit())) {
 				recordings.replace(userId, id, recording);
 				return new Stored(Outcome.REPLACED, id);
 			}
 		}
-		return Stored.DUPLICATE;
+		return new Stored(Outcome.DUPLICATE, id);
 	}
 
 	/** Another device may have recorded the same ride, or another service has changed the file. */
@@ -254,14 +285,12 @@ public class GpxImportService {
 			.toList();
 	}
 
-	private enum Outcome {
+	public enum Outcome {
 		NEW, DUPLICATE, REPLACED
 	}
 
-	/** @param id of the new or the replaced recording, otherwise 0 */
-	private record Stored(Outcome outcome, long id) {
-
-		private static final Stored DUPLICATE = new Stored(Outcome.DUPLICATE, 0);
+	/** @param id of the new recording, or the one that already was there */
+	public record Stored(Outcome outcome, long id) {
 	}
 
 	private static String hash(List<Coordinate> line, @Nullable String start) {

@@ -233,7 +233,7 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
 
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
-- Gefahrene Strecken von Garmin (Abruf mit eigenem API-Key, von Hand gestartet) und Apple Watch übernehmen, ohne doppelte Fahrten. Der Plan steht in [RIDE-SYNC.md](RIDE-SYNC.md).
+- Gefahrene Strecken von der Apple Watch übernehmen, ohne doppelte Fahrten. Der Abruf von Garmin ist gebaut. Beides steht in [RIDE-SYNC.md](RIDE-SYNC.md).
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt. Deshalb ist der Satellit standardmäßig ausgeschaltet (`WEGELUST_MAP_SATELLITE_ENABLED`).

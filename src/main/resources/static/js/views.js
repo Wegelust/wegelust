@@ -1,6 +1,7 @@
 import "./administration.js";
 import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
+import { setupGarminRides } from "./garmin-rides.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
 import { setupMapSettings } from "./map-settings.js";
@@ -12,21 +13,23 @@ import { createTourLines } from "./tour-lines.js";
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "Dateien importieren", settings: "Einstellungen",
 	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
-	account: "Konto", administration: "Verwaltung",
+	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
 	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
-	"/konto": "account",
+	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = {
 	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
-	account: "settings", administration: "settings",
+	services: "settings", account: "settings", administration: "settings",
 };
 /** What pages contain is loaded when they are opened, because it may have changed and does not belong into every page. */
-const PAGE_CONTENTS = { help: "#help-data", account: "#account-content", administration: "#administration-content" };
+const PAGE_CONTENTS = {
+	help: "#help-data", services: "#services-content", account: "#account-content", administration: "#administration-content",
+};
 const SETTINGS = "/einstellungen";
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
@@ -65,6 +68,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		"tour-settings": document.querySelector("#tour-settings"),
 		equipment: document.querySelector("#equipment"),
 		help: document.querySelector("#help"),
+		services: document.querySelector("#services"),
 		account: document.querySelector("#account"),
 		administration: document.querySelector("#administration"),
 	};
@@ -81,6 +85,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const importFiles = setupImportFiles(importForm, (file) => openFiles([file]));
 	const previewForm = document.querySelector("#import-preview");
 	const importPreview = setupImportPreview(previewForm);
+	const garminBlock = document.querySelector("#garmin-rides");
+	const garminRides = garminBlock && setupGarminRides(garminBlock, () => {
+		// what is new has to be visible
+		Object.values(LISTS).forEach((list) => delete listStates[list]);
+		recordingsChanged();
+	});
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
@@ -291,6 +301,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			showError(importError, "");
 			if (target.view === "tour-settings") {
 				preferences.open();
+			}
+			if (target.view === "import") {
+				garminRides?.open();
 			}
 			closeImportPreview();
 			show(target.view);

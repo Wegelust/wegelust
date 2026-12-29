@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<div id="services-content" th:fragment="services">
+	<section class="group" aria-labelledby="garmin-title">
+		<h3 class="group__title" id="garmin-title">Garmin</h3>
+		<p th:if="${user.isDemo()}">Im Testkonto lassen sich keine Dienste verbinden.</p>
+		<p th:if="${!user.isDemo() && !garminAvailable}">Auf diesem Server ist die Verbindung zu Garmin nicht eingerichtet.</p>
+		<th:block th:if="${!user.isDemo() && garminAvailable}">
+			<p class="message" role="status" th:if="${garminSaved}">Garmin ist verbunden. Unter <a th:href="@{/import}">Import</a> holst du deine Fahrten.</p>
+			<p class="message message--error" role="alert" th:if="${garminError != null}" th:text="${garminError}"></p>
+			<ul class="rows" th:if="${garmin != null}">
+				<li class="rows__item">
+					<div>
+						<strong>API-Key</strong>
+						<p class="hint">Eingetragen am <th:block th:text="${@format.date(garmin.createdAt)}"></th:block><th:block th:if="${garmin.expiresOn != null}" th:text="${', gültig bis ' + @format.date(garmin.expiresOn)}"></th:block></p>
+					</div>
+					<form method="post" th:action="@{/einstellungen/dienste/garmin/entfernen}">
+						<button class="button button--quiet button--danger" type="submit">Entfernen</button>
+					</form>
+				</li>
+			</ul>
+			<p th:if="${garmin == null}">Mit einem API-Key holt Wegelust deine Radfahrten aus Garmin Connect, aber nur, wenn du es startest. Gespeichert wird er verschlüsselt.</p>
+			<ol class="steps">
+				<li>In <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect</a> einen API-Key anlegen. Er wird dort nur einmal angezeigt.</li>
+				<li>Ihn hier eintragen. Ist er abgelaufen, legst du dort einen neuen an.</li>
+			</ol>
+			<form class="sheet__form" method="post" th:action="@{/einstellungen/dienste/garmin}">
+				<label class="field">
+					<span class="field__label" th:text="${garmin == null ? 'API-Key' : 'Neuer API-Key'}"></span>
+					<input class="field__input" type="password" name="key" required autocomplete="off" spellcheck="false">
+				</label>
+				<label class="field">
+					<span class="field__label">Läuft ab am (freiwillig)</span>
+					<input class="field__input" type="date" name="expiresOn">
+				</label>
+				<button class="button" type="submit">Prüfen und speichern</button>
+			</form>
+		</th:block>
+	</section>
+</div>
+</body>
+</html>

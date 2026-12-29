@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -60,6 +60,19 @@
 			</fieldset>
 			<button class="button" type="submit">Importieren</button>
 		</form>
+		<section class="group" id="garmin-rides" aria-labelledby="garmin-rides-title" th:if="${garminAvailable && !user.isDemo()}">
+			<h2 class="group__title" id="garmin-rides-title">Fahrten von Garmin holen</h2>
+			<p class="hint" data-garmin="hint">Holt alle Radfahrten aus Garmin Connect, die noch nicht in Wegelust sind.</p>
+			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste}">API-Key eintragen</a></p>
+			<div class="trip__progress" data-garmin="progress" hidden>
+				<p role="status" data-garmin="progress-text"></p>
+				<progress class="trip__progress-bar" data-garmin="bar" aria-label="Fortschritt"></progress>
+			</div>
+			<p class="message" role="status" data-garmin="result" hidden></p>
+			<div class="message message--error" role="alert" data-garmin="problem" hidden></div>
+			<button class="button" type="button" data-garmin="start" disabled>Fahrten holen</button>
+			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
+		</section>
 	</div>
 	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
 		<h2 class="group__title group__bar" id="import-places-title">Orte in der Datei</h2>
@@ -95,7 +108,7 @@
 </main>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
-	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'account' && view != 'administration'}">
+	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'services' && view != 'account' && view != 'administration'}">
 	<div class="group">
 		<h1 class="group__title">Einstellungen</h1>
 	</div>
@@ -124,6 +137,11 @@
 		<span class="group__title">Fahrrad und Zubehör</span>
 		<span class="hint">Ketten, Kettenblätter</span>
 		<span class="forward__state">Noch keins</span>
+	</a>
+	<a class="forward" th:href="@{/einstellungen/dienste}" th:attrappend="aria-current=${view == 'services' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.25 11.75a3.25 3.25 0 0 0 4.6 0l3-3a3.25 3.25 0 0 0-4.6-4.6l-1 1M11.75 8.25a3.25 3.25 0 0 0-4.6 0l-3 3a3.25 3.25 0 0 0 4.6 4.6l1-1"/></svg>
+		<span class="group__title">Verbundene Dienste</span>
+		<span class="hint">Garmin</span>
 	</a>
 	<a class="forward" th:href="@{/konto}" th:attrappend="aria-current=${view == 'account' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.25"/><path d="M3.75 17c.6-3.3 3-5 6.25-5s5.65 1.7 6.25 5"/></svg>
@@ -283,6 +301,18 @@
 		<div id="help-data" th:if="${view != 'help'}"></div>
 		<th:block th:if="${view == 'help'}"><div th:replace="~{fragments/help :: data}"></div></th:block>
 	</details>
+</section>
+
+<section class="planner__panel subpanel" id="services" tabindex="-1" aria-labelledby="services-title" th:hidden="${view != 'services'}">
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="services-title">Verbundene Dienste</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<p class="message message--error" id="services-error" role="alert" hidden></p>
+	<div id="services-content" th:if="${view != 'services'}"></div>
+	<th:block th:if="${view == 'services'}"><div th:replace="~{fragments/services :: services}"></div></th:block>
 </section>
 
 <section class="planner__panel subpanel" id="account" tabindex="-1" aria-labelledby="account-title" th:hidden="${view != 'account'}">

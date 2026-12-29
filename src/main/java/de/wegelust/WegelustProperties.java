@@ -15,7 +15,7 @@ import java.util.List;
  */
 @ConfigurationProperties("wegelust")
 public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Places places,
-								Suggestions suggestions, Trips trips, Users users, Demo demo) {
+								Suggestions suggestions, Trips trips, Users users, Garmin garmin, Demo demo) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -86,6 +86,19 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	 * @param poiBudget  how long to wait for lodgings, and for supplies
 	 */
 	public record Trips(Duration timeBudget, Duration poiBudget) {
+	}
+
+	/**
+	 * @param url           of the Personal API
+	 * @param encryptionKey for the API keys of the users. Empty if nobody can enter one.
+	 */
+	public record Garmin(URI url, String encryptionKey) {
+
+		/** The key must not get into a log. */
+		@Override
+		public String toString() {
+			return "Garmin[url=" + url + "]";
+		}
 	}
 
 	/**
