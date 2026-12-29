@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+	<key>NSHealthShareUsageDescription</key>
+	<string>Wegelust liest deine Radfahrten mit Route und Strecke, damit du sie an deinen Server senden kannst.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Wegelust sendet deine Fahrten an deinen Server, wenn er im selben Netzwerk läuft.</string>
+</dict>
+</plist>
