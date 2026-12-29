@@ -302,10 +302,10 @@ Jede Phase ist für sich lauffähig und getestet.
 
 ### Phase C: Nutzer
 
-- [ ] Neues Schema, Repositories mit `user_id`
-- [ ] Anmeldung, Sitzungen, CSRF, 401 für `/api`
-- [ ] Caches pro Nutzer, Suchen pro Sitzung, Warteschlange
-- [ ] Test für jeden Endpunkt mit ID: Nutzer B bekommt für Daten von A 404
+- [x] Neues Schema, Repositories mit `user_id`
+- [x] Anmeldung, Sitzungen, CSRF, 401 für `/api`
+- [x] Caches pro Nutzer, Suchen pro Sitzung, Warteschlange
+- [x] Test für jeden Endpunkt mit ID: Nutzer B bekommt für Daten von A 404
 
 ### Phase D: Einladung und Verwaltung
 
@@ -356,7 +356,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A und B sind fertig. Beide sind geprüft. Nächster Schritt: Phase C.
+Phase A bis C sind fertig, A und B sind geprüft. Nächster Schritt: Prüfung von Phase C, danach Phase D.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -365,6 +365,13 @@ Phase A und B sind fertig. Beide sind geprüft. Nächster Schritt: Phase C.
 - **`osmium` beim Entwickeln** läuft im Container (`docker/osmium`), damit es nicht installiert sein muss. Im Image der Anwendung ist es enthalten.
 - **Kleine Region mit dem Profil `dev`:** Regierungsbezirk Karlsruhe (`karlsruhe-regbez`).
 - **Die voreingestellten Regionen** werden nur beim allerersten Start angelegt. Vom Admin entfernte kommen so nicht zurück.
+- **Passwörter** werden mit bcrypt (Kosten 12) gespeichert, Argon2id bräuchte eine weitere Bibliothek.
+- **Fehlversuche:** In 15 Minuten höchstens 10 pro IP (bei IPv6 pro /64-Netz) und 30 pro Account. Die Zahl pro Account ist höher, damit nicht eine einzelne IP jemanden aussperren kann.
+- **Sitzungen** enden nach 14 Tagen ohne Nutzung.
+- **CSRF-Token** steht in einem eigenen Cookie, das die Skripte lesen dürfen. So funktioniert eine offene Seite nach einer neuen Anmeldung in einem anderen Tab weiter. Das Cookie der Sitzung bleibt `HttpOnly`.
+- **Warteschlange:** Eine Suche rechnet, höchstens 3 warten. Mehr würde länger dauern, als ein Browser wartet (5 Minuten). Pro Sitzung gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
+- **Eigene Daten je Migration:** `V13` bricht ab, wenn es Touren oder Aufzeichnungen gibt, und lässt dann alles unverändert.
+- **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte

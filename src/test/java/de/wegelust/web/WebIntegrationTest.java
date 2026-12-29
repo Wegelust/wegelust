@@ -15,12 +15,18 @@ import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
+import de.wegelust.user.Role;
+import de.wegelust.user.SignedInUser;
+import de.wegelust.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.boot.webmvc.test.autoconfigure.MockMvcBuilderCustomizer;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -50,6 +56,8 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -64,8 +72,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest(properties = {"wegelust.suggestions.max-candidates=20", "wegelust.version.commit=abc1234",
 	"wegelust.version.time=2026-07-29T10:48:59+02:00"})
 @AutoConfigureMockMvc
-@Import(TestcontainersConfiguration.class)
+@Import({TestcontainersConfiguration.class, WebIntegrationTest.SignedIn.class})
 class WebIntegrationTest {
+
+	private static final SignedInUser USER = new SignedInUser(1, "anna", Role.USER, false, null);
 
 	private static final String TOUR = """
 		{"name": "%s", "mode": "%s", "profile": "GRAVEL_UNPAVED",
@@ -105,6 +115,8 @@ class WebIntegrationTest {
 	@Autowired
 	private JdbcClient jdbc;
 	@Autowired
+	private UserRepository users;
+	@Autowired
 	private ApplicationEventPublisher events;
 	@Autowired
 	private SettingsRepository settings;
@@ -117,11 +129,22 @@ class WebIntegrationTest {
 	@MockitoBean
 	private PoiCoverage poiCoverage;
 
+	/** All requests come from the same user, with a valid token. */
+	@TestConfiguration(proxyBeanMethods = false)
+	static class SignedIn {
+
+		@Bean
+		MockMvcBuilderCustomizer signedIn() {
+			return builder -> builder.defaultRequest(get("/").with(user(USER)).with(csrf()));
+		}
+	}
+
 	@BeforeEach
 	void setUp() {
-		jdbc.sql("truncate tour, recording, poi restart identity").update();
-		settings.update(Settings.DEFAULTS);
-		events.publishEvent(new RecordingsChanged());
+		jdbc.sql("truncate app_user, tour, recording restart identity cascade").update();
+		assertThat(users.insert(USER.getUsername(), "-", USER.role())).isEqualTo(USER.id());
+		settings.update(USER.id(), Settings.DEFAULTS);
+		events.publishEvent(new RecordingsChanged(USER.id()));
 		when(poiCoverage.covers(any())).thenReturn(true);
 		when(routing.route(any(), any(), any())).thenAnswer(call ->
 			new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 12));
@@ -236,7 +259,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(nullValue()));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 18 km/h")));
 
-		settings.update(new Settings(5, 500, 3, 25, 20));
+		settings.update(USER.id(), new Settings(5, 500, 3, 25, 20));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
 		assertThat(secondsOfCourse()).isBetween(1996, 2006);
 
@@ -323,7 +346,7 @@ class WebIntegrationTest {
 				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("types", "RIDDEN,RIDDEN,RIDDEN,RIDDEN").param("bikes", "ROAD,ROAD,ROAD,ROAD"))
 			.andExpect(redirectedUrl("/aufzeichnungen"))
 			.andExpect(flash().attribute("importResult",
-				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(), List.of(1L, 2L), 1, List.of("broken.gpx"))));
+				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(), List.of(1L, 2L), 1, List.of("broken.gpx"), List.of())));
 
 		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("Fr., 01.05.")))
 			.andExpect(content().string(containsString("Mai 2026")))
@@ -425,7 +448,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.climbs", hasSize(1)))
 			.andExpect(jsonPath("$.slopes[0].level").value(1));
 
-		settings.update(new Settings(5, 500, 7.5, 25, 18));
+		settings.update(USER.id(), new Settings(5, 500, 7.5, 25, 18));
 		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
 			.andExpect(jsonPath("$.climbs", hasSize(0)));
 	}
@@ -461,7 +484,7 @@ class WebIntegrationTest {
 				.param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(redirectedUrl("/touren"))
 			.andExpect(flash().attribute("importResult",
-				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(1L), List.of(1L), 0, List.of())));
+				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(1L), List.of(1L), 0, List.of(), List.of())));
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(status().isBadRequest());
 	}
@@ -517,7 +540,7 @@ class WebIntegrationTest {
 		remember("start", "{\"lon\": 8.5, \"lat\": 49.5}");
 		remember("trip", trip);
 
-		assertThat(remembered.get()).isEqualTo(new Remembered(
+		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, false, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.Place(8.5, 49.5),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
@@ -558,7 +581,7 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString(">Noch keins</span>")))
 			.andExpect(content().string(containsString(">29.07.2026</span>")));
 
-		settings.update(new Settings(5, 500, 3, 28, 18));
+		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18));
 
 		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
 	}
@@ -663,7 +686,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights == 2)]", hasSize(1)))
 			.andExpect(jsonPath("$.variants[0].waypoints[?(@.nights > 0 && @.poiId)]", hasSize(2)))
 			.andExpect(jsonPath("$.variants[0].places", hasSize(2)));
-		mvc.perform(get("/api/trips/progress")).andExpect(content().json("{}"));
+		mvc.perform(get("/api/searches/progress")).andExpect(content().json("{}"));
 	}
 
 	@Test

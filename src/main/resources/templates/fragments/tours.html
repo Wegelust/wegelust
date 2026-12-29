@@ -13,6 +13,10 @@
 			Keine lesbare GPX-Datei:
 			<ul><li th:each="file : ${importResult.failed}" th:text="${file}"></li></ul>
 		</div>
+		<div class="message message--error" role="alert" th:unless="${#lists.isEmpty(importResult.tooMuch)}">
+			Dein Speicherplatz ist voll. Nicht importiert:
+			<ul><li th:each="file : ${importResult.tooMuch}" th:text="${file}"></li></ul>
+		</div>
 	</div>
 	<th:block th:case="'planned'"><section th:replace="~{:: planned}"></section></th:block>
 	<th:block th:case="'ridden'"><section th:replace="~{:: ridden}"></section></th:block>

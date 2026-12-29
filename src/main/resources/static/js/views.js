@@ -1,4 +1,4 @@
-import { previewImport } from "./api.js";
+import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
@@ -126,7 +126,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	 */
 	async function load(url, options = {}, errorElement = errorMessage) {
 		try {
-			const response = await fetch(url, { cache: "no-store", ...options });
+			const response = await call(url, { cache: "no-store", ...options });
 			if (response.status === 404) {
 				throw new Error("Diese Strecke gibt es nicht mehr.");
 			}
@@ -136,9 +136,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
 			return { path: new URL(response.url).pathname, element: page.querySelector("#tours-content") };
 		} catch (error) {
-			showError(errorElement, error instanceof TypeError
-				? "Wegelust ist nicht erreichbar. Läuft die Anwendung noch?"
-				: error.message);
+			showError(errorElement, error.message);
 			return null;
 		}
 	}

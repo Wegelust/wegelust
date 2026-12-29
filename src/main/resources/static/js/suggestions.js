@@ -1,4 +1,4 @@
-import { findSuggestions } from "./api.js";
+import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
@@ -124,9 +124,32 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		}
 	}
 
+	/** Tells while the search has to wait for those of others. */
+	async function tellWaiting(signal) {
+		let waiting = false;
+		do {
+			await new Promise((resolve) => setTimeout(resolve, 1000));
+			if (signal.aborted || search?.signal !== signal) {
+				return;
+			}
+			const { step } = await loadSearchProgress(signal).catch(() => ({}));
+			if (search?.signal !== signal) {
+				return;
+			}
+			if (waiting !== (step === "WAITING")) {
+				waiting = !waiting;
+				showStatus(waiting ? "Eine andere Suche läuft noch, deine beginnt danach." : "");
+			}
+		} while (waiting);
+	}
+
 	function clear() {
-		search?.abort();
-		search = null;
+		if (search) {
+			search.abort();
+			search = null;
+			// the server would only finish something nobody waits for
+			stopSearch().catch(() => {});
+		}
 		showSearch();
 		suggestions = [];
 		list.replaceChildren();
@@ -297,6 +320,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		button.disabled = true;
 		routeMap.fit(animation.area(start, searchedDistance), { animate: true });
 		showSearch();
+		tellWaiting(current.signal);
 		try {
 			const result = await findSuggestions(criteria, current.signal);
 			if (current.signal.aborted) {

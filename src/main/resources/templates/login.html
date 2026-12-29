@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Anmelden')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<form class="entry__form" method="post" th:action="@{/anmelden}">
+		<h2 class="group__title">Anmelden</h2>
+		<p class="message" role="status" th:if="${param.abgemeldet != null}">Du bist abgemeldet.</p>
+		<p class="message message--error" role="alert" th:if="${param.fehler != null}">Benutzername oder Passwort stimmen nicht.</p>
+		<p class="message message--error" role="alert" th:if="${param.gebremst != null}">Zu viele Versuche. Bitte warte eine Viertelstunde.</p>
+		<label class="field">
+			<span class="field__label">Benutzername</span>
+			<input class="field__input" type="text" name="username" required maxlength="50" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus>
+		</label>
+		<label class="field">
+			<span class="field__label">Passwort</span>
+			<input class="field__input" type="password" name="password" required autocomplete="current-password">
+		</label>
+		<button class="button" type="submit">Anmelden</button>
+		<p class="hint">Passwort vergessen? Wer dich eingeladen hat, kann dir einen Link für ein neues geben.</p>
+	</form>
+</main>
+</body>
+</html>

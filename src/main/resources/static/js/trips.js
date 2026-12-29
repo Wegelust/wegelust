@@ -1,4 +1,4 @@
-import { cancelTrips, findTrips, loadTripProgress } from "./api.js";
+import { findTrips, loadSearchProgress, stopSearch } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { REMOVE_ICON } from "./icons.js";
 import { createLineLabels } from "./line-labels.js";
@@ -15,6 +15,7 @@ const APPROACHING = [[2, "#ffffff"], [4, "#ffffff"], [1, "#10281c"]].map(([color
 }));
 /** What the server is doing, and which part of the whole time it takes. */
 const STEPS = {
+	WAITING: { text: "Eine andere Suche läuft noch, deine beginnt danach …", from: 0, to: 0 },
 	WAYS: { text: "Wege werden verglichen …", from: 0, to: 0.75 },
 	LODGINGS: { text: "Übernachtungen werden gesucht …", from: 0.75, to: 0.85 },
 	ROUTES: { text: "Varianten werden berechnet …", from: 0.85, to: 1 },
@@ -227,7 +228,7 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 			search.abort();
 			search = null;
 			// the server would only finish something nobody waits for
-			cancelTrips().catch(() => {});
+			stopSearch().catch(() => {});
 		}
 		result = null;
 		editing = false;
@@ -374,7 +375,7 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	async function followProgress(signal) {
 		while (!signal.aborted && search?.signal === signal) {
 			try {
-				const progress = await loadTripProgress(signal);
+				const progress = await loadSearchProgress(signal);
 				if (progress.step && search?.signal === signal) {
 					showProgress(progress);
 				}

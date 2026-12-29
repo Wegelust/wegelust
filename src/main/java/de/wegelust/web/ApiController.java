@@ -19,6 +19,8 @@ import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.search.Search;
+import de.wegelust.search.SearchQueue;
 import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
@@ -31,6 +33,8 @@ import de.wegelust.tour.TourRepository;
 import de.wegelust.tour.TourSummary;
 import de.wegelust.trip.TripCriteria;
 import de.wegelust.trip.TripService;
+import de.wegelust.user.SignedInUser;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -41,6 +45,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -57,7 +62,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-import java.util.concurrent.CancellationException;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toMap;
@@ -81,11 +85,12 @@ class ApiController {
 	private final SettingsRepository settings;
 	private final RememberedRepository remembered;
 	private final GpxImportService importService;
+	private final SearchQueue searches;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
-				  RememberedRepository remembered, GpxImportService importService) {
+				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -97,29 +102,30 @@ class ApiController {
 		this.settings = settings;
 		this.remembered = remembered;
 		this.importService = importService;
+		this.searches = searches;
 	}
 
 	@PostMapping("/routes")
-	RouteResponse calculate(@Valid @RequestBody RouteRequest request) {
+	RouteResponse calculate(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody RouteRequest request) {
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
-			climbs(route.coordinates()));
+			climbs(user, route.coordinates()));
 	}
 
 	@GetMapping("/tours/{id}")
-	TourResponse tour(@PathVariable long id) {
-		Tour tour = find(id);
+	TourResponse tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		Tour tour = find(user, id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(tour.coordinates()), tour.limits(), tour.speed());
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
 	}
 
 	/** The simplified lines of all tours, those on top have the highest order. */
 	@GetMapping("/tours/lines")
-	Map<String, Object> tourLines() {
-		List<TourOverviewService.Line> lines = overview.lines();
-		Map<Long, String> names = tours.findAll().stream().collect(toMap(TourSummary::id, TourSummary::name));
+	Map<String, Object> tourLines(@AuthenticationPrincipal SignedInUser user) {
+		List<TourOverviewService.Line> lines = overview.lines(user.id());
+		Map<Long, String> names = tours.findAll(user.id()).stream().collect(toMap(TourSummary::id, TourSummary::name));
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
@@ -133,9 +139,9 @@ class ApiController {
 
 	/** The simplified lines of all rides, only one for those along the same way. The newest ride comes first. */
 	@GetMapping("/recordings/lines")
-	Map<String, Object> recordingLines() {
-		List<RecordingSummary> summaries = recordings.findAll();
-		List<TourOverviewService.RideLine> lines = overview.rideLines();
+	Map<String, Object> recordingLines(@AuthenticationPrincipal SignedInUser user) {
+		List<RecordingSummary> summaries = recordings.findAll(user.id());
+		List<TourOverviewService.RideLine> lines = overview.rideLines(user.id());
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> {
 				TourOverviewService.Line line = lines.get(order).line();
@@ -155,28 +161,29 @@ class ApiController {
 	}
 
 	@GetMapping("/recordings/{id}")
-	RecordingResponse recording(@PathVariable long id) {
-		return new RecordingResponse(toArrays(recordings.findById(id)
+	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		return new RecordingResponse(toArrays(recordings.findById(user.id(), id)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
 	}
 
 	@PostMapping("/tours")
-	Map<String, Long> create(@Valid @RequestBody TourRequest request) {
+	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
-		return Map.of("id", tours.insert(request.name().strip(), request.mode(), request.profile(),
+		return Map.of("id", tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
 			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
 	}
 
 	@PutMapping("/tours/{id}")
-	Map<String, Long> update(@PathVariable long id, @Valid @RequestBody TourRequest request) {
-		Tour tour = find(id);
+	Map<String, Long> update(@AuthenticationPrincipal SignedInUser user, @PathVariable long id,
+							 @Valid @RequestBody TourRequest request) {
+		Tour tour = find(user, id);
 		if (tour.mode() == RouteMode.IMPORTED) {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
 		checkPlaces(request);
 		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
-		tours.update(id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
+		tours.update(user.id(), id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
 			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
 		return Map.of("id", id);
 	}
@@ -191,40 +198,40 @@ class ApiController {
 
 	/** Shows a file like a planned route before it is imported. Nothing is stored. */
 	@PostMapping("/import/preview")
-	ImportPreviewResponse previewImport(@RequestParam MultipartFile file) {
+	ImportPreviewResponse previewImport(@AuthenticationPrincipal SignedInUser user, @RequestParam MultipartFile file) {
 		GpxImportService.Preview preview = importService.preview(file);
 		List<Coordinate> line = preview.coordinates();
 		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.pois(),
-			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(line));
+			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));
 	}
 
 	@PutMapping("/settings")
-	Settings updateSettings(@Valid @RequestBody Settings request) {
-		settings.update(request);
+	Settings updateSettings(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Settings request) {
+		settings.update(user.id(), request);
 		return request;
 	}
 
 	@PutMapping("/remembered/map")
-	Remembered.MapChoice rememberMap(@Valid @RequestBody Remembered.MapChoice request) {
-		remembered.updateMap(request);
+	Remembered.MapChoice rememberMap(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.MapChoice request) {
+		remembered.updateMap(user.id(), request);
 		return request;
 	}
 
 	@PutMapping("/remembered/start")
-	Remembered.Place rememberStart(@Valid @RequestBody Remembered.Place request) {
-		remembered.updateStart(request);
+	Remembered.Place rememberStart(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.Place request) {
+		remembered.updateStart(user.id(), request);
 		return request;
 	}
 
 	@PutMapping("/remembered/trip")
-	Remembered.TripForm rememberTrip(@Valid @RequestBody Remembered.TripForm request) {
-		remembered.updateTrip(request);
+	Remembered.TripForm rememberTrip(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.TripForm request) {
+		remembered.updateTrip(user.id(), request);
 		return request;
 	}
 
 	@GetMapping("/heatmap")
-	Map<String, Object> heatmap(@RequestParam(required = false) @Nullable Bike bike) {
-		List<Map<String, Object>> features = heatmap.sections(bike).stream()
+	Map<String, Object> heatmap(@AuthenticationPrincipal SignedInUser user, @RequestParam(required = false) @Nullable Bike bike) {
+		List<Map<String, Object>> features = heatmap.sections(user.id(), bike).stream()
 			.map(section -> Map.of(
 				"type", "Feature",
 				"properties", Map.of("level", section.level()),
@@ -240,16 +247,19 @@ class ApiController {
 	}
 
 	@PostMapping("/suggestions")
-	SuggestionResponse suggestions(@Valid @RequestBody SuggestionRequest request) {
+	SuggestionResponse suggestions(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+								   @Valid @RequestBody SuggestionRequest request) {
 		SupplyRequest supply = request.supply();
-		SuggestionService.Result result = suggestions.suggest(new Criteria(
+		Criteria criteria = new Criteria(
 			request.start().toCoordinate(), request.profile(),
 			new Criteria.Target(request.distanceMeters(), request.distanceToleranceMeters()),
 			request.ascentMeters() == null ? null
 				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
 			request.ways(),
 			supply == null ? null : new Criteria.Supply(supply.types(), supply.maxDistanceMeters(),
-				supply.maxGapMeters(), supply.halfway())));
+				supply.maxGapMeters(), supply.halfway()));
+		SuggestionService.Result result = searches.run(session.getId(), user.isDemo(),
+			search -> suggestions.suggest(user.id(), criteria, search));
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), toArrays(suggestion.coordinates()),
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
@@ -257,42 +267,45 @@ class ApiController {
 			.toList(), result.supplyProblem(), result.covered());
 	}
 
-	/** Takes up to about a minute, {@link #tripProgress()} tells how far it is. */
+	/** Takes up to about a minute, {@link #searchProgress} tells how far it is. */
 	@PostMapping("/trips")
-	TripResponse trips(@Valid @RequestBody TripRequest request) {
+	TripResponse trips(@AuthenticationPrincipal SignedInUser user, HttpSession session, @Valid @RequestBody TripRequest request) {
 		TripSupplyRequest supply = request.supply();
-		try {
-			TripService.Trips result = trips.plan(new TripCriteria(request.start().toCoordinate(),
-				request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
-				new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
-				supply == null ? null
-					: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false)));
-			TripService.Problem problem = result.problem();
-			return new TripResponse(
-				result.variants().stream()
-					.map(variant -> new VariantBody(variant.goal(), variant.waypoints(), variant.places(),
-						toArrays(variant.coordinates()), variant.distanceMeters(), variant.ascentMeters(), variant.days(),
-						variant.longestGapMeters()))
-					.toList(),
-				problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
-					problem.line() == null ? null : toArrays(problem.line())),
-				result.supplyProblem(), result.covered());
-		} catch (CancellationException e) {
-			throw new ResponseStatusException(HttpStatus.CONFLICT, "The calculation has been cancelled", e);
-		}
+		TripCriteria criteria = new TripCriteria(request.start().toCoordinate(),
+			request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
+			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
+			supply == null ? null
+				: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
+		TripService.Trips result = searches.run(session.getId(), user.isDemo(), search -> trips.plan(criteria, search));
+		TripService.Problem problem = result.problem();
+		return new TripResponse(
+			result.variants().stream()
+				.map(variant -> new VariantBody(variant.goal(), variant.waypoints(), variant.places(),
+					toArrays(variant.coordinates()), variant.distanceMeters(), variant.ascentMeters(), variant.days(),
+					variant.longestGapMeters()))
+				.toList(),
+			problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
+				problem.line() == null ? null : toArrays(problem.line())),
+			result.supplyProblem(), result.covered());
 	}
 
-	/** Empty if nothing is calculated. */
-	@GetMapping("/trips/progress")
-	Map<String, Object> tripProgress() {
-		TripService.Progress progress = trips.progress();
+	/** Of the suggestions or trips that are calculated for this session. Empty if there is nothing. */
+	@GetMapping("/searches/progress")
+	Map<String, Object> searchProgress(HttpSession session) {
+		Search.Progress progress = searches.progress(session.getId());
 		return progress == null ? Map.of() : Map.of("step", progress.step(), "done", progress.done());
 	}
 
-	@DeleteMapping("/trips")
-	Map<String, Object> cancelTrips() {
-		trips.cancel();
+	@DeleteMapping("/searches")
+	Map<String, Object> stopSearch(HttpSession session) {
+		searches.stop(session.getId());
 		return Map.of();
+	}
+
+	/** Tells an open page whether its user is still signed in, or somebody else. */
+	@GetMapping("/session")
+	Map<String, Long> session(@AuthenticationPrincipal SignedInUser user) {
+		return Map.of("user", user.id());
 	}
 
 	private static @Nullable Climb steepest(List<Coordinate> line) {
@@ -303,14 +316,14 @@ class ApiController {
 		return ElevationProfile.of(line).slopes();
 	}
 
-	private List<Climb> climbs(List<Coordinate> line) {
-		Settings rules = settings.get();
+	private List<Climb> climbs(SignedInUser user, List<Coordinate> line) {
+		Settings rules = settings.get(user.id());
 		return ElevationProfile.of(line)
 			.climbs(rules.climbMinLengthMeters(), rules.climbMinGradientPercent() / 100);
 	}
 
-	private Tour find(long id) {
-		return tours.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	private Tour find(SignedInUser user, long id) {
+		return tours.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	private static Map<String, Object> lineString(List<Coordinate> line) {

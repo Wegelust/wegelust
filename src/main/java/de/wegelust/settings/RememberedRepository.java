@@ -28,9 +28,11 @@ public class RememberedRepository {
 		this.jdbc = jdbc;
 	}
 
-	public Remembered get() {
-		TripForm trip = jdbc.sql("select * from trip_form").query((rs, _) -> trip(rs)).single();
-		return jdbc.sql("select * from settings")
+	public Remembered get(long userId) {
+		TripForm trip = jdbc.sql("select * from trip_form where user_id = :userId").param("userId", userId)
+			.query((rs, _) -> trip(rs)).single();
+		return jdbc.sql("select * from settings where user_id = :userId")
+			.param("userId", userId)
 			.query((rs, _) -> new Remembered(
 				new MapChoice(BaseMap.valueOf(rs.getString("base_map")), rs.getBoolean("cycle_routes"),
 					rs.getBoolean("hillshading"), rs.getBoolean("contours"), Heatmap.valueOf(rs.getString("heatmap"))),
@@ -39,10 +41,11 @@ public class RememberedRepository {
 			.single();
 	}
 
-	public void updateMap(MapChoice map) {
+	public void updateMap(long userId, MapChoice map) {
 		jdbc.sql("""
 				update settings set base_map = :baseMap, cycle_routes = :cycleRoutes, hillshading = :hillshading,
-				  contours = :contours, heatmap = :heatmap""")
+				  contours = :contours, heatmap = :heatmap where user_id = :userId""")
+			.param("userId", userId)
 			.param("baseMap", map.baseMap().name())
 			.param("cycleRoutes", map.cycleRoutes())
 			.param("hillshading", map.hillshading())
@@ -51,14 +54,15 @@ public class RememberedRepository {
 			.update();
 	}
 
-	public void updateStart(Place start) {
-		jdbc.sql("update settings set round_trip_start_lon = :lon, round_trip_start_lat = :lat")
+	public void updateStart(long userId, Place start) {
+		jdbc.sql("update settings set round_trip_start_lon = :lon, round_trip_start_lat = :lat where user_id = :userId")
+			.param("userId", userId)
 			.param("lon", start.lon())
 			.param("lat", start.lat())
 			.update();
 	}
 
-	public void updateTrip(TripForm trip) {
+	public void updateTrip(long userId, TripForm trip) {
 		Place start = trip.start();
 		Place destination = trip.destination();
 		jdbc.sql("""
@@ -66,7 +70,9 @@ public class RememberedRepository {
 				  destination_lon = :destinationLon, destination_lat = :destinationLat, days = :days, rest_days = :restDays,
 				  max_day_distance_meters = :distance, max_day_ascent_meters = :ascent,
 				  lodging_types = :lodgingTypes, lodging_distance_meters = :lodgingDistance, supply = :supply,
-				  supply_types = :supplyTypes, supply_distance_meters = :supplyDistance, supply_gap_meters = :supplyGap""")
+				  supply_types = :supplyTypes, supply_distance_meters = :supplyDistance, supply_gap_meters = :supplyGap
+				where user_id = :userId""")
+			.param("userId", userId)
 			.param("startLon", start == null ? null : start.lon(), Types.DOUBLE)
 			.param("startLat", start == null ? null : start.lat(), Types.DOUBLE)
 			.param("destinationLon", destination == null ? null : destination.lon(), Types.DOUBLE)

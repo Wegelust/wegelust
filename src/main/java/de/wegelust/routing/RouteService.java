@@ -12,9 +12,11 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 
 @Service
 public class RouteService {
@@ -24,6 +26,9 @@ public class RouteService {
 	/** Shared by all calculations, so that BRouter never receives more requests than it can handle. */
 	private final ExecutorService executor;
 
+	/** Leaves one of the threads above to those who are planning, so that they do not have to wait for a search. */
+	private final ExecutorService searches;
+
 	@Autowired
 	RouteService(RoutingProvider provider, WegelustProperties properties) {
 		this(provider, properties.brouter().effectiveParallelism());
@@ -32,6 +37,7 @@ public class RouteService {
 	public RouteService(RoutingProvider provider, int parallelism) {
 		this.provider = provider;
 		this.executor = Executors.newFixedThreadPool(parallelism);
+		this.searches = Executors.newFixedThreadPool(Math.max(1, parallelism - 1));
 	}
 
 	/**
@@ -39,6 +45,16 @@ public class RouteService {
 	 * which is needed to insert further ones in the right place.
 	 */
 	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
+		return calculate(waypoints, mode, profile, stops -> calculateLegs(stops, profile, () -> false, executor));
+	}
+
+	/** The same as {@link #calculate}, as a part of a search. */
+	public Route calculateForSearch(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
+		return calculate(waypoints, mode, profile, stops -> calculateLegs(stops, profile, () -> false));
+	}
+
+	private static Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile,
+								   Function<List<Coordinate>, List<RoutingProvider.Leg>> router) {
 		if (mode == RouteMode.IMPORTED) {
 			throw new IllegalArgumentException("Imported routes can not be calculated");
 		}
@@ -55,7 +71,7 @@ public class RouteService {
 		List<Double> legAscents = new ArrayList<>();
 		double distance = 0;
 		double ascent = 0;
-		for (RoutingProvider.Leg leg : calculateLegs(stops, profile, () -> false)) {
+		for (RoutingProvider.Leg leg : router.apply(stops)) {
 			List<Coordinate> points = leg.coordinates();
 			if (!coordinates.isEmpty()) {
 				distance += Geo.distance(coordinates.getLast(), points.getFirst());
@@ -73,12 +89,17 @@ public class RouteService {
 	}
 
 	/**
-	 * Routes from each stop to the next one.
+	 * Routes from each stop to the next one, for a search.
 	 *
 	 * @param cancelled legs that have not been started when this becomes true are skipped with a
 	 *                  {@link CancellationException}
 	 */
 	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled) {
+		return calculateLegs(stops, profile, cancelled, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join()));
+	}
+
+	private List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled,
+													Executor threads) {
 		List<CompletableFuture<RoutingProvider.Leg>> futures = new ArrayList<>();
 		for (int i = 1; i < stops.size(); i++) {
 			Coordinate from = stops.get(i - 1);
@@ -88,7 +109,7 @@ public class RouteService {
 					throw new CancellationException();
 				}
 				return provider.route(from, to, profile);
-			}, executor));
+			}, threads));
 		}
 		return futures.stream().map(RouteService::join).toList();
 	}
@@ -106,6 +127,7 @@ public class RouteService {
 
 	@PreDestroy
 	public void close() {
+		searches.shutdownNow();
 		executor.shutdownNow();
 	}
 }

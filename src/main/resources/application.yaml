@@ -22,12 +22,24 @@ spring:
           content:
             enabled: true
 
+  session:
+    jdbc:
+      # The tables come from Flyway.
+      initialize-schema: never
+
 server:
   servlet:
     session:
+      # Without any request for so long, users have to sign in again.
+      timeout: 14d
+      cookie:
+        # Only set when signing in, so it has to outlive the session.
+        max-age: 365d
+        http-only: true
+        same-site: lax
       # Otherwise the first redirect of a session has its id in the address, which the scripts do not know.
       tracking-modes: cookie
-  # There is no login, so only this machine may connect by default.
+  # Without HTTPS passwords could be read on the way, so only this machine may connect by default.
   address: 127.0.0.1
   compression:
     enabled: true
@@ -88,3 +100,6 @@ wegelust:
     time-budget: 60s
     # Longest time to wait for the lodgings, and for the supplies.
     poi-budget: 40s
+  users:
+    # For the imported files of each user.
+    storage-limit: 1GB

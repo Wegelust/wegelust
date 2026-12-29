@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Angemeldet')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<div class="entry__form">
+		<h2 class="group__title">Du bist wieder angemeldet</h2>
+		<p>Schließe diesen Tab, um dort weiterzumachen, wo du warst.</p>
+	</div>
+</main>
+</body>
+</html>

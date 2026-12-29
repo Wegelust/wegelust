@@ -6,6 +6,7 @@ import de.wegelust.geo.Grid.Cell;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.Bike;
+import de.wegelust.user.UserCache;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -24,32 +25,50 @@ import java.util.Map;
 public class HeatmapService {
 
 	private final RecordingRepository recordings;
-	/** By bike, null for all of them. */
-	private final Map<@Nullable Bike, List<Section>> cache = new HashMap<>();
-	private RiddenWays riddenWays;
+	private final UserCache<Rides> cache = new UserCache<>(Rides::new);
 
 	HeatmapService(RecordingRepository recordings) {
 		this.recordings = recordings;
 	}
 
 	@EventListener
-	synchronized void on(RecordingsChanged event) {
-		cache.clear();
-		riddenWays = null;
+	void on(RecordingsChanged event) {
+		cache.forget(event.userId());
 	}
 
 	/** @param bike counts only rides with this one, null for all rides */
-	public synchronized List<Section> sections(@Nullable Bike bike) {
-		return cache.computeIfAbsent(bike, _ -> calculate(bike == null
-			? List.copyOf(recordings.findAllCoordinates().values())
-			: recordings.findCoordinates(bike)));
+	public List<Section> sections(long userId, @Nullable Bike bike) {
+		return cache.get(userId).sections(bike);
 	}
 
-	public synchronized RiddenWays riddenWays() {
-		if (riddenWays == null) {
-			riddenWays = RiddenWays.of(List.copyOf(recordings.findAllCoordinates().values()));
+	public RiddenWays riddenWays(long userId) {
+		return cache.get(userId).riddenWays();
+	}
+
+	/** Those of one user. */
+	private final class Rides {
+
+		private final long userId;
+		/** By bike, null for all of them. */
+		private final Map<@Nullable Bike, List<Section>> sections = new HashMap<>();
+		private @Nullable RiddenWays riddenWays;
+
+		private Rides(long userId) {
+			this.userId = userId;
 		}
-		return riddenWays;
+
+		private synchronized List<Section> sections(@Nullable Bike bike) {
+			return sections.computeIfAbsent(bike, _ -> calculate(bike == null
+				? List.copyOf(recordings.findAllCoordinates(userId).values())
+				: recordings.findCoordinates(userId, bike)));
+		}
+
+		private synchronized RiddenWays riddenWays() {
+			if (riddenWays == null) {
+				riddenWays = RiddenWays.of(List.copyOf(recordings.findAllCoordinates(userId).values()));
+			}
+			return riddenWays;
+		}
 	}
 
 	static List<Section> calculate(List<List<Coordinate>> rides) {

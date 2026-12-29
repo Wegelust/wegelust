@@ -31,7 +31,7 @@ class BRouterClientTest {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.start();
 		client = new BRouterClient(new WegelustProperties(null, null,
-			new WegelustProperties.Brouter(URI.create("http://localhost:" + server.getAddress().getPort()), 1), null, null, null),
+			new WegelustProperties.Brouter(URI.create("http://localhost:" + server.getAddress().getPort()), 1), null, null, null, null),
 			JsonMapper.shared());
 	}
 
@@ -73,7 +73,7 @@ class BRouterClientTest {
 
 		assertThatExceptionOfType(RoutingException.class)
 			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL_FAST))
-			.withMessageEndingWith("scripts/download-segments.sh E0_N45")
+			.withMessageEndingWith("Der Admin kann die Kachel E0_N45 ergänzen.")
 			.matches(e -> !e.isServiceUnavailable());
 	}
 

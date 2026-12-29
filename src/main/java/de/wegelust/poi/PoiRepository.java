@@ -9,7 +9,7 @@ import java.util.function.Function;
 
 import static java.util.stream.Collectors.toMap;
 
-/** The places tours refer to. Each is stored once, so all tours have the same information about it. */
+/** The places tours refer to. Each is stored once for a user, so all their tours have the same information about it. */
 @Repository
 public class PoiRepository {
 
@@ -19,15 +19,16 @@ public class PoiRepository {
 		this.jdbc = jdbc;
 	}
 
-	/** Places that are already known are updated, for all tours. */
-	public void save(Collection<RememberedPoi> pois) {
+	/** Places that are already known are updated, for all tours of the user. */
+	public void save(long userId, Collection<RememberedPoi> pois) {
 		for (RememberedPoi poi : pois) {
 			jdbc.sql("""
-					insert into poi (id, type, name, opening_hours, website, lon, lat)
-					values (:id, :type, :name, :openingHours, :website, :lon, :lat)
-					on conflict (id) do update set type = excluded.type, name = excluded.name,
+					insert into poi (user_id, id, type, name, opening_hours, website, lon, lat)
+					values (:userId, :id, :type, :name, :openingHours, :website, :lon, :lat)
+					on conflict (user_id, id) do update set type = excluded.type, name = excluded.name,
 					  opening_hours = excluded.opening_hours, website = excluded.website, lon = excluded.lon,
 					  lat = excluded.lat""")
+				.param("userId", userId)
 				.param("id", poi.id())
 				.param("type", poi.type().name())
 				.param("name", poi.name())
@@ -39,11 +40,12 @@ public class PoiRepository {
 		}
 	}
 
-	public Map<String, RememberedPoi> findByIds(Collection<String> ids) {
+	public Map<String, RememberedPoi> findByIds(long userId, Collection<String> ids) {
 		if (ids.isEmpty()) {
 			return Map.of();
 		}
-		return jdbc.sql("select id, type, name, opening_hours, website, lon, lat from poi where id in (:ids)")
+		return jdbc.sql("select id, type, name, opening_hours, website, lon, lat from poi where user_id = :userId and id in (:ids)")
+			.param("userId", userId)
 			.param("ids", ids)
 			.query(RememberedPoi.class)
 			.list().stream()

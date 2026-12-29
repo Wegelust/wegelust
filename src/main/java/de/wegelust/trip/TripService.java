@@ -13,6 +13,8 @@ import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.search.Search;
+import de.wegelust.search.SearchStep;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SupplyStops;
 import de.wegelust.trip.DayPlanner.Plan;
@@ -42,7 +44,6 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
@@ -86,7 +87,6 @@ public class TripService {
 	private final RouteService routes;
 	private final PoiService pois;
 	private final WegelustProperties properties;
-	private final AtomicReference<@Nullable Search> current = new AtomicReference<>();
 
 	TripService(RouteService routes, PoiService pois, WegelustProperties properties) {
 		this.routes = routes;
@@ -94,59 +94,33 @@ public class TripService {
 		this.properties = properties;
 	}
 
-	/** There is only one user, so a new calculation replaces the previous one if that is still running. */
-	public Trips plan(TripCriteria criteria) {
-		Search search = new Search(criteria);
-		Search previous = current.getAndSet(search);
-		if (previous != null) {
-			previous.stopped = true;
-		}
+	/** @throws CancellationException if the search has been stopped */
+	public Trips plan(TripCriteria criteria, Search search) {
 		long startedAt = System.nanoTime();
 		try {
-			return search.run();
+			return new Calculation(criteria, search).run();
 		} finally {
-			search.stopped = true;
-			current.compareAndSet(search, null);
 			LOG.info("Calculated a trip in {} ms", Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
 		}
 	}
 
-	/** Ends the running calculation, which then throws a {@link CancellationException}. */
-	public void cancel() {
-		Search search = current.get();
-		if (search != null) {
-			search.stopped = true;
-		}
-	}
-
-	/** Of the running calculation, or null if there is none. */
-	public @Nullable Progress progress() {
-		Search search = current.get();
-		return search == null ? null : search.progress;
-	}
-
-	private class Search {
+	private class Calculation {
 
 		private final TripCriteria criteria;
+		private final Search search;
 		private final RandomGenerator random = RandomGenerator.getDefault();
-		private volatile boolean stopped;
-		private volatile Progress progress = new Progress(Step.WAYS, 0);
 
-		private Search(TripCriteria criteria) {
+		private Calculation(TripCriteria criteria, Search search) {
 			this.criteria = criteria;
+			this.search = search;
 		}
 
 		private Trips run() {
 			List<Way> ways = new WaySearch(routes, criteria.profile(), criteria.start(), criteria.destination(),
-				criteria.longestAcceptableTrip(), properties.brouter().effectiveParallelism(), () -> stopped, done -> progress = new Progress(Step.WAYS, done), random)
+				criteria.longestAcceptableTrip(), properties.brouter().searchParallelism(), search::isStopped,
+				done -> search.report(SearchStep.WAYS, done), random)
 				.run(Duration.ofMillis((long) (properties.trips().timeBudget().toMillis() * SEARCH_PART)));
 			return findVariants(ways);
-		}
-
-		private void checkStopped() {
-			if (stopped) {
-				throw new CancellationException();
-			}
 		}
 
 		private Trips findVariants(List<Way> found) {
@@ -157,7 +131,7 @@ public class TripService {
 			if (suitable.isEmpty()) {
 				return Trips.failed(tooLong(shortest));
 			}
-			progress = new Progress(Step.LODGINGS, 0);
+			search.report(SearchStep.LODGINGS, 0);
 			Map<Way, List<Poi>> lodgings;
 			try {
 				lodgings = findLodgings(suitable);
@@ -165,7 +139,7 @@ public class TripService {
 				return Trips.failed(new Problem("Übernachtungen lassen sich gerade nicht suchen",
 					e.problem() + " Ohne Übernachtungen gibt es keine Varianten. " + e.advice(), null, null));
 			}
-			checkStopped();
+			search.checkStopped();
 
 			List<Plan> direct = plans(Goal.DIRECT, suitable, lodgings);
 			List<Plan> full = plans(Goal.LIMITS, suitable, lodgings);
@@ -174,7 +148,7 @@ public class TripService {
 			}
 			full.forEach(plan -> LOG.debug("Way of {} km with {} hm, unevenness {}, ascent fits: {}, usage {}", Math.round(plan.distance() / 1000),
 				Math.round(plan.ascent()), plan.unevenness(), plan.ascentFits(), plan.usage()));
-			progress = new Progress(Step.ROUTES, 0);
+			search.report(SearchStep.ROUTES, 0);
 			Map<Way, List<Poi>> supplies = new HashMap<>();
 			String supplyProblem = null;
 			Map<Choice, Variant> calculated = new HashMap<>();
@@ -204,7 +178,7 @@ public class TripService {
 						}
 						calculated.put(choice, variant.get());
 					}
-					progress = new Progress(Step.ROUTES, Math.max(progress.done(), (i + 1.0) / chosen.size()));
+					search.report(SearchStep.ROUTES, Math.max(search.progress().done(), (i + 1.0) / chosen.size()));
 				}
 			}
 			if (chosen.isEmpty()) {
@@ -301,7 +275,7 @@ public class TripService {
 				task -> Thread.ofVirtual().name("trip-places").start(task));
 			long deadline = System.nanoTime() + properties.trips().poiBudget().toNanos();
 			while (true) {
-				checkStopped();
+				search.checkStopped();
 				try {
 					return future.get(200, TimeUnit.MILLISECONDS);
 				} catch (TimeoutException e) {
@@ -369,7 +343,7 @@ public class TripService {
 			Variant closest = null;
 			double closestShare = MAX_FINAL_SHARE;
 			for (double share : MAX_DISTANCE_SHARES) {
-				checkStopped();
+				search.checkStopped();
 				Plan plan = share == MAX_DISTANCE_SHARES[0] ? first
 					: plan(goal, way, lodgings.get(way), share).orElse(null);
 				if (plan == null) {
@@ -423,7 +397,7 @@ public class TripService {
 			waypoints.add(toWaypoint(criteria.destination()));
 
 			// the same calculation as for planning, so that the route does not change afterwards
-			Route route = routes.calculate(waypoints, RouteMode.MULTI_DAY, criteria.profile());
+			Route route = routes.calculateForSearch(waypoints, RouteMode.MULTI_DAY, criteria.profile());
 			return new Variant(goal, waypoints, Stream.concat(plan.nights().stream(), chosenSupplies.stream()).distinct().toList(),
 				route.coordinates(), route.distanceMeters(), route.ascentMeters(), TripDay.of(waypoints, route),
 				supplies == null ? null : longestGap(waypoints, route));
@@ -521,14 +495,6 @@ public class TripService {
 	}
 
 	private record Choice(Goal goal, Plan plan) {
-	}
-
-	public enum Step {
-		WAYS, LODGINGS, ROUTES
-	}
-
-	/** @param done part of the step, from 0 to 1 */
-	public record Progress(Step step, double done) {
 	}
 
 	public enum Goal {

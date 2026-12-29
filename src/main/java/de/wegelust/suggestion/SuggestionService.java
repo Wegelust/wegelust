@@ -3,6 +3,7 @@ package de.wegelust.suggestion;
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.poi.PoiException;
 import de.wegelust.poi.PoiService;
 import de.wegelust.routing.Route;
@@ -10,6 +11,8 @@ import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.search.Search;
+import de.wegelust.search.SearchStep;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +23,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -41,7 +45,6 @@ public class SuggestionService {
 	private final HeatmapService heatmap;
 	private final PoiService pois;
 	private final WegelustProperties properties;
-	private final AtomicReference<LoopSearch> current = new AtomicReference<>();
 
 	SuggestionService(RouteService routes, HeatmapService heatmap, PoiService pois, WegelustProperties properties) {
 		this.routes = routes;
@@ -50,28 +53,28 @@ public class SuggestionService {
 		this.properties = properties;
 	}
 
-	/** There is only one user, so a new search replaces the previous one if that is still running. */
-	public Result suggest(Criteria criteria) {
-		LoopSearch search = new LoopSearch(routes, heatmap.riddenWays(), criteria, MAX_SUGGESTIONS,
-			properties.suggestions().maxCandidates(), RandomGenerator.getDefault());
-		LoopSearch previous = current.getAndSet(search);
-		if (previous != null) {
-			previous.stop();
-		}
+	/** @throws CancellationException if the search has been stopped */
+	public Result suggest(long userId, Criteria criteria, Search search) {
+		search.report(SearchStep.ROUND_TRIPS, 0);
+		LoopSearch loops = new LoopSearch(routes, heatmap.riddenWays(userId), criteria, MAX_SUGGESTIONS,
+			properties.suggestions().maxCandidates(), search::isStopped, RandomGenerator.getDefault());
 		// each round trip consists of several legs, two at a time are enough to keep all threads busy
-		int parallelism = Math.min(2, properties.brouter().effectiveParallelism());
+		int parallelism = Math.min(2, properties.brouter().searchParallelism());
 		long startedAt = System.nanoTime();
-		LoopSearch.Result found = search.run(properties.suggestions().timeBudget(), parallelism);
+		LoopSearch.Result found = loops.run(properties.suggestions().timeBudget(), parallelism);
 		LOG.info("Calculated {} round trips in {} ms", found.calculated(),
 			Duration.ofNanos(System.nanoTime() - startedAt).toMillis());
 
+		search.checkStopped();
+		search.report(SearchStep.SUPPLIES, 0);
 		Criteria.Supply wanted = criteria.supply();
-		SupplySearch supplies = wanted == null || current.get() != search ? new SupplySearch(List.of(), null)
-			: findSupplies(found.best(), criteria, () -> current.get() != search);
+		SupplySearch supplies = wanted == null ? new SupplySearch(List.of(), null)
+			: findSupplies(found.best(), criteria, search::isStopped);
+		RiddenWays ridden = heatmap.riddenWays(userId);
 		List<Rated> rated = new ArrayList<>();
 		for (int i = 0; i < found.best().size(); i++) {
 			Supplied supplied = i < supplies.results().size() ? supplies.results().get(i) : null;
-			rated.add(rate(found.best().get(i), criteria, supplied));
+			rated.add(rate(found.best().get(i), criteria, supplied, ridden));
 		}
 		return new Result(found.calculated(), rated.stream()
 			.sorted(Comparator.comparing(Rated::fits).reversed().thenComparingDouble(Rated::cost))
@@ -130,7 +133,7 @@ public class SuggestionService {
 		}
 		try {
 			// the same calculation as for planning, so that the route does not change afterwards
-			Route route = routes.calculate(waypoints, RouteMode.ROUND_TRIP, criteria.profile());
+			Route route = routes.calculateForSearch(waypoints, RouteMode.ROUND_TRIP, criteria.profile());
 			List<PoiService.Poi> located = new ArrayList<>();
 			for (int i = 0; i < waypoints.size(); i++) {
 				String id = waypoints.get(i).poiId();
@@ -182,7 +185,7 @@ public class SuggestionService {
 		return new SupplyResult(longestGap, halfway, gapFits && (halfway || !supply.halfway()), stops);
 	}
 
-	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied) {
+	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden) {
 		Criteria.Supply wanted = criteria.supply();
 		double cost = candidate.cost();
 		if (supplied == null) {
@@ -201,7 +204,7 @@ public class SuggestionService {
 		}
 		boolean distanceFits = criteria.distance().fits(route.distanceMeters());
 		boolean ascentFits = criteria.ascent() == null || criteria.ascent().fits(route.ascentMeters());
-		Double riddenShare = candidate.riddenShare() == null ? null : heatmap.riddenWays().share(route.coordinates());
+		Double riddenShare = candidate.riddenShare() == null ? null : ridden.share(route.coordinates());
 		return new Rated(new Suggestion(supplied.waypoints(), route.coordinates(), route.distanceMeters(),
 			route.ascentMeters(), distanceFits, ascentFits, riddenShare, supply), distanceFits && ascentFits, cost);
 	}

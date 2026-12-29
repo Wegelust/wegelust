@@ -12,7 +12,7 @@ import java.util.List;
 /** @param timeZone GPX files contain times in UTC, they are shown in this zone */
 @ConfigurationProperties("wegelust")
 public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Places places,
-								Suggestions suggestions, Trips trips) {
+								Suggestions suggestions, Trips trips, Users users) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -32,6 +32,11 @@ public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Plac
 		public int effectiveParallelism() {
 			int wanted = parallelism > 0 ? parallelism : Runtime.getRuntime().availableProcessors();
 			return Math.clamp(wanted, 1, MAX_PARALLELISM);
+		}
+
+		/** One less, so that planning does not have to wait for a search. */
+		public int searchParallelism() {
+			return Math.max(1, effectiveParallelism() - 1);
 		}
 	}
 
@@ -63,5 +68,9 @@ public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Plac
 	 * @param poiBudget  how long to wait for lodgings, and for supplies
 	 */
 	public record Trips(Duration timeBudget, Duration poiBudget) {
+	}
+
+	/** @param storageLimit for the imported files of each user */
+	public record Users(DataSize storageLimit) {
 	}
 }

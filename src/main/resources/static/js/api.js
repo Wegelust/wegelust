@@ -1,17 +1,33 @@
-/** Calls the backend. Errors carry a message that can be shown to the user. */
-async function request(url, options = {}) {
+import { askToSignIn } from "./sign-in.js";
+
+/** It changes with every login, also in another tab. */
+const csrfToken = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? "";
+
+/** Fetches something from Wegelust itself. Errors carry a message that can be shown to the user. */
+export async function call(url, options = {}) {
 	let response;
 	try {
-		response = await fetch(url, options);
+		response = await fetch(url, {
+			...options, headers: { ...options.headers, "X-Requested-With": "fetch", "X-XSRF-TOKEN": decodeURIComponent(csrfToken()) },
+		});
 	} catch (error) {
 		if (error.name === "AbortError") {
 			throw error;
 		}
-		throw new Error("Wegelust ist nicht erreichbar. Läuft die Anwendung noch?");
+		throw new Error("Wegelust ist nicht erreichbar. Versuche es gleich noch einmal.");
 	}
+	if (response.status === 401) {
+		askToSignIn();
+		throw new Error("Du bist nicht mehr angemeldet. Melde dich an und versuche es noch einmal.");
+	}
+	return response;
+}
+
+async function request(url, options = {}) {
+	const response = await call(url, options);
 	if (!response.ok) {
 		const problem = await response.json().catch(() => ({}));
-		const useDetail = [422, 503].includes(response.status) && problem.detail;
+		const useDetail = [409, 422, 503].includes(response.status) && problem.detail;
 		throw new Error(useDetail ? problem.detail : "Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 	}
 	return response.json();
@@ -41,7 +57,8 @@ export function previewImport(file) {
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
-/** Takes up to about a minute. */
+/** Takes up to about a minute, or longer if others are searching. */
 export const findTrips = (body, signal) => send("POST", "/api/trips", body, signal);
-export const loadTripProgress = (signal) => request("/api/trips/progress", { signal });
-export const cancelTrips = () => request("/api/trips", { method: "DELETE" });
+/** Of the suggestions or trips. The step is "WAITING" as long as others are searching. */
+export const loadSearchProgress = (signal) => request("/api/searches/progress", { signal });
+export const stopSearch = () => request("/api/searches", { method: "DELETE" });

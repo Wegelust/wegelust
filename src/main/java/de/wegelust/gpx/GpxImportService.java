@@ -1,5 +1,6 @@
 package de.wegelust.gpx;
 
+import de.wegelust.WegelustProperties;
 import de.wegelust.analysis.RideTimes;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
@@ -15,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.Serializable;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -30,10 +32,14 @@ public class GpxImportService {
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
+	private final StorageUsage storage;
+	private final long storageLimit;
 
-	GpxImportService(TourRepository tours, RecordingRepository recordings) {
+	GpxImportService(TourRepository tours, RecordingRepository recordings, StorageUsage storage, WegelustProperties properties) {
 		this.tours = tours;
 		this.recordings = recordings;
+		this.storage = storage;
+		this.storageLimit = properties.users().storageLimit().toBytes();
 	}
 
 	/**
@@ -43,7 +49,7 @@ public class GpxImportService {
 	 * @param bikes      one for each file
 	 * @param chosenName used instead of the name in the file, null to keep that
 	 */
-	public ImportResult importFiles(List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
+	public ImportResult importFiles(long userId, List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
 									@Nullable String chosenName) {
 		if (files.size() != types.size() || files.size() != bikes.size()) {
 			throw new IllegalArgumentException("Every file needs a type and a bike");
@@ -52,9 +58,16 @@ public class GpxImportService {
 		List<Long> importedRecordings = new ArrayList<>();
 		int duplicates = 0;
 		List<String> failed = new ArrayList<>();
+		List<String> tooMuch = new ArrayList<>();
+		long used = storage.bytes(userId);
 		for (int i = 0; i < files.size(); i++) {
 			MultipartFile file = files.get(i);
 			String fileName = fileName(file);
+			if (used + file.getSize() > storageLimit) {
+				tooMuch.add(fileName);
+				continue;
+			}
+			used += file.getSize();
 			byte[] content;
 			GpxFile gpx;
 			try {
@@ -71,8 +84,8 @@ public class GpxImportService {
 			for (GpxTrack track : gpx.tracks()) {
 				String name = chosenName == null ? name(track, fileName) : chosenName;
 				Optional<Long> id = switch (types.get(i)) {
-					case PLANNED -> storeTour(name, bikes.get(i), pois, track.coordinates());
-					case RIDDEN -> storeRecording(name, bikes.get(i), track, content);
+					case PLANNED -> storeTour(userId, name, bikes.get(i), pois, track.coordinates());
+					case RIDDEN -> storeRecording(userId, name, bikes.get(i), track, content);
 				};
 				if (id.isEmpty()) {
 					duplicates++;
@@ -83,7 +96,7 @@ public class GpxImportService {
 				}
 			}
 		}
-		return new ImportResult(importedTours, importedRecordings, duplicates, failed);
+		return new ImportResult(importedTours, importedRecordings, duplicates, failed, tooMuch);
 	}
 
 	/** Tours share places with the same id, but those of different files have nothing in common. */
@@ -119,19 +132,19 @@ public class GpxImportService {
 	}
 
 	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
-	public long planFrom(Recording recording) {
-		return storeTour(recording.name(), recording.bike(), List.of(), recording.coordinates())
-			.or(() -> tours.findImported(hash(recording.coordinates(), null)))
+	public long planFrom(long userId, Recording recording) {
+		return storeTour(userId, recording.name(), recording.bike(), List.of(), recording.coordinates())
+			.or(() -> tours.findImported(userId, hash(recording.coordinates(), null)))
 			.orElseThrow();
 	}
 
-	private Optional<Long> storeTour(String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
-		return tours.insertImported(name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
+	private Optional<Long> storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
+		return tours.insertImported(userId, name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
 	}
 
-	private Optional<Long> storeRecording(String name, Bike bike, GpxTrack track, byte[] content) {
+	private Optional<Long> storeRecording(long userId, String name, Bike bike, GpxTrack track, byte[] content) {
 		List<Coordinate> line = track.coordinates();
-		return recordings.insert(new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
+		return recordings.insert(userId, new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
 			Geo.ascent(line), RideTimes.of(line, track.times()).map(RideTimes::moving).orElse(null), content,
 			// the same way ridden on two days is not a duplicate
 			hash(line, String.valueOf(track.startedAt()))));
@@ -167,7 +180,13 @@ public class GpxImportService {
 						  double distanceMeters, double ascentMeters, List<RememberedPoi> pois) {
 	}
 
-	/** @param tours ids of the imported tours, likewise for recordings */
-	public record ImportResult(List<Long> tours, List<Long> recordings, int duplicates, List<String> failed) {
+	/**
+	 * Shown after a redirect, until then it is kept in the session.
+	 *
+	 * @param tours   ids of the imported tours, likewise for recordings
+	 * @param tooMuch files for which there was no space left
+	 */
+	public record ImportResult(List<Long> tours, List<Long> recordings, int duplicates, List<String> failed,
+							   List<String> tooMuch) implements Serializable {
 	}
 }

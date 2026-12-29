@@ -5,6 +5,8 @@ import de.wegelust.geo.Geo;
 import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
+import de.wegelust.user.UserCache;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
@@ -30,8 +32,7 @@ public class TourOverviewService {
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
-	private Overview cache;
-	private List<RideLine> rideCache;
+	private final UserCache<Lines> cache = new UserCache<>(Lines::new);
 
 	TourOverviewService(TourRepository tours, RecordingRepository recordings) {
 		this.tours = tours;
@@ -39,21 +40,17 @@ public class TourOverviewService {
 	}
 
 	@EventListener
-	synchronized void on(RecordingsChanged event) {
-		cache = null;
-		rideCache = null;
+	void on(RecordingsChanged event) {
+		cache.forget(event.userId());
 	}
 
-	public List<Line> lines() {
-		return overview().lines;
+	public List<Line> lines(long userId) {
+		return cache.get(userId).overview().lines;
 	}
 
 	/** One line for all rides along the same way, because only the one on top would be visible. */
-	public synchronized List<RideLine> rideLines() {
-		if (rideCache == null) {
-			rideCache = groupRides(recordings.findAllCoordinates());
-		}
-		return rideCache;
+	public List<RideLine> rideLines(long userId) {
+		return cache.get(userId).rideLines();
 	}
 
 	/** @param rides lines by id. The first ride of a way represents it, so colors stay when one is added. */
@@ -80,17 +77,8 @@ public class TourOverviewService {
 	}
 
 	/** The rides that followed a tour, by the id of the tour. Tours that have not been ridden are missing. */
-	public Map<Long, List<Long>> ridesByTour() {
-		return overview().rides;
-	}
-
-	private synchronized Overview overview() {
-		Map<Long, List<Coordinate>> current = tours.findAllCoordinates();
-		if (cache == null || !current.equals(cache.tours)) {
-			Map<Long, List<Coordinate>> rides = recordings.findAllCoordinates();
-			cache = new Overview(current, calculate(current, List.copyOf(rides.values())), match(current, rides));
-		}
-		return cache;
+	public Map<Long, List<Long>> ridesByTour(long userId) {
+		return cache.get(userId).overview().rides;
 	}
 
 	/** A ride belongs to a tour if both cover each other. Passing a short tour on a long ride is not enough. */
@@ -159,6 +147,34 @@ public class TourOverviewService {
 
 	/** @param rides ids of all rides along this line, in the order they were imported */
 	public record RideLine(Line line, List<Long> rides) {
+	}
+
+	/** Those of one user. */
+	private final class Lines {
+
+		private final long userId;
+		private @Nullable Overview overview;
+		private @Nullable List<RideLine> rideLines;
+
+		private Lines(long userId) {
+			this.userId = userId;
+		}
+
+		private synchronized Overview overview() {
+			Map<Long, List<Coordinate>> current = tours.findAllCoordinates(userId);
+			if (overview == null || !current.equals(overview.tours)) {
+				Map<Long, List<Coordinate>> rides = recordings.findAllCoordinates(userId);
+				overview = new Overview(current, calculate(current, List.copyOf(rides.values())), match(current, rides));
+			}
+			return overview;
+		}
+
+		private synchronized List<RideLine> rideLines() {
+			if (rideLines == null) {
+				rideLines = groupRides(recordings.findAllCoordinates(userId));
+			}
+			return rideLines;
+		}
 	}
 
 	private record Overview(Map<Long, List<Coordinate>> tours, List<Line> lines, Map<Long, List<Long>> rides) {

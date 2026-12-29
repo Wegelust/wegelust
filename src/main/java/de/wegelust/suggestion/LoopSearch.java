@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.random.RandomGenerator;
 
 /**
@@ -38,6 +39,7 @@ class LoopSearch {
 	private final Criteria criteria;
 	private final int maxSuggestions;
 	private final int maxCandidates;
+	private final BooleanSupplier cancelled;
 	private final RandomGenerator random;
 	private final double firstBearing;
 
@@ -49,12 +51,13 @@ class LoopSearch {
 	private volatile boolean stopped;
 
 	LoopSearch(RouteService routes, RiddenWays riddenWays, Criteria criteria, int maxSuggestions, int maxCandidates,
-			   RandomGenerator random) {
+			   BooleanSupplier cancelled, RandomGenerator random) {
 		this.routes = routes;
 		this.riddenWays = riddenWays;
 		this.criteria = criteria;
 		this.maxSuggestions = maxSuggestions;
 		this.maxCandidates = maxCandidates;
+		this.cancelled = cancelled;
 		this.random = random;
 		this.firstBearing = random.nextDouble(2 * Math.PI / DIRECTIONS);
 	}
@@ -86,7 +89,7 @@ class LoopSearch {
 	}
 
 	boolean isStopped() {
-		return stopped;
+		return stopped || cancelled.getAsBoolean();
 	}
 
 	private synchronized Result result() {
@@ -98,7 +101,7 @@ class LoopSearch {
 	}
 
 	private void work() {
-		while (!stopped) {
+		while (!isStopped()) {
 			LoopShape shape = next();
 			if (shape == null) {
 				return;
@@ -107,7 +110,7 @@ class LoopSearch {
 			stops.addAll(shape.toCoordinates(criteria.start()));
 			stops.add(criteria.start());
 			try {
-				Candidate.of(routes.calculateLegs(stops, criteria.profile(), () -> stopped), criteria, riddenWays)
+				Candidate.of(routes.calculateLegs(stops, criteria.profile(), this::isStopped), criteria, riddenWays)
 					.ifPresent(this::add);
 			} catch (CancellationException e) {
 				return;

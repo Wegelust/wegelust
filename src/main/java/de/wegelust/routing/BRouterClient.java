@@ -53,8 +53,9 @@ class BRouterClient implements RoutingProvider {
 		} catch (RestClientResponseException e) {
 			throw translate(e.getResponseBodyAsString());
 		} catch (RestClientException e) {
+			LOG.warn("BRouter does not answer: {}", e.getClass().getSimpleName());
 			throw RoutingException.unavailable(
-				"BRouter ist nicht erreichbar. Läuft der Container? Starten mit: docker compose up -d", e);
+				"Die Berechnung von Routen ist gerade nicht erreichbar. Versuche es in ein paar Minuten noch einmal.", e);
 		}
 	}
 
@@ -92,11 +93,12 @@ class BRouterClient implements RoutingProvider {
 	}
 
 	private static RoutingException translate(String error) {
-		LOG.info("BRouter found no route: {}", error.strip());
+		// Without numbers, because they may be the coordinates of somebody.
+		LOG.info("BRouter found no route: {}", error.strip().lines().findFirst().orElse("").replaceAll("[\\d.,]*\\d", "#"));
 		if (error.contains("datafile") && error.contains("not found")) {
 			String segment = error.replaceAll("(?s).*datafile (\\S+)\\.rd5 not found.*", "$1").strip();
-			return RoutingException.noRoute("Für dieses Gebiet fehlen Routingdaten. Laden mit: scripts/download-segments.sh "
-				+ segment);
+			return RoutingException.noRoute("Für dieses Gebiet fehlen Routingdaten. Der Admin kann die Kachel "
+				+ segment + " ergänzen.");
 		}
 		if (error.contains("position not mapped")) {
 			return RoutingException.noRoute("Ein Wegpunkt liegt zu weit von einem befahrbaren Weg entfernt.");

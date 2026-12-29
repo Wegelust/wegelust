@@ -37,18 +37,20 @@ public class RecordingRepository {
 		this.events = events;
 	}
 
-	public List<RecordingSummary> findAll() {
+	public List<RecordingSummary> findAll(long userId) {
 		return jdbc.sql("""
 				select id, name, bike, started_at, distance_meters, ascent_meters, moving_seconds
-				from recording order by started_at desc nulls last, id desc""")
+				from recording where user_id = :userId order by started_at desc nulls last, id desc""")
+			.param("userId", userId)
 			.query(RecordingSummary.class)
 			.list();
 	}
 
 	/** The lines of all recordings by id. */
-	public Map<Long, List<Coordinate>> findAllCoordinates() {
+	public Map<Long, List<Coordinate>> findAllCoordinates(long userId) {
 		Map<Long, List<Coordinate>> lines = new LinkedHashMap<>();
-		jdbc.sql("select id, coordinates from recording order by id")
+		jdbc.sql("select id, coordinates from recording where user_id = :userId order by id")
+			.param("userId", userId)
 			.query(rs -> {
 				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("coordinates")));
 			});
@@ -56,17 +58,19 @@ public class RecordingRepository {
 	}
 
 	/** The lines of the recordings with this bike. */
-	public List<List<Coordinate>> findCoordinates(Bike bike) {
-		return jdbc.sql("select coordinates from recording where bike = :bike order by id")
+	public List<List<Coordinate>> findCoordinates(long userId, Bike bike) {
+		return jdbc.sql("select coordinates from recording where user_id = :userId and bike = :bike order by id")
+			.param("userId", userId)
 			.param("bike", bike.name())
 			.query((rs, _) -> coordinateJson.read(rs.getString("coordinates")))
 			.list();
 	}
 
-	public Optional<Recording> findById(long id) {
+	public Optional<Recording> findById(long userId, long id) {
 		return jdbc.sql("""
 				select id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters
-				from recording where id = :id""")
+				from recording where user_id = :userId and id = :id""")
+			.param("userId", userId)
 			.param("id", id)
 			.query((rs, _) -> {
 				OffsetDateTime startedAt = rs.getObject("started_at", OffsetDateTime.class);
@@ -84,22 +88,24 @@ public class RecordingRepository {
 	}
 
 	/** The uploaded file. Empty for rides that were imported before files were kept. */
-	public Optional<byte[]> findGpx(long id) {
-		return jdbc.sql("select gpx from recording where id = :id and gpx is not null")
+	public Optional<byte[]> findGpx(long userId, long id) {
+		return jdbc.sql("select gpx from recording where user_id = :userId and id = :id and gpx is not null")
+			.param("userId", userId)
 			.param("id", id)
 			.query((rs, _) -> rs.getBytes("gpx"))
 			.optional();
 	}
 
 	/** @return the id, or empty if the same ride has been imported before */
-	public Optional<Long> insert(NewRecording recording) {
+	public Optional<Long> insert(long userId, NewRecording recording) {
 		Instant startedAt = recording.startedAt();
 		Optional<Long> id = jdbc.sql("""
-				insert into recording (name, bike, started_at, coordinates, times, distance_meters, ascent_meters,
+				insert into recording (user_id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters,
 				  moving_seconds, gpx, content_hash)
-				values (:name, :bike, :startedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving, :gpx, :hash)
-				on conflict (content_hash) do nothing
+				values (:userId, :name, :bike, :startedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving, :gpx, :hash)
+				on conflict (user_id, content_hash) do nothing
 				returning id""")
+			.param("userId", userId)
 			.param("name", recording.name())
 			.param("bike", recording.bike().name())
 			.param("startedAt", startedAt == null ? null : startedAt.atOffset(ZoneOffset.UTC),
@@ -114,7 +120,7 @@ public class RecordingRepository {
 			.query(Long.class)
 			.optional();
 		if (id.isPresent()) {
-			events.publishEvent(new RecordingsChanged());
+			events.publishEvent(new RecordingsChanged(userId));
 		}
 		return id;
 	}
@@ -131,17 +137,20 @@ public class RecordingRepository {
 				.toList();
 	}
 
-	public void rename(long id, String name) {
-		jdbc.sql("update recording set name = :name where id = :id").param("id", id).param("name", name).update();
+	public void rename(long userId, long id, String name) {
+		jdbc.sql("update recording set name = :name where user_id = :userId and id = :id")
+			.param("userId", userId).param("id", id).param("name", name).update();
 	}
 
-	public void changeBike(long id, Bike bike) {
-		jdbc.sql("update recording set bike = :bike where id = :id").param("id", id).param("bike", bike.name()).update();
-		events.publishEvent(new RecordingsChanged());
+	public void changeBike(long userId, long id, Bike bike) {
+		jdbc.sql("update recording set bike = :bike where user_id = :userId and id = :id")
+			.param("userId", userId).param("id", id).param("bike", bike.name()).update();
+		events.publishEvent(new RecordingsChanged(userId));
 	}
 
-	public void delete(long id) {
-		jdbc.sql("delete from recording where id = :id").param("id", id).update();
-		events.publishEvent(new RecordingsChanged());
+	public void delete(long userId, long id) {
+		jdbc.sql("delete from recording where user_id = :userId and id = :id")
+			.param("userId", userId).param("id", id).update();
+		events.publishEvent(new RecordingsChanged(userId));
 	}
 }

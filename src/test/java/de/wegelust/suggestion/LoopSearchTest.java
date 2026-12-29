@@ -123,7 +123,7 @@ class LoopSearchTest {
 	private LoopSearch search(RoutingProvider provider, Criteria.Target ascent, Criteria.Ways ways, RiddenWays ridden) {
 		shutdown();
 		routes = new RouteService(provider, 4);
-		return new LoopSearch(routes, ridden, criteria(ascent, ways), 6, 80, new Random(1));
+		return new LoopSearch(routes, ridden, criteria(ascent, ways), 6, 80, () -> false, new Random(1));
 	}
 
 	private static Criteria criteria(Criteria.Target ascent, Criteria.Ways ways) {

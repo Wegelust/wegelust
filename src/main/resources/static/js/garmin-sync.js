@@ -1,12 +1,11 @@
+import { call } from "./api.js";
 import { copyTo, drivesSupported, openGarmin } from "./garmin-drive.js";
 
 /** Of the name of the tour. Together with its number it is unique, so that copying a tour again replaces it. */
 const MAX_NAME = 40;
 
 async function loadCourse(url) {
-	const response = await fetch(url, { cache: "no-store" }).catch(() => {
-		throw new Error("Wegelust ist nicht erreichbar. Läuft die Anwendung noch?");
-	});
+	const response = await call(url, { cache: "no-store" });
 	if (!response.ok) {
 		throw new Error("Die Strecke lässt sich nicht laden.");
 	}

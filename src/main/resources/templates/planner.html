@@ -6,7 +6,7 @@
 	  th:data-cycle-routes-url="${map.cycleRoutesUrl}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-remembered="${remembered}">
+	  th:data-remembered="${remembered}" th:data-user="${user.id}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -110,6 +110,10 @@
 		<span class="hint">Über Wegelust</span>
 		<span class="forward__state is-changed" th:if="${version.known && version.time != null}" th:text="${@format.shortDate(version.time)}"></span>
 	</a>
+	<form class="group" method="post" th:action="@{/abmelden}">
+		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
+		<button class="button button--outline" type="submit">Abmelden</button>
+	</form>
 </main>
 
 <section class="planner__panel subpanel" id="general" tabindex="-1" aria-labelledby="general-title" th:hidden="${view != 'general'}">
@@ -547,6 +551,17 @@
 			<button class="button button--quiet" type="button" id="leave-stay">Weiter planen</button>
 		</div>
 	</form>
+</dialog>
+
+<dialog class="dialog" id="sign-in" aria-labelledby="sign-in-title">
+	<div class="dialog__form">
+		<h2 class="group__title" id="sign-in-title">Du bist nicht mehr angemeldet</h2>
+		<p>Melde dich in einem neuen Tab an. Hier bleibt alles, wie es ist, auch eine Route, die du noch nicht gespeichert hast.</p>
+		<div class="dialog__actions">
+			<a class="button" th:href="@{/angemeldet}" target="_blank">Anmelden</a>
+			<button class="button button--quiet" type="button" id="sign-in-later">Später</button>
+		</div>
+	</div>
 </dialog>
 
 <div class="map-control">

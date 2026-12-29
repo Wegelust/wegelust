@@ -12,18 +12,21 @@ public class SettingsRepository {
 		this.jdbc = jdbc;
 	}
 
-	public Settings get() {
+	public Settings get(long userId) {
 		return jdbc.sql("""
 				select pause_minutes, climb_min_length_meters, climb_min_gradient_percent, road_speed, gravel_speed
-				from settings""")
+				from settings where user_id = :userId""")
+			.param("userId", userId)
 			.query(Settings.class)
 			.single();
 	}
 
-	public void update(Settings settings) {
+	public void update(long userId, Settings settings) {
 		jdbc.sql("""
 				update settings set pause_minutes = :pause, climb_min_length_meters = :length,
-				  climb_min_gradient_percent = :gradient, road_speed = :roadSpeed, gravel_speed = :gravelSpeed""")
+				  climb_min_gradient_percent = :gradient, road_speed = :roadSpeed, gravel_speed = :gravelSpeed
+				where user_id = :userId""")
+			.param("userId", userId)
 			.param("pause", settings.pauseMinutes())
 			.param("length", settings.climbMinLengthMeters())
 			.param("gradient", settings.climbMinGradientPercent())
