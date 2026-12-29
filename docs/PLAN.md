@@ -149,7 +149,7 @@ Vierter Modus neben „Von A nach B“, „Rundkurs“ und „Auf gut Glück“.
 Entschieden:
 
 - Eine Reise hat Start und Ziel, eine Anzahl Tage und Höchstwerte pro Tag für Länge und Höhenmeter. Ein oder mehrere Ruhetage sind möglich.
-- „Direkt“ ist der kürzeste Weg, der die Höchstwerte einhält, auf der Karte gestrichelt. Dazu kommen „Vorschlag 1“ bis „Vorschlag 3“: verschiedene Wege, deren Tage den Höchstwerten möglichst nahe kommen und etwas darüber liegen dürfen, der beste zuerst. Länge und Höhenmeter zählen gleich viel. Alle haben Übernachtungen und lassen sich übernehmen.
+- „Direkt“ ist der kürzeste Weg, der die Höchstwerte einhält, auf der Karte gestrichelt. Dazu kommen „Vorschlag 1“ bis „Vorschlag 3“: verschiedene Wege, deren Tage den Höchstwerten nahe kommen und etwas darüber liegen dürfen, der beste zuerst. Zufall sorgt bei jeder Berechnung für andere: Die Punkte des Rasters sind verschoben, und gewählt wird unter allen guten Wegen. Länge und Höhenmeter zählen gleich viel. Alle haben Übernachtungen und lassen sich übernehmen.
 - Das ersetzt seit dem ersten Ausprobieren die schnellste Route zum Vergleich und die Varianten „Flach“ und „Gleichmäßig“. Sie behandelten die Höchstwerte nur als Obergrenze, von Karlsruhe nach Freiburg führten deshalb alle durch die Rheinebene.
 - Berechnet wird immer die ganze Reise. Jeder Tag hat seine eigene Farbe, das GPX enthält die komplette Strecke als einen Track.
 - Qualität geht vor Geschwindigkeit: Eine Reise von 500 km darf etwa 1 Minute rechnen.

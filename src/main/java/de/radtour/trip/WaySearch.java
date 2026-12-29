@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.DoubleConsumer;
+import java.util.random.RandomGenerator;
 
 /** Looks for short, flat, hilly and otherwise different ways between two places. */
 class WaySearch {
@@ -54,12 +55,13 @@ class WaySearch {
 	/**
 	 * @param longest  longest acceptable way in meters
 	 * @param progress receives the finished part from 0 to 1
+	 * @param random   for other ways each time
 	 */
 	WaySearch(RouteService routes, BikeProfile profile, Coordinate start, Coordinate destination, double longest, int parallelism,
-			  BooleanSupplier cancelled, DoubleConsumer progress) {
+			  BooleanSupplier cancelled, DoubleConsumer progress, RandomGenerator random) {
 		this.routes = routes;
 		this.profile = profile;
-		this.graph = new WayGraph(start, destination, longest);
+		this.graph = new WayGraph(start, destination, longest, random);
 		this.parallelism = parallelism;
 		this.cancelled = cancelled;
 		this.progress = progress;

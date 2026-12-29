@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ConcurrentHashMap;
@@ -79,6 +80,18 @@ class WaySearchTest {
 	}
 
 	@Test
+	void findsOtherWaysEachTime() {
+		RoutingProvider provider = (from, to, _) -> new RoutingProvider.Leg(line(from, to), 0);
+		List<Way> first = search(provider, 1).run(LONG);
+		routes.close();
+		List<Way> second = search(provider, 2).run(LONG);
+
+		assertThat(second.getFirst().distance()).isCloseTo(first.getFirst().distance(), within(1000.0));
+		assertThat(second).anySatisfy(way -> assertThat(first).allSatisfy(other ->
+			assertThat(way.similarity(other)).isLessThan(0.8)));
+	}
+
+	@Test
 	void continuesWithoutPointsThatCannotBeReached() {
 		// a lake in the middle of the straight line
 		List<Way> ways = search((from, to, _) -> {
@@ -134,15 +147,19 @@ class WaySearchTest {
 	void canBeCancelled() {
 		routes = new RouteService((from, to, _) -> new RoutingProvider.Leg(line(from, to), 0), 4);
 		WaySearch search = new WaySearch(routes, BikeProfile.ROAD_QUIET, START, DESTINATION, 350_000, 4, () -> true, _ -> {
-		});
+		}, new Random(1));
 
 		assertThatThrownBy(() -> search.run(LONG)).isInstanceOf(CancellationException.class);
 	}
 
 	private WaySearch search(RoutingProvider provider) {
+		return search(provider, 1);
+	}
+
+	private WaySearch search(RoutingProvider provider, long seed) {
 		routes = new RouteService(provider, 4);
 		return new WaySearch(routes, BikeProfile.ROAD_QUIET, START, DESTINATION, 350_000, 4, () -> false, _ -> {
-		});
+		}, new Random(seed));
 	}
 
 	private static List<Coordinate> line(Coordinate from, Coordinate to) {

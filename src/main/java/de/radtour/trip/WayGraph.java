@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 /**
  * Points next to the straight line between start and destination, and the legs between them that have been calculated.
@@ -31,6 +32,8 @@ class WayGraph {
 	private static final double[] ROWS = {0, 0.3, 0.65, 1};
 	private static final double[] FEW_ROWS = {0, 0.5, 1};
 	private static final int LEGS_WITH_FEW_ROWS = 9;
+	/** How far a point is moved at random, compared to the distance to its neighbours. Otherwise all ways would always be the same. */
+	private static final double MAX_SHIFT = 0.3;
 	/** Roads are longer than the straight lines between the points. */
 	private static final double DETOUR = 1.25;
 	/** Width of the area on each side, compared to the straight line. */
@@ -49,7 +52,7 @@ class WayGraph {
 	private final Set<Edge> requested = new HashSet<>();
 
 	/** @param longest longest acceptable way in meters, which limits how far away from the straight line it may lead */
-	WayGraph(Coordinate start, Coordinate destination, double longest) {
+	WayGraph(Coordinate start, Coordinate destination, double longest, RandomGenerator random) {
 		double distance = Geo.distance(start, destination);
 		int count = Math.clamp(Math.round(distance / Math.clamp(distance / LEGS, MIN_LEG, MAX_LEG)), 2, MAX_LEGS);
 		legLength = distance / count;
@@ -65,11 +68,12 @@ class WayGraph {
 
 		columns.add(List.of(new Node(0, 0, start)));
 		for (int column = 1; column < count; column++) {
-			double along = (double) column / count;
-			double columnWidth = width * Math.sqrt(Math.sin(Math.PI * along));
 			List<Node> nodes = new ArrayList<>();
 			for (int row = 1 - rows.length; row < rows.length; row++) {
-				double side = Math.signum(row) * rows[Math.abs(row)] * columnWidth / length;
+				double along = (column + random.nextDouble(-MAX_SHIFT, MAX_SHIFT)) / count;
+				double columnWidth = width * Math.sqrt(Math.sin(Math.PI * along));
+				double shift = random.nextDouble(-MAX_SHIFT, MAX_SHIFT) / (rows.length - 1);
+				double side = Math.clamp(Math.signum(row) * rows[Math.abs(row)] + shift, -1, 1) * columnWidth / length;
 				nodes.add(new Node(column, row, new Coordinate(
 					start.lon() + (along * east + side * north) / metersPerLongitude,
 					start.lat() + (along * north - side * east) / METERS_PER_DEGREE)));

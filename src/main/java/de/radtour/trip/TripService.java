@@ -25,6 +25,7 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -43,7 +44,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
-import java.util.function.ToDoubleFunction;
+import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -63,7 +64,9 @@ public class TripService {
 	/** Variants have to differ more than this. */
 	private static final double MAX_SIMILARITY = 0.8;
 	private static final int MAX_SUGGESTIONS = 3;
-	/** The other suggestions have to come almost as close to the limits as the best one. */
+	/** A way is a good one if it comes almost as close to the limits as the best one. */
+	private static final double GOOD_USAGE = 0.85;
+	/** Others are only suggested if there are not enough good ones. */
 	private static final double MIN_USAGE = 0.75;
 	/** Coming close to the limits matters more than similar days. */
 	private static final double UNEVENNESS_WEIGHT = 0.3;
@@ -125,6 +128,7 @@ public class TripService {
 	private class Search {
 
 		private final TripCriteria criteria;
+		private final RandomGenerator random = RandomGenerator.getDefault();
 		private volatile boolean stopped;
 		private volatile Progress progress = new Progress(Step.WAYS, 0);
 
@@ -134,7 +138,7 @@ public class TripService {
 
 		private Trips run() {
 			List<Way> ways = new WaySearch(routes, criteria.profile(), criteria.start(), criteria.destination(),
-				criteria.longestAcceptableTrip(), properties.brouter().effectiveParallelism(), () -> stopped, done -> progress = new Progress(Step.WAYS, done))
+				criteria.longestAcceptableTrip(), properties.brouter().effectiveParallelism(), () -> stopped, done -> progress = new Progress(Step.WAYS, done), random)
 				.run(Duration.ofMillis((long) (properties.trips().timeBudget().toMillis() * SEARCH_PART)));
 			return findVariants(ways);
 		}
@@ -213,7 +217,7 @@ public class TripService {
 			return plans.stream().filter(plan -> !failed.contains(plan.way())).toList();
 		}
 
-		/** Some that are short, some that are flat, and some in between. Those that are neither would only take time. */
+		/** Good ones that approach the limits in random order, then some that are short, flat or in between. */
 		private List<Way> differentWays(List<Way> ways) {
 			List<Way> left = new ArrayList<>(ways);
 			List<Way> result = new ArrayList<>();
@@ -227,18 +231,29 @@ public class TripService {
 			left.removeIf(way -> way.ascent() > criteria.ridingDays() * criteria.limits().ascentMeters() * TripCriteria.TOLERANCE);
 			// lodgings are never exactly where a day should end, so a longer way could hardly be divided
 			left.removeIf(way -> way.distance() > criteria.ridingDays() * criteria.limits().distanceMeters());
-			for (int i = 0; i < MAX_FULL_WAYS && !left.isEmpty(); i++) {
-				Way best = left.stream().max(Comparator.comparingDouble(way -> usage(way.distance(), way.ascent()))).orElseThrow();
-				result.add(best);
-				left.removeIf(way -> way == best || way.similarity(best) > SAME_WAY);
+			double best = left.stream().mapToDouble(this::usage).max().orElse(0);
+			left.removeIf(way -> usage(way) < MIN_USAGE * best);
+			// any of the good ones first, so that there are other suggestions each time
+			Collections.shuffle(left, random);
+			left.sort(Comparator.comparingDouble(way -> usage(way) >= GOOD_USAGE * best ? -1 : -usage(way) / best));
+			List<Way> full = new ArrayList<>();
+			// similar ones only if there is nothing else
+			for (double maxSimilarity : new double[]{MAX_SIMILARITY, SAME_WAY}) {
+				for (Way way : left) {
+					if (full.size() < MAX_FULL_WAYS && Stream.concat(result.stream(), full.stream())
+						.noneMatch(other -> other == way || other.similarity(way) > maxSimilarity)) {
+						full.add(way);
+					}
+				}
 			}
-			return result;
+			full.addAll(result);
+			return full;
 		}
 
 		/** How close all days together are to their limits, distance and ascent count the same. */
-		private double usage(double distance, double ascent) {
-			return (Math.min(1, distance / criteria.ridingDays() / criteria.limits().distanceMeters())
-				+ Math.min(1, ascent / criteria.ridingDays() / criteria.limits().ascentMeters())) / 2;
+		private double usage(Way way) {
+			return (Math.min(1, way.distance() / criteria.ridingDays() / criteria.limits().distanceMeters())
+				+ Math.min(1, way.ascent() / criteria.ridingDays() / criteria.limits().ascentMeters())) / 2;
 		}
 
 		/** Suitable lodgings where a day may end, for each of the ways. */
@@ -318,23 +333,24 @@ public class TripService {
 		}
 
 		/**
-		 * The direct way first, then those that come closest to the limits. All of them differ from each other. Empty if
-		 * there is no direct one.
+		 * The direct way first, then the first ones of the others that come close to the limits, sorted by how close they
+		 * are. All of them differ from each other. Empty if there is no direct one.
 		 */
 		private List<Choice> choose(List<Plan> directPlans, List<Plan> fullPlans) {
 			List<Choice> chosen = new ArrayList<>();
-			best(suitable(directPlans), chosen, Plan::distance).ifPresent(plan -> chosen.add(new Choice(Goal.DIRECT, plan)));
-			List<Plan> left = suitable(fullPlans);
-			while (!chosen.isEmpty() && chosen.size() <= MAX_SUGGESTIONS) {
-				Optional<Plan> best = best(left, chosen, plan -> UNEVENNESS_WEIGHT * plan.unevenness() - plan.usage());
-				if (best.isEmpty()) {
-					break;
-				}
-				if (chosen.size() == 1) {
-					left = left.stream().filter(plan -> plan.usage() >= MIN_USAGE * best.get().usage()).toList();
-				}
-				chosen.add(new Choice(Goal.LIMITS, best.get()));
+			suitable(directPlans).stream().min(Comparator.comparingDouble(Plan::distance)).ifPresent(plan -> chosen.add(new Choice(Goal.DIRECT, plan)));
+			if (chosen.isEmpty()) {
+				return chosen;
 			}
+			List<Plan> different = suitable(fullPlans).stream().filter(plan -> differs(plan, chosen)).toList();
+			double best = different.stream().mapToDouble(Plan::usage).max().orElse(0);
+			for (Plan plan : different) {
+				if (chosen.size() <= MAX_SUGGESTIONS && plan.usage() >= MIN_USAGE * best && differs(plan, chosen)) {
+					chosen.add(new Choice(Goal.LIMITS, plan));
+				}
+			}
+			chosen.subList(1, chosen.size()).sort(Comparator.comparingDouble(
+				choice -> UNEVENNESS_WEIGHT * choice.plan().unevenness() - choice.plan().usage()));
 			return chosen;
 		}
 
@@ -344,10 +360,8 @@ public class TripService {
 			return fitting.isEmpty() ? plans : fitting;
 		}
 
-		private static Optional<Plan> best(List<Plan> plans, Collection<Choice> chosen, ToDoubleFunction<Plan> cost) {
-			return plans.stream()
-				.filter(plan -> chosen.stream().noneMatch(other -> other.plan().way().similarity(plan.way()) > MAX_SIMILARITY))
-				.min(Comparator.comparingDouble(cost));
+		private static boolean differs(Plan plan, Collection<Choice> chosen) {
+			return chosen.stream().noneMatch(other -> other.plan().way().similarity(plan.way()) > MAX_SIMILARITY);
 		}
 
 		/** Calculates the route through the lodgings and supplies. Empty if a day became too long. */
