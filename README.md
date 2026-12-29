@@ -94,13 +94,14 @@ COMMIT_ID=$(git rev-parse --short HEAD) COMMIT_TIME=$(git log -1 --format=%cI) d
 
 ### Entwickeln
 
-Benötigt Java 25.
+Benötigt Java 25 und ein laufendes Docker.
 
 ```shell
-docker compose up -d
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ./mvnw verify
 ```
+
+Beim Start fährt Wegelust die Dienste aus `compose.yaml` selbst hoch und beim Beenden wieder herunter. In der IDE genügt es deshalb, `WegelustApplication` mit dem Profil `dev` zu starten.
 
 Das Profil `dev` schaltet das Caching von Templates, Skripten und Styles aus und nutzt den [eigenen Overpass-Server](#eigener-overpass-server). Ohne das Profil behalten Browser die Dateien ein Jahr lang. Ihre Adressen enthalten einen Hash des Inhalts, geänderte Dateien werden deshalb trotzdem sofort geladen.
 
@@ -110,11 +111,10 @@ Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME
 
 #### Eigener Overpass-Server
 
-Verpflegung und Übernachtungen kommen vom öffentlichen Overpass-Server. Er weist ab, wer zu oft fragt. Zum Entwickeln und Testen gibt es deshalb einen eigenen für Deutschland, Österreich und die Schweiz:
+Verpflegung und Übernachtungen kommen vom öffentlichen Overpass-Server. Er weist ab, wer zu oft fragt. Zum Entwickeln und Testen gibt es deshalb einen eigenen für Deutschland, Österreich und die Schweiz. Mit dem Profil `dev` startet er zusammen mit der Anwendung, von Hand geht es so:
 
 ```shell
 docker compose --profile overpass up -d
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 Der erste Start lädt über 6 GB von [Geofabrik](https://download.geofabrik.de) und importiert daraus nur die Orte, die Wegelust sucht. Bis das fertig ist, antwortet der Server nicht. Das Profil `dev` (`application-dev.yaml`) stellt Wegelust auf diesen Server um, ohne das Profil fragt es den öffentlichen. Läuft Wegelust selbst in Docker, geht das mit `WEGELUST_OVERPASS_URL=http://overpass/api/interpreter`.
