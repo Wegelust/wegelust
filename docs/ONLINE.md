@@ -423,6 +423,9 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
 - **Impressum und Datenschutz** stehen unter `/impressum` und `/datenschutz`, sind auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Fehlende Angaben und Hinweise zur Prüfung sind gestrichelt umrandet. Die Datenschutzerklärung nennt Radrouten, Satellitenbilder und Testkonto nur, wenn sie eingeschaltet sind.
+- **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
+- **Vorgemerkte Orte**, die keine Tour mehr verwendet, werden gelöscht. Nicht benutzte Einladungen verschwinden 30 Tage nach ihrem Ablauf.
+- **Suche nach Geheimnissen** in der ganzen Historie mit `gitleaks`: ein Treffer, ein erfundener Key in `SatelliteImagesTest`.
 - **Radrouten abschalten:** `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false`. Der Browser darf sich dann auch nicht mehr mit dem Dienst verbinden.
 - **PostgreSQL:** Dependabot schlägt keine neue Hauptversion vor. Sie würde mit einer leeren Datenbank starten, der Umzug ist Handarbeit (`pg_dump`, `pg_restore`).
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).

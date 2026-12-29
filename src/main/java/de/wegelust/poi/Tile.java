@@ -12,6 +12,7 @@ record Tile(int x, int y) {
 
 	private static final double WIDTH = 0.15;
 	private static final double HEIGHT = 0.1;
+	private static final double MAX_LATITUDE = 80;
 	private static final double METERS_PER_DEGREE = 111_000;
 	/** Distance between the checked positions on a line. */
 	private static final double STEP_METERS = 1000;
@@ -38,7 +39,8 @@ record Tile(int x, int y) {
 
 	private static void addAround(Set<Tile> tiles, double lon, double lat, double meters) {
 		double latMargin = meters / METERS_PER_DEGREE;
-		double lonMargin = latMargin / Math.cos(Math.toRadians(lat));
+		// at the poles it would be infinite, nobody rides there
+		double lonMargin = latMargin / Math.cos(Math.toRadians(Math.clamp(lat, -MAX_LATITUDE, MAX_LATITUDE)));
 		Tile min = of(new Coordinate(lon - lonMargin, lat - latMargin));
 		Tile max = of(new Coordinate(lon + lonMargin, lat + latMargin));
 		for (int x = min.x; x <= max.x; x++) {

@@ -2,13 +2,14 @@ package de.wegelust.user;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Scheduler;
 import de.wegelust.WegelustProperties;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.core.Ordered;
+import jakarta.servlet.ServletException;
 import org.springframework.core.annotation.Order;
+import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -30,8 +31,10 @@ class RequestLimit extends OncePerRequestFilter {
 	static final Pattern STATIC = Pattern.compile("/(css|js|vendor|webjars)/.*");
 	private static final Pattern SIGN_IN = Pattern.compile("/(anmelden|einladung|passwort)(/.*)?");
 
-	private final Cache<String, AtomicInteger> requests = Caffeine.newBuilder().expireAfterWrite(WINDOW).maximumSize(100_000).build();
-	private final Cache<String, AtomicInteger> signIns = Caffeine.newBuilder().expireAfterWrite(WINDOW).maximumSize(100_000).build();
+	private final Cache<String, AtomicInteger> requests = Caffeine.newBuilder().expireAfterWrite(WINDOW)
+		.scheduler(Scheduler.systemScheduler()).maximumSize(100_000).build();
+	private final Cache<String, AtomicInteger> signIns = Caffeine.newBuilder().expireAfterWrite(WINDOW)
+		.scheduler(Scheduler.systemScheduler()).maximumSize(100_000).build();
 	private final WegelustProperties.Users limits;
 
 	RequestLimit(WegelustProperties properties) {

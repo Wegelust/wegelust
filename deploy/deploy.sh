@@ -12,6 +12,8 @@ if [ ! -f compose.override.yaml ]; then
   echo "This is the first deployment, there is nothing to save"
 elif [ -n "$(docker compose ps --quiet --status running postgres)" ]; then
   mkdir -p backups
+  # of an attempt that has failed
+  rm -f backups/*.part
   chmod 700 backups
   backup="backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
   # Places can be imported again, but the regions belong to the settings.

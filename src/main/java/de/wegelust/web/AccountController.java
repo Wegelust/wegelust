@@ -1,16 +1,10 @@
 package de.wegelust.web;
 
-import org.springframework.security.core.Authentication;
-import de.wegelust.settings.RememberedRepository;
-import de.wegelust.user.SignIn;
-import de.wegelust.user.UserRepository;
-import de.wegelust.user.User;
-import java.time.Instant;
-import org.jspecify.annotations.Nullable;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingSummary;
+import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourRepository;
@@ -20,11 +14,16 @@ import de.wegelust.user.AccountService;
 import de.wegelust.user.Passkeys;
 import de.wegelust.user.PasswordCheck;
 import de.wegelust.user.SignedInUser;
+import de.wegelust.user.SignIn;
+import de.wegelust.user.User;
+import de.wegelust.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -35,6 +34,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
+import java.time.Instant;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -150,7 +150,10 @@ class AccountController {
 			// GPX does not contain what is needed to go on planning
 			write(zip, name + ".json", mapper.writeValueAsBytes(tour));
 		}
-		for (RecordingSummary summary : recordings.findAll(user.id())) {
+		List<RecordingSummary> rides = recordings.findAll(user.id());
+		// a GPX file does not tell which bike it was
+		write(zip, "aufzeichnungen.json", mapper.writeValueAsBytes(rides));
+		for (RecordingSummary summary : rides) {
 			Recording recording = recordings.findById(user.id(), summary.id()).orElse(null);
 			if (recording != null) {
 				write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".gpx",

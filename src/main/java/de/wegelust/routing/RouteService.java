@@ -1,27 +1,35 @@
 package de.wegelust.routing;
 
-import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import de.wegelust.WegelustProperties;
 import jakarta.annotation.PreDestroy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.List;
 
 @Service
 public class RouteService {
 
+	/** Between the waypoints, as the crow flies. */
+	private static final double MAX_METERS = 5_000_000;
+	private static final Duration MAX_DURATION = Duration.ofMinutes(2);
+
 	private final RoutingProvider provider;
+	/** Of a single route, so that there is always one left for others. */
+	private final int parallelLegs;
 
 	/** Shared by all calculations, so that BRouter never receives more requests than it can handle. */
 	private final ExecutorService executor;
@@ -36,6 +44,7 @@ public class RouteService {
 
 	public RouteService(RoutingProvider provider, int parallelism) {
 		this.provider = provider;
+		this.parallelLegs = Math.max(1, parallelism - 1);
 		this.executor = Executors.newFixedThreadPool(parallelism);
 		this.searches = Executors.newFixedThreadPool(Math.max(1, parallelism - 1));
 	}
@@ -45,7 +54,7 @@ public class RouteService {
 	 * which is needed to insert further ones in the right place.
 	 */
 	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
-		return calculate(waypoints, mode, profile, stops -> calculateLegs(stops, profile, () -> false, executor));
+		return calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile));
 	}
 
 	/** The same as {@link #calculate}, as a part of a search. */
@@ -64,6 +73,10 @@ public class RouteService {
 		List<Coordinate> stops = new ArrayList<>(waypoints.stream().map(Waypoint::toCoordinate).toList());
 		if (mode == RouteMode.ROUND_TRIP) {
 			stops.add(stops.getFirst());
+		}
+
+		if (Geo.length(stops) > MAX_METERS) {
+			throw RoutingException.noRoute("Die Wegpunkte liegen zu weit auseinander. Zusammen sind höchstens 5.000 km möglich.");
 		}
 
 		List<Coordinate> coordinates = new ArrayList<>();
@@ -98,6 +111,45 @@ public class RouteService {
 		return calculateLegs(stops, profile, cancelled, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join()));
 	}
 
+	/**
+	 * A route with many waypoints must not keep others waiting. After each leg it queues up again, and it stops at the first
+	 * error or if it takes too long.
+	 */
+	private List<RoutingProvider.Leg> calculateFairly(List<Coordinate> stops, BikeProfile profile) {
+		RoutingProvider.Leg[] legs = new RoutingProvider.Leg[stops.size() - 1];
+		AtomicInteger next = new AtomicInteger();
+		AtomicInteger missing = new AtomicInteger(legs.length);
+		CompletableFuture<Void> done = new CompletableFuture<>();
+		long end = System.nanoTime() + MAX_DURATION.toNanos();
+		Runnable worker = new Runnable() {
+			@Override
+			public void run() {
+				int leg = next.getAndIncrement();
+				if (leg >= legs.length || done.isDone()) {
+					return;
+				}
+				try {
+					if (System.nanoTime() > end) {
+						throw RoutingException.unavailable("Die Berechnung dauert zu lange. Versuche es mit weniger Wegpunkten.", null);
+					}
+					legs[leg] = provider.route(stops.get(leg), stops.get(leg + 1), profile);
+					if (missing.decrementAndGet() == 0) {
+						done.complete(null);
+					} else {
+						executor.execute(this);
+					}
+				} catch (Throwable e) {
+					done.completeExceptionally(e);
+				}
+			}
+		};
+		for (int i = 0; i < Math.min(parallelLegs, legs.length); i++) {
+			executor.execute(worker);
+		}
+		join(done);
+		return List.of(legs);
+	}
+
 	private List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled,
 													Executor threads) {
 		List<CompletableFuture<RoutingProvider.Leg>> futures = new ArrayList<>();
@@ -114,7 +166,7 @@ public class RouteService {
 		return futures.stream().map(RouteService::join).toList();
 	}
 
-	private static RoutingProvider.Leg join(CompletableFuture<RoutingProvider.Leg> future) {
+	private static <T> T join(CompletableFuture<T> future) {
 		try {
 			return future.join();
 		} catch (CompletionException e) {

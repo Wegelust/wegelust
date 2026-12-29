@@ -94,6 +94,8 @@ services:
 
   postgres:
     image: postgres:18
+    # Its log must not contain what users have entered.
+    command: postgres -c log_error_verbosity=terse -c log_min_error_statement=panic
     restart: unless-stopped
     environment:
       POSTGRES_DB: wegelust

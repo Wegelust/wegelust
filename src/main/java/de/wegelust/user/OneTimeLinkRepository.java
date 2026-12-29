@@ -84,6 +84,12 @@ class OneTimeLinkRepository {
 		jdbc.sql("delete from one_time_link where id = :id and kind = 'INVITATION' and used_at is null").param("id", id).update();
 	}
 
+	/** The notes tell who has been invited, nobody needs them for long. */
+	void deleteExpired(Duration since) {
+		jdbc.sql("delete from one_time_link where used_at is null and expires_at < :limit")
+			.param("limit", Instant.now().minus(since).atOffset(ZoneOffset.UTC)).update();
+	}
+
 	/** Of the first admin, or of a user who asks for another one. */
 	void revokeOpen(Kind kind, @Nullable Long userId) {
 		jdbc.sql("""

@@ -9,6 +9,8 @@ import java.util.List;
 /** Calculations on polylines. All distances are in meters. */
 public final class Geo {
 
+	private static final int MAX_POINTS = 200_000;
+	private static final double MAX_LENGTH_METERS = 10_000_000;
 	private static final double EARTH_RADIUS = 6_371_008.8;
 	private static final double METERS_PER_DEGREE = Math.toRadians(1) * EARTH_RADIUS;
 
@@ -136,5 +138,10 @@ public final class Geo {
 	}
 
 	public record Projection(double distance, double along) {
+	}
+
+	/** Whether everything can be calculated for the line without occupying the server. No real tour is longer. */
+	public static boolean isTooLong(List<Coordinate> line) {
+		return line.size() > MAX_POINTS || length(line) > MAX_LENGTH_METERS;
 	}
 }

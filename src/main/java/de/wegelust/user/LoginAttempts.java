@@ -2,6 +2,8 @@ package de.wegelust.user;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.github.benmanes.caffeine.cache.Expiry;
+import com.github.benmanes.caffeine.cache.Scheduler;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
@@ -25,8 +27,8 @@ public class LoginAttempts {
 	static final int MAX_PER_USER = 30;
 	static final Duration WINDOW = Duration.ofMinutes(15);
 
-	private final Cache<String, Window> addresses = Caffeine.newBuilder().expireAfterWrite(WINDOW).maximumSize(100_000).build();
-	private final Cache<String, Window> users = Caffeine.newBuilder().expireAfterWrite(WINDOW).maximumSize(100_000).build();
+	private final Cache<String, Window> addresses;
+	private final Cache<String, Window> users;
 	private final InstantSource clock;
 
 	@Autowired
@@ -36,6 +38,15 @@ public class LoginAttempts {
 
 	LoginAttempts(InstantSource clock) {
 		this.clock = clock;
+		this.addresses = cache();
+		this.users = cache();
+	}
+
+	/** Nothing is kept longer than necessary, also if nobody tries again. */
+	private Cache<String, Window> cache() {
+		return Caffeine.newBuilder()
+			.expireAfter(Expiry.<String, Window>writing((_, window) -> Duration.ofMillis(Math.max(window.end - clock.millis(), 1))))
+			.scheduler(Scheduler.systemScheduler()).maximumSize(100_000).build();
 	}
 
 	/** Whether another attempt is allowed, which counts from now on. */

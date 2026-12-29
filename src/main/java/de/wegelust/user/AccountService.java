@@ -1,10 +1,11 @@
 package de.wegelust.user;
 
-import de.wegelust.WegelustProperties;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.user.OneTimeLink.Kind;
+import de.wegelust.WegelustProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +56,12 @@ public class AccountService {
 
 	public List<OneTimeLink> usedInvitations() {
 		return links.findUsedInvitations();
+	}
+
+	/** An admin can still see for some time who has not used an invitation. */
+	@Scheduled(cron = "0 45 3 * * *")
+	void deleteExpiredLinks() {
+		links.deleteExpired(Duration.ofDays(30));
 	}
 
 	/** Returns the link, which is not shown again. */

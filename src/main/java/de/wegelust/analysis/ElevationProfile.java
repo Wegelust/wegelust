@@ -2,11 +2,16 @@ package de.wegelust.analysis;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.TreeSet;
 
 /** Finds climbs. The elevations are sampled in even steps and averaged over 100 m to remove jumps in the data. */
 public final class ElevationProfile {
@@ -135,9 +140,7 @@ public final class ElevationProfile {
 		for (int i = 0; i < last; i++) {
 			slopes.add(new Slope(i * STEP, (i + 1) * STEP, levels[i]));
 		}
-		mergeEqual(slopes);
-		mergeShort(slopes);
-		return List.copyOf(slopes);
+		return mergeShort(mergeEqual(slopes));
 	}
 
 	/** A short part that is steeper than those around it gets the length its gradient was measured on, to not get lost. */
@@ -161,41 +164,58 @@ public final class ElevationProfile {
 		}
 	}
 
-	private static void mergeEqual(List<Slope> slopes) {
-		for (int i = slopes.size() - 1; i > 0; i--) {
-			if (slopes.get(i).level() == slopes.get(i - 1).level()) {
-				Slope removed = slopes.remove(i);
-				slopes.set(i - 1, new Slope(slopes.get(i - 1).fromMeters(), removed.toMeters(), removed.level()));
+	private static List<Slope> mergeEqual(List<Slope> slopes) {
+		List<Slope> merged = new ArrayList<>();
+		for (Slope slope : slopes) {
+			if (!merged.isEmpty() && merged.getLast().level() == slope.level()) {
+				merged.set(merged.size() - 1, new Slope(merged.getLast().fromMeters(), slope.toMeters(), slope.level()));
+			} else {
+				merged.add(slope);
 			}
 		}
+		return merged;
 	}
 
-	/** The shortest part gets the level of the neighbor that is most similar, until all of them are long enough. */
-	private static void mergeShort(List<Slope> slopes) {
-		while (slopes.size() > 1) {
-			int shortest = 0;
-			for (int i = 1; i < slopes.size(); i++) {
-				if (length(slopes.get(i)) < length(slopes.get(shortest))) {
-					shortest = i;
-				}
+	/**
+	 * The shortest part gets the level of the neighbor that is most similar, until all of them are long enough.
+	 *
+	 * @param slopes neighbors have different levels
+	 */
+	private static List<Slope> mergeShort(List<Slope> slopes) {
+		TreeMap<Double, Slope> byStart = new TreeMap<>();
+		slopes.forEach(slope -> byStart.put(slope.fromMeters(), slope));
+		// of several with the same length the first one
+		TreeSet<Slope> byLength = new TreeSet<>(Comparator.comparingDouble(ElevationProfile::length).thenComparing(Slope::fromMeters));
+		byLength.addAll(slopes);
+		while (byLength.size() > 1 && length(byLength.first()) < WINDOW) {
+			Slope slope = byLength.pollFirst();
+			byStart.remove(slope.fromMeters());
+			Slope before = valueOf(byStart.lowerEntry(slope.fromMeters()));
+			Slope after = valueOf(byStart.higherEntry(slope.fromMeters()));
+			int level = before != null && (after == null
+				|| Math.abs(before.level() - slope.level()) <= Math.abs(after.level() - slope.level())) ? before.level() : after.level();
+			double from = slope.fromMeters();
+			double to = slope.toMeters();
+			// both have the same level if the part was between two similar ones
+			if (before != null && before.level() == level) {
+				from = before.fromMeters();
+				byStart.remove(before.fromMeters());
+				byLength.remove(before);
 			}
-			Slope slope = slopes.get(shortest);
-			if (length(slope) >= WINDOW) {
-				return;
+			if (after != null && after.level() == level) {
+				to = after.toMeters();
+				byStart.remove(after.fromMeters());
+				byLength.remove(after);
 			}
-			int level;
-			if (shortest == 0) {
-				level = slopes.get(1).level();
-			} else if (shortest == slopes.size() - 1) {
-				level = slopes.get(shortest - 1).level();
-			} else {
-				int before = slopes.get(shortest - 1).level();
-				int after = slopes.get(shortest + 1).level();
-				level = Math.abs(before - slope.level()) <= Math.abs(after - slope.level()) ? before : after;
-			}
-			slopes.set(shortest, new Slope(slope.fromMeters(), slope.toMeters(), level));
-			mergeEqual(slopes);
+			Slope merged = new Slope(from, to, level);
+			byStart.put(from, merged);
+			byLength.add(merged);
 		}
+		return List.copyOf(byStart.values());
+	}
+
+	private static @Nullable Slope valueOf(Map.@Nullable Entry<Double, Slope> entry) {
+		return entry == null ? null : entry.getValue();
 	}
 
 	private static double length(Slope slope) {

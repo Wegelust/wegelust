@@ -9,7 +9,7 @@
 		<p class="message" role="status" th:if="${param.abgemeldet != null}">Du bist abgemeldet.</p>
 		<p class="message" role="status" th:if="${param.willkommen != null}">Dein Konto ist angelegt. Melde dich jetzt an.</p>
 		<p class="message" role="status" th:if="${param.geaendert != null}">Dein neues Passwort ist gespeichert. Melde dich damit an.</p>
-		<p class="message" role="status" th:if="${param.geloescht != null}">Dein Konto und alle deine Daten sind gelöscht.</p>
+		<p class="message" role="status" th:if="${param.geloescht != null}">Dein Konto ist mit allen Touren und Aufzeichnungen gelöscht.</p>
 		<p class="message message--error" role="alert" th:if="${param.fehler != null}">Benutzername oder Passwort stimmen nicht.</p>
 		<p class="message message--error" role="alert" th:if="${param.gebremst != null}">Zu viele Versuche. Bitte warte eine Viertelstunde.</p>
 		<label class="field">

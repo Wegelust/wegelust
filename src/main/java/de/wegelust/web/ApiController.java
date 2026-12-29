@@ -1,9 +1,12 @@
 package de.wegelust.web;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import de.wegelust.analysis.Climb;
 import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.Slope;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import de.wegelust.gpx.GpxImportService;
 import de.wegelust.gpx.StorageUsage;
 import de.wegelust.heatmap.HeatmapService;
@@ -18,6 +21,7 @@ import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
+import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
@@ -36,7 +40,6 @@ import de.wegelust.trip.TripCriteria;
 import de.wegelust.trip.TripService;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpSession;
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
@@ -44,6 +47,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -59,6 +63,9 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,6 +82,12 @@ class ApiController {
 	/** Enough for a trip of three weeks with supplies. */
 	private static final int MAX_WAYPOINTS = 300;
 
+	private static final int MAX_CALCULATIONS = 2;
+	private static final int MAX_WAITING = 8;
+	private static final Duration CALCULATION_WAIT = Duration.ofSeconds(20);
+
+	/** Forgotten when nothing uses them any longer. */
+	private final Cache<Long, Semaphore> calculations = Caffeine.newBuilder().weakValues().build();
 	private final RouteService routes;
 	private final TourRepository tours;
 	private final TourOverviewService overview;
@@ -111,10 +124,29 @@ class ApiController {
 
 	@PostMapping("/routes")
 	RouteResponse calculate(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody RouteRequest request) {
-		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
 			climbs(user, route.coordinates()));
+	}
+
+	/** Only some at the same time for each user, so that nobody occupies BRouter. */
+	private Route calculate(SignedInUser user, List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
+		Semaphore running = calculations.get(user.id(), _ -> new Semaphore(MAX_CALCULATIONS, true));
+		try {
+			// those who wait occupy a thread of the server
+			if (running.getQueueLength() >= MAX_WAITING || !running.tryAcquire(CALCULATION_WAIT.toSeconds(), TimeUnit.SECONDS)) {
+				throw RoutingException.unavailable("Es laufen noch andere Berechnungen von dir. Versuche es gleich noch einmal.", null);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			throw RoutingException.unavailable("Die Berechnung wurde abgebrochen.", e);
+		}
+		try {
+			return routes.calculate(waypoints, mode, profile);
+		} finally {
+			running.release();
+		}
 	}
 
 	@GetMapping("/tours/{id}")
@@ -174,7 +206,7 @@ class ApiController {
 	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
 		storage.check(user.id());
-		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		return Map.of("id", tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
 			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
 	}
@@ -188,7 +220,7 @@ class ApiController {
 		}
 		checkPlaces(request);
 		storage.check(user.id());
-		Route route = routes.calculate(request.waypoints(), request.mode(), request.profile());
+		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		tours.update(user.id(), id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
 			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
 		return Map.of("id", id);
@@ -249,6 +281,9 @@ class ApiController {
 	@PostMapping("/pois")
 	PoiService.Result pois(@Valid @RequestBody PoiRequest request) {
 		List<Coordinate> line = request.coordinates().stream().map(Coordinate::fromArray).toList();
+		if (Geo.isTooLong(line)) {
+			throw new IllegalArgumentException("The line is too long");
+		}
 		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
 	}
 

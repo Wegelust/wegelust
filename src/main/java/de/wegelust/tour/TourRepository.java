@@ -117,6 +117,7 @@ public class TourRepository {
 	public long insert(long userId, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
 					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
 					   @Nullable Double speed, Route route) {
+		pois.lock(userId);
 		pois.save(userId, remembered);
 		pois.save(userId, waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
@@ -153,6 +154,7 @@ public class TourRepository {
 	public void update(long userId, long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
 					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
 					   @Nullable Double speed, Route route) {
+		pois.lock(userId);
 		pois.save(userId, remembered);
 		pois.save(userId, waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
@@ -178,6 +180,7 @@ public class TourRepository {
 			.param("speed", speed, Types.DOUBLE)
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.update();
+		pois.deleteUnused(userId);
 	}
 
 	public void rename(long userId, long id, String name) {
@@ -200,6 +203,7 @@ public class TourRepository {
 	@Transactional
 	public Optional<Long> insertImported(long userId, String name, Bike bike, List<RememberedPoi> remembered, List<Coordinate> coordinates,
 										 double distance, double ascent, String hash) {
+		pois.lock(userId);
 		Optional<Long> id = jdbc.sql("""
 				insert into tour (user_id, name, mode, bike, waypoints, pois, coordinates, distance_meters, ascent_meters,
 				  content_hash)
@@ -230,8 +234,11 @@ public class TourRepository {
 			.optional();
 	}
 
+	@Transactional
 	public void delete(long userId, long id) {
+		pois.lock(userId);
 		jdbc.sql("delete from tour where user_id = :userId and id = :id").param("userId", userId).param("id", id).update();
+		pois.deleteUnused(userId);
 	}
 
 	/** @param remembered the ids of the remembered places, which the tour does not contain yet */

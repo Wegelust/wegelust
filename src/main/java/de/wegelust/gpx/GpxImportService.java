@@ -20,14 +20,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
-import java.util.concurrent.locks.Lock;
-import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Stream;
+import java.util.UUID;
 
 @Service
 public class GpxImportService {
@@ -35,6 +35,8 @@ public class GpxImportService {
 	/** Far more than any device writes into one file. */
 	private static final int MAX_TRACKS = 500;
 	private static final int MAX_PLACES = 1000;
+	/** The same as when a tour is saved. */
+	private static final int MAX_NAME_LENGTH = 200;
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
@@ -93,6 +95,10 @@ public class GpxImportService {
 				continue;
 			}
 			List<RememberedPoi> pois = PoiPlaces.toPois(gpx.places()).stream().map(GpxImportService::withUniqueId).toList();
+			if (gpx.tracks().stream().anyMatch(track -> Geo.isTooLong(track.coordinates()))) {
+				failed.add(fileName);
+				continue;
+			}
 			if (gpx.tracks().isEmpty() || gpx.tracks().size() > MAX_TRACKS || pois.size() > MAX_PLACES) {
 				failed.add(fileName);
 				continue;
@@ -146,6 +152,9 @@ public class GpxImportService {
 		}
 		GpxTrack track = gpx.tracks().getFirst();
 		List<Coordinate> line = track.coordinates();
+		if (Geo.isTooLong(line)) {
+			throw new GpxException("The track is too long");
+		}
 		return new Preview(gpx.tracks().size(), name(track, fileName(file)),
 			track.startedAt() == null ? ImportType.PLANNED : ImportType.RIDDEN, line, Geo.length(line), Geo.ascent(line),
 			PoiPlaces.toPois(gpx.places()));
@@ -156,7 +165,8 @@ public class GpxImportService {
 	}
 
 	private static String name(GpxTrack track, String fileName) {
-		return track.name() == null || track.name().isBlank() ? fileName.replaceFirst("(?i)\\.gpx$", "") : track.name();
+		String name = track.name() == null || track.name().isBlank() ? fileName.replaceFirst("(?i)\\.gpx$", "") : track.name();
+		return name.codePointCount(0, name.length()) <= MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, MAX_NAME_LENGTH));
 	}
 
 	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */

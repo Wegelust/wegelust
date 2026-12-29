@@ -1,15 +1,15 @@
 package de.wegelust.user;
 
-import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.recording.NewRecording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.routing.Bike;
+import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.tour.TourRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -20,24 +20,24 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -406,7 +406,7 @@ class AccountTest {
 		Map<String, String> files = unzip(perform(get("/konto/export"), session("anna", PASSWORD))
 			.andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray());
 		assertThat(files.keySet().stream().map(name -> name.replaceAll("\\d+ ", ""))).containsExactly(
-			"aufzeichnungen/Fahrt.gpx", "einstellungen.json", "gemerkt.json", "konto.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
+			"aufzeichnungen.json", "aufzeichnungen/Fahrt.gpx", "einstellungen.json", "gemerkt.json", "konto.json", "touren/Runde_ A_B.gpx", "touren/Runde_ A_B.json");
 		assertThat(files.values()).anyMatch("<gpx>original</gpx>"::equals).noneMatch(content -> content.contains("Geheim"));
 	}
 

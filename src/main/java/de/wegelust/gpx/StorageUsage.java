@@ -8,6 +8,9 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class StorageUsage {
 
+	/** All lines of a user are compared with each other in memory. */
+	private static final double MAX_METERS = 200_000_000;
+
 	private final JdbcClient jdbc;
 	private final long limit;
 
@@ -19,9 +22,9 @@ public class StorageUsage {
 	/** The size of single columns, because that of a whole row would have to read all of its content. */
 	private long bytes(long userId) {
 		return jdbc.sql("""
-				select (select coalesce(sum(200 + coalesce(pg_column_size(gpx), 0) + pg_column_size(coordinates)
+				select (select coalesce(sum(200 + pg_column_size(name) + coalesce(pg_column_size(gpx), 0) + pg_column_size(coordinates)
 				         + coalesce(pg_column_size(times), 0)), 0) from recording where user_id = :userId)
-				     + (select coalesce(sum(200 + pg_column_size(coordinates) + pg_column_size(waypoints)
+				     + (select coalesce(sum(200 + pg_column_size(name) + pg_column_size(coordinates) + pg_column_size(waypoints)
 				         + pg_column_size(pois)), 0) from tour where user_id = :userId)
 				     + (select coalesce(sum(pg_column_size(p.*)), 0) from poi p where user_id = :userId)""")
 			.param("userId", userId).query(Long.class).single();
@@ -29,7 +32,14 @@ public class StorageUsage {
 
 	/** Whether there is space for so many bytes more. */
 	boolean fits(long userId, long bytes) {
-		return bytes(userId) + bytes <= limit;
+		return bytes(userId) + bytes <= limit && meters(userId) <= MAX_METERS;
+	}
+
+	private double meters(long userId) {
+		return jdbc.sql("""
+				select (select coalesce(sum(distance_meters), 0) from recording where user_id = :userId)
+				     + (select coalesce(sum(distance_meters), 0) from tour where user_id = :userId)""")
+			.param("userId", userId).query(Double.class).single();
 	}
 
 	/** @throws StorageFullException if nothing more can be stored */
