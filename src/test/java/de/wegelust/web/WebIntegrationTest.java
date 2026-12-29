@@ -615,7 +615,7 @@ class WebIntegrationTest {
 			  ('help-new', 'Neuland', 'FAILED', null, null, null)""").update();
 		try {
 			mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
-				.andExpect(content().string(containsString("Testland, 1.234 Orte")))
+				.andExpect(content().string(containsString("Testland, 1.234 POIs")))
 				.andExpect(content().string(containsString(">01.12.2026</span>")))
 				.andExpect(content().string(not(containsString("Neuland"))));
 			mvc.perform(get("/einstellungen")).andExpect(content().string(not(containsString("Testland"))));

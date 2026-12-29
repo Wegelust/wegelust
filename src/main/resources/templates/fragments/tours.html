@@ -135,12 +135,13 @@
 		</ol>
 	</section>
 	<details class="group disclosure" th:unless="${#lists.isEmpty(tour.pois)}">
-		<summary class="group__title group__bar" th:text="${(tour.mode.name() == 'IMPORTED' ? 'Orte' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></summary>
-		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen Ort.</p>
+		<summary class="group__title group__bar" th:text="${(tour.mode.name() == 'IMPORTED' ? 'POIs' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></summary>
+		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen POI.</p>
 		<!--/* filled by the script, which also shows them on the map */-->
 		<ul class="pois__list" id="tour-pois"></ul>
 	</details>
 	<details th:replace="~{:: climbs}"></details>
+	<section th:replace="~{:: pictures(${'/touren/' + tour.id})}"></section>
 	<details class="group disclosure">
 		<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
 		<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
@@ -202,6 +203,8 @@
 
 	<details th:replace="~{:: climbs}"></details>
 
+	<section th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></section>
+
 	<details class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
 		<summary class="group__title group__bar">Geplant als</summary>
 		<ul class="tour-list">
@@ -217,6 +220,43 @@
 	</form>
 	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, ${recording.bike}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
 </article>
+
+<section class="group" th:fragment="pictures(path)" aria-labelledby="pictures-title" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
+	<h3 class="group__title" id="pictures-title" th:text="${#lists.isEmpty(pictures) ? 'Bilder' : 'Bilder (' + #lists.size(pictures) + ')'}"></h3>
+	<div class="message message--error" role="alert" th:if="${failedPictures != null and !#lists.isEmpty(failedPictures)}">
+		Kein lesbares Bild (JPEG oder PNG):
+		<ul><li th:each="file : ${failedPictures}" th:text="${file}"></li></ul>
+	</div>
+	<p class="message message--error" role="alert" th:if="${picturesFull}">Dein Speicherplatz ist voll. Lösche Touren, Aufzeichnungen oder Bilder, die du nicht mehr brauchst.</p>
+	<ul class="pictures" th:unless="${#lists.isEmpty(pictures)}">
+		<li th:each="picture : ${pictures}" th:with="time=${picture.takenAt == null ? null : @format.dateTime(picture.takenAt)}">
+			<button class="pictures__item" type="button" th:data-picture="@{/bilder/{id}(id=${picture.id})}" th:data-title="${picture.title}"
+					th:data-time="${time}" th:data-width="${picture.width}"
+					th:data-height="${picture.height}" th:data-lon="${picture.lon}" th:data-lat="${picture.lat}">
+				<img th:src="@{/bilder/{id}/klein(id=${picture.id})}" th:alt="${picture.title ?: 'Bild ansehen'}" loading="lazy">
+			</button>
+		</li>
+	</ul>
+	<form class="pictures__add" method="post" enctype="multipart/form-data" th:action="@{${path + '/bilder'}}" th:unless="${user.isDemo()}">
+		<label class="field">
+			<span class="field__label">Bilder hinzufügen (JPEG oder PNG)</span>
+			<input class="field__input" type="file" name="files" accept="image/jpeg,image/png" multiple required>
+		</label>
+		<button class="button button--outline" type="submit">Hochladen</button>
+	</form>
+	<dialog class="dialog picture" id="picture" aria-label="Bild">
+		<img class="picture__image" alt="">
+		<div class="picture__bar">
+			<p data-picture-text></p>
+			<button class="button button--quiet" type="button" data-picture-step="-1">Zurück</button>
+			<button class="button button--quiet" type="button" data-picture-step="1">Weiter</button>
+			<form method="post" data-picture-delete data-confirm="Dieses Bild endgültig löschen?">
+				<button class="button button--quiet button--danger" type="submit">Löschen</button>
+			</form>
+			<button class="button" type="button" data-picture-close>Schließen</button>
+		</div>
+	</dialog>
+</section>
 
 <details class="group disclosure" th:fragment="climbs">
 	<summary class="group__title group__bar" th:text="${'Anstiege (' + #lists.size(climbs) + ')'}"></summary>

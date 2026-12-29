@@ -80,6 +80,11 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		}
 	}
 
+	/** What has been loaded may have been changed by an import. */
+	function forgetRecordings() {
+		recordings.clear();
+	}
+
 	function drawHighlight(path) {
 		clearTimeout(rest);
 		routeMap.setHighlight(null);
@@ -211,6 +216,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 
 	return {
 		load,
+		forgetRecordings,
 		/** Shows the current "planned" or "ridden" tours. Has to be called again after they have changed. */
 		async show(kind) {
 			visible = true;

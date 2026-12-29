@@ -11,6 +11,7 @@ import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
+import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
@@ -1237,6 +1238,7 @@ function hasUnsavedChanges() {
 	return waypoints.length > 1 && editorState() !== savedState;
 }
 
+const pictures = createPictures(routeMap, $("#tours"));
 const views = setupViews({
 	routeMap,
 	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
@@ -1244,6 +1246,7 @@ const views = setupViews({
 		detail.show(null);
 		drawRoute(tour);
 		detail.show(route);
+		pictures.show(Boolean(tour));
 		showTourPois(tour);
 		showTourStops(tour);
 		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart,

@@ -68,13 +68,13 @@
 	</details>
 	<details class="group disclosure" th:open="${user.isDemo()}">
 		<summary class="group__title group__bar">Eigene Daten</summary>
-		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und Orten, und importierte FIT-Dateien im Original.</p>
+		<p>Alle Touren und Aufzeichnungen als ZIP-Datei. Darin sind GPX-Dateien, geplante Touren zusätzlich als JSON mit Wegpunkten und POIs, importierte FIT-Dateien im Original und deine Bilder in der Größe, in der Wegelust sie speichert.</p>
 		<p class="hint">Es gibt keine Sicherungskopie, aus der sich einzelne Konten wiederherstellen lassen. Lade deine Daten ab und zu herunter, wenn sie dir wichtig sind.</p>
 		<a class="button button--outline" th:href="@{/konto/export}" download>Daten herunterladen</a>
 	</details>
 	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${deleteError != null}">
 		<summary class="group__title group__bar">Konto löschen</summary>
-		<p>Löscht dein Konto mit allen Touren, Aufzeichnungen und Einstellungen. Das lässt sich nicht rückgängig machen.</p>
+		<p>Löscht dein Konto mit allen Touren, Aufzeichnungen, Bildern und Einstellungen. Das lässt sich nicht rückgängig machen.</p>
 		<p class="message message--error" role="alert" th:if="${deleteError != null}" th:text="${deleteError}"></p>
 		<form class="sheet__form" method="post" th:action="@{/konto/loeschen}">
 			<label class="field">

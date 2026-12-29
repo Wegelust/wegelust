@@ -75,9 +75,52 @@
 			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
 		</section>
+		<section class="group" id="komoot-import" aria-labelledby="komoot-import-title" th:if="${!user.isDemo()}">
+			<h2 class="group__title" id="komoot-import-title">Touren von Komoot holen</h2>
+			<p class="hint">Übernimmt geplante und gefahrene Touren mit Bildern. Du exportierst sie zuerst auf deinem Rechner, Wegelust erfährt deine Zugangsdaten nicht.</p>
+			<details class="disclosure">
+				<summary>So exportierst du deine Touren</summary>
+				<ol class="steps">
+					<li>Installiere <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a>. Damit startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
+					<li>Öffne ein Terminal und führe diese Befehle nacheinander aus:
+						<pre class="command" tabindex="0" aria-label="Befehle"><code>mkdir komoot
+uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
+					</li>
+					<li>Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.</li>
+					<li>Wähle hier den Ordner <code>komoot</code> aus. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
+				</ol>
+				<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit demselben Befehl.</p>
+			</details>
+			<fieldset class="import-files" data-komoot="choice">
+				<legend class="visually-hidden">Touren von Komoot</legend>
+				<label class="field">
+					<span class="field__label">Ordner mit den Touren</span>
+					<input class="field__input" type="file" webkitdirectory data-komoot="folder">
+				</label>
+				<div class="import-files" data-komoot="tours" hidden>
+					<p class="hint"><span role="status" data-komoot="found"></span> Komoot verrät nicht, welches Rad es war, und exportiert auch Wanderungen. Wähle ab, was du nicht brauchst.</p>
+					<div class="import-files__all">
+						<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
+						<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>
+						<button class="button button--quiet" type="button" data-komoot-bike="ROAD">Alle Rennrad</button>
+						<button class="button button--quiet" type="button" data-komoot-bike="GRAVEL">Alle Gravel</button>
+					</div>
+					<ul class="import-files__list" data-komoot="list"></ul>
+					<button class="button" type="button" data-komoot="start" disabled>Importieren</button>
+				</div>
+			</fieldset>
+			<div class="trip__progress" data-komoot="progress" hidden>
+				<p role="status" data-komoot="progress-text"></p>
+				<progress class="trip__progress-bar" data-komoot="bar" aria-label="Fortschritt"></progress>
+				<button class="button button--quiet" type="button" data-komoot="stop">Abbrechen</button>
+			</div>
+			<p class="message" role="status" data-komoot="result" hidden></p>
+			<div class="message import-files" data-komoot="decisions" hidden></div>
+			<div class="message message--error" role="alert" data-komoot="problem" hidden></div>
+		</section>
 	</div>
 	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
-		<h2 class="group__title group__bar" id="import-places-title">Orte in der Datei</h2>
+		<h2 class="group__title group__bar" id="import-places-title">POIs in der Datei</h2>
 		<ul class="pois__list" id="import-places-list"></ul>
 	</section>
 	<form class="group group--sticky" id="import-preview" method="post" th:action="@{/touren/import}" aria-label="Vorschau" hidden>
@@ -285,10 +328,12 @@
 		</th:block>
 		<h3 class="field__label">Aus Apple Health</h3>
 		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple}">Verbundene Dienste</a>.</p>
+		<h3 class="field__label">Aus Komoot</h3>
+		<p>Exportiere deine Touren am Computer mit dem freien Programm komootgpx und wähle den Ordner unter <a th:href="@{/import}">Import</a> aus. Dort steht auch, wie der Export geht. Geplante und gefahrene Touren kommen mit Bildern, dein Passwort erfährt Wegelust nicht.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
-		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte Orte und Übernachtungen kommen mit.</p>
+		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte POIs und Übernachtungen kommen mit.</p>
 		<p><strong>Geht nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
 		<ol class="steps">
 			<li>Gerät mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>

@@ -474,4 +474,4 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Repository öffentlich machen:** vorher die ganze Historie auf Geheimnisse prüfen (z. B. mit `gitleaks`), danach in der Hilfe auf den Quellcode verlinken. Damit ist auch die Bedingung von Waymarked Trails erfüllt.
 - **Backup:** tägliche Kopie der Datenbank auf einen anderen Rechner, vor dem Hochladen verschlüsselt. Der Schlüssel darf nicht nur auf dem Server liegen. Die Wiederherstellung wird geübt. Ohne `region` und `place`, die lassen sich neu importieren.
 - **E-Mail:** Einladungen und Links für ein neues Passwort verschicken. Nötig sind eine freiwillige Adresse pro Nutzer und ein externer SMTP-Anbieter über Port 587, denn Hoster sperren 25 und teils 465 oft standardmäßig. Bei netcup ist das nicht geprüft.
-- **Touren von Komoot übernehmen:** Komoot bietet laut [PLAN.md](PLAN.md) keinen offiziellen Massen-Export. Der Weg ist vorher zu klären, der GPX-Upload mehrerer Dateien geht schon heute.
+- ~~**Touren von Komoot übernehmen**~~ erledigt, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md)

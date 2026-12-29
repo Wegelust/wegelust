@@ -4,6 +4,7 @@ import { setupFileDrop } from "./file-drop.js";
 import { setupGarminRides } from "./garmin-rides.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
+import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
@@ -88,11 +89,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const previewForm = document.querySelector("#import-preview");
 	const importPreview = setupImportPreview(previewForm);
 	const garminBlock = document.querySelector("#garmin-rides");
-	const garminRides = garminBlock && setupGarminRides(garminBlock, () => {
-		// what is new has to be visible
-		Object.values(LISTS).forEach((list) => delete listStates[list]);
-		recordingsChanged();
-	});
+	const garminRides = garminBlock && setupGarminRides(garminBlock, somethingImported);
+	const komootBlock = document.querySelector("#komoot-import");
+	if (komootBlock) {
+		setupKomootImport(komootBlock, somethingImported);
+	}
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
@@ -109,6 +110,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	let savedId = null;
 	/** Counts navigations, to ignore answers that belong to a previous one. */
 	let navigations = 0;
+
+	function somethingImported() {
+		// what is new has to be visible
+		Object.values(LISTS).forEach((list) => delete listStates[list]);
+		lines.forgetRecordings();
+		recordingsChanged();
+	}
 
 	const unsaved = () => current.view === "planner" && planner.hasUnsavedChanges();
 
@@ -586,7 +594,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	});
 	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */
 	document.addEventListener("keydown", (event) => {
-		if (event.key !== "Escape" || event.defaultPrevented || dialog.open || !toursVisible() || event.target.matches("input")) {
+		if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || !toursVisible() || event.target.matches("input")) {
 			return;
 		}
 		if (!current.selected) {

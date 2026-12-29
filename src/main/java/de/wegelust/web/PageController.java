@@ -11,6 +11,8 @@ import de.wegelust.gpx.GpxImportService.ImportResult;
 import de.wegelust.gpx.GpxImportService.ImportType;
 import de.wegelust.gpx.GpxPlace;
 import de.wegelust.gpx.PoiPlaces;
+import de.wegelust.picture.PictureOwner;
+import de.wegelust.picture.PictureService;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.region.RegionService;
@@ -63,10 +65,12 @@ class PageController {
 	private final RegionService regions;
 	private final RoutingData routingData;
 	private final MapPage page;
+	private final PictureService pictures;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
-				   RegionService regions, RoutingData routingData, MapPage page) {
+				   RegionService regions, RoutingData routingData, MapPage page,
+				   PictureService pictures) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -76,6 +80,7 @@ class PageController {
 		this.regions = regions;
 		this.routingData = routingData;
 		this.page = page;
+		this.pictures = pictures;
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -168,6 +173,7 @@ class PageController {
 		Tour tour = find(user, id);
 		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
 		model.addAttribute("tour", tour);
+		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
 		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
 		Settings rules = settings.get(user.id());
@@ -181,6 +187,7 @@ class PageController {
 		Recording recording = findRecording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
+		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
 			.map(times -> RideView.of(times, recording.distanceMeters(), Duration.ofMinutes(rules.pauseMinutes())))
 			.orElse(null));

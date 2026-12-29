@@ -226,6 +226,21 @@ public class TourRepository {
 		return id;
 	}
 
+	/** The route has been changed where it comes from. The user may have changed the name and the bike here, so they stay. */
+	public void replaceImported(long userId, long id, List<Coordinate> coordinates, double distance, double ascent, String hash) {
+		jdbc.sql("""
+				update tour set coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				  content_hash = :hash, updated_at = now()
+				where user_id = :userId and id = :id and mode = 'IMPORTED'""")
+			.param("userId", userId)
+			.param("id", id)
+			.param("coordinates", coordinateJson.write(coordinates))
+			.param("distance", distance)
+			.param("ascent", ascent)
+			.param("hash", hash)
+			.update();
+	}
+
 	public Optional<Long> findImported(long userId, String hash) {
 		return jdbc.sql("select id from tour where user_id = :userId and content_hash = :hash")
 			.param("userId", userId)

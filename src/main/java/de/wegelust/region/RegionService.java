@@ -241,7 +241,7 @@ public class RegionService {
 	}
 
 	public enum Step {
-		DOWNLOAD("Herunterladen"), FILTER("Orte heraussuchen"), READ("Orte lesen"), STORE("Speichern");
+		DOWNLOAD("Herunterladen"), FILTER("POIs heraussuchen"), READ("POIs lesen"), STORE("Speichern");
 
 		private final String label;
 

@@ -235,8 +235,13 @@ class AccessTest {
 		for (String endpoint : withId) {
 			String[] parts = endpoint.split(" ");
 			long id = parts[1].contains("aufzeichnungen") || parts[1].contains("recordings") ? recording : tour;
-			MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(parts[0]), parts[1].replace("{id}", "" + id))
-				.with(user(ben)).with(csrf());
+			String path = parts[1].replace("{id}", "" + id);
+			if (path.endsWith("/bilder")) {
+				mvc.perform(multipart(path).file(new MockMultipartFile("files", new byte[]{1})).with(user(ben)).with(csrf()))
+					.andExpect(status().isNotFound());
+				continue;
+			}
+			MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(parts[0]), path).with(user(ben)).with(csrf());
 			if (parts[0].equals("PUT")) {
 				request.contentType(MediaType.APPLICATION_JSON).content(TOUR);
 			}

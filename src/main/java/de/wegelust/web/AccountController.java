@@ -1,6 +1,10 @@
 package de.wegelust.web;
 
+import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
+import de.wegelust.picture.Picture;
+import de.wegelust.picture.PictureOwner;
+import de.wegelust.picture.PictureService;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingSummary;
@@ -54,10 +58,12 @@ class AccountController {
 	private final UserRepository users;
 	private final RememberedRepository remembered;
 	private final SignIn signIn;
+	private final PictureService pictures;
 
 	AccountController(AccountService accounts, PasswordCheck passwordCheck, Passkeys passkeys, TourRepository tours,
 					  RecordingRepository recordings, SettingsRepository settings, JsonMapper mapper, MapPage page,
-					  UserRepository users, RememberedRepository remembered, SignIn signIn) {
+					  UserRepository users, RememberedRepository remembered, SignIn signIn,
+					  PictureService pictures) {
 		this.accounts = accounts;
 		this.passwordCheck = passwordCheck;
 		this.passkeys = passkeys;
@@ -69,6 +75,7 @@ class AccountController {
 		this.users = users;
 		this.remembered = remembered;
 		this.signIn = signIn;
+		this.pictures = pictures;
 	}
 
 	@ModelAttribute
@@ -148,6 +155,7 @@ class AccountController {
 			write(zip, name + ".gpx", Gpx.write(tour.name(), tour.coordinates(), PageController.places(tour)));
 			// GPX does not contain what is needed to go on planning
 			write(zip, name + ".json", mapper.writeValueAsBytes(tour));
+			writePictures(zip, user, name, PictureOwner.tour(tour.id()), tour.coordinates());
 		}
 		List<RecordingSummary> rides = recordings.findAll(user.id());
 		// a GPX file does not tell which bike it was
@@ -162,9 +170,26 @@ class AccountController {
 				if (fit != null) {
 					write(zip, "aufzeichnungen/" + fileName(recording.id(), recording.name()) + ".fit", fit);
 				}
+				writePictures(zip, user, "aufzeichnungen/" + fileName(recording.id(), recording.name()),
+					PictureOwner.recording(recording.id()), recording.coordinates());
 			}
 		}
 		zip.finish();
+	}
+
+	/** With a file that contains what the pictures themselves no longer tell, such as their position. */
+	private void writePictures(ZipOutputStream zip, SignedInUser user, String name, PictureOwner owner, List<Coordinate> line)
+		throws IOException {
+		List<Picture> found = pictures.find(user.id(), owner, line);
+		if (!found.isEmpty()) {
+			write(zip, name + " Bilder/bilder.json", mapper.writeValueAsBytes(found));
+		}
+		for (Picture picture : found) {
+			byte[] content = pictures.findContent(user.id(), picture.id(), false).orElse(null);
+			if (content != null) {
+				write(zip, name + " Bilder/" + picture.id() + ".jpg", content);
+			}
+		}
 	}
 
 	/** Names are not unique, so the id is a part of it. */
