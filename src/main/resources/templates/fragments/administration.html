@@ -20,7 +20,7 @@
 			<p><th:block th:text="${linkHint}"></th:block> Schicke den Link selbst weiter, er wird nur dieses eine Mal angezeigt.</p>
 			<div class="copy">
 				<input class="field__input" type="text" readonly aria-label="Link" id="link" th:value="${link}">
-				<button class="button" type="button" id="copy-link">Kopieren</button>
+				<button class="button" type="button" data-copy="#link">Kopieren</button>
 			</div>
 		</section>
 

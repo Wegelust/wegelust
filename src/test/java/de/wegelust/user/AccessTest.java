@@ -218,8 +218,10 @@ class AccessTest {
 	void everyChangeNeedsAToken() throws Exception {
 		for (String endpoint : endpoints()) {
 			if (!endpoint.startsWith("GET ") && endpoint.contains(" ")) {
+				// apps have no session, so one does not count there at all
+				int expected = endpoint.equals("POST /api/rides") ? 401 : 403;
 				assertThat(mvc.perform(requestFor(endpoint).with(user(anna))).andReturn().getResponse().getStatus())
-					.as(endpoint).isEqualTo(403);
+					.as(endpoint).isEqualTo(expected);
 			}
 		}
 		assertThat(tours.findAll(anna.id())).hasSize(1);
