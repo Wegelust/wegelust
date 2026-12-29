@@ -10,6 +10,24 @@ target=/opt/wegelust
 source="$(cd "$(dirname "$0")" && pwd)"
 if [ "$(id -u)" -ne 0 ]; then echo "Has to run as root" >&2; exit 1; fi
 
+# A mistake here would lock everybody out.
+check_key() {
+  local file
+  file="$(mktemp)"
+  printf '%s\n' "$2" > "$file"
+  if [ "$(wc -l < "$file")" -ne 1 ] || ! ssh-keygen -l -f "$file" > /dev/null 2>&1; then
+    echo "$1 is not a public SSH key" >&2
+    exit 1
+  fi
+  rm "$file"
+}
+check_key ADMIN_KEY "$ADMIN_KEY"
+check_key DEPLOY_KEY "$DEPLOY_KEY"
+if [ "$(echo "$ADMIN_KEY" | cut -d' ' -f2)" = "$(echo "$DEPLOY_KEY" | cut -d' ' -f2)" ]; then
+  echo "ADMIN_KEY and DEPLOY_KEY have to be different" >&2
+  exit 1
+fi
+
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get install -y -q ca-certificates curl openssl sudo unattended-upgrades
@@ -32,6 +50,8 @@ APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 CONF
 cat > /etc/apt/apt.conf.d/52wegelust <<'CONF'
+// In addition to those of Debian. Restarts the containers.
+Unattended-Upgrade::Origins-Pattern { "origin=Docker"; };
 // Updates of the kernel only work after a restart.
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "04:30";
@@ -70,8 +90,8 @@ echo "SSH"
 cat > /etc/ssh/sshd_config.d/10-wegelust.conf <<'CONF'
 PasswordAuthentication no
 KbdInteractiveAuthentication no
-PermitRootLogin no
-AllowUsers admin deploy
+PermitRootLogin prohibit-password
+AllowUsers root admin deploy
 X11Forwarding no
 CONF
 sshd -t
@@ -105,7 +125,8 @@ chown root:docker "$target/.env"
 chmod 640 "$target/.env"
 if [ ! -f "$target/site-password" ]; then
   site_password="$(openssl rand -hex 8)"
-  hash="$(docker run --rm caddy:2.11.9 caddy hash-password --plaintext "$site_password")"
+  # Cheap to check, otherwise wrong passwords would keep the server busy. This one is too long to be guessed.
+  hash="$(docker run --rm caddy:2.11.9 caddy hash-password --bcrypt-cost 8 --plaintext "$site_password")"
   echo "wegelust $hash" > "$target/site-password"
   echo "Password for the whole site, it is only shown now: wegelust / $site_password"
 fi
@@ -145,7 +166,8 @@ systemctl enable --now wegelust-segments.timer
 cat <<INFO
 
 Done. What is left:
-- Test in another terminal that "ssh admin@$DOMAIN" works before closing this one, root can not sign in anymore.
+- Sign in with "ssh admin@$DOMAIN". Only if that works, keep root from signing in:
+  echo "PermitRootLogin no" | sudo tee /etc/ssh/sshd_config.d/09-root.conf && sudo systemctl reload ssh
 - Load the segments, that takes a while: systemctl start --no-block wegelust-segments
   Progress: journalctl -fu wegelust-segments
 - Allow the server to read the images, with a token that can do nothing but read:packages:

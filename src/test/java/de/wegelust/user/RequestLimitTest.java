@@ -42,7 +42,7 @@ class RequestLimitTest {
 	@Test
 	void isStricterForPasswordsAndLinks() throws Exception {
 		assertThat(request("/anmelden", "2001:db8::1")).isEqualTo(200);
-		assertThat(request("/einladung/abc", "2001:db8::2")).isEqualTo(200);
+		assertThat(request("/%61nmelden", "2001:db8::2")).isEqualTo(200);
 		assertThat(request("/passwort/abc", "2001:db8::3")).isEqualTo(429);
 		assertThat(request("/", "2001:db8::3")).isEqualTo(200);
 		assertThat(request("/anmelden", "2001:db8:0:1::1")).isEqualTo(200);

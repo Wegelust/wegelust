@@ -21,4 +21,6 @@ WORKDIR /brouter
 EXPOSE 17777
 
 # RouteServer <segmentdir> <profiledir> <customprofiledir> <port> <maxthreads>
-CMD ["java", "-Xmx1g", "-DmaxRunningTime=60", "-cp", "brouter.jar", "btools.server.RouteServer", "/segments", "profiles2", "customprofiles", "17777", "4"]
+# One thread more than Wegelust uses (Brouter.MAX_PARALLELISM): with another connection, such as a health check, BRouter
+# would otherwise end the oldest calculation.
+CMD ["java", "-Xmx1g", "-DmaxRunningTime=60", "-cp", "brouter.jar", "btools.server.RouteServer", "/segments", "profiles2", "customprofiles", "17777", "5"]

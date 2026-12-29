@@ -8,7 +8,9 @@ version="$2"
 cd "$(dirname "$0")"
 
 # before the images change, so that it belongs to the version that is still running
-if [ -n "$(docker compose ps --quiet --status running postgres 2>/dev/null)" ]; then
+if [ ! -f compose.override.yaml ]; then
+  echo "This is the first deployment, there is nothing to save"
+elif [ -n "$(docker compose ps --quiet --status running postgres)" ]; then
   mkdir -p backups
   chmod 700 backups
   backup="backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
@@ -16,11 +18,11 @@ if [ -n "$(docker compose ps --quiet --status running postgres 2>/dev/null)" ]; 
   (umask 077 && docker compose exec -T postgres pg_dump -U wegelust -Fc --exclude-table-data=place wegelust > "$backup.part")
   mv "$backup.part" "$backup"
   echo "Saved the database: $backup"
-  # shellcheck disable=SC2012 # the names are from above
-  ls -1 backups/*.dump | sort -r | tail -n +4 | while read -r old; do rm "$old"; done
+else
+  echo "WARNING: the database is not running, so it has not been saved" >&2
 fi
 
-cat > compose.override.yaml <<YAML
+cat > compose.next.yaml <<YAML
 # Written by deploy.sh
 services:
   app:
@@ -28,11 +30,17 @@ services:
   brouter:
     image: $images/brouter:$version
 YAML
+docker compose -f compose.yaml -f compose.next.yaml pull --quiet
+mv compose.next.yaml compose.override.yaml
 
-docker compose pull --quiet
 docker compose up --detach --wait --wait-timeout 300
 # A changed file is not noticed, and a new one is not visible in a running container.
 docker compose up --detach --wait --force-recreate --no-deps caddy
+
+# Only after a successful start: after several failed ones the oldest may be the only one from before a migration.
+if [ -d backups ]; then
+  find backups -name '*.dump' | sort -r | tail -n +4 | while read -r old; do rm "$old"; done
+fi
 # Only images of Wegelust, the three newest are kept to be able to return quickly.
 for name in app brouter; do
   docker image ls "$images/$name" --format '{{.Repository}}:{{.Tag}}' | tail -n +4 | while read -r old; do

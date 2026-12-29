@@ -13,6 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -41,7 +42,8 @@ class RequestLimit extends OncePerRequestFilter {
 	protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
 		throws ServletException, IOException {
 
-		String path = request.getRequestURI();
+		// decoded, otherwise /%61nmelden would not be recognized
+		String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
 		if (!STATIC.matcher(path).matches()) {
 			String network = LoginAttempts.network(request.getRemoteAddr());
 			boolean allowed = count(requests, network, limits.requestsPerMinute())

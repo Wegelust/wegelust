@@ -22,3 +22,7 @@ updates:
     directories: [/, /deploy]
     schedule:
       interval: weekly
+    ignore:
+      # A new major version starts with an empty database, the data has to be moved by hand.
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]

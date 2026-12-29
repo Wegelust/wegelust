@@ -32,7 +32,7 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	/** @param parallelism number of simultaneous requests, 0 to derive it from the number of CPU cores */
 	public record Brouter(URI url, int parallelism) {
 
-		/** BRouter is started with four threads and terminates older requests if there are more. */
+		/** BRouter is started with one thread more, and terminates older requests if there are too many. */
 		private static final int MAX_PARALLELISM = 4;
 
 		public int effectiveParallelism() {

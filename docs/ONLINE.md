@@ -230,7 +230,7 @@ Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [M
 - Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
 - SSH nur mit Schlüssel, kein Login als root. Datenbank und BRouter haben keine Ports auf dem Host.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
-- Sicherheitsupdates: Debian automatisch, Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
+- Sicherheitsupdates: Debian und Docker automatisch (nachts, mit kurzem Neustart), Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
 - Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
 - `robots.txt` und `noindex` halten Suchmaschinen fern. Das ist kein Schutz, bringt aber weniger Besuch.
 
@@ -332,17 +332,18 @@ Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und 
 1. Zwei SSH-Schlüssel erzeugen, einen für sich und einen für die Action: `ssh-keygen -t ed25519 -f wegelust-deploy -N ""`
 2. CAX21 mit Debian 13, IPv4 und IPv6 anlegen, eigenen Schlüssel für root hinterlegen. Firewall: eingehend nur TCP 22, 80, 443 und UDP 443.
 3. DNS: A und AAAA für `wegelust.de` und `www.wegelust.de`. Ohne beide bekommt Caddy kein Zertifikat.
-4. Dateien kopieren und das Skript als root ausführen. Es zeigt am Ende, was noch zu tun ist, und einmalig das Passwort für die ganze Seite:
+4. Dateien kopieren und das Skript in einer Sitzung als root ausführen, die offen bleibt. Es prüft die Schlüssel und zeigt am Ende, was noch zu tun ist, und einmalig das Passwort für die ganze Seite:
 
    ```
    scp deploy/setup-server.sh scripts/download-segments.sh root@SERVER:
-   ssh root@SERVER 'DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh'
+   ssh root@SERVER
+   DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh
    ```
 
-5. In einem zweiten Terminal `ssh admin@SERVER` testen, bevor das erste geschlossen wird. root kann sich danach nicht mehr anmelden.
+5. In einem zweiten Terminal `ssh admin@SERVER` testen. Klappt es, dort den Befehl aus der Ausgabe ausführen, der root aussperrt.
 6. Kacheln laden (`systemctl start --no-block wegelust-segments`) und warten, bis sie da sind.
 7. Token bei GitHub nur mit `read:packages` erzeugen und damit auf dem Server `sudo -u deploy docker login ghcr.io`.
-8. GitHub: Environment `production` anlegen, nur für den Branch `main`. Secrets: `SSH_KEY` (privater Schlüssel der Action), `SSH_HOST_KEY` (letzte Zeile der Ausgabe des Skripts), `SSH_HOST` (`wegelust.de`).
+8. GitHub: Environment `production` anlegen, nur für den Branch `main`. **Vorher prüfen:** Für private Repositories geht das laut GitHub nur mit Pro oder Team, nicht mit Free. Ohne Environment bleiben nur Secrets des Repositorys, und dann kommt jeder Workflow auf jedem Branch an den SSH-Schlüssel. Alternative: das Repository vorher öffentlich machen. Secrets: `SSH_KEY` (privater Schlüssel der Action), `SSH_HOST_KEY` (letzte Zeile der Ausgabe des Skripts, ab `wegelust.de ssh-ed25519`), `SSH_HOST` (`wegelust.de`).
 9. `online` nach `main` bringen, unter Actions „Deploy“ starten.
 10. Link für den Admin: `ssh admin@wegelust.de`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
 
@@ -391,7 +392,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A bis D sind fertig und geprüft, Phase E ist vorbereitet, soweit es ohne Server geht. Nächster Schritt: Prüfung von Phase E durch einen Agent, danach Phase F.
+Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne Benjamin geht. Alles ist von unabhängigen Agents geprüft. Nächster Schritt: Benjamin probiert alles lokal aus, danach die beiden Anleitungen bei Phase E und F.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -423,6 +424,7 @@ Phase A bis D sind fertig und geprüft, Phase E ist vorbereitet, soweit es ohne 
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
 - **Impressum und Datenschutz** stehen unter `/impressum` und `/datenschutz`, sind auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Fehlende Angaben und Hinweise zur Prüfung sind gestrichelt umrandet. Die Datenschutzerklärung nennt Radrouten, Satellitenbilder und Testkonto nur, wenn sie eingeschaltet sind.
 - **Radrouten abschalten:** `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false`. Der Browser darf sich dann auch nicht mehr mit dem Dienst verbinden.
+- **PostgreSQL:** Dependabot schlägt keine neue Hauptversion vor. Sie würde mit einer leeren Datenbank starten, der Umzug ist Handarbeit (`pg_dump`, `pg_restore`).
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte
