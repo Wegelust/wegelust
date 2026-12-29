@@ -19,9 +19,8 @@ www.{$DOMAIN} {
 }
 
 {$DOMAIN} {
-	# A password for the whole site, until phase F of docs/ONLINE.md is done. Remove this line to switch it off, or add it
-	# again if a vulnerability becomes known.
-	import password
+	# If a vulnerability becomes known, a password for the whole site keeps everybody else out. Add this line for that:
+	# import password
 
 	encode zstd gzip
 

@@ -359,7 +359,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
-- [ ] Danach Basic Auth abschalten
+- [x] Basic Auth abschalten (29.12.2026, auf Wunsch von Benjamin vor den übrigen Prüfungen)
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
