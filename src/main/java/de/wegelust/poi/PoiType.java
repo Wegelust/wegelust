@@ -1,7 +1,10 @@
 package de.wegelust.poi;
 
 public enum PoiType {
-	SUPERMARKET(Category.SUPPLY), BAKERY(Category.SUPPLY), FUEL(Category.SUPPLY), CEMETERY(Category.SUPPLY),
+	SUPERMARKET(Category.SUPPLY),
+	/** Small and often open for long. In Japan the most common way to get something to eat. */
+	CONVENIENCE(Category.SUPPLY),
+	BAKERY(Category.SUPPLY), FUEL(Category.SUPPLY), CEMETERY(Category.SUPPLY),
 	/** In the mountains, with something to eat. */
 	HUT(Category.SUPPLY),
 	DRINKING_WATER(Category.SUPPLY),

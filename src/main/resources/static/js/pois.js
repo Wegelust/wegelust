@@ -5,6 +5,7 @@ import { indexAt, project } from "./line.js";
 
 const TYPES = {
 	SUPERMARKET: { label: "Supermarkt", icon: "🛒" },
+	CONVENIENCE: { label: "Minimarkt", icon: "🏪" },
 	BAKERY: { label: "Bäckerei", icon: "🥐" },
 	FUEL: { label: "Tankstelle", icon: "⛽" },
 	CEMETERY: { label: "Friedhof", icon: "💧" },

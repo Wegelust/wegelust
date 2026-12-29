@@ -22,7 +22,7 @@ public final class PoiPlaces {
 	public static GpxPlace toPlace(RememberedPoi poi) {
 		String label = label(poi.type());
 		String symbol = switch (poi.type()) {
-			case SUPERMARKET -> "Shopping Center";
+			case SUPERMARKET, CONVENIENCE -> "Shopping Center";
 			case BAKERY, HUT -> "Restaurant";
 			case FUEL -> "Gas Station";
 			// they are of interest because of their water
@@ -69,6 +69,7 @@ public final class PoiPlaces {
 	private static String label(PoiType type) {
 		return switch (type) {
 			case SUPERMARKET -> "Supermarkt";
+			case CONVENIENCE -> "Minimarkt";
 			case BAKERY -> "Bäckerei";
 			case FUEL -> "Tankstelle";
 			case CEMETERY -> "Friedhof";

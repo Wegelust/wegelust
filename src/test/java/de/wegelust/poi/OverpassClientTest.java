@@ -119,6 +119,15 @@ class OverpassClientTest {
 	}
 
 	@Test
+	void findsShops() {
+		assertThat(suppliesTagged("""
+			{"shop": "supermarket"}""", """
+			{"shop": "convenience", "name": "7-Eleven"}""", """
+			{"shop": "bakery"}""", """
+			{"shop": "kiosk"}""")).containsExactly(PoiType.SUPERMARKET, PoiType.CONVENIENCE, PoiType.BAKERY);
+	}
+
+	@Test
 	void findsHutsWithFood() {
 		assertThat(suppliesTagged("""
 			{"tourism": "alpine_hut", "name": "Purtschellerhaus"}""", """

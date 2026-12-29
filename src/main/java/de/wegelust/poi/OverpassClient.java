@@ -24,17 +24,14 @@ import java.nio.channels.UnresolvedAddressException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /** Queries OpenStreetMap data with the Overpass API. Answers are cached to go easy on the public server. */
@@ -48,12 +45,6 @@ class OverpassClient implements PoiProvider {
 
 	private static final Duration CACHE_DURATION = Duration.ofHours(24);
 	private static final int CACHE_SIZE = 2000;
-
-	/** Many huts where food is served are only tagged as restaurants, their names tell what they are. In lower case. */
-	private static final String HUT_NAME = "(^|[^p])alm([ -]|$)|(alp|hütte)([ -]|$)|jausenstation|berghaus|berggast"
-		+ "|bergrestaurant|alpengast|alpwirtschaft|alprestaurant";
-	private static final Pattern HUT_NAME_PATTERN = Pattern.compile(HUT_NAME, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-	private static final Set<String> GASTRONOMY = Set.of("restaurant", "cafe", "biergarten", "pub", "fast_food");
 
 	private final RestClient client;
 	private final JsonMapper mapper;
@@ -137,11 +128,11 @@ class OverpassClient implements PoiProvider {
 		List<String> filters = new ArrayList<>();
 		if (categories.contains(PoiType.Category.SUPPLY)) {
 			filters.addAll(List.of(
-				"[\"shop\"~\"^(supermarket|bakery)$\"]",
+				"[\"shop\"~\"^(supermarket|convenience|bakery)$\"]",
 				"[\"amenity\"~\"^(fuel|grave_yard)$\"]",
 				"[\"landuse\"=\"cemetery\"]",
 				"[\"tourism\"=\"alpine_hut\"]",
-				"[\"amenity\"~\"^(restaurant|cafe|biergarten|pub|fast_food)$\"][\"name\"~\"" + HUT_NAME + "\",i]",
+				"[\"amenity\"~\"^(restaurant|cafe|biergarten|pub|fast_food)$\"][\"name\"~\"" + PlaceTags.HUT_NAME + "\",i]",
 				"[\"amenity\"=\"drinking_water\"]",
 				"[\"drinking_water\"=\"yes\"]"));
 		}
@@ -192,8 +183,9 @@ class OverpassClient implements PoiProvider {
 	private static List<Place> parse(JsonNode elements, PoiType.Category category) {
 		List<Place> places = new ArrayList<>();
 		for (JsonNode element : elements) {
-			JsonNode tags = element.path("tags");
-			PoiType type = category == PoiType.Category.SUPPLY ? supplyType(tags) : lodgingType(tags);
+			PlaceTags tags = new PlaceTags(element.path("tags").propertyStream()
+				.collect(Collectors.toMap(Map.Entry::getKey, tag -> tag.getValue().asString(""))));
+			PoiType type = tags.type(category);
 			JsonNode bounds = element.path("bounds");
 			Coordinate min = coordinate(bounds.isMissingNode() ? element : bounds, bounds.isMissingNode() ? "" : "min");
 			Coordinate max = coordinate(bounds.isMissingNode() ? element : bounds, bounds.isMissingNode() ? "" : "max");
@@ -201,9 +193,9 @@ class OverpassClient implements PoiProvider {
 				places.add(new Place(
 					element.path("type").asString() + "/" + element.path("id").asString(),
 					type,
-					tags.path("name").asString(null),
-					tags.path("opening_hours").asString(null),
-					website(tags),
+					tags.name(),
+					tags.openingHours(),
+					tags.website(),
 					new Coordinate((min.lon() + max.lon()) / 2, (min.lat() + max.lat()) / 2),
 					Geo.distance(min, max) / 2));
 			}
@@ -215,78 +207,6 @@ class OverpassClient implements PoiProvider {
 		JsonNode lon = node.path(prefix + "lon");
 		JsonNode lat = node.path(prefix + "lat");
 		return lon.isNumber() && lat.isNumber() ? new Coordinate(lon.asDouble(), lat.asDouble()) : null;
-	}
-
-	/** Anyone can edit the tags, so only addresses of websites are accepted. The scheme is often missing. */
-	private static @Nullable String website(JsonNode tags) {
-		String website = first(tags, "website", "contact:website", "url");
-		if (website == null) {
-			return null;
-		}
-		String address = website.matches("(?i)[a-z0-9-]+(\\.[a-z0-9-]+)+([/?#].*)?") ? "https://" + website : website;
-		return address.matches("(?i)https?://\\S+") ? address : null;
-	}
-
-	/** The first value of the first of these tags that is present. Several values are separated by semicolons. */
-	private static @Nullable String first(JsonNode tags, String... keys) {
-		return Arrays.stream(keys)
-			.map(key -> tags.path(key).asString("").split(";", 2)[0].strip())
-			.filter(value -> !value.isEmpty())
-			.findFirst()
-			.orElse(null);
-	}
-
-	private static @Nullable PoiType supplyType(JsonNode tags) {
-		return switch (tags.path("shop").asString("")) {
-			case "supermarket" -> PoiType.SUPERMARKET;
-			case "bakery" -> PoiType.BAKERY;
-			default -> {
-				if (tags.path("amenity").asString("").equals("fuel")) {
-					yield PoiType.FUEL;
-				}
-				if (isHut(tags)) {
-					yield PoiType.HUT;
-				}
-				if (isDrinkingWater(tags)) {
-					yield PoiType.DRINKING_WATER;
-				}
-				yield tags.path("amenity").asString("").equals("grave_yard")
-					|| tags.path("landuse").asString("").equals("cemetery") ? PoiType.CEMETERY : null;
-			}
-		};
-	}
-
-	/** Huts without a host are tagged as "wilderness_hut", there is nothing to eat. */
-	private static boolean isHut(JsonNode tags) {
-		if (Set.of("no", "private").contains(tags.path("access").asString(""))) {
-			return false;
-		}
-		return tags.path("tourism").asString("").equals("alpine_hut")
-			|| (GASTRONOMY.contains(tags.path("amenity").asString(""))
-			&& HUT_NAME_PATTERN.matcher(tags.path("name").asString("")).find());
-	}
-
-	/** Fountains only count if their water is known to be drinkable. Campsites and the like also have water, but not for everyone. */
-	private static boolean isDrinkingWater(JsonNode tags) {
-		String drinkable = tags.path("drinking_water").asString("");
-		if (drinkable.equals("no") || Set.of("no", "private", "customers").contains(tags.path("access").asString(""))) {
-			return false;
-		}
-		String amenity = tags.path("amenity").asString("");
-		return amenity.equals("drinking_water") || (drinkable.equals("yes")
-			&& (Set.of("fountain", "water_point", "watering_place").contains(amenity)
-			|| tags.path("natural").asString("").equals("spring")
-			|| Set.of("water_tap", "water_well").contains(tags.path("man_made").asString(""))));
-	}
-
-	private static @Nullable PoiType lodgingType(JsonNode tags) {
-		return switch (tags.path("tourism").asString("")) {
-			case "hotel", "motel" -> PoiType.HOTEL;
-			case "guest_house" -> PoiType.GUEST_HOUSE;
-			case "hostel" -> PoiType.HOSTEL;
-			case "camp_site" -> PoiType.CAMP_SITE;
-			default -> null;
-		};
 	}
 
 	private record CacheKey(Tile tile, PoiType.Category category) {
