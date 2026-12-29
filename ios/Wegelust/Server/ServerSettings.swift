@@ -6,6 +6,9 @@ import Security
 final class ServerSettings {
 
 	private static let addressKey = "serverAddress"
+	private static let automaticSinceKey = "automaticSince"
+	private static let lastBackgroundRunKey = "lastBackgroundRun"
+	private static let lastBackgroundResultKey = "lastBackgroundResult"
 
 	private let defaults: UserDefaults
 	private let keychainService: String
@@ -18,6 +21,28 @@ final class ServerSettings {
 	var address: String? {
 		get { defaults.string(forKey: Self.addressKey) }
 		set { defaults.set(newValue, forKey: Self.addressKey) }
+	}
+
+	/// Rides that ended later are sent without a tap. Nil if the user has not switched that on.
+	var automaticSince: Date? {
+		get { defaults.object(forKey: Self.automaticSinceKey) as? Date }
+		set { defaults.set(newValue, forKey: Self.automaticSinceKey) }
+	}
+
+	/// Shows the user whether iOS wakes the app at all.
+	var lastBackgroundRun: (date: Date, result: String)? {
+		get {
+			guard let date = defaults.object(forKey: Self.lastBackgroundRunKey) as? Date,
+				let result = defaults.string(forKey: Self.lastBackgroundResultKey)
+			else {
+				return nil
+			}
+			return (date, result)
+		}
+		set {
+			defaults.set(newValue?.date, forKey: Self.lastBackgroundRunKey)
+			defaults.set(newValue?.result, forKey: Self.lastBackgroundResultKey)
+		}
 	}
 
 	func token() throws -> String? {

@@ -3,7 +3,10 @@ import SwiftUI
 struct RideListView: View {
 
 	let store: RideStore
+	let onSettingsChange: () -> Void
+	@Environment(\.scenePhase) private var scenePhase
 	@State private var showsSettings = false
+	@State private var wasInBackground = false
 
 	var body: some View {
 		NavigationStack {
@@ -23,11 +26,21 @@ struct RideListView: View {
 			.refreshable { await store.refresh() }
 			.sheet(isPresented: $showsSettings) {
 				SettingsView(settings: store.settings) {
+					onSettingsChange()
 					Task { await store.refresh() }
 				}
 			}
 		}
 		.task { await store.refresh() }
+		.onChange(of: scenePhase) { _, phase in
+			// dialogs of the system also make the app inactive, but that is not a return
+			if phase == .background {
+				wasInBackground = true
+			} else if phase == .active, wasInBackground {
+				wasInBackground = false
+				Task { await store.refresh() }
+			}
+		}
 		.onChange(of: store.progress != nil) { _, isSending in
 			// a locked iPhone pauses the app and closes Health
 			UIApplication.shared.isIdleTimerDisabled = isSending

@@ -2,13 +2,13 @@
 
 Die App liest Radfahrten aus Apple Health und sendet sie an dein Wegelust. Aufgezeichnet wird mit Apples Training-App auf der Watch, eine eigene Watch-App gibt es nicht. Hintergrund: [Fahrten übernehmen](../docs/RIDE-SYNC.md#apple-watch).
 
-Dies ist ein erster Test: Reichen die Daten der Watch? Gesendet wird nur, wenn du es antippst.
+Gesendet wird, wenn du es antippst, oder auf Wunsch [automatisch](#automatisch-senden).
 
 Mit **ungeprüft** markierte Angaben konnten ohne echtes iPhone oder ohne Apple-Konto nicht ausprobiert werden.
 
 ## Installieren
 
-Du brauchst einen Mac mit Xcode 26 oder neuer (geprüft mit 27.3), ein iPhone ab iOS 18, ein Kabel und eine Apple-ID. Ein bezahltes Entwicklerkonto ist nicht nötig (**ungeprüft**).
+Du brauchst einen Mac mit Xcode 26 oder neuer (geprüft mit 27.3), ein iPhone ab iOS 18, ein Kabel und eine Apple-ID. Ein bezahltes Entwicklerkonto ist nicht nötig.
 
 1. `ios/Wegelust.xcodeproj` in Xcode öffnen.
 2. Unter „Xcode → Settings → Apple Accounts“ mit deiner Apple-ID anmelden (**ungeprüft**, in älteren Versionen „Accounts“).
@@ -30,7 +30,7 @@ DEVELOPMENT_TEAM = ABCDE12345
 PRODUCT_BUNDLE_IDENTIFIER = de.wegelust.rides.meins
 ```
 
-Die ID deines Teams steht nach Schritt 5 in `project.pbxproj` hinter `DEVELOPMENT_TEAM`.
+Die ID deines Teams steht nach Schritt 5 in `project.pbxproj` hinter `DEVELOPMENT_TEAM`. Danach die Änderung dort zurücknehmen. Eine eigene Bundle-ID nur eintragen, wenn du eine brauchst.
 
 ## Einrichten
 
@@ -56,6 +56,19 @@ Tippe zuerst eine einzelne Fahrt an. Dort siehst du, wie gut die Aufzeichnung is
 | Fehler | Der Grund steht darunter |
 
 Zum Aktualisieren die Liste nach unten ziehen. Lass die App beim Senden offen und das iPhone entsperrt.
+
+## Automatisch senden
+
+In den Einstellungen der App „Neue Fahrten automatisch senden“ einschalten. Das gilt für Fahrten, die danach enden. Ältere sendest du mit dem Knopf in der Übersicht.
+
+- **Beim Öffnen der App** gehen neue Fahrten von selbst raus.
+- **Im Hintergrund** weckt iOS die App, wenn Health ein neues Training bekommt, und zusätzlich ab und zu von sich aus. Den Zeitpunkt bestimmt iOS. Das iPhone muss dafür entsperrt sein (**ungeprüft**, der Simulator kann das nicht).
+- Dafür muss „Einstellungen → Allgemein → Hintergrundaktualisierung“ für Wegelust an sein. Wischst du die App in der Übersicht der Apps weg, weckt iOS sie nicht mehr, bis du sie wieder öffnest (**ungeprüft**).
+- Fehlt noch das Ende der Route, wartet die App bis zu einen Tag auf den Rest von der Watch. Von Hand kannst du die Fahrt trotzdem senden.
+- Ist Wegelust nicht erreichbar, kommt die Fahrt beim nächsten Mal dran.
+- Die Einstellungen zeigen, wann die App zuletzt im Hintergrund lief und was dabei herauskam.
+
+## Fehlende Fahrten
 
 Fehlen Fahrten, prüfe den Zugriff unter „Einstellungen → Apps → Health → Datenzugriff & Geräte → Wegelust“ (**ungeprüft**). Die App selbst kann nicht erkennen, ob du ihn abgelehnt hast.
 
