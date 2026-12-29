@@ -14,7 +14,7 @@
 		<button class="button button--quiet" type="submit">Abbrechen und abmelden</button>
 	</form>
 </main>
-<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/passkeys.js}"></script>
 </body>
 </html>

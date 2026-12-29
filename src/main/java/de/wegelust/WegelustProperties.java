@@ -85,7 +85,11 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	public record Demo(String username, String password, String resetCron) {
 	}
 
-	/** @param storageLimit for the imported files of each user */
-	public record Users(DataSize storageLimit) {
+	/**
+	 * @param storageLimit            for the imported files of each user
+	 * @param requestsPerMinute       for each address, without scripts and the like
+	 * @param signInRequestsPerMinute for each address, to pages that take a password or a link to create an account
+	 */
+	public record Users(DataSize storageLimit, int requestsPerMinute, int signInRequestsPerMinute) {
 	}
 }

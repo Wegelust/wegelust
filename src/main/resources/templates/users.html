@@ -83,7 +83,7 @@
 		</form>
 	</section>
 </main>
-<script type="importmap" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/administration.js}"></script>
 </body>
 </html>

@@ -3,3 +3,7 @@ wegelust:
   places:
     # Nothing is downloaded
     default-regions: []
+  users:
+    # All tests come from the same address.
+    requests-per-minute: 1000000
+    sign-in-requests-per-minute: 1000000

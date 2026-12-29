@@ -114,6 +114,9 @@ wegelust:
   users:
     # For the imported files of each user.
     storage-limit: 1GB
+    # For each address, more than anybody needs. Scripts, styles and the tiles of the maps do not count.
+    requests-per-minute: 600
+    sign-in-requests-per-minute: 30
   demo:
     # An account for everybody who wants to try Wegelust, with tours and rides. There is none without a password.
     username: demo
