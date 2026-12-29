@@ -134,7 +134,7 @@ Routen gibt es unabhängig davon nur, wo Routingdaten geladen sind (siehe [Start
 
 #### Satellitenbilder
 
-Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet sie ein. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
+Die Satellitenbilder von Esri sind standardmäßig ausgeschaltet, weil die Nutzung ohne API-Key nicht eindeutig erlaubt ist. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet sie ein, das Profil `dev` ebenfalls. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
 
 #### Rechenzeit für „Auf gut Glück“
 

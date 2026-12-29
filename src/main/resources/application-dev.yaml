@@ -23,6 +23,8 @@ spring:
             enabled: false
 
 wegelust:
+  map:
+    satellite-enabled: true
   overpass:
     # Own server to spare the public one, started together with the application
     url: http://localhost:12345/api/interpreter
