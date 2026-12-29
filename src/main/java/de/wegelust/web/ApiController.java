@@ -240,7 +240,7 @@ class ApiController {
 	ImportPreviewResponse previewImport(@AuthenticationPrincipal SignedInUser user, @RequestParam MultipartFile file) {
 		GpxImportService.Preview preview = importService.preview(file);
 		List<Coordinate> line = preview.coordinates();
-		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.pois(),
+		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.bike(), preview.pois(),
 			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));
 	}
 
@@ -421,7 +421,7 @@ class ApiController {
 						@Nullable DayLimits limits, @Nullable Double speed) {
 	}
 
-	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type,
+	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type, @Nullable Bike bike,
 								 List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
 								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}

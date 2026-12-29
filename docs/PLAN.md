@@ -19,7 +19,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, beide aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. |
 | Gemerkte Auswahl | In der Datenbank: Karte, Ebenen, Heatmap, Startpunkt für „Auf gut Glück“ und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
-| Import | Nur GPX-Upload, mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
+| Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
 | Name | Wegelust, bis Ende 2026 Radtour. Package, Klassen, Maven, Konfiguration (`WEGELUST_*`), Datenbank und Docker-Volumes heißen `wegelust`. Nur die Schlüssel im Browser behalten `radtour`. | Der Name lädt zum Entdecken ein. Kartenausschnitt und gemerkter Garmin-Ordner bleiben im Browser erhalten. |
@@ -233,6 +233,7 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
 
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
+- Gefahrene Strecken von Garmin (Abruf mit eigenem API-Key, von Hand gestartet) und Apple Watch übernehmen, ohne doppelte Fahrten. Der Plan steht in [RIDE-SYNC.md](RIDE-SYNC.md).
 - Rad einer Fahrt zuordnen, mit Zubehör wie Kette und Kettenblatt, um die Abnutzung zu verfolgen.
 - Expertenmodus, z. B. mit feineren Höhenlinien. Die Anwendung zeigt sonst nur das Wesentliche.
 - Satellitenbilder mit API-Key von Esri laden. Der Zugriff ohne Key funktioniert, ist aber nicht eindeutig erlaubt. Deshalb ist der Satellit standardmäßig ausgeschaltet (`WEGELUST_MAP_SATELLITE_ENABLED`).

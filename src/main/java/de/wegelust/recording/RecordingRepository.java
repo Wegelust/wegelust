@@ -87,42 +87,101 @@ public class RecordingRepository {
 			.optional();
 	}
 
-	/** The uploaded file. Empty if it contained other tracks as well, or was imported before files were kept. */
+	/** The uploaded file. Empty if it was not a GPX file, contained other tracks as well, or was imported before files were kept. */
 	public Optional<byte[]> findGpx(long userId, long id) {
-		return jdbc.sql("select gpx from recording where user_id = :userId and id = :id and gpx is not null")
+		return findFile(userId, id, "gpx");
+	}
+
+	/** The uploaded file, empty if it was not a FIT file. */
+	public Optional<byte[]> findFit(long userId, long id) {
+		return findFile(userId, id, "fit");
+	}
+
+	private Optional<byte[]> findFile(long userId, long id, String column) {
+		return jdbc.sql("select " + column + " from recording where user_id = :userId and id = :id and " + column + " is not null")
 			.param("userId", userId)
 			.param("id", id)
-			.query((rs, _) -> rs.getBytes("gpx"))
+			.query((rs, _) -> rs.getBytes(1))
 			.optional();
+	}
+
+	public boolean exists(long userId, String hash) {
+		return jdbc.sql("select exists (select from recording where user_id = :userId and content_hash = :hash)")
+			.param("userId", userId).param("hash", hash).query(Boolean.class).single();
+	}
+
+	/** Recordings that were made at the same time, for at least half of the shorter one. */
+	public List<Overlap> findOverlapping(long userId, Instant start, Instant end) {
+		return jdbc.sql("""
+				select id, fit is not null as fit, greatest(started_at, :start) as common_start, least(ended_at, :end) as common_end
+				from recording
+				where user_id = :userId and started_at < :end and ended_at > :start and ended_at > started_at
+				  and 2 * (least(ended_at, :end) - greatest(started_at, :start)) >= least(ended_at - started_at, :end - :start)
+				order by id""")
+			.param("userId", userId)
+			.param("start", start.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+			.param("end", end.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
+			.query((rs, _) -> new Overlap(rs.getLong("id"), rs.getBoolean("fit"),
+				rs.getObject("common_start", OffsetDateTime.class).toInstant(),
+				rs.getObject("common_end", OffsetDateTime.class).toInstant()))
+			.list();
+	}
+
+	/**
+	 * @param fit  whether it comes from a FIT file
+	 * @param from the time that both have in common, likewise until
+	 */
+	public record Overlap(long id, boolean fit, Instant from, Instant until) {
+	}
+
+	/** A better recording of the same ride. The user may have changed the name and the bike, so they stay. */
+	public void replace(long userId, long id, NewRecording recording) {
+		withValues(jdbc.sql("""
+				update recording set started_at = :startedAt, ended_at = :endedAt, coordinates = :coordinates::jsonb,
+				  times = :times::jsonb, distance_meters = :distance, ascent_meters = :ascent, moving_seconds = :moving,
+				  gpx = :gpx, fit = :fit, content_hash = :hash
+				where user_id = :userId and id = :id"""), userId, recording)
+			.param("id", id)
+			.update();
+		events.publishEvent(new RecordingsChanged(userId));
 	}
 
 	/** @return the id, or empty if the same ride has been imported before */
 	public Optional<Long> insert(long userId, NewRecording recording) {
-		Instant startedAt = recording.startedAt();
-		Optional<Long> id = jdbc.sql("""
-				insert into recording (user_id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters,
-				  moving_seconds, gpx, content_hash)
-				values (:userId, :name, :bike, :startedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving, :gpx, :hash)
+		Optional<Long> id = withValues(jdbc.sql("""
+				insert into recording (user_id, name, bike, started_at, ended_at, coordinates, times, distance_meters, ascent_meters,
+				  moving_seconds, gpx, fit, content_hash)
+				values (:userId, :name, :bike, :startedAt, :endedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving,
+				  :gpx, :fit, :hash)
 				on conflict (user_id, content_hash) do nothing
-				returning id""")
-			.param("userId", userId)
+				returning id"""), userId, recording)
 			.param("name", recording.name())
 			.param("bike", recording.bike().name())
-			.param("startedAt", startedAt == null ? null : startedAt.atOffset(ZoneOffset.UTC),
-				Types.TIMESTAMP_WITH_TIMEZONE)
-			.param("coordinates", coordinateJson.write(recording.coordinates()))
-			.param("times", writeTimes(recording.times()), Types.VARCHAR)
-			.param("distance", recording.distanceMeters())
-			.param("ascent", recording.ascentMeters())
-			.param("moving", recording.moving() == null ? null : recording.moving().toSeconds(), Types.BIGINT)
-			.param("gpx", recording.gpx(), Types.BINARY)
-			.param("hash", recording.hash())
 			.query(Long.class)
 			.optional();
 		if (id.isPresent()) {
 			events.publishEvent(new RecordingsChanged(userId));
 		}
 		return id;
+	}
+
+	private JdbcClient.StatementSpec withValues(JdbcClient.StatementSpec statement, long userId, NewRecording recording) {
+		return statement
+			.param("userId", userId)
+			.param("startedAt", toOffset(recording.startedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+			.param("endedAt", toOffset(recording.endedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
+			.param("coordinates", coordinateJson.write(recording.coordinates()))
+			.param("times", writeTimes(recording.times()), Types.VARCHAR)
+			.param("distance", recording.distanceMeters())
+			.param("ascent", recording.ascentMeters())
+			.param("moving", recording.moving() == null ? null : recording.moving().toSeconds(), Types.BIGINT)
+			.param("gpx", recording.gpx(), Types.BINARY)
+			.param("fit", recording.fit(), Types.BINARY)
+			.param("hash", recording.hash());
+	}
+
+	private static @Nullable OffsetDateTime toOffset(@Nullable Instant time) {
+		return time == null ? null : time.atOffset(ZoneOffset.UTC);
 	}
 
 	private @Nullable String writeTimes(List<@Nullable Instant> times) {

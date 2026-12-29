@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'GPX importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -38,20 +38,20 @@
 </main>
 
 <main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
-	<h1 class="visually-hidden">GPX importieren</h1>
+	<h1 class="visually-hidden">Dateien importieren</h1>
 	<p class="message message--error" id="import-error" role="alert" hidden></p>
 	<div class="group" th:if="${user.isDemo()}">
-		<h2 class="group__title">GPX importieren</h2>
+		<h2 class="group__title">Dateien importieren</h2>
 		<p>Im Testkonto geht das nicht: Aufzeichnungen verraten oft, wo jemand wohnt, und hier könnten sie alle sehen.</p>
 	</div>
 	<div th:hidden="${user.isDemo()}">
 		<form class="group" id="import-form" method="post" enctype="multipart/form-data" th:action="@{/touren/import}">
-			<h2 class="group__title">GPX importieren</h2>
-			<p class="hint">Du kannst Dateien auch jederzeit in das Fenster ziehen.</p>
+			<h2 class="group__title">Dateien importieren</h2>
+			<p class="hint">GPX, FIT oder ZIP aus Garmin Connect. Du kannst Dateien auch jederzeit in das Fenster ziehen.</p>
 			<p class="message" id="import-note" role="status" hidden></p>
 			<label class="field">
 				<span class="field__label">Dateien (mehrere möglich)</span>
-				<input class="field__input" type="file" name="files" accept=".gpx,application/gpx+xml" multiple required>
+				<input class="field__input" type="file" name="files" accept=".gpx,.fit,.zip,application/gpx+xml" multiple required>
 			</label>
 			<fieldset class="import-files" id="import-files" hidden>
 				<legend class="visually-hidden">Was ist in den Dateien, und welches Rad gehört dazu?</legend>
@@ -695,7 +695,7 @@
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
-<div class="file-drop" id="file-drop" hidden><p class="file-drop__text">GPX-Datei hier ablegen</p></div>
+<div class="file-drop" id="file-drop" hidden><p class="file-drop__text">GPX- oder FIT-Datei hier ablegen</p></div>
 
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/planner.js}"></script>

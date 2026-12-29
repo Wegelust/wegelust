@@ -16,6 +16,8 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 
 - Import von GPX Tracks
   - Übernahme von z. B. Komoot Daten
+- Import gefahrener Strecken als FIT-Datei, auch als ZIP aus Garmin Connect
+  - dieselbe Fahrt aus mehreren Quellen erscheint nur einmal
 - Export von GPX Tracks
   - zum Übertragen auf das Garmin Navi 
 - „Garmin Sync“ kopiert eine Tour als FIT-Strecke auf einen Garmin, der per Kabel angeschlossen ist
