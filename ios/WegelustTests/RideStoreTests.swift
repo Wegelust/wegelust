@@ -7,6 +7,9 @@ private struct FakeRides: RideSource {
 
 	var count = 5
 	var withoutRoute: Set<UUID> = []
+	/// The time of the last point of all routes, relative to the end of the ride.
+	var routeEnd: TimeInterval?
+	var newest = Date(timeIntervalSince1970: 1_798_542_000)
 
 	static func id(_ number: Int) -> UUID {
 		UUID(uuidString: "00000000-0000-4000-8000-00000000000\(number)")!
@@ -18,7 +21,7 @@ private struct FakeRides: RideSource {
 	/// Ride 0 is the newest.
 	func rides() async throws -> [Ride] {
 		(0..<count).map { number in
-			let start = Date(timeIntervalSince1970: 1_798_542_000 - Double(number) * 86400)
+			let start = newest - Double(number) * 86400
 			return Ride(
 				id: Self.id(number), start: start, end: start + 60, duration: 60, distance: nil,
 				sourceName: "Watch", device: nil)
@@ -30,7 +33,14 @@ private struct FakeRides: RideSource {
 	}
 
 	func route(_ id: Ride.ID) async throws -> Route {
-		Route(recorded: [[CLLocation(latitude: 49, longitude: 8), CLLocation(latitude: 49, longitude: 8)]
+		if let routeEnd, let ride = try await rides().first(where: { $0.id == id }) {
+			return Route(recorded: [[-30, 0].map { offset in
+				CLLocation(
+					coordinate: CLLocationCoordinate2D(latitude: 49, longitude: 8), altitude: 0, horizontalAccuracy: 1,
+					verticalAccuracy: 1, timestamp: ride.end + routeEnd + offset)
+			}])
+		}
+		return Route(recorded: [[CLLocation(latitude: 49, longitude: 8), CLLocation(latitude: 49, longitude: 8)]
 			.enumerated().map { index, location in
 				CLLocation(
 					coordinate: location.coordinate, altitude: 0, horizontalAccuracy: 1, verticalAccuracy: 1,
@@ -154,5 +164,51 @@ struct RideStoreTests {
 		await store.waitUntilSent()
 		#expect(store.newRides.count == 5)
 		#expect(store.message == "Abgebrochen: Nichts gesendet.")
+	}
+
+	// MARK: - Automatically
+
+	private func automaticStore(_ rides: FakeRides, since: Date) async throws -> (RideStore, StubServer) {
+		settings.automaticSince = since
+		let result = try await store(rides)
+		await result.0.waitUntilSent()
+		return result
+	}
+
+	@Test func sendsOnlyIfSwitchedOn() async throws {
+		let (store, server) = try await store()
+		await store.runInBackground()
+		#expect(uploads(server) == 0)
+		#expect(settings.lastBackgroundRun == nil)
+	}
+
+	@Test func sendsRidesSinceItWasSwitchedOn() async throws {
+		let rides = FakeRides(routeEnd: 0, newest: Date() - 3600)
+		let (store, server) = try await automaticStore(rides, since: Date() - 90000)
+		#expect(states(store) == [.sent, .sent, .new, .new, .new])
+		#expect(uploads(server) == 2)
+	}
+
+	@Test func waitsForTheRestOfTheRoute() async throws {
+		// the second ride is too old to wait any longer
+		let rides = FakeRides(count: 2, routeEnd: -600, newest: Date() - 3600)
+		let (store, server) = try await automaticStore(rides, since: Date() - 900_000)
+		#expect(states(store) == [.new, .sent])
+		#expect(uploads(server) == 1)
+		#expect(store.message == "Fertig: 1 gesendet, 1 noch ohne vollständige Route.")
+		store.send(store.rides[0])
+		await store.waitUntilSent()
+		#expect(states(store) == [.sent, .sent])
+	}
+
+	@Test func aRunInTheBackgroundEndsAfterSending() async throws {
+		let (store, server) = try await store(FakeRides(count: 1, routeEnd: 0, newest: Date() - 3600))
+		settings.automaticSince = Date() - 7200
+		async let first: Void = store.runInBackground()
+		async let second: Void = store.runInBackground()
+		_ = await (first, second)
+		#expect(states(store) == [.sent])
+		#expect(uploads(server) == 1)
+		#expect(settings.lastBackgroundRun?.result == "Fertig: 1 gesendet.")
 	}
 }

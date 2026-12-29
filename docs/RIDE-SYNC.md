@@ -130,7 +130,7 @@ Eine Webanwendung kann Apple Health nicht lesen, eine App auf dem iPhone muss di
 
 1. Der Nutzer erstellt in Wegelust unter „Einstellungen → Verbundene Dienste → Apple Watch“ einen Token.
 2. Er trägt Adresse und Token in der App ein.
-3. Die App zeigt die Radfahrten aus Apple Health und schickt die neuen auf Knopfdruck. Von selbst sendet sie noch nicht.
+3. Die App zeigt die Radfahrten aus Apple Health und schickt die neuen auf Knopfdruck, oder auf Wunsch [von selbst](../ios/README.md#automatisch-senden): beim Öffnen und, wenn iOS sie weckt, im Hintergrund.
 
 ### Eingang für Apps
 
@@ -144,6 +144,7 @@ Eine Webanwendung kann Apple Health nicht lesen, eine App auf dem iPhone muss di
 - Jeder Nutzer hat höchstens einen. Ein neuer ersetzt den alten. In der Datenbank steht nur sein Hash, angezeigt wird er einmal.
 - Er läuft nicht ab und gilt auch nach einem neuen Passwort weiter. Widerrufen kann ihn der Nutzer. Bei gesperrten Nutzern gilt er nicht.
 - 401 heißt Token ungültig, 413 zu groß, 422 nicht lesbar oder Speicher voll, 429 zu viele Anfragen.
+- Eine bekannte ID nimmt Wegelust nicht noch einmal an. Die App muss deshalb warten, bis die Route vollständig von der Watch da ist.
 - Fahrten kommen als Rennrad an, das Rad lässt sich danach ändern.
 
 ### Alternative Health Auto Export
@@ -205,5 +206,5 @@ Die Grenzen (die Hälfte, 1 km, 10 %) sind Startwerte und an echten Fahrten zu p
 1. ~~Mit einem echten Key die offenen Fragen zu Garmin klären~~ erledigt, siehe [Messung](#messung)
 2. ~~FIT-Dateien lesen und doppelte Fahrten erkennen~~ erledigt, auch für den Upload von Hand
 3. ~~Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Fahrten von Garmin holen“~~ erledigt, der erste Abruf mit einem echten Key steht aus
-4. ~~Eingang mit Token, danach eine erste App für das iPhone~~ erledigt, der Test auf einem iPhone steht aus
+4. ~~Eingang mit Token, danach eine erste App für das iPhone~~ erledigt, auf einem iPhone mit kostenloser Apple-ID getestet. Das Senden im Hintergrund ist dort noch zu prüfen.
 5. Entscheiden, ob die eigene App bleibt oder Health Auto Export sie ersetzt

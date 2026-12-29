@@ -15,6 +15,7 @@ struct SettingsView: View {
 	@State private var address = ""
 	@State private var newToken = ""
 	@State private var hasToken = false
+	@State private var isAutomatic = false
 	@State private var problem: String?
 	@State private var testResult: TestResult?
 	@State private var test: Task<Void, Never>?
@@ -61,6 +62,20 @@ struct SettingsView: View {
 					case nil: EmptyView()
 					}
 				}
+				Section {
+					Toggle("Neue Fahrten automatisch senden", isOn: $isAutomatic)
+					if isAutomatic, UIApplication.shared.backgroundRefreshStatus != .available {
+						// Health then also denies the access
+						Text("Im Hintergrund geht es erst, wenn du in der App „Einstellungen“ unter Allgemein → Hintergrundaktualisierung Wegelust einschaltest.")
+							.foregroundStyle(.red)
+					}
+					if isAutomatic, let last = settings.lastBackgroundRun {
+						LabeledContent("Zuletzt im Hintergrund", value: Format.dayAndTime(last.date))
+						Text(last.result).foregroundStyle(.secondary)
+					}
+				} footer: {
+					Text("Gilt für Fahrten ab dem Einschalten, ältere sendest du in der Übersicht. Beim Öffnen der App gehen sie sofort raus, im Hintergrund bestimmt iOS den Zeitpunkt.")
+				}
 				if let problem {
 					Section { Text(problem).foregroundStyle(.red) }
 				}
@@ -77,6 +92,7 @@ struct SettingsView: View {
 			}
 			.onAppear {
 				address = settings.address ?? ""
+				isAutomatic = settings.automaticSince != nil
 				attempt { hasToken = try settings.token() != nil }
 			}
 			.onChange(of: address) { clearResult() }
@@ -125,6 +141,7 @@ struct SettingsView: View {
 				try settings.saveToken(trimmedToken)
 			}
 			settings.address = url.absoluteString
+			settings.automaticSince = isAutomatic ? settings.automaticSince ?? Date() : nil
 			onChange()
 			dismiss()
 		}

@@ -45,6 +45,14 @@ struct Route: Equatable, Sendable {
 		Array(segments.joined())
 	}
 
+	/// The watch may still be transferring the rest. Without GPS at the end this can not be told apart.
+	func isComplete(until end: Date) -> Bool {
+		guard let last = segments.last?.last else {
+			return false
+		}
+		return end.timeIntervalSince(last.time) < 120
+	}
+
 	/// A single point is not a track, the server would reject it.
 	var isUsable: Bool {
 		segments.joined().count > 1
