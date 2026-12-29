@@ -174,7 +174,7 @@ Vorschläge, die noch geändert werden können:
 
 Schritt 1: Moduswahl mit Icons
 
-- [x] Icon mit kurzem Text darunter (Variante A), der vollständige Name als Tooltip und für Screenreader
+- [x] Icon mit kurzem Text darunter (Variante A), der vollständige Name für Screenreader
 - [x] „Mehrtägig“ als vierter Punkt
 
 Schritt 2: Tage im Datenmodell
