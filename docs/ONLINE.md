@@ -4,7 +4,7 @@ Stand: 2026-12-29. Ergänzt den [Umsetzungsplan](PLAN.md). Was davon umgesetzt i
 
 ## Ziel
 
-- Wegelust läuft unter https://wegelust.de auf einem Hetzner CAX21 (4 ARM-Kerne, 8 GB RAM, 80 GB) für rund 10 Leute.
+- Wegelust läuft unter https://wegelust.de auf einem netcup VPS Lite 2 G12.5s (4 x86-Kerne, 8 GB RAM, 160 GB) für rund 10 Leute.
 - Zugang nur mit Einladung durch den Admin.
 - Routen weltweit. Verpflegung und Übernachtungen für DACH und den Osten Frankreichs, weitere Regionen ergänzt der Admin.
 - Ein Testnutzer mit Demodaten zum Ausprobieren.
@@ -209,15 +209,15 @@ Nur Caddy ist von außen erreichbar. Alle anderen Dienste haben keine Ports auf 
 | brouter | 1,5 GB, davon Java 1 GB | 10,1 GB |
 | postgres | 1 GB | ca. 1 GB |
 | Import, vorübergehend | in app enthalten | ca. 7 GB |
-| **Summe** | **6,25 GB** | **ca. 33 GB von 80** |
+| **Summe** | **6,25 GB** | **ca. 33 GB von 160** |
 
 Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [Messwerte](#messwerte).
 
 ### Einmalig einrichten
 
-1. CAX21 mit Debian anlegen, Firewall von Hetzner: nur 22, 80 und 443.
+1. VPS Lite 2 G12.5s bei netcup mit Debian anlegen.
 2. DNS-Einträge (A, AAAA) für `wegelust.de` und `www.wegelust.de` auf den Server. `www` leitet auf `wegelust.de` um.
-3. `deploy/setup-server.sh` ausführen. Es richtet Docker, Swap, automatische Sicherheitsupdates, die Nutzer und den Timer ein. SSH nur mit Schlüssel.
+3. `deploy/setup-server.sh` ausführen. Es richtet Docker, Swap, die Firewall (nur 22, 80 und 443), automatische Sicherheitsupdates, die Nutzer und den Timer ein. SSH nur mit Schlüssel.
 4. Auf dem Server das Datenbankpasswort und das Passwort des Testnutzers erzeugen und den Lesezugriff auf die Registry eintragen.
 5. BRouter-Kacheln laden.
 6. Erstes Deployment starten. Der Import der Regionen beginnt von selbst, der Link für den Admin steht im Log der Anwendung.
@@ -236,7 +236,7 @@ Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [M
 
 ### Überlastung
 
-- Gegen große Angriffe auf das Netz hilft nur der Anbieter. Hetzner filtert laut eigener Angabe automatisch.
+- Gegen große Angriffe auf das Netz hilft nur der Anbieter. Was netcup filtert, ist nicht geprüft.
 - Anfragen pro IP sind begrenzt, bei Anmeldung und Einmal-Links besonders streng.
 - Teure Berechnungen gibt es nur nach der Anmeldung, und nur eine gleichzeitig. Die Warteschlange ist begrenzt.
 - RAM-Grenzen pro Container, damit ein Dienst nicht den ganzen Server mitreißt.
@@ -263,7 +263,7 @@ Bis Phase F abgeschlossen ist, verlangt Caddy ein gemeinsames Passwort (Basic Au
 Gestartet über „Run workflow“, optional mit einem früheren Commit:
 
 1. Tests ausführen.
-2. Images für `app` und `brouter` für ARM64 bauen und mit dem Commit-Hash in die GitHub Container Registry legen.
+2. Images für `app` und `brouter` für `linux/amd64` bauen und mit dem Commit-Hash in die GitHub Container Registry legen.
 3. Compose-Datei und Caddyfile per SSH kopieren.
 4. Auf dem Server die Datenbank in eine lokale Datei sichern, die letzten 3 bleiben liegen. Das hilft bei einer misslungenen Migration, ersetzt aber kein Backup.
 5. `docker compose pull` und `docker compose up -d --wait`.
@@ -273,7 +273,7 @@ Wegelust ist beim Wechsel kurz nicht erreichbar, laufende Suchen brechen ab.
 
 **Zurück zur alten Version:** Action mit dem früheren Commit starten. Das klappt nur, wenn das Schema noch passt. Spalten werden deshalb erst eine Version später gelöscht, als sie überflüssig werden.
 
-**ARM64:** Das Repository ist privat, ob dort ARM-Runner nutzbar sind, ist nicht geklärt. Nötig sind sie nicht: Die Build-Stufe im `Dockerfile` läuft mit `--platform=$BUILDPLATFORM` nativ, denn das Jar ist unabhängig von der Architektur. Nur die kleinen Schritte der letzten Stufe laufen emuliert.
+**Architektur:** Server und Runner sind beide x86, es muss nichts emuliert werden. Für einen Server mit ARM: in `deploy.yml` `platforms` auf `linux/arm64` ändern und davor `docker/setup-qemu-action` einfügen.
 
 ### Geheimnisse
 
@@ -327,10 +327,10 @@ Jede Phase ist für sich lauffähig und getestet.
 
 #### Anleitung: Server einrichten und erstes Deployment
 
-Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und bei GitHub nötig.
+Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und bei GitHub nötig.
 
 1. Zwei SSH-Schlüssel erzeugen, einen für sich und einen für die Action: `ssh-keygen -t ed25519 -f wegelust-deploy -N ""`
-2. CAX21 mit Debian 13, IPv4 und IPv6 anlegen, eigenen Schlüssel für root hinterlegen. Firewall: eingehend nur TCP 22, 80, 443 und UDP 443.
+2. netcup VPS Lite 2 G12.5s bestellen (x86, Mindestlaufzeit 3 Monate, Standort Nürnberg, falls verfügbar). Debian 13 möglichst schlank installieren, eigenen Schlüssel für root hinterlegen, IPv4 und IPv6 prüfen. Die Firewall richtet das Skript in Schritt 4 ein: eingehend nur TCP 22, 80, 443 und UDP 443. Gibt es bei netcup zusätzlich eine, muss sie dieselben Ports durchlassen.
 3. DNS: A und AAAA für `wegelust.de` und `www.wegelust.de`. Ohne beide bekommt Caddy kein Zertifikat.
 4. Dateien kopieren und das Skript in einer Sitzung als root ausführen, die offen bleibt. Es prüft die Schlüssel und zeigt am Ende, was noch zu tun ist, und einmalig das Passwort für die ganze Seite:
 
@@ -355,7 +355,7 @@ Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und 
 
 - [x] Impressum: Name, E-Mail-Adresse und ein Text über Wegelust. Eine Datenschutzerklärung gibt es vorerst nicht, denn die ersten Nutzer sind bekannt (Entscheidung von Benjamin).
 - [ ] Datenschutzerklärung, sobald der Kreis größer wird. Der Entwurf steht in der Historie (siehe [Anleitung](#anleitung-was-vor-der-ersten-einladung-von-benjamin-kommen-muss)). Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
-- [ ] Vertrag zur Auftragsverarbeitung mit Hetzner
+- [ ] Vertrag zur Auftragsverarbeitung mit netcup
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
@@ -366,7 +366,7 @@ Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und 
 
 1. **Datenschutz, später:** Sobald Leute außerhalb des bekannten Kreises dazukommen, den Entwurf zurückholen: Commit `c784ce4` enthält `privacy.html`, `fragments/legal.html` und die Variablen `WEGELUST_LEGAL_*`. Er zählt auf, was gespeichert wird, und markiert, was rechtlich zu prüfen ist. Klären, ob das Impressum dann eine Anschrift braucht.
 2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
-3. **Hetzner:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
+3. **netcup:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
 4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.
 5. **Von außen prüfen:** `nmap -Pn wegelust.de` (nur 22, 80, 443), TLS mit einem Test wie SSL Labs, Header mit `curl -I`.
 6. **Basic Auth abschalten:** Zeile `import password` im `deploy/Caddyfile` entfernen und deployen.
@@ -379,7 +379,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 ### Rahmen
 
 - Branch `online`, Phase A bis F der Reihe nach. Die Entscheidungen oben stehen fest.
-- Alles bleibt lokal: nicht pushen, keinen Server anlegen, nichts bei GitHub, Hetzner oder im DNS ändern. Was einen Server braucht, wird nur vorbereitet.
+- Alles bleibt lokal: nicht pushen, keinen Server anlegen, nichts bei GitHub, netcup oder im DNS ändern. Was einen Server braucht, wird nur vorbereitet.
 - Kleine Commits im Stil der Historie (englisch), nach jedem läuft `./mvnw verify` durch.
 - Erledigtes hier abhaken. Abweichungen, Messwerte und der nächste Schritt stehen hier. Was einen Server oder Benjamin braucht, bleibt offen und bekommt eine kurze Anleitung.
 - Nach jeder Phase prüft ein unabhängiger Agent die Änderungen, bei C und D mit Schwerpunkt auf Anmeldung und Zugriff auf fremde Daten. Bestätigte Fehler werden behoben, bevor es weitergeht.
@@ -430,6 +430,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Radrouten abschalten:** `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false`. Der Browser darf sich dann auch nicht mehr mit dem Dienst verbinden.
 - **PostgreSQL:** Dependabot schlägt keine neue Hauptversion vor. Sie würde mit einer leeren Datenbank starten, der Umzug ist Handarbeit (`pg_dump`, `pg_restore`).
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
+- **netcup statt Hetzner (29.12.2026):** Die günstigen Server von Hetzner waren nicht bestellbar, die übrigen zu teuer. Die Firewall richtet deshalb `setup-server.sh` mit nftables ein. Images für x86 und der Start auf x86 sind noch nicht getestet.
 
 ### Messwerte
 
@@ -463,7 +464,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 |---|---|
 | **Kein Backup:** Ein defekter Server oder ein Fehler kostet alle Daten aller Nutzer | Bewusst so entschieden. Eingeladene darauf hinweisen, der Export der eigenen Daten hilft. |
 | Zugangsdaten des Testnutzers verbreiten sich | Er sieht nur Demodaten und hat bei Suchen keinen Vorrang. Passwort ändern oder Nutzer sperren. |
-| CAX21 ausverkauft | CX33 (x86). Die Action baut dann für `linux/amd64`. |
+| VPS Lite 2 ausverkauft oder zu langsam | Hetzner CX33 (x86, ohne Änderungen) oder CAX21 (ARM, siehe [Deployment](#deployment)). Beide waren am 29.12.2026 nicht bestellbar. |
 | Einladungslink gerät in falsche Hände | Nur einmal gültig, Ablauf nach 7 Tagen. Der Admin sieht neue Accounts und kann sie sperren. |
 | `osmium` braucht mehr RAM als gedacht | Größere Auszüge auf dem Mac filtern oder kleinere Regionen wählen |
 
@@ -471,5 +472,5 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 
 - **Repository öffentlich machen:** vorher die ganze Historie auf Geheimnisse prüfen (z. B. mit `gitleaks`), danach in der Hilfe auf den Quellcode verlinken. Damit ist auch die Bedingung von Waymarked Trails erfüllt.
 - **Backup:** tägliche Kopie der Datenbank auf einen anderen Rechner, vor dem Hochladen verschlüsselt. Der Schlüssel darf nicht nur auf dem Server liegen. Die Wiederherstellung wird geübt. Ohne `region` und `place`, die lassen sich neu importieren.
-- **E-Mail:** Einladungen und Links für ein neues Passwort verschicken. Nötig sind eine freiwillige Adresse pro Nutzer und ein externer SMTP-Anbieter über Port 587, denn Hetzner sperrt 25 und 465 laut Forenberichten standardmäßig.
+- **E-Mail:** Einladungen und Links für ein neues Passwort verschicken. Nötig sind eine freiwillige Adresse pro Nutzer und ein externer SMTP-Anbieter über Port 587, denn Hoster sperren 25 und teils 465 oft standardmäßig. Bei netcup ist das nicht geprüft.
 - **Touren von Komoot übernehmen:** Komoot bietet laut [PLAN.md](PLAN.md) keinen offiziellen Massen-Export. Der Weg ist vorher zu klären, der GPX-Upload mehrerer Dateien geht schon heute.

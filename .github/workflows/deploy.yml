@@ -71,8 +71,6 @@ jobs:
         with:
           ref: ${{ needs.commit.outputs.sha }}
           persist-credentials: false
-      # The jar is built without it, only the last steps of the images need the platform of the server.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
@@ -82,8 +80,7 @@ jobs:
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
-          # The variable is only needed for a server that is not ARM64, for example linux/amd64.
-          platforms: ${{ vars.PLATFORM || 'linux/arm64' }}
+          platforms: linux/amd64
           push: true
           tags: ${{ needs.commit.outputs.images }}/${{ matrix.name }}:${{ needs.commit.outputs.sha }}
           build-args: |

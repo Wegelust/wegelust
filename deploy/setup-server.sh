@@ -30,7 +30,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q ca-certificates curl openssl sudo unattended-upgrades
+apt-get install -y -q ca-certificates curl nftables openssl sudo unattended-upgrades
 
 echo "Docker"
 if ! command -v docker > /dev/null; then
@@ -96,6 +96,48 @@ X11Forwarding no
 CONF
 sshd -t
 systemctl reload ssh
+
+echo "Firewall"
+# Not /etc/nftables.conf with its service: that one also removes the rules of Docker when it is restarted.
+# Ports published by Docker do not pass this chain, only Caddy has some.
+cat > /etc/wegelust-firewall.nft <<'CONF'
+table inet wegelust
+delete table inet wegelust
+table inet wegelust {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    ct state established,related accept
+    ct state invalid drop
+    iif lo accept
+    meta l4proto { icmp, ipv6-icmp } accept
+    udp dport 546 accept comment "DHCPv6"
+    tcp dport { 22, 80, 443 } accept
+    udp dport 443 accept
+  }
+}
+CONF
+nft --check --file /etc/wegelust-firewall.nft
+cat > /etc/systemd/system/wegelust-firewall.service <<'CONF'
+[Unit]
+Description=Firewall of Wegelust
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target shutdown.target
+Wants=network-pre.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft --file /etc/wegelust-firewall.nft
+
+[Install]
+WantedBy=multi-user.target
+CONF
+systemctl daemon-reload
+systemctl enable wegelust-firewall.service
+# also applies changes when the script is run again
+systemctl restart wegelust-firewall.service
 
 echo "Wegelust"
 install -d -m 750 -o deploy -g docker "$target"
