@@ -1,4 +1,5 @@
-FROM eclipse-temurin:25-jdk AS build
+# The jar is the same for every platform, so this never has to be emulated.
+FROM --platform=$BUILDPLATFORM eclipse-temurin:25-jdk AS build
 WORKDIR /build
 COPY .mvn .mvn
 COPY mvnw pom.xml ./

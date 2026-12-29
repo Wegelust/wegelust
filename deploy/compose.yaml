@@ -1,0 +1,122 @@
+# The services on the server, in /opt/wegelust. The images of app and brouter are in compose.override.yaml, which deploy.sh
+# writes for each version. Passwords and the like are in .env, see setup-server.sh.
+# Not the same as for development, where it would use that database.
+name: wegelust-online
+
+services:
+  caddy:
+    image: caddy:2.11.9
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site-password:/etc/caddy/site-password:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [public]
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    mem_limit: 256m
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  app:
+    restart: unless-stopped
+    environment:
+      SERVER_ADDRESS: 0.0.0.0
+      # Caddy tells the address of the visitor, and that the connection is encrypted.
+      SERVER_FORWARD_HEADERS_STRATEGY: native
+      SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
+      JAVA_TOOL_OPTIONS: -Xmx1g
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wegelust
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
+      WEGELUST_BASE_URL: https://${DOMAIN:?}
+      WEGELUST_BROUTER_URL: http://brouter:17777
+      WEGELUST_DEMO_USERNAME: ${WEGELUST_DEMO_USERNAME:-demo}
+      WEGELUST_DEMO_PASSWORD: ${WEGELUST_DEMO_PASSWORD:-}
+      WEGELUST_PLACES_DEFAULT_REGIONS: ${WEGELUST_PLACES_DEFAULT_REGIONS:-dach,alsace,lorraine,franche-comte}
+    volumes:
+      - places:/places
+    networks: [public, internal]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      brouter:
+        condition: service_healthy
+    healthcheck:
+      # the image has no curl
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # osmium needs up to 2.3 GB while a region is imported, see docs/ONLINE.md
+    mem_limit: 3840m
+    logging: *logging
+
+  brouter:
+    restart: unless-stopped
+    volumes:
+      - ${SEGMENTS_DIRECTORY:-./segments4}:/segments:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/17777"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1536m
+    logging: *logging
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wegelust
+      POSTGRES_USER: wegelust
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks: [internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wegelust"]
+      interval: 5s
+      retries: 10
+      start_period: 30s
+    cap_drop: [ALL]
+    # to prepare its directory, and to continue without root
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    shm_size: 128m
+    logging: *logging
+
+networks:
+  public:
+    # Without it visitors with IPv6 would all have the address of Docker, and share their limits.
+    enable_ipv6: true
+  # not connected to the internet
+  internal:
+    internal: true
+
+volumes:
+  caddy-data:
+  caddy-config:
+  places:
+  postgres-data:

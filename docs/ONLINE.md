@@ -319,11 +319,36 @@ Jede Phase ist für sich lauffähig und getestet.
 
 ### Phase E: Deployment
 
-- [ ] `download-segments.sh --all`
-- [ ] Dateien unter `deploy/`, `deploy.yml`, Dependabot
-- [ ] Basic Auth in Caddy, Begrenzung der Anfragen, Sicherheits-Header
+- [x] `download-segments.sh --all`
+- [x] Dateien unter `deploy/`, `deploy.yml`, Dependabot
+- [x] Basic Auth in Caddy, Begrenzung der Anfragen, Sicherheits-Header
 - [ ] Server einrichten, erstes Deployment
 - [ ] Rückkehr zur alten Version einmal ausprobieren
+
+#### Anleitung: Server einrichten und erstes Deployment
+
+Braucht Benjamin, denn dafür sind Konten bei Hetzner, beim Domain-Anbieter und bei GitHub nötig.
+
+1. Zwei SSH-Schlüssel erzeugen, einen für sich und einen für die Action: `ssh-keygen -t ed25519 -f wegelust-deploy -N ""`
+2. CAX21 mit Debian 13, IPv4 und IPv6 anlegen, eigenen Schlüssel für root hinterlegen. Firewall: eingehend nur TCP 22, 80, 443 und UDP 443.
+3. DNS: A und AAAA für `wegelust.de` und `www.wegelust.de`. Ohne beide bekommt Caddy kein Zertifikat.
+4. Dateien kopieren und das Skript als root ausführen. Es zeigt am Ende, was noch zu tun ist, und einmalig das Passwort für die ganze Seite:
+
+   ```
+   scp deploy/setup-server.sh scripts/download-segments.sh root@SERVER:
+   ssh root@SERVER 'DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh'
+   ```
+
+5. In einem zweiten Terminal `ssh admin@SERVER` testen, bevor das erste geschlossen wird. root kann sich danach nicht mehr anmelden.
+6. Kacheln laden (`systemctl start --no-block wegelust-segments`) und warten, bis sie da sind.
+7. Token bei GitHub nur mit `read:packages` erzeugen und damit auf dem Server `sudo -u deploy docker login ghcr.io`.
+8. GitHub: Environment `production` anlegen, nur für den Branch `main`. Secrets: `SSH_KEY` (privater Schlüssel der Action), `SSH_HOST_KEY` (letzte Zeile der Ausgabe des Skripts), `SSH_HOST` (`wegelust.de`).
+9. `online` nach `main` bringen, unter Actions „Deploy“ starten.
+10. Link für den Admin: `ssh admin@wegelust.de`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
+
+**Danach prüfen:** Zertifikat und Umleitung von `www`, Port-Scan von außen (`nmap -Pn wegelust.de`, nur 22, 80, 443), Neustart des Servers, Tempo der Suche. Auch über IPv6: Nach 11 falschen Anmeldungen von einem Rechner muss ein anderer sich noch anmelden können. Sonst sieht Wegelust nur die Adresse von Docker.
+
+**Alte Version:** „Deploy“ mit dem früheren Commit starten, z. B. direkt nach dem zweiten Deployment einmal ausprobieren.
 
 ### Phase F: Vor der ersten Einladung
 
@@ -356,7 +381,7 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A bis C sind fertig und geprüft, Phase D ist fertig. Nächster Schritt: Prüfung von Phase D durch einen Agent, danach Phase E.
+Phase A bis D sind fertig und geprüft, Phase E ist vorbereitet, soweit es ohne Server geht. Nächster Schritt: Prüfung von Phase E durch einen Agent, danach Phase F.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
@@ -380,6 +405,12 @@ Phase A bis C sind fertig und geprüft, Phase D ist fertig. Nächster Schritt: P
 - **Demodaten:** `scripts/create-demo-data.py` erzeugt sie mit einer laufenden Anwendung. Beim Ansehen fielen Stichwege auf, weil einige Wegpunkte neben der Strecke lagen, und die Silvretta-Tour fuhr nicht über die Hochalpenstraße. Die Wegpunkte sind verlegt, die Tabelle oben nennt die neuen Werte. Emmental und Kraichgau sind jetzt echte Runden. Ob Straßen gerade gesperrt sind, z. B. Pässe im Winter, ist nicht geprüft.
 - **Bilder der Demo-Strecken** liegen in `data/demo-bilder` (nicht in Git).
 - **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird um 3:30 Uhr.
+- **Prüfung von Phase D:** Behoben sind unter anderem: ein Passkey, der sich aus einer alten Sitzung einem Admin zuordnen ließ, ein unvollständiger Export ohne Fehlermeldung und Anmeldungen, die eine gleichzeitige Sperre überlebten. Bei jeder Anfrage wird jetzt geprüft, ob der Account noch gilt.
+- **Begrenzung der Anfragen** macht die Anwendung, denn Caddy kann es nur mit einer Erweiterung und einem eigenen Image: 600 pro Minute und Adresse, 30 bei Anmeldung und Links. Skripte und Ähnliches zählen nicht.
+- **Content Security Policy** kommt aus der Anwendung, damit sie auch beim Entwickeln gilt. `style-src-attr 'unsafe-inline'` ist für Breiten und Farben nötig, die von Daten abhängen.
+- **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
+- **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
+- **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte
@@ -400,6 +431,13 @@ Phase A bis C sind fertig und geprüft, Phase D ist fertig. Nächster Schritt: P
 
 - `osmium` braucht bis 2,3 GB, unabhängig von der Größe der Region und der Anzahl der Threads: Es merkt sich benötigte Knoten in einer Bitmap über alle IDs von OpenStreetMap. Zusammen mit Java (1 GB Heap) reichen 3 GB nicht sicher, deshalb 3,75 GB für `app`.
 - Alle vier Regionen belegen in der Datenbank 60 MB. Der Plan ging von 520.000 Orten aus, es sind rund 300.000.
+
+**Deployment lokal getestet (Phase E, 29.12.2026)** mit Docker Desktop (ARM64) und Caddy mit eigenem Zertifikat:
+
+- Alle Dienste sind nach 11 Sekunden bereit. RAM im Leerlauf: app 396 MB, brouter 59 MB, postgres 54 MB, caddy 23 MB.
+- Geprüft: Umleitung von HTTP und `www`, 401 ohne Passwort, `/actuator` 404, 413 bei zu großen Anfragen, Cookies mit `Secure`, gefälschtes `X-Forwarded-For` ohne Wirkung, kein Token im Log von Caddy, kein Internet für BRouter. Im Browser: Admin mit Passkey, Karte mit Radrouten und Schummerung ohne Verstoß gegen die Content Security Policy.
+- `setup-server.sh` lief in einem Container mit Debian 13 zweimal durch. systemd, Swap und Docker waren dabei Attrappen.
+- Nicht getestet: `deploy.sh` als Ganzes (nur die Sicherung und der Start der Dienste einzeln), die Action, der Import im Container (lokal zu wenig freier Platz) und IPv6.
 
 ## Risiken
 
