@@ -11,7 +11,7 @@ import java.util.List;
 
 /** @param timeZone GPX files contain times in UTC, they are shown in this zone */
 @ConfigurationProperties("wegelust")
-public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Overpass overpass, Places places,
+public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Places places,
 								Suggestions suggestions, Trips trips) {
 
 	/**
@@ -33,9 +33,6 @@ public record WegelustProperties(ZoneId timeZone, Map map, Brouter brouter, Over
 			int wanted = parallelism > 0 ? parallelism : Runtime.getRuntime().availableProcessors();
 			return Math.clamp(wanted, 1, MAX_PARALLELISM);
 		}
-	}
-
-	public record Overpass(URI url, double privacyTrimMeters) {
 	}
 
 	/**

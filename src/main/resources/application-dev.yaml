@@ -2,11 +2,8 @@
 spring:
   docker:
     compose:
-      # Starts the own Overpass server as well, see below.
-      profiles:
-        active: overpass
       start:
-        # By default nothing is started when any of the services is already running, e.g. only Overpass.
+        # By default nothing is started when any of the services is already running.
         skip: never
   thymeleaf:
     cache: false
@@ -32,6 +29,3 @@ wegelust:
     reserve: 2GB
     # Not everyone has it installed, so it runs in a container. See compose.yaml.
     osmium: [docker, compose, run, --rm, --no-TTY, --quiet-build, osmium]
-  overpass:
-    # Own server to spare the public one, started together with the application
-    url: http://localhost:12345/api/interpreter

@@ -205,13 +205,13 @@ Nur Caddy ist von außen erreichbar. Alle anderen Dienste haben keine Ports auf 
 |---|---|---|
 | System, Docker-Images | | ca. 10 GB |
 | Swap | | 4 GB |
-| app, mit `osmium` | 3 GB, davon Java 1 GB | |
+| app, mit `osmium` | 3,75 GB, davon Java 1 GB | |
 | brouter | 1,5 GB, davon Java 1 GB | 10,1 GB |
-| postgres | 1 GB | ca. 4 GB |
+| postgres | 1 GB | ca. 1 GB |
 | Import, vorübergehend | in app enthalten | ca. 7 GB |
-| **Summe** | **5,5 GB** | **ca. 35 GB von 80** |
+| **Summe** | **6,25 GB** | **ca. 33 GB von 80** |
 
-Der Speicherbedarf von `osmium` und die Größe der Datenbank sind geschätzt. Phase B misst beides.
+Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [Messwerte](#messwerte).
 
 ### Einmalig einrichten
 
@@ -294,11 +294,11 @@ Jede Phase ist für sich lauffähig und getestet.
 
 ### Phase B: Orte in der Datenbank
 
-- [ ] Erkennung der Arten aus `OverpassClient` herauslösen, `shop=convenience` ergänzen
-- [ ] Tabellen `region` und `place`, Import mit `osmium`
-- [ ] Neuer `PoiProvider`, Hinweis bei fehlenden Daten
-- [ ] Vergleich mit Overpass, Speicher und Platz messen
-- [ ] Overpass entfernen, README und Datenschutz anpassen
+- [x] Erkennung der Arten aus `OverpassClient` herauslösen, `shop=convenience` ergänzen
+- [x] Tabellen `region` und `place`, Import mit `osmium`
+- [x] Neuer `PoiProvider`, Hinweis bei fehlenden Daten
+- [x] Vergleich mit Overpass, Speicher und Platz messen
+- [x] Overpass entfernen, README und Datenschutz anpassen
 
 ### Phase C: Nutzer
 
@@ -356,16 +356,35 @@ Dieser Abschnitt genügt, um in einer neuen Session weiterzumachen: „Mach mit 
 
 ### Stand
 
-Phase A ist fertig. Nächster Schritt: Phase B.
+Phase A und B sind fertig. Nächster Schritt: Prüfung von Phase B, danach Phase C.
 
 ### Abweichungen und Entscheidungen beim Umsetzen
 
 - **Actions** sind auf Commit-Hashes festgelegt, weil sich Tags nachträglich verschieben lassen. Dependabot aktualisiert sie.
+- **`shop=convenience`** ist eine eigene Art „Minimarkt“ und wird wie die anderen vorausgewählt.
+- **`osmium` beim Entwickeln** läuft im Container (`docker/osmium`), damit es nicht installiert sein muss. Im Image der Anwendung ist es enthalten.
+- **Kleine Region mit dem Profil `dev`:** Regierungsbezirk Karlsruhe (`karlsruhe-regbez`).
+- **Die voreingestellten Regionen** werden nur angelegt, wenn es noch gar keine gibt. Vom Admin entfernte kommen so nicht zurück.
 - Schneller testen: `./mvnw verify -DforkCount=3` verteilt die Testklassen auf drei JVMs (10 statt 15 Sekunden).
 
 ### Messwerte
 
-Noch keine.
+**Vergleich mit Overpass (Phase B, 29.12.2026):** sieben Gebiete (Karlsruhe–Freiburg, Berlin, Wien, Klausen–Furka, Tirol, Hamburg–Rügen, Basel), zusammen rund 24.600 Orte.
+
+- Bei allen gemeinsamen Orten sind Art, Name, Öffnungszeiten, Webseite, Mittelpunkt und Radius gleich.
+- Nur im neuen Import: 272 Orte, alle im Elsass. Der Overpass-Server kennt nur DACH.
+- Nur bei Overpass: 18 Orte (unter 0,1 %). Alle sind Relationen vom Typ `site`, `building` oder `collection`. `osmium export` gibt nur Flächen aus, also `multipolygon` und `boundary`. Hingenommen, denn sie auszuwerten wäre ein eigener Schritt für einzelne Orte.
+- Eine Suche dauert 10 bis 140 ms, bei Overpass 90 bis 1200 ms.
+
+**Import auf dem Entwicklungsrechner**, ohne das Herunterladen:
+
+| | DACH | Elsass, Lothringen, Franche-Comté |
+|---|---|---|
+| Dauer | 92 s | je 2 bis 3 s |
+| Orte | 283.519 | je 5.000 bis 7.000 |
+
+- `osmium` braucht bis 2,3 GB, unabhängig von der Größe der Region und der Anzahl der Threads: Es merkt sich benötigte Knoten in einer Bitmap über alle IDs von OpenStreetMap. Zusammen mit Java (1 GB Heap) reichen 3 GB nicht sicher, deshalb 3,75 GB für `app`.
+- Alle vier Regionen belegen in der Datenbank 60 MB. Der Plan ging von 520.000 Orten aus, es sind rund 300.000.
 
 ## Risiken
 

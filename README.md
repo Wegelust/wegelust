@@ -103,34 +103,32 @@ Benötigt Java 25 und ein laufendes Docker.
 
 Beim Start fährt Wegelust die Dienste aus `compose.yaml` selbst hoch und beim Beenden wieder herunter. In der IDE genügt es deshalb, `WegelustApplication` mit dem Profil `dev` zu starten.
 
-Das Profil `dev` schaltet das Caching von Templates, Skripten und Styles aus und nutzt den [eigenen Overpass-Server](#eigener-overpass-server). Ohne das Profil behalten Browser die Dateien ein Jahr lang. Ihre Adressen enthalten einen Hash des Inhalts, geänderte Dateien werden deshalb trotzdem sofort geladen.
+Das Profil `dev` schaltet das Caching von Templates, Skripten und Styles aus und importiert nur eine kleine Region (siehe [Verpflegung und Übernachtungen](#verpflegung-und-übernachtungen)). Ohne das Profil behalten Browser die Dateien ein Jahr lang. Ihre Adressen enthalten einen Hash des Inhalts, geänderte Dateien werden deshalb trotzdem sofort geladen.
 
-Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `WEGELUST_OVERPASS_URL`. Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr, sie beginnen jetzt mit `WEGELUST_`. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
+Einstellungen stehen in `src/main/resources/application.yaml` und lassen sich mit Umgebungsvariablen überschreiben, z. B. `WEGELUST_BROUTER_URL`. Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr, sie beginnen jetzt mit `WEGELUST_`. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
 
 Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME_ZONE` (Standard: `Europe/Berlin`).
 
-#### Eigener Overpass-Server
+#### Verpflegung und Übernachtungen
 
-Verpflegung und Übernachtungen kommen vom öffentlichen Overpass-Server. Er weist ab, wer zu oft fragt. Zum Entwickeln und Testen gibt es deshalb einen eigenen für Deutschland, Österreich und die Schweiz. Mit dem Profil `dev` startet er zusammen mit der Anwendung, von Hand geht es so:
+Die Orte kommen aus [OpenStreetMap](https://www.openstreetmap.org/copyright). Wegelust lädt dafür Auszüge von [Geofabrik](https://download.geofabrik.de), sucht mit `osmium` die passenden Orte heraus und speichert sie in der eigenen Datenbank. Eine Suche verlässt den Rechner deshalb nicht.
 
-```shell
-docker compose --profile overpass up -d
-```
+Beim ersten Start beginnt der Import von selbst:
 
-Der erste Start lädt über 6 GB von [Geofabrik](https://download.geofabrik.de) und importiert daraus nur die Orte, die Wegelust sucht. Bis das fertig ist, antwortet der Server nicht. Das Profil `dev` (`application-dev.yaml`) stellt Wegelust auf diesen Server um, ohne das Profil fragt es den öffentlichen. Läuft Wegelust selbst in Docker, geht das mit `WEGELUST_OVERPASS_URL=http://overpass/api/interpreter`.
+| Start mit | Regionen | Dauer |
+|---|---|---|
+| Docker (`--profile app`) | Deutschland, Österreich, Schweiz, Elsass, Lothringen, Franche-Comté | lädt fast 7 GB |
+| Profil `dev` | nur Regierungsbezirk Karlsruhe | ein bis zwei Minuten |
 
-Die Daten aktualisieren sich nicht von selbst. Für einen neuen Stand das Volume `overpass-data` löschen und neu starten. Einen anderen Auszug wählt `OVERPASS_EXTRACT_URL`.
+Bis der Import einer Region fertig ist, gibt es dort keine Orte. Führt eine Route durch ein Gebiet ohne Daten, sagt Wegelust das. Routen gibt es unabhängig davon überall, wo Routingdaten geladen sind (siehe [Starten](#starten)). Einmal im Monat lädt Wegelust alle Regionen neu, sofern es dann läuft.
 
-Welche Orte Wegelust findet, hängt vom Server ab:
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `WEGELUST_PLACES_DEFAULT_REGIONS` | `dach,alsace,lorraine,franche-comte` | Regionen für den ersten Start, mit den IDs aus dem [Verzeichnis](https://download.geofabrik.de/index-v1-nogeom.json) |
+| `WEGELUST_PLACES_RESERVE` | `15GB` | Platz, der nach dem Laden eines Auszugs frei bleiben muss |
+| `WEGELUST_PLACES_UPDATE_CRON` | `0 0 3 2 * *` | Zeitpunkt der Aktualisierung, `-` schaltet sie aus |
 
-| Server | Verpflegung und Übernachtungen |
-|---|---|
-| Öffentlich (Standard) | weltweit |
-| Eigener (Profil `dev`) | nur in Deutschland, Österreich und der Schweiz |
-
-Mit dem eigenen Server fehlen also Orte in allen anderen Ländern, z. B. im Elsass oder in Südtirol. Routen führen trotzdem dorthin, aber eine Mehrtagestour kann dort nicht übernachten und hat deshalb weniger oder keine Varianten.
-
-Routen gibt es unabhängig davon nur, wo Routingdaten geladen sind (siehe [Starten](#starten)).
+Mit dem Profil `dev` läuft `osmium` in einem Container (Dienst `osmium` in `compose.yaml`), es muss also nicht installiert sein.
 
 #### Satellitenbilder
 
@@ -182,10 +180,10 @@ Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen un
 | [Waymarked Trails](https://cycling.waymarkedtrails.org) | Ebene „Radrouten“ | Browser, wenn eingeblendet |
 | [Mapterhorn](https://mapterhorn.com/attribution) | Höhendaten für „Relief“ und „Höhenlinien“ | Browser, wenn eingeblendet |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellitenbilder | Browser, wenn eingeschaltet und ausgewählt |
-| [Overpass API](https://overpass-api.de) | Suche nach Verpflegung und Übernachtung | Server |
+| [Geofabrik](https://download.geofabrik.de) | Auszüge von OpenStreetMap für Verpflegung und Übernachtung | Server, nur beim Import |
 | [BRouter](https://brouter.de) | Routenberechnung | läuft lokal, nur die Routingdaten werden geladen |
 
-Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Was an Overpass geht, steht unter [Datenschutz](docs/PLAN.md#datenschutz).
+Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Orte und Routen berechnet Wegelust selbst, dafür verlässt keine Position den Rechner.
 
 ## Lizenz
 

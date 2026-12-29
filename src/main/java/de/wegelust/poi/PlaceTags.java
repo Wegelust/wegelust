@@ -10,10 +10,10 @@ import java.util.regex.Pattern;
 /** Tells from the tags of OpenStreetMap what a place is. */
 public record PlaceTags(Map<String, String> tags) {
 
-	/** Many huts where food is served are only tagged as restaurants, their names tell what they are. In lower case. */
-	static final String HUT_NAME = "(^|[^p])alm([ -]|$)|(alp|hütte)([ -]|$)|jausenstation|berghaus|berggast"
-		+ "|bergrestaurant|alpengast|alpwirtschaft|alprestaurant";
-	private static final Pattern HUT_NAME_PATTERN = Pattern.compile(HUT_NAME, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+	/** Many huts where food is served are only tagged as restaurants, their names tell what they are. */
+	private static final Pattern HUT_NAME = Pattern.compile("(^|[^p])alm([ -]|$)|(alp|hütte)([ -]|$)|jausenstation|berghaus|berggast"
+		+ "|bergrestaurant|alpengast|alpwirtschaft|alprestaurant",
+		Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 	private static final Set<String> GASTRONOMY = Set.of("restaurant", "cafe", "biergarten", "pub", "fast_food");
 
 	/** What the place is within the category, or null if it does not belong to it. */
@@ -82,7 +82,7 @@ public record PlaceTags(Map<String, String> tags) {
 			return false;
 		}
 		return tag("tourism").equals("alpine_hut")
-			|| (GASTRONOMY.contains(tag("amenity")) && HUT_NAME_PATTERN.matcher(tag("name")).find());
+			|| (GASTRONOMY.contains(tag("amenity")) && HUT_NAME.matcher(tag("name")).find());
 	}
 
 	/** Fountains only count if their water is known to be drinkable. Campsites and the like also have water, but not for everyone. */

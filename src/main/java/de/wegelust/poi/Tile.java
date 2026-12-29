@@ -3,13 +3,9 @@ package de.wegelust.poi;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.TreeSet;
 
 /** A part of a fixed grid, in Central Europe about 11 km wide and high. */
 record Tile(int x, int y) {
@@ -50,23 +46,5 @@ record Tile(int x, int y) {
 				tiles.add(new Tile(x, y));
 			}
 		}
-	}
-
-	/** Bounding boxes in the syntax of Overpass. Tiles next to each other share one. */
-	static List<String> boxes(Collection<Tile> tiles) {
-		List<String> boxes = new ArrayList<>();
-		for (int y : new TreeSet<>(tiles.stream().map(Tile::y).toList())) {
-			TreeSet<Integer> row = new TreeSet<>(tiles.stream().filter(tile -> tile.y == y).map(Tile::x).toList());
-			while (!row.isEmpty()) {
-				int first = row.pollFirst();
-				int last = first;
-				while (row.remove(last + 1)) {
-					last++;
-				}
-				boxes.add(String.format(Locale.ROOT, "(%.2f,%.2f,%.2f,%.2f)",
-					y * HEIGHT, first * WIDTH, (y + 1) * HEIGHT, (last + 1) * WIDTH));
-			}
-		}
-		return boxes;
 	}
 }
