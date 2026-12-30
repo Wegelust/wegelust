@@ -89,8 +89,8 @@ Noch offen: ob dasselbe Highlight in zwei Touren genau dieselben Koordinaten hat
 
   ```sh
   mkdir komoot
-  uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot
   uvx komootgpx@1.6.2 -l | tee komoot/touren.txt
+  uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot
   ```
 
 - [x] `-S` statt `-s`: `-s` überspringt jede vorhandene Datei, auch wenn die Tour in Komoot geändert wurde.
