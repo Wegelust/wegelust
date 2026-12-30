@@ -771,7 +771,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			navigate(parse(PARENT_PATHS[PARENTS[current.view]]), true);
 		}
 	});
-	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */
+	/** Leaves one thing after the other: the selected climb or pause, the tour, the choice between lines, the preview. */
 	document.addEventListener("keydown", (event) => {
 		if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || !toursVisible() || event.target.matches("input")) {
 			return;
@@ -779,7 +779,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		if (current.achievements) {
 			navigate(parse(LISTS.ridden), true);
 		} else if (!current.selected) {
-			lines.closePreview();
+			if (!lines.closeChoice()) {
+				lines.closePreview();
+			}
 		} else if (!deselectPlace()) {
 			navigate(parse(LISTS[current.kind]), true);
 		}

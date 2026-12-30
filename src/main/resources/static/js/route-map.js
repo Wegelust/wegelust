@@ -9,6 +9,9 @@ const PLANNED_WIDTH = { outline: [5.5, 10], line: [3.5, 6] };
 const SELECTED_DAY_OUTLINE = [8, 13];
 /** Thinner when zoomed out, so that tours close to each other do not become a blot. */
 const lineWidth = (country, region) => ["interpolate", ["linear"], ["zoom"], 5, country, 10, region];
+/** Many tours together would cover the map when zoomed out. There they are thin and let it shine through, those on top of each other less. */
+const toursByZoom = (country, near) => ["interpolate", ["linear"], ["zoom"], 6, country, 12, near];
+const toursOpacity = (dimmed) => (dimmed ? DIMMED_OPACITY : toursByZoom(0.75, 1));
 /** Flat and downhill parts have the color of the route. */
 const slopeColor = (color) => ["interpolate", ["linear"], ["coalesce", ["get", "slope"], 0],
 	0, color, 0.5, SLOPE_START, ...SLOPE_COLORS.flatMap((slope, index) => [index + 1, slope])];
@@ -567,13 +570,14 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const toursLayout = { ...layout, "line-sort-key": ["get", "order"] };
 		map.addLayer({
 			id: "tours-outline", type: "line", source: "tours", layout: toursLayout,
-			paint: { "line-color": "#ffffff", "line-width": lineWidth(2.5, 7) },
+			paint: { "line-color": "#ffffff", "line-width": toursByZoom(2.25, 7), "line-opacity": toursOpacity(false) },
 		});
 		map.addLayer({
 			id: "tours", type: "line", source: "tours", layout: toursLayout,
 			paint: {
 				"line-color": ["match", ["get", "color"], ...TOUR_COLORS.flatMap((color, index) => [index, color]), token("--color-route")],
-				"line-width": lineWidth(1.5, 3.5),
+				"line-width": toursByZoom(1.25, 3.5),
+				"line-opacity": toursOpacity(false),
 			},
 		});
 		const highlighted = ["get", "highlighted"];
@@ -709,10 +713,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	const setData = (source, data) => ready.then(() => map.getSource(source).setData(data));
 
-	/** The rendered line next to the point, or null. On a shared road it is the one with the highest order. */
-	function topLineAt(point, layers, orderOf) {
+	/** The rendered lines next to the point. On a shared road there are several, the one with the highest order comes first. */
+	function linesAt(point, layers, orderOf) {
 		if (!map.getLayer("gaps")) {
-			return null;
+			return [];
 		}
 		const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
 		const lines = map.queryRenderedFeatures(box, { layers }).map((feature) => ({
@@ -723,8 +727,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const nearest = Math.min(REACH, ...lines.map(({ distance }) => distance));
 		return lines
 			.filter(({ distance }) => distance < REACH && distance <= nearest + SAME_ROAD)
-			.reduce((top, current) => (top && top.order >= current.order ? top : current), null)?.feature ?? null;
+			.sort((a, b) => b.order - a.order)
+			.map(({ feature }) => feature);
 	}
+	const topLineAt = (...args) => linesAt(...args)[0] ?? null;
 
 	const heatmap = { visible: false, dimmed: false, hiddenAt: 0, changes: 0 };
 
@@ -893,7 +899,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			tourFilter.selected = id;
 			filterTours();
 			for (const layer of ["tours-outline", "tours"]) {
-				map.setPaintProperty(layer, "line-opacity", dimmed ? DIMMED_OPACITY : 1);
+				map.setPaintProperty(layer, "line-opacity", toursOpacity(dimmed));
 			}
 			heatmap.dimmed = dimmed;
 			fadeHeatmap(HEATMAP_FADE_IN);
@@ -907,11 +913,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			collection(coordinates ? [{ ...line(coordinates), properties: { color } }] : [])),
 		/** Emphasizes parts of the route, independent of a highlighted tour. */
 		setSections: (lines) => setData("sections", collection(lines.map(line))),
-		/** The line next to the point: the id of a tour, "route" or null. On a shared road it is the one on top. */
-		lineAt(point) {
+		/** The lines next to the point: ids of tours and "route". On a shared road there are several, the one on top comes first. */
+		linesAt(point) {
 			const isRoute = ({ layer }) => layer.id === "route";
-			const top = topLineAt(point, ["tours", "route"], (feature) => (isRoute(feature) ? Infinity : feature.properties.order));
-			return top && (isRoute(top) ? "route" : top.id ?? null);
+			// a line that crosses the border of a tile is found twice
+			return [...new Set(linesAt(point, ["tours", "route"], (feature) => (isRoute(feature) ? Infinity : feature.properties.order))
+				.map((feature) => (isRoute(feature) ? "route" : feature.id)))];
 		},
 		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
