@@ -191,6 +191,13 @@ class PageController {
 		return toursPage("tour", user, model);
 	}
 
+	/** They cover the list of the ridden tours, which is there again after closing them. */
+	@GetMapping("/erfolge")
+	String achievements(@AuthenticationPrincipal SignedInUser user, Model model) {
+		model.addAttribute("achievements", true);
+		return recordings(user, model);
+	}
+
 	/** The rides along a tour. The page loads them afterwards, because all lines may have to be compared for that. */
 	@GetMapping("/touren/{id}/fahrten")
 	String ridesOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {

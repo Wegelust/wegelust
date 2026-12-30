@@ -2,6 +2,8 @@ package de.wegelust.web;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import de.wegelust.achievement.AchievementService;
+import de.wegelust.achievement.Achievements;
 import de.wegelust.analysis.Climb;
 import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.Slope;
@@ -111,12 +113,13 @@ class ApiController {
 	private final StorageUsage storage;
 	private final RouteFollower follower;
 	private final SurfaceQueue surfaces;
+	private final AchievementService achievements;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
 				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
-				  StorageUsage storage, RouteFollower follower, SurfaceQueue surfaces) {
+				  StorageUsage storage, RouteFollower follower, SurfaceQueue surfaces, AchievementService achievements) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -132,6 +135,7 @@ class ApiController {
 		this.storage = storage;
 		this.follower = follower;
 		this.surfaces = surfaces;
+		this.achievements = achievements;
 	}
 
 	@PostMapping("/routes")
@@ -320,6 +324,18 @@ class ApiController {
 	Remembered.TripForm rememberTrip(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.TripForm request) {
 		remembered.updateTrip(user.id(), request);
 		return request;
+	}
+
+	@PutMapping("/remembered/achievements")
+	Remembered.AchievementChoice rememberAchievements(@AuthenticationPrincipal SignedInUser user,
+													  @Valid @RequestBody Remembered.AchievementChoice request) {
+		remembered.updateAchievements(user.id(), request);
+		return request;
+	}
+
+	@GetMapping("/achievements")
+	Achievements achievements(@AuthenticationPrincipal SignedInUser user) {
+		return achievements.find(user.id());
 	}
 
 	@GetMapping("/heatmap")

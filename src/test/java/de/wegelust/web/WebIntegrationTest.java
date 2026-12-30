@@ -630,11 +630,14 @@ class WebIntegrationTest {
 			{"baseMap": "SATELLITE", "cycleRoutes": true, "cycleRoutesOpacity": 80, "hillshading": false,
 			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "terrain": true, "heatmap": "GRAVEL"}""");
 		remember("trip", trip);
+		assertThat(remembered.get(USER.id()).achievements().animation()).isTrue();
+		remember("achievements", "{\"animation\": false}");
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
-				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000)));
+				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
+			new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
 	}
@@ -652,6 +655,23 @@ class WebIntegrationTest {
 				{"baseMap": "STANDARD", "cycleRoutes": true, "cycleRoutesOpacity": 100, "hillshading": true,
 				 "hillshadingOpacity": 0, "contours": true, "contoursOpacity": 100, "terrain": false, "heatmap": "OFF"}"""))
 			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void achievementsCoverTheListOfRides() throws Exception {
+		mvc.perform(get("/api/achievements")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.rides").value(0)).andExpect(jsonPath("$.mountains").isEmpty());
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(not(containsString("id=\"achievements-box\""))));
+
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
+
+		mvc.perform(get("/api/achievements")).andExpect(jsonPath("$.rides").value(1));
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("id=\"achievements-box\"")))
+			.andExpect(content().string(containsString("href=\"/erfolge\"")));
+		mvc.perform(get("/erfolge")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"tours\"")))
+			.andExpect(content().string(containsString("id=\"achievements-box\"")));
 	}
 
 	@Test

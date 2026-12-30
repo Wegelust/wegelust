@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.IntStream;
 
 /** Finds climbs. The elevations are sampled in even steps and averaged over 100 m to remove jumps in the data. */
 public final class ElevationProfile {
@@ -69,6 +70,27 @@ public final class ElevationProfile {
 			result[i] = sum / (to - from + 1);
 		}
 		return result;
+	}
+
+	/** Empty if the route has no elevation. */
+	public Optional<Summit> highest() {
+		return IntStream.range(0, elevations.length).boxed()
+			.max(Comparator.<Integer>comparingDouble(i -> elevations[i]).thenComparing(Comparator.reverseOrder()))
+			.map(i -> new Summit(elevations[i], i * STEP));
+	}
+
+	/**
+	 * In even steps from the start to the end, empty if the route has no elevation.
+	 *
+	 * @param count at least 2
+	 */
+	public List<Double> heights(int count) {
+		return elevations.length == 0 ? List.of() : IntStream.range(0, count)
+			.mapToObj(i -> elevations[(int) Math.round((double) i / (count - 1) * (elevations.length - 1))]).toList();
+	}
+
+	/** @param atMeters distance from the start of the route */
+	public record Summit(double elevation, double atMeters) {
 	}
 
 	/** The steepest part of at least 200 m. Empty if the route is shorter than that or has no elevation. */
