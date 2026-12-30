@@ -64,7 +64,7 @@ export function createTourDetail(routeMap, profile, panel) {
 	}
 
 	const fitRoute = () => routeMap.fit(route.coordinates, { animate: true });
-	const showFitButton = routeMap.addButton("Ganze Tour zeigen", FIT_ICON, fitRoute);
+	const { setVisible: showFitButton } = routeMap.addButton("Ganze Tour zeigen", FIT_ICON, fitRoute);
 
 	/** Ends the selection of a place without moving the map. False if none was selected. */
 	function deselect() {
