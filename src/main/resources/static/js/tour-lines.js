@@ -13,8 +13,8 @@ const toLine = (paths) => ({ id, properties, geometry }) => ({
 });
 /** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
 const KINDS = {
-	planned: { load: loadTourLines, toLine: toLine((id) => [`/touren/${id}`]) },
-	ridden: { load: loadRecordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)) },
+	planned: { load: loadTourLines, toLine: toLine((id) => [`/touren/${id}`]), list: "/touren" },
+	ridden: { load: loadRecordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)), list: "/aufzeichnungen" },
 };
 
 /**
@@ -36,6 +36,8 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	let selected = null;
 	/** One of the tours whose line is previewed. */
 	let preview = null;
+	/** The path of the shown list. */
+	let list = null;
 	let highlighted = null;
 	/** Whether the pointer on the map caused the highlight. */
 	let fromMap = false;
@@ -166,6 +168,16 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	function setPreview(path) {
 		preview = path;
 		showActive();
+		showExactly(activeLine());
+	}
+
+	/** Replaces the previewed line as soon as all its points are there, those of the overview are only close to the way. */
+	async function showExactly(line) {
+		// a common line is that of one of the rides, which is not always the first in the list
+		const tour = line && !selected && await load(`${list}/${line.id}`).catch(() => null);
+		if (tour && preview && !selected && line === activeLine()) {
+			routeMap.setRoute(tour.coordinates);
+		}
 	}
 
 	function closePreview() {
@@ -240,9 +252,11 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 				const loaded = await KINDS[kind].load();
 				if (current === loading) {
 					data = loaded;
+					list = KINDS[kind].list;
 					lines = data.features.map(KINDS[kind].toLine);
 					showActive();
 					showRides();
+					showExactly(activeLine());
 				}
 			} finally {
 				// otherwise others are already being loaded

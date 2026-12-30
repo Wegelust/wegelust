@@ -2,6 +2,7 @@ package de.wegelust.recording;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.CoordinateJson;
+import de.wegelust.geo.SimplifiedLines;
 import de.wegelust.routing.Bike;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -26,13 +27,15 @@ public class RecordingRepository {
 
 	private final JdbcClient jdbc;
 	private final CoordinateJson coordinateJson;
+	private final SimplifiedLines simplifiedLines;
 	private final JsonMapper mapper;
 	private final ApplicationEventPublisher events;
 
-	RecordingRepository(JdbcClient jdbc, CoordinateJson coordinateJson, JsonMapper mapper,
-						ApplicationEventPublisher events) {
+	RecordingRepository(JdbcClient jdbc, CoordinateJson coordinateJson, SimplifiedLines simplifiedLines,
+						JsonMapper mapper, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.coordinateJson = coordinateJson;
+		this.simplifiedLines = simplifiedLines;
 		this.mapper = mapper;
 		this.events = events;
 	}
@@ -55,6 +58,11 @@ public class RecordingRepository {
 				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("coordinates")));
 			});
 		return lines;
+	}
+
+	/** Like the coordinates, but with few points. */
+	public Map<Long, List<Coordinate>> findAllSimplified(long userId) {
+		return simplifiedLines.findAll("recording", userId);
 	}
 
 	/** The lines of the recordings with this bike. */
@@ -138,6 +146,7 @@ public class RecordingRepository {
 	public void replace(long userId, long id, NewRecording recording) {
 		withValues(jdbc.sql("""
 				update recording set started_at = :startedAt, ended_at = :endedAt, coordinates = :coordinates::jsonb,
+				  simplified = :simplified::jsonb,
 				  times = :times::jsonb, distance_meters = :distance, ascent_meters = :ascent, moving_seconds = :moving,
 				  gpx = :gpx, fit = :fit, content_hash = :hash
 				where user_id = :userId and id = :id"""), userId, recording)
@@ -149,9 +158,9 @@ public class RecordingRepository {
 	/** @return the id, or empty if the same ride has been imported before */
 	public Optional<Long> insert(long userId, NewRecording recording) {
 		Optional<Long> id = withValues(jdbc.sql("""
-				insert into recording (user_id, name, bike, started_at, ended_at, coordinates, times, distance_meters, ascent_meters,
+				insert into recording (user_id, name, bike, started_at, ended_at, coordinates, simplified, times, distance_meters, ascent_meters,
 				  moving_seconds, gpx, fit, content_hash)
-				values (:userId, :name, :bike, :startedAt, :endedAt, :coordinates::jsonb, :times::jsonb, :distance, :ascent, :moving,
+				values (:userId, :name, :bike, :startedAt, :endedAt, :coordinates::jsonb, :simplified::jsonb, :times::jsonb, :distance, :ascent, :moving,
 				  :gpx, :fit, :hash)
 				on conflict (user_id, content_hash) do nothing
 				returning id"""), userId, recording)
@@ -171,6 +180,7 @@ public class RecordingRepository {
 			.param("startedAt", toOffset(recording.startedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
 			.param("endedAt", toOffset(recording.endedAt()), Types.TIMESTAMP_WITH_TIMEZONE)
 			.param("coordinates", coordinateJson.write(recording.coordinates()))
+			.param("simplified", simplifiedLines.write(recording.coordinates()))
 			.param("times", writeTimes(recording.times()), Types.VARCHAR)
 			.param("distance", recording.distanceMeters())
 			.param("ascent", recording.ascentMeters())

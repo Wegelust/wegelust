@@ -2,6 +2,7 @@ package de.wegelust.tour;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.CoordinateJson;
+import de.wegelust.geo.SimplifiedLines;
 import de.wegelust.poi.PoiRepository;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.routing.Bike;
@@ -20,7 +21,6 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.Types;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -33,14 +33,16 @@ public class TourRepository {
 	private final JdbcClient jdbc;
 	private final PoiRepository pois;
 	private final CoordinateJson coordinateJson;
+	private final SimplifiedLines simplifiedLines;
 	private final JsonMapper mapper;
 	private final ApplicationEventPublisher events;
 
-	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson, JsonMapper mapper,
-				   ApplicationEventPublisher events) {
+	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson,
+				   SimplifiedLines simplifiedLines, JsonMapper mapper, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.pois = pois;
 		this.coordinateJson = coordinateJson;
+		this.simplifiedLines = simplifiedLines;
 		this.mapper = mapper;
 		this.events = events;
 	}
@@ -101,15 +103,9 @@ public class TourRepository {
 		return mode == RouteMode.MULTI_DAY ? mapper.writeValueAsString(TripDay.of(waypoints, route)) : null;
 	}
 
-	/** The lines of all tours by id. */
-	public Map<Long, List<Coordinate>> findAllCoordinates(long userId) {
-		Map<Long, List<Coordinate>> lines = new LinkedHashMap<>();
-		jdbc.sql("select id, coordinates from tour where user_id = :userId order by id")
-			.param("userId", userId)
-			.query(rs -> {
-				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("coordinates")));
-			});
-		return lines;
+	/** The lines of all tours by id, with few points. */
+	public Map<Long, List<Coordinate>> findAllSimplified(long userId) {
+		return simplifiedLines.findAll("tour", userId);
 	}
 
 	/**
@@ -126,9 +122,9 @@ public class TourRepository {
 		pois.save(userId, waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		long id = jdbc.sql("""
-				insert into tour (user_id, name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				insert into tour (user_id, name, mode, bike, profile, waypoints, pois, coordinates, simplified, distance_meters, ascent_meters,
 				  max_day_distance_meters, max_day_ascent_meters, speed, days)
-				values (:userId, :name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
+				values (:userId, :name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :simplified::jsonb, :distance,
 				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb)
 				returning id""")
 			.param("userId", userId)
@@ -139,6 +135,7 @@ public class TourRepository {
 			.param("waypoints", mapper.writeValueAsString(waypoints))
 			.param("pois", idsOf(remembered))
 			.param("coordinates", coordinateJson.write(route.coordinates()))
+			.param("simplified", simplifiedLines.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
 			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
@@ -166,7 +163,7 @@ public class TourRepository {
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		jdbc.sql("""
 				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
-				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, simplified = :simplified::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, speed = :speed, days = :days::jsonb,
 				  updated_at = now()
 				where user_id = :userId and id = :id""")
@@ -179,6 +176,7 @@ public class TourRepository {
 			.param("waypoints", mapper.writeValueAsString(waypoints))
 			.param("pois", idsOf(remembered))
 			.param("coordinates", coordinateJson.write(route.coordinates()))
+			.param("simplified", simplifiedLines.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
 			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
@@ -212,9 +210,9 @@ public class TourRepository {
 										 double distance, double ascent, String hash) {
 		pois.lock(userId);
 		Optional<Long> id = jdbc.sql("""
-				insert into tour (user_id, name, mode, bike, waypoints, pois, coordinates, distance_meters, ascent_meters,
+				insert into tour (user_id, name, mode, bike, waypoints, pois, coordinates, simplified, distance_meters, ascent_meters,
 				  content_hash)
-				values (:userId, :name, 'IMPORTED', :bike, '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :distance, :ascent, :hash)
+				values (:userId, :name, 'IMPORTED', :bike, '[]'::jsonb, :pois::jsonb, :coordinates::jsonb, :simplified::jsonb, :distance, :ascent, :hash)
 				on conflict (user_id, content_hash) do nothing
 				returning id""")
 			.param("userId", userId)
@@ -222,6 +220,7 @@ public class TourRepository {
 			.param("bike", bike.name())
 			.param("pois", idsOf(remembered))
 			.param("coordinates", coordinateJson.write(coordinates))
+			.param("simplified", simplifiedLines.write(coordinates))
 			.param("distance", distance)
 			.param("ascent", ascent)
 			.param("hash", hash)
@@ -237,12 +236,13 @@ public class TourRepository {
 	/** The route has been changed where it comes from. The user may have changed the name and the bike here, so they stay. */
 	public void replaceImported(long userId, long id, List<Coordinate> coordinates, double distance, double ascent, String hash) {
 		jdbc.sql("""
-				update tour set coordinates = :coordinates::jsonb, distance_meters = :distance, ascent_meters = :ascent,
+				update tour set coordinates = :coordinates::jsonb, simplified = :simplified::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  content_hash = :hash, updated_at = now()
 				where user_id = :userId and id = :id and mode = 'IMPORTED'""")
 			.param("userId", userId)
 			.param("id", id)
 			.param("coordinates", coordinateJson.write(coordinates))
+			.param("simplified", simplifiedLines.write(coordinates))
 			.param("distance", distance)
 			.param("ascent", ascent)
 			.param("hash", hash)
