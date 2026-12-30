@@ -1,4 +1,5 @@
 import { findPois } from "./api.js";
+import { element } from "./dom.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
 import { indexAt, project } from "./line.js";
@@ -23,15 +24,6 @@ const EXTERNAL_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" s
 	<path d="M8 4H4v12h12v-4M11.5 3H17v5.5M17 3l-8 8"/></svg>`;
 
 const kilometer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
-
-function element(name, className, text) {
-	const result = document.createElement(name);
-	result.className = className;
-	if (text !== undefined) {
-		result.textContent = text;
-	}
-	return result;
-}
 
 /** If a route leads through an area that has not been imported. */
 export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine Daten. Dort kann es trotzdem Verpflegung geben.";

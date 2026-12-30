@@ -1,4 +1,5 @@
 import { findTrips, loadSearchProgress, stopSearch } from "./api.js";
+import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
@@ -21,13 +22,6 @@ const STEPS = {
 	ROUTES: { text: "Varianten werden berechnet …", from: 0.85, to: 1 },
 };
 const PLACES = [["start", "S", "Start"], ["destination", "Z", "Ziel"]];
-
-function element(name, className, text = "") {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 const samePlace = (a, b) => a?.lon === b?.lon && a?.lat === b?.lat;
 const kilometers = (meters) => `${Math.round(meters / 1000).toLocaleString("de-DE")} km`;

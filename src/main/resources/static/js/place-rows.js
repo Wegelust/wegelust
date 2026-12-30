@@ -1,11 +1,5 @@
+import { element } from "./dom.js";
 import { LOCATION_ICON, REMOVE_ICON } from "./icons.js";
-
-function element(name, className, text = "") {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 /** The row of a start or destination, in a list of stops. A click on its name shows it on the map. `onHover` tells whether to emphasize it there. */
 export function createPlace(symbol, name, { title = name, canRemove = true, onShow, onHover, onRemove }) {

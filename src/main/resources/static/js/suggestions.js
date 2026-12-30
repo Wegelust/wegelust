@@ -1,4 +1,5 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
+import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
@@ -9,13 +10,6 @@ import { createSearchAnimation } from "./search-animation.js";
 const MAX_NAMES = 4;
 const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
-
-function element(name, className, text) {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 /** Tells whether the round trips lead to supplies nevertheless. */
 function describeSupplyProblem({ partly, reason }) {
