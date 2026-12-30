@@ -15,6 +15,7 @@ import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
+import de.wegelust.recording.RecordingSummary;
 import de.wegelust.region.RegionService;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.RouteMode;
@@ -24,6 +25,7 @@ import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
+import de.wegelust.tour.TourSummary;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -160,13 +162,20 @@ class PageController {
 
 	@GetMapping("/touren")
 	String tours(@AuthenticationPrincipal SignedInUser user, Model model) {
-		model.addAttribute("tours", tours.findAll(user.id()));
+		List<TourSummary> planned = tours.findAll(user.id());
+		model.addAttribute("tours", planned);
+		model.addAttribute("filterBikes", RideMonth.bikes(planned.stream().map(TourSummary::bike).toList()));
 		return toursPage("planned", user, model);
 	}
 
 	@GetMapping("/aufzeichnungen")
 	String recordings(@AuthenticationPrincipal SignedInUser user, Model model) {
-		model.addAttribute("months", RideMonth.group(recordings.findAll(user.id()), properties.timeZone()));
+		List<RecordingSummary> rides = recordings.findAll(user.id());
+		// the list must not wait for new rides being compared
+		List<RideMonth> months = RideMonth.group(rides, overview.knownWays(user.id()), properties.timeZone());
+		model.addAttribute("months", months);
+		model.addAttribute("filterYears", RideMonth.years(months));
+		model.addAttribute("filterBikes", RideMonth.bikes(rides.stream().map(RecordingSummary::bike).toList()));
 		// part of the page, so that the mountains are visible at once
 		achievements.findKnown(user.id()).ifPresent(known -> {
 			model.addAttribute("knownAchievements", mapper.writeValueAsString(known.achievements()));

@@ -38,6 +38,8 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	let selected = null;
 	/** One of the tours whose line is previewed. */
 	let preview = null;
+	/** The paths of the entries that are left by a filter, null for all. Lines without any of them are not shown. */
+	let filter = null;
 	/** The path of the shown list. */
 	let list = null;
 	let highlighted = null;
@@ -49,7 +51,10 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	let slow = false;
 	let noteTimer = null;
 
-	const items = () => [...panel.querySelectorAll("[data-path]")];
+	/** Several rides along the same way have a common entry, with the path of one of them. */
+	const ITEM = "[data-path], [data-way]";
+	const pathOf = (item) => item?.dataset.path ?? item?.dataset.way ?? null;
+	const items = () => [...panel.querySelectorAll(ITEM)];
 	const lineOf = (path) => lines.find(({ paths }) => paths.includes(path));
 	/** The line that is drawn as the route, in front of the others. */
 	const activeLine = () => lineOf(selected ?? preview);
@@ -125,14 +130,14 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		}
 		highlighted = path;
 		const paths = fromMap ? lineOf(path).paths : [path];
-		items().forEach((item) => item.classList.toggle("is-highlighted", paths.includes(item.dataset.path)));
+		items().forEach((item) => item.classList.toggle("is-highlighted", paths.includes(pathOf(item))));
 		drawHighlight(path);
 	}
 
 	/** The active line keeps its color, also in the list and in the elevation profile. */
 	function showColors() {
 		items().forEach((item) => {
-			const line = lineOf(item.dataset.path);
+			const line = lineOf(pathOf(item));
 			item.classList.toggle("is-colored", Boolean(line));
 			item.style.setProperty("--tour-color", line?.color ?? "");
 		});
@@ -172,6 +177,12 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		drawHighlight(highlighted);
 	}
 
+	const visiblePaths = ({ paths }) => (filter ? paths.filter((path) => filter.has(path)) : paths);
+
+	function applyFilter() {
+		routeMap.setVisibleTours(filter && lines.filter((line) => visiblePaths(line).length > 0).map(({ id }) => id));
+	}
+
 	function setPreview(path) {
 		preview = path;
 		showActive();
@@ -208,9 +219,10 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			highlight(null);
 			return;
 		}
-		highlight(line.paths[0], true);
+		const paths = visiblePaths(line);
+		highlight(paths[0], true);
 		map.getCanvas().style.cursor = "pointer";
-		const count = line.paths.length;
+		const count = paths.length;
 		label.setLngLat(lngLat).setText(count > 1 ? `${line.name} (${count} Fahrten)` : line.name).addTo(map);
 	});
 	for (const event of ["mouseout", "movestart"]) {
@@ -230,14 +242,15 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		} else if (line !== activeLine()) {
 			// first the list, because it may have been reduced to other tours
 			highlight(null);
-			onPreview(line.paths);
-			setPreview(line.paths[0]);
+			const paths = visiblePaths(line);
+			onPreview(paths);
+			setPreview(paths[0]);
 			routeMap.fit(line.coordinates, { animate: true });
 		}
 	});
 
 	for (const event of ["mouseover", "focusin"]) {
-		panel.addEventListener(event, ({ target }) => highlight(target.closest("[data-path]")?.dataset.path ?? null));
+		panel.addEventListener(event, ({ target }) => highlight(pathOf(target.closest(ITEM))));
 	}
 	panel.addEventListener("mouseleave", () => highlight(null));
 	panel.addEventListener("focusout", ({ relatedTarget }) => {
@@ -259,6 +272,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 				if (loaded !== data) {
 					data = loaded;
 					lines = data.features.map(toLine);
+					applyFilter();
 				}
 				list = path;
 				showActive();
@@ -290,6 +304,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			highlight(null);
 			data = null;
 			lines = [];
+			filter = null;
 			selected = null;
 			setPreview(null);
 		},
@@ -299,6 +314,11 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			setPreview(null);
 		},
 		closePreview,
+		/** Shows only the lines of the entries with these paths, or all with null. */
+		setFilter(paths) {
+			filter = paths && new Set(paths);
+			applyFilter();
+		},
 		/** Emphasizes the line of a ride again, while the list only contains those along the same way. */
 		showGroup: (path) => setPreview(path),
 	};
