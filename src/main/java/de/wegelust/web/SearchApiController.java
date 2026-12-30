@@ -66,7 +66,7 @@ class SearchApiController {
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), LineJson.toArrays(suggestion.coordinates()),
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
 				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
-			.toList(), result.supplyProblem(), result.covered());
+			.toList(), result.supplyProblem(), result.covered(), result.missingTrails());
 	}
 
 	/** Takes up to about a minute, {@link #searchProgress} tells how far it is. */
@@ -127,9 +127,11 @@ class SearchApiController {
 	 * @param calculated    number of round trips the suggestions were chosen from
 	 * @param supplyProblem why supplies are missing, null if there was no problem
 	 * @param covered       whether there is data about supplies everywhere, or they do not matter
+	 * @param missingTrails why no round trip was led to trails, null if one was or if they do not matter
 	 */
 	record SuggestionResponse(int calculated, List<SuggestionBody> suggestions,
-							  SuggestionService.@Nullable SupplyProblem supplyProblem, boolean covered) {
+							  SuggestionService.@Nullable SupplyProblem supplyProblem, boolean covered,
+							  SuggestionService.@Nullable MissingTrails missingTrails) {
 	}
 
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,

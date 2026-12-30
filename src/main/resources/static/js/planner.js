@@ -296,6 +296,7 @@ function showProfileChoice() {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
 	speed.show(ownSpeed);
+	suggestions.setBike(settings.elements.bike.value);
 }
 
 function selectBikeProfile(profile) {

@@ -8,6 +8,9 @@ import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
+import de.wegelust.routing.Surface;
+import de.wegelust.routing.SurfaceSection;
+import de.wegelust.routing.Trail;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -157,10 +160,31 @@ class LoopSearchTest {
 			.isEqualTo(Geo.length(List.of(START, junction, other, START)));
 	}
 
+	@Test
+	void leadsMountainBikesToTrails() {
+		// a trail of 2 km that only those use who come from its start
+		Coordinate top = new Coordinate(8.45, 49.05);
+		Coordinate bottom = new Coordinate(8.45, 49.03);
+		RoutingProvider.Leg toTrail = new RoutingProvider.Leg(List.of(START, top), 0);
+		double trailLength = Geo.distance(top, bottom);
+		RoutingProvider.Leg back = new RoutingProvider.Leg(List.of(top, bottom, START), 0, List.of(
+			new SurfaceSection(Surface.SOIL, Trail.S2, 0, trailLength),
+			new SurfaceSection(Surface.ASPHALT, trailLength, Geo.length(List.of(top, bottom, START)))));
+		Criteria forTrails = new Criteria(START, BikeProfile.MTB_MEDIUM, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, null);
+		Criteria forRoads = new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, null);
+
+		Candidate candidate = Candidate.of(List.of(toTrail, back), forTrails, RiddenWays.of(List.of())).orElseThrow();
+		assertThat(candidate.trailStarts()).containsExactly(top);
+		Candidate withoutTrail = Candidate.of(List.of(toTrail, new RoutingProvider.Leg(List.of(top, bottom, START), 0)), forTrails,
+			RiddenWays.of(List.of())).orElseThrow();
+		assertThat(candidate.cost()).isLessThan(withoutTrail.cost());
+		assertThat(Candidate.of(List.of(toTrail, back), forRoads, RiddenWays.of(List.of())).orElseThrow().trailStarts()).isEmpty();
+	}
+
 	private LoopSearch search(RoutingProvider provider, Criteria.Target ascent, Criteria.Ways ways, RiddenWays ridden) {
 		shutdown();
 		routes = new RouteService(provider, 4);
-		return new LoopSearch(routes, ridden, criteria(ascent, ways), 6, 80, () -> false, new Random(1));
+		return new LoopSearch(routes, ridden, criteria(ascent, ways), List.of(), 6, 80, () -> false, new Random(1));
 	}
 
 	private static Criteria criteria(Criteria.Target ascent, Criteria.Ways ways) {
