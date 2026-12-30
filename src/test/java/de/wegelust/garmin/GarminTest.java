@@ -3,6 +3,7 @@ package de.wegelust.garmin;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.WegelustProperties;
 import de.wegelust.fit.FitFiles;
 import de.wegelust.garmin.GarminProgress.State;
 import de.wegelust.geo.Coordinate;
@@ -86,6 +87,8 @@ class GarminTest {
 	private static volatile CountDownLatch blocked = new CountDownLatch(0);
 	private static HttpServer server;
 
+	@Autowired
+	private WegelustProperties properties;
 	@Autowired
 	private GarminService garmin;
 	@Autowired
@@ -303,7 +306,7 @@ class GarminTest {
 			.andExpect(redirectedUrl("/einstellungen/dienste")).andExpect(flash().attribute("garminError", containsString("nicht an")));
 		assertThat(garmin.account(anna)).isEmpty();
 		assertThatThrownBy(() -> garmin.setKey(anna, "with\nline break", null)).isInstanceOf(GarminException.class);
-		assertThatThrownBy(() -> garmin.setKey(anna, KEY, LocalDate.now().minusDays(2))).isInstanceOf(GarminException.class);
+		assertThatThrownBy(() -> garmin.setKey(anna, KEY, today().minusDays(2))).isInstanceOf(GarminException.class);
 
 		mvc.perform(post("/einstellungen/dienste/garmin").with(user(user)).with(csrf()).param("key", " " + KEY + " ").param("expiresOn", "2099-01-31"))
 			.andExpect(flash().attribute("garminSaved", true));
@@ -358,7 +361,7 @@ class GarminTest {
 		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(containsString(field)))
 			.andExpect(content().string(containsString("Auf eigene Verantwortung")));
 
-		garmin.setKey(anna, KEY, LocalDate.now().plusDays(1));
+		garmin.setKey(anna, KEY, today().plusDays(1));
 		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(not(containsString(field))))
 			.andExpect(content().string(containsString("Gültig bis ")));
 		jdbc.sql("update garmin_account set expires_on = current_date - 2").update();
@@ -377,7 +380,7 @@ class GarminTest {
 	void warnsThreeWeeksBeforeTheKeyExpires(@Nullable Integer days, @Nullable String warning) throws Exception {
 		garmin.setKey(anna, KEY, null);
 		jdbc.sql("update garmin_account set expires_on = :date")
-			.param("date", days == null ? null : LocalDate.now().plusDays(days), Types.DATE).update();
+			.param("date", days == null ? null : today().plusDays(days), Types.DATE).update();
 
 		String page = mvc.perform(get("/einstellungen/dienste").with(user(new SignedInUser(anna, "anna", Role.USER, false, null))))
 			.andReturn().getResponse().getContentAsString();
@@ -410,5 +413,10 @@ class GarminTest {
 		mvc.perform(get("/api/import/garmin").with(user(demo))).andExpect(status().isForbidden());
 		mvc.perform(post("/api/import/garmin").with(user(demo)).with(csrf())).andExpect(status().isForbidden());
 		mvc.perform(post("/einstellungen/dienste/garmin").with(user(demo)).with(csrf()).param("key", KEY)).andExpect(status().isForbidden());
+	}
+
+	/** Like for the application. Where the tests run it may still be yesterday. */
+	private LocalDate today() {
+		return LocalDate.now(properties.timeZone());
 	}
 }

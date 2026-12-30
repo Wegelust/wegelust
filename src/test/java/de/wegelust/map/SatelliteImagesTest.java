@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -34,7 +35,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SatelliteImagesTest {
 
 	private static final String KEY = "AAPT-valid_key.0123456789";
-	private static final LocalDate TODAY = LocalDate.now();
+	/** In the time zone of the application. Where the tests run it may still be yesterday. */
+	private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Europe/Berlin"));
 	private static HttpServer server;
 
 	@Autowired
