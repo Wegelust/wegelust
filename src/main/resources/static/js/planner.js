@@ -1,4 +1,4 @@
-import { calculateRoute, createDraft, createTour, loadRecording, loadTour, updateTour } from "./api.js";
+import { calculateRoute, createDraft, createTour, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
@@ -25,6 +25,7 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
+import { knownSurfaces, sectionsWith, showSurfaces } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
 import { createTripDays, nightRange } from "./trip-days.js";
@@ -732,11 +733,15 @@ function drawSlopes() {
 	routeMap.setRouteParts(blendSlopes(route, routeMap.metersPerPixel()));
 }
 
+const FIRST_SURFACES_MILLIS = 1000;
+const MAX_SURFACES_MILLIS = 30_000;
+let surfacesTimer = null;
+
 /** Shows a line on the map with its elevation. */
 function drawRoute(newRoute) {
 	route = newRoute && { ...newRoute, distances: cumulativeDistances(newRoute.coordinates) };
 	routeMap.setRoute(route?.coordinates ?? []);
-	profile.update(route?.coordinates ?? [], route?.distances ?? []);
+	profile.update(route?.coordinates ?? [], route?.distances ?? [], knownSurfaces(route));
 }
 
 const poisById = (list = []) => new Map(list.map((poi) => [poi.id, poi]));
@@ -807,6 +812,12 @@ async function showSource(source, opening) {
 	}
 }
 
+/** Points out where the planned route has this surface, or nothing with null. */
+function highlightSurface(surface) {
+	profile.highlightSurface(surface);
+	routeMap.setSections(sectionsWith(route, surface));
+}
+
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute);
@@ -814,6 +825,7 @@ function showRoute(newRoute) {
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
 	summary.hidden = !route;
+	showSurfaces($("#surfaces"), route, highlightSurface);
 	if (!route) {
 		showNights();
 		return;
@@ -1360,11 +1372,36 @@ function hasUnsavedChanges() {
 	return waypoints.length > 1 && editorState() !== savedState;
 }
 
+/** Asks until the surfaces of an imported tour or a ride have been found, less often the longer it takes. */
+async function awaitSurfaces(tour, path, delay = FIRST_SURFACES_MILLIS) {
+	const shown = route;
+	let surfaces = null;
+	try {
+		({ surfaces } = await loadSurfaces(path));
+	} catch {
+		// they are not worth an error message, the next visit asks again
+		return;
+	}
+	if (route !== shown) {
+		return;
+	}
+	if (surfaces === null) {
+		surfacesTimer = setTimeout(() => awaitSurfaces(tour, path, Math.min(1.5 * delay, MAX_SURFACES_MILLIS)), delay);
+		return;
+	}
+	// a ride is not loaded again
+	tour.surfaces = surfaces;
+	route.surfaces = surfaces;
+	profile.setSurfaces(knownSurfaces(route));
+	detail.surfacesFound();
+}
+
 const pictures = createPictures(routeMap, $("#tours"));
 const views = setupViews({
 	routeMap,
 	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
-	showTour(tour, animate) {
+	showTour(tour, animate, path) {
+		clearTimeout(surfacesTimer);
 		detail.show(null);
 		drawRoute(tour);
 		detail.show(route);
@@ -1375,6 +1412,9 @@ const views = setupViews({
 			tour?.mode === "MULTI_DAY");
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
+			if (tour.surfaces === null) {
+				awaitSurfaces(tour, path);
+			}
 		}
 	},
 	showImport,

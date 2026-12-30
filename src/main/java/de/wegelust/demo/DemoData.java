@@ -8,6 +8,7 @@ import de.wegelust.routing.Bike;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.tour.TourRepository;
@@ -85,11 +86,11 @@ class DemoData {
 
 	/** As in the answers of the API, where a coordinate is an array. */
 	private record Line(List<double[]> coordinates, double distanceMeters, double ascentMeters, List<Double> waypointDistances,
-						List<Double> legAscents) {
+						List<Double> legAscents, List<SurfaceSection> surfaces) {
 
 		private Route toRoute() {
 			return new Route(coordinates.stream().map(Coordinate::fromArray).toList(), distanceMeters, ascentMeters,
-				waypointDistances, legAscents);
+				waypointDistances, legAscents, surfaces);
 		}
 	}
 }

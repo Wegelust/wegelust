@@ -1,5 +1,8 @@
 # Added to the usual configuration in all tests.
 wegelust:
+  surfaces:
+    # Tests call it themselves, otherwise it would use the mocks of others.
+    in-background: false
   places:
     # Nothing is downloaded
     default-regions: []

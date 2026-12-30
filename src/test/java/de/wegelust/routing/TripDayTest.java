@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TripDayTest {
 
 	private static final Route ROUTE = new Route(List.of(), 200_000, 1000,
-		List.of(0.0, 30_000.0, 80_000.0, 150_000.0, 200_000.0), List.of(100.0, 200.0, 300.0, 400.0));
+		List.of(0.0, 30_000.0, 80_000.0, 150_000.0, 200_000.0), List.of(100.0, 200.0, 300.0, 400.0), List.of());
 
 	@Test
 	void nightsDivideTheRouteIntoDays() {

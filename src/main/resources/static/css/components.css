@@ -1138,7 +1138,7 @@ a.switch__option {
 	font-variant-numeric: tabular-nums;
 }
 
-[data-loading] .stop__distance, [data-loading] .summary__row dd {
+[data-loading] .stop__distance, [data-loading] .summary__row dd, [data-loading] .surfaces__share {
 	opacity: 0.4;
 }
 
@@ -1198,6 +1198,142 @@ a.switch__option {
 	border-radius: 3px;
 	background: linear-gradient(to right, var(--color-route) 12.5%, var(--color-slope-start) 25%, var(--color-slope-1) 37.5%,
 		var(--color-slope-2) 62.5%, var(--color-slope-3) 87.5%);
+}
+
+/* surfaces: what the ways of a route are made of */
+[data-surface="ASPHALT"] {
+	--way-color: var(--color-way-asphalt);
+}
+
+[data-surface="PAVING_STONES"] {
+	--way-color: var(--color-way-paving-stones);
+}
+
+[data-surface="COBBLESTONE"] {
+	--way-color: var(--color-way-cobblestone);
+}
+
+[data-surface="FINE_GRAVEL"] {
+	--way-color: var(--color-way-fine-gravel);
+}
+
+[data-surface="COARSE_GRAVEL"] {
+	--way-color: var(--color-way-coarse-gravel);
+}
+
+[data-surface="SOIL"] {
+	--way-color: var(--color-way-soil);
+}
+
+[data-surface="GRASS"] {
+	--way-color: var(--color-way-grass);
+}
+
+[data-surface="SAND"] {
+	--way-color: var(--color-way-sand);
+}
+
+[data-surface="UNKNOWN"] {
+	--way-color: var(--color-way-unknown);
+}
+
+.surfaces {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.surfaces__title {
+	font-size: inherit;
+	font-weight: 600;
+}
+
+.surfaces__bar {
+	display: flex;
+	gap: 2px;
+	height: 0.625rem;
+}
+
+.surfaces__part {
+	flex: 0 1 0;
+	min-width: 2px;
+}
+
+.surfaces__part, .surfaces__key {
+	border-radius: 2px;
+	/* sand is hardly darker than the background */
+	box-shadow: inset 0 0 0 1px rgb(16 40 28 / 0.2);
+	background: var(--way-color);
+}
+
+.surfaces__list {
+	padding: 0;
+	list-style: none;
+}
+
+.surfaces__item {
+	display: grid;
+	grid-template-columns: 0.75rem 1fr auto 3.25rem;
+	align-items: center;
+	gap: var(--space-2);
+	margin-inline: calc(-1 * var(--space-1));
+	padding-inline: var(--space-1);
+	border-radius: var(--radius-control);
+	font-variant-numeric: tabular-nums;
+}
+
+.surfaces__item:hover {
+	background: var(--color-ground);
+}
+
+.surfaces__key {
+	height: 0.75rem;
+}
+
+.surfaces__length {
+	color: var(--color-text-muted);
+}
+
+.surfaces__share {
+	font-weight: 600;
+	text-align: right;
+}
+
+/* the main surfaces while the list is closed. A second one without enough space wraps into the hidden line below. */
+.surfaces__short {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	overflow: hidden;
+	height: 1lh;
+}
+
+.disclosure[open] > summary > .surfaces__short {
+	display: none;
+}
+
+.surfaces__main {
+	white-space: pre;
+}
+
+.surfaces__main + .surfaces__main::before {
+	content: " · ";
+}
+
+/* while planning there is little space next to the waypoints */
+.surfaces--compact .surfaces__bar, .surfaces--compact .surfaces__length {
+	display: none;
+}
+
+.surfaces--compact .surfaces__list {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	column-gap: var(--space-4);
+	font-size: var(--font-size-s);
+}
+
+.surfaces--compact .surfaces__item {
+	grid-template-columns: 0.75rem 1fr auto;
 }
 
 /* suggestions */
@@ -2377,6 +2513,21 @@ button.line-label {
 	stroke: var(--section-color, var(--color-route));
 	stroke-width: 2;
 	stroke-linejoin: round;
+}
+
+/* the space for the band with the surfaces */
+@media (width > 48rem) {
+	.planner:has(.profile--surfaces:not([hidden])) {
+		--profile-height: 9.75rem;
+	}
+}
+
+.profile__surface {
+	fill: var(--way-color);
+}
+
+.profile__surface--faded {
+	opacity: 0.15;
 }
 
 .profile__section--faded, .profile__day--faded {

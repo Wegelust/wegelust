@@ -2,6 +2,7 @@ package de.wegelust.routing;
 
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -89,7 +91,50 @@ class BRouterClient implements RoutingProvider {
 			throw translate("");
 		}
 		double ascent = Double.parseDouble(feature.path("properties").path("filtered ascend").asString("0"));
-		return new Leg(coordinates, ascent);
+		return new Leg(coordinates, ascent, surfaces(feature.path("properties").path("messages"), coordinates));
+	}
+
+	/**
+	 * The first row of the messages contains the names of the columns. Each other one describes the way that ends at its
+	 * position, which is one of the coordinates.
+	 */
+	private static List<SurfaceSection> surfaces(JsonNode messages, List<Coordinate> coordinates) {
+		List<String> columns = new ArrayList<>();
+		messages.path(0).forEach(column -> columns.add(column.asString()));
+		int lon = columns.indexOf("Longitude");
+		int lat = columns.indexOf("Latitude");
+		int tags = columns.indexOf("WayTags");
+		if (lon == -1 || lat == -1 || tags == -1) {
+			return List.of();
+		}
+		double[] distances = Geo.cumulativeDistances(coordinates);
+		List<SurfaceSection> sections = new ArrayList<>();
+		int from = 0;
+		for (int row = 1; row < messages.size(); row++) {
+			JsonNode message = messages.get(row);
+			int to = from;
+			while (to < distances.length && !isAt(coordinates.get(to), message.path(lon).asLong(), message.path(lat).asLong())) {
+				to++;
+			}
+			if (to < distances.length) {
+				sections.add(new SurfaceSection(surface(message.path(tags).asString()), distances[from], distances[to]));
+				from = to;
+			}
+		}
+		sections.add(new SurfaceSection(Surface.UNKNOWN, distances[from], distances[distances.length - 1]));
+		return SurfaceSection.join(sections);
+	}
+
+	/** The messages contain millionths of a degree. */
+	private static boolean isAt(Coordinate coordinate, long lon, long lat) {
+		return Math.round(coordinate.lon() * 1e6) == lon && Math.round(coordinate.lat() * 1e6) == lat;
+	}
+
+	private static Surface surface(String tags) {
+		return Surface.of(Arrays.stream(tags.split(" "))
+			.filter(tag -> tag.startsWith("surface="))
+			.map(tag -> tag.substring("surface=".length()))
+			.findFirst().orElse(null));
 	}
 
 	private static RoutingException translate(String error) {

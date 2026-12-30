@@ -24,6 +24,7 @@ import de.wegelust.routing.RouteFollower;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
@@ -35,6 +36,8 @@ import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
+import de.wegelust.surface.SurfaceQueue;
+import de.wegelust.surface.Surfaces;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
@@ -107,12 +110,13 @@ class ApiController {
 	private final SearchQueue searches;
 	private final StorageUsage storage;
 	private final RouteFollower follower;
+	private final SurfaceQueue surfaces;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
 				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
-				  StorageUsage storage, RouteFollower follower) {
+				  StorageUsage storage, RouteFollower follower, SurfaceQueue surfaces) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -127,6 +131,7 @@ class ApiController {
 		this.searches = searches;
 		this.storage = storage;
 		this.follower = follower;
+		this.surfaces = surfaces;
 	}
 
 	@PostMapping("/routes")
@@ -134,7 +139,7 @@ class ApiController {
 		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
-			climbs(user, route.coordinates()));
+			climbs(user, route.coordinates()), route.surfaces());
 	}
 
 	private Route calculate(SignedInUser user, List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
@@ -165,7 +170,8 @@ class ApiController {
 		Tour tour = find(user, id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed(),
+			tour.surfaces());
 	}
 
 	/** The simplified lines of all tours and how often they have been ridden, those on top have the highest order. */
@@ -211,8 +217,19 @@ class ApiController {
 
 	@GetMapping("/recordings/{id}")
 	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		return new RecordingResponse(toArrays(recordings.findById(user.id(), id)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
+		Recording recording = recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		return new RecordingResponse(toArrays(recording.coordinates()), recording.surfaces());
+	}
+
+	/** Asked again and again as long as those of an imported tour still have to be found. */
+	@GetMapping("/tours/{id}/surfaces")
+	Surfaces surfacesOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		return surfaces.ofTour(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	@GetMapping("/recordings/{id}/surfaces")
+	Surfaces surfacesOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		return surfaces.ofRecording(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	/** A new route along an imported one, which itself can not be changed. Nothing is stored. */
@@ -431,7 +448,7 @@ class ApiController {
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
 						 List<Double> waypointDistances, List<Double> legAscents, @Nullable Climb steepest, List<Slope> slopes,
-						 List<Climb> climbs) {
+						 List<Climb> climbs, List<SurfaceSection> surfaces) {
 	}
 
 	/**
@@ -449,7 +466,7 @@ class ApiController {
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
-						@Nullable DayLimits limits, @Nullable Double speed) {
+						@Nullable DayLimits limits, @Nullable Double speed, @Nullable List<SurfaceSection> surfaces) {
 	}
 
 	/** @param original the line that the route follows as far as possible */
@@ -462,7 +479,7 @@ class ApiController {
 								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
-	record RecordingResponse(List<double[]> coordinates) {
+	record RecordingResponse(List<double[]> coordinates, @Nullable List<SurfaceSection> surfaces) {
 	}
 
 	/** @param ascentMeters null if any ascent is fine */
