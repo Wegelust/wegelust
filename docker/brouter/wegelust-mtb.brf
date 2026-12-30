@@ -1,0 +1,174 @@
+# Mountain bikes: up on tracks, down on trails that are not harder than the rider wants.
+# Used by BRouterClient, which sets the two parameters.
+
+---context:global
+
+assign max_scale 2           # %max_scale% | Hardest mtb:scale the route may use, from 0 to 6 | number
+assign ignore_rules false    # %ignore_rules% | To find the ways of a ride: forbidden ways and wrong directions are only expensive | boolean
+
+assign validForBikes true
+assign considerTurnRestrictions true
+assign turnInstructionMode 0
+assign correctMisplacedViaPoints false
+
+# How steep a way has to be to count as uphill or downhill is in uphillcutoff and downhillcutoff, in percent.
+assign elevationpenaltybuffer 5
+assign elevationmaxbuffer 10
+assign elevationbufferreduce 0.5
+
+assign pass1coefficient 2
+assign pass2coefficient 0
+
+---context:way
+
+assign uphillcost 40
+assign uphillcutoff 2.5
+assign downhillcost 0
+assign downhillcutoff 2.5
+assign turncost 20
+
+# A plus or minus does not change the level, like in the rest of Wegelust.
+assign scale
+    switch mtb:scale=0-|0|0+ 0
+    switch mtb:scale=1-|1|1+ 1
+    switch mtb:scale=2-|2|2+ 2
+    switch mtb:scale=3       3
+    switch mtb:scale=4       4
+    switch mtb:scale=5       5
+    switch mtb:scale=6       6
+    switch mtb:scale=unknown 3   # values that BRouter does not know, like 3+ and 3-
+                             -1
+
+assign is_rated not lesser scale 0
+
+# Hikers need their hands or a head for heights there, so without mtb:scale it is only for those who ride everything.
+assign is_alpine sac_scale=demanding_mountain_hiking|alpine_hiking|demanding_alpine_hiking|difficult_alpine_hiking
+
+assign is_too_hard
+    or greater scale max_scale
+       and is_alpine and not is_rated lesser max_scale 3
+
+assign no_bike
+    switch bicycle=
+        switch vehicle= access=no|private|agricultural|forestry|military vehicle=no|private|agricultural|forestry|military
+        bicycle=no|private
+assign is_forbidden and no_bike not bicycle=dismount
+assign is_welcome bicycle=yes|designated|permissive
+
+assign is_mtb_route
+    or route_mtb_=yes or route_mtb_lcn=yes or route_mtb_rcn=yes or route_mtb_ncn=yes route_mtb_mtb=yes
+
+assign wrong_way
+    switch reversedirection=yes
+        switch oneway:bicycle=yes true
+            and not oneway:bicycle=no or oneway=yes|true|1 and oneway= junction=roundabout
+        and oneway=-1 not oneway:bicycle=no
+
+assign is_main_road highway=tertiary|tertiary_link|secondary|secondary_link|primary|primary_link|trunk|trunk_link
+
+assign is_paved
+    or surface=asphalt|concrete|paved|paving_stones|sett|cobblestone
+    and surface= tracktype=grade1
+
+# Only hints, for paths without mtb:scale. Hikers rate them more often.
+assign unrated_penalty
+    switch is_rated 0
+    add
+        switch sac_scale=mountain_hiking 1.5
+        switch is_alpine                 20
+                                         0
+    add
+        switch smoothness=horrible       0.3
+        switch smoothness=very_horrible  2
+        switch smoothness=impassable     20
+                                         0
+        switch trail_visibility=bad|horrible|no 1 0
+
+# With these, unrated paths are used where they fit, but rated ones are preferred.
+assign path_factor
+    switch is_rated 1.1
+    add unrated_penalty
+        switch is_mtb_route 1.1
+        switch is_welcome   1.3
+        switch foot=designated 3
+                            1.5
+
+assign track_factor
+    switch is_paved 1.5 1.3
+
+assign way_factor
+    switch highway=path             path_factor
+    switch highway=track            switch and is_rated greater scale 0 path_factor track_factor
+    switch highway=bridleway        switch is_welcome path_factor 5
+    switch highway=footway          switch is_rated path_factor switch is_welcome 1.8 4
+    switch highway=cycleway         1.6
+    switch highway=service          1.8
+    switch highway=residential|living_street 1.8
+    switch highway=unclassified     2
+    switch highway=road             2.5
+    switch highway=pedestrian       switch is_welcome 2 4
+    switch highway=tertiary|tertiary_link   3
+    switch highway=secondary|secondary_link 4.5
+    switch highway=primary|primary_link     7
+    switch highway=trunk|trunk_link         50
+    switch highway=steps            40
+    switch route=ferry              6
+                                    10000
+
+# Riding up a trail is hard work or not possible, some have their own level for that.
+assign uphill_penalty
+    switch mtb:scale:uphill=0|1     0.3
+    switch mtb:scale:uphill=2       1
+    switch mtb:scale:uphill=3       2.5
+    switch mtb:scale:uphill=4|5     6
+    switch not is_rated             switch highway=path 0.8 0
+    switch equal scale 0            0.1
+    switch equal scale 1            1.2
+    switch equal scale 2            4
+                                    8
+
+assign is_trail and is_rated or greater scale 0 highway=path
+
+# Down on anything else is a pity if there is a trail. Those who want difficult ones prefer them to easier ones.
+assign downhill_penalty
+    switch is_trail                 multiply 0.15 min 2 max 0 sub max_scale scale
+    switch highway=path             0.5
+    switch highway=track            0.8
+                                    0.7
+
+assign access_penalty
+    switch highway=motorway|motorway_link|construction|proposed|abandoned 10000
+    switch motorroad=yes            10000
+    switch is_too_hard              10000
+    switch is_forbidden             switch ignore_rules 3 10000
+    switch wrong_way                switch ignore_rules 1 switch highway=path 10000 switch or is_main_road junction=roundabout 50 6
+    switch bicycle=dismount         4
+    switch bicycle=use_sidepath     3
+                                    0
+
+# While looking for the ways of a ride, only their length matters.
+assign costfactor
+    min 10000 switch and ignore_rules lesser way_factor 50
+        add 1 access_penalty
+        add way_factor access_penalty
+
+assign uphillcostfactor
+    min 10000 switch ignore_rules costfactor add costfactor uphill_penalty
+
+assign downhillcostfactor
+    min 10000 max 1 switch ignore_rules costfactor add costfactor ( switch is_trail sub downhill_penalty 0.1 downhill_penalty )
+
+assign initialcost switch route=ferry 10000 0
+
+---context:node
+
+assign no_bike
+    switch bicycle=
+        switch vehicle= access=no|private|agricultural|forestry vehicle=no|private|agricultural|forestry
+        bicycle=no|private|dismount
+assign no_foot switch foot= access=no|private foot=no|private
+
+assign initialcost
+    switch ( not no_bike ) switch ford=yes 100 0
+    switch or ( not no_foot ) ignore_rules 200
+           1000000

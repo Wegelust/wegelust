@@ -1,4 +1,4 @@
-const DEFAULTS = { ROAD: "#road-speed", GRAVEL: "#gravel-speed" };
+const DEFAULTS = { ROAD: "#road-speed", GRAVEL: "#gravel-speed", MTB: "#mtb-speed" };
 /** From the form with the settings, which has the saved one as its default value. */
 const usualSpeed = (bike) => Number(document.querySelector(DEFAULTS[bike]).defaultValue);
 

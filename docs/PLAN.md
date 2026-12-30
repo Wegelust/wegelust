@@ -271,13 +271,13 @@ Schritt 1: Ebene „MTB-Trails“
 
 Schritt 2: Mit MTB planen
 
-- [ ] Eigenes BRouter-Profil im Image, ausgehend von `mtb.brf`. Das mitgelieferte kennt keine Grenze nach Können und nimmt bergauf dieselben Trails wie bergab.
-- [ ] Drei Werte in `BikeProfile`, dazu „MTB“ als drittes Rad im Planer
-- [ ] Fahrten und importierten Strecken folgen, ohne Grenze der Schwierigkeit. `BikeProfile.toFollow` nimmt für MTB bisher das Profil für Gravel.
-- [ ] Eigene Geschwindigkeit in den Einstellungen (Migration)
-- [ ] Heatmap nur mit MTB-Fahrten
-- [ ] MTB beim Import und beim Ändern immer anbieten und in GPX, FIT und beim Abruf von Garmin erkennen. Der Abruf macht bisher aus allem außer Gravel ein Rennrad.
-- [ ] Hinweis, dass Verbote in OpenStreetMap fehlen können, zum Beispiel die 2-Meter-Regel in den Wäldern Baden-Württembergs oder gesperrte Forststraßen in Österreich
+- [x] Eigenes BRouter-Profil `docker/brouter/wegelust-mtb.brf`. Das mitgelieferte kennt keine Grenze nach Können und nimmt bergauf dieselben Trails wie bergab.
+- [x] Drei Werte in `BikeProfile`, dazu „MTB“ als drittes Rad im Planer
+- [x] Fahrten und importierten Strecken folgen, ohne Grenze der Schwierigkeit. `BikeProfile.toFollow` nimmt für MTB bisher das Profil für Gravel.
+- [x] Eigene Geschwindigkeit in den Einstellungen (Migration)
+- [x] Heatmap nur mit MTB-Fahrten
+- [x] MTB beim Import und beim Ändern immer anbieten und in GPX, FIT und beim Abruf von Garmin erkennen. Der Abruf macht bisher aus allem außer Gravel ein Rennrad.
+- [x] Hinweis, dass Verbote in OpenStreetMap fehlen können, zum Beispiel die 2-Meter-Regel in den Wäldern Baden-Württembergs oder gesperrte Forststraßen in Österreich
 
 Schritt 3: Schwierigkeit der Route
 

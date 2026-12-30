@@ -143,6 +143,9 @@
 				<th:block th:case="'ROAD_FAST'">· Rennrad, schnell</th:block>
 				<th:block th:case="'GRAVEL_UNPAVED'">· Gravel, mehr Schotter</th:block>
 				<th:block th:case="'GRAVEL_FAST'">· Gravel, schnell</th:block>
+				<th:block th:case="'MTB_EASY'">· MTB, leicht</th:block>
+				<th:block th:case="'MTB_MEDIUM'">· MTB, mittel</th:block>
+				<th:block th:case="'MTB_HARD'">· MTB, schwer</th:block>
 			</th:block>
 		</p>
 		<dl class="figures">
@@ -356,11 +359,11 @@
 		<fieldset class="switch" th:if="${bike != null}">
 			<legend class="field__label">Rad</legend>
 			<div class="switch__options">
-				<!--/* the others can only be chosen in the import from Komoot */-->
+				<!--/* the last one can only be chosen in the import from Komoot */-->
 				<label class="switch__option" th:each="option : ${ {'ROAD', 'GRAVEL', 'MTB', 'TOURING'} }"
-					   th:if="${option == 'ROAD' or option == 'GRAVEL' or option == bike.name()}">
+					   th:if="${option != 'TOURING' or option == bike.name()}">
 					<input type="radio" name="bike" autocomplete="off" th:value="${option}" th:checked="${option == bike.name()}">
-					<span th:text="${option == 'ROAD' ? 'Rennrad' : option == 'GRAVEL' ? 'Gravel' : @format.bike(bike)}"></span>
+					<span th:text="${option == 'ROAD' ? 'Rennrad' : option == 'GRAVEL' ? 'Gravel' : option == 'MTB' ? 'MTB' : 'Tour'}"></span>
 				</label>
 			</div>
 		</fieldset>

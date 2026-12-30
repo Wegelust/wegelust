@@ -198,13 +198,14 @@ class GarminTest {
 		addRide(2, "", "gravel_cycling", ride(2));
 		addRide(3, "Rolle", "indoor_cycling", null);
 		addRide(4, "Turmberg", "cycling", ride(4));
+		addRide(5, "Königstuhl", "mountain_biking", ride(5));
 
 		GarminProgress first = fetch();
 		assertThat(first.state()).isEqualTo(State.DONE);
-		assertThat(first.total()).isEqualTo(3);
-		assertThat(first.imported()).isEqualTo(3);
-		assertThat(recordings.findAll(anna)).extracting(RecordingSummary::name).containsExactly("Turmberg", "Fahrt vom 03.05.2026", "Albtal");
-		assertThat(recordings.findAll(anna)).extracting(RecordingSummary::bike).containsExactly(Bike.ROAD, Bike.GRAVEL, Bike.ROAD);
+		assertThat(first.total()).isEqualTo(4);
+		assertThat(first.imported()).isEqualTo(4);
+		assertThat(recordings.findAll(anna)).extracting(RecordingSummary::name).containsExactly("Königstuhl", "Turmberg", "Fahrt vom 03.05.2026", "Albtal");
+		assertThat(recordings.findAll(anna)).extracting(RecordingSummary::bike).containsExactly(Bike.MTB, Bike.ROAD, Bike.GRAVEL, Bike.ROAD);
 		assertThat(garmin.account(anna).orElseThrow().lastFetchedAt()).isNotNull();
 
 		// a deleted ride does not come back, also with another key
@@ -212,10 +213,10 @@ class GarminTest {
 		garmin.removeKey(anna);
 		garmin.setKey(anna, KEY, null);
 		DOWNLOADS.clear();
-		addRide(5, "Rheinauen", "cycling", ride(5));
+		addRide(6, "Rheinauen", "cycling", ride(6));
 		assertThat(fetch().imported()).isEqualTo(1);
-		assertThat(DOWNLOADS).containsExactly(5L);
-		assertThat(recordings.findAll(anna)).hasSize(3);
+		assertThat(DOWNLOADS).containsExactly(6L);
+		assertThat(recordings.findAll(anna)).hasSize(4);
 	}
 
 	@Test

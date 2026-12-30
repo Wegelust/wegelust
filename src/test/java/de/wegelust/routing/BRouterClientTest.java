@@ -88,6 +88,18 @@ class BRouterClientTest {
 	}
 
 	@Test
+	void limitsTheDifficultyOfTrails() {
+		respond(200, """
+			{"features": [{"properties": {}, "geometry": {"coordinates": [[8.4, 49.0], [8.5, 49.0]]}}]}""");
+
+		client.route(FROM, TO, BikeProfile.MTB_EASY);
+		assertThat(query).endsWith("&profile=wegelust-mtb&profile:max_scale=1");
+
+		client.route(FROM, TO, BikeProfile.MTB_ANY);
+		assertThat(query).endsWith("&profile=wegelust-mtb&profile:max_scale=6&profile:ignore_rules=1");
+	}
+
+	@Test
 	void namesMissingSegment() {
 		respond(400, "datafile E0_N45.rd5 not found\n");
 
@@ -103,6 +115,15 @@ class BRouterClientTest {
 
 		assertThatExceptionOfType(RoutingException.class)
 			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL_FAST))
+			.matches(RoutingException::isServiceUnavailable);
+	}
+
+	@Test
+	void missingProfileIsNoMissingWay() {
+		respond(500, "");
+
+		assertThatExceptionOfType(RoutingException.class)
+			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.MTB_EASY))
 			.matches(RoutingException::isServiceUnavailable);
 	}
 

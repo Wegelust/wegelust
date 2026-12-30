@@ -13,21 +13,24 @@ import jakarta.validation.constraints.Min;
  * @param climbMinLengthMeters    shorter climbs are not listed
  * @param climbMinGradientPercent average gradient of a climb
  * @param roadSpeed               average in km/h including climbs, for tours without their own speed
- * @param gravelSpeed             the same for the other bike
+ * @param gravelSpeed             the same for a gravel bike
+ * @param mtbSpeed                the same for a mountain bike
  */
 public record Settings(@Min(1) @Max(120) int pauseMinutes,
 					   @Min(200) @Max(10_000) int climbMinLengthMeters,
 					   @DecimalMin("1") @DecimalMax("20") double climbMinGradientPercent,
 					   @DecimalMin("5") @DecimalMax("60") double roadSpeed,
-					   @DecimalMin("5") @DecimalMax("60") double gravelSpeed) {
+					   @DecimalMin("5") @DecimalMax("60") double gravelSpeed,
+					   @DecimalMin("5") @DecimalMax("60") double mtbSpeed) {
 
-	public static final Settings DEFAULTS = new Settings(5, 500, 3, 25, 18);
+	public static final Settings DEFAULTS = new Settings(5, 500, 3, 25, 18, 13);
 
 	public double speed(Bike bike) {
 		return switch (bike) {
 			case ROAD -> roadSpeed;
-			// the others have no own speed yet, that of the gravel bike is closer
-			case GRAVEL, MTB, TOURING -> gravelSpeed;
+			case MTB -> mtbSpeed;
+			// the last one has no own speed, that of the gravel bike is closest
+			case GRAVEL, TOURING -> gravelSpeed;
 		};
 	}
 }

@@ -132,7 +132,7 @@ class DemoUserTest {
 		tours.rename(id, tours.findAll(id).getFirst().id(), "Hier war ich");
 		recordings.delete(id, recordings.findAll(id).getFirst().id());
 		perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 9, "climbMinLengthMeters": 800, "climbMinGradientPercent": 4, "roadSpeed": 30, "gravelSpeed": 20}"""))
+			{"pauseMinutes": 9, "climbMinLengthMeters": 800, "climbMinGradientPercent": 4, "roadSpeed": 30, "gravelSpeed": 20, "mtbSpeed": 13}"""))
 			.andExpect(status().isOk());
 
 		demo.reset();

@@ -16,6 +16,8 @@ RUN apt-get update \
     && useradd --system brouter \
     && chown -R brouter /brouter/customprofiles
 
+COPY wegelust-mtb.brf /brouter/profiles2/
+
 USER brouter
 WORKDIR /brouter
 EXPOSE 17777

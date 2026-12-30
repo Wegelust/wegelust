@@ -20,6 +20,8 @@ services:
       - "127.0.0.1:17777:17777"
     volumes:
       - ./data/brouter/segments4:/segments:ro
+      # The image contains it as well, but an existing one is not built again when it changes.
+      - ./docker/brouter/wegelust-mtb.brf:/brouter/profiles2/wegelust-mtb.brf:ro
 
   # Reads extracts of OpenStreetMap while developing, started by the application for each import.
   osmium:

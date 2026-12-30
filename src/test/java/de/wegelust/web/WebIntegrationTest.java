@@ -224,6 +224,16 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void plansWithMountainBike() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+				.content(TOUR.formatted("Königstuhl", "A_TO_B").replaceFirst("\"profile\": *\"\\w+\"", "\"profile\": \"MTB_HARD\"")))
+			.andExpect(status().isOk());
+
+		assertThat(jdbc.sql("select bike from tour").query(String.class).single()).isEqualTo("MTB");
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("· MTB, schwer")));
+	}
+
+	@Test
 	void tellsThatSurfacesOfImportedLinesHaveToBeFound() throws Exception {
 		jdbc.sql("""
 				insert into recording (user_id, name, bike, coordinates, simplified, distance_meters, ascent_meters, content_hash)
@@ -291,7 +301,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(nullValue()));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 18 km/h")));
 
-		settings.update(USER.id(), new Settings(5, 500, 3, 25, 20));
+		settings.update(USER.id(), new Settings(5, 500, 3, 25, 20, 13));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
 		assertThat(secondsOfCourse()).isBetween(1996, 2006);
 
@@ -501,7 +511,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("6 min")));
 
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isOk());
+			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18, "mtbSpeed": 13}""")).andExpect(status().isOk());
 		mvc.perform(get("/aufzeichnungen/1"))
 			.andExpect(content().string(containsString("Keine Pause ab 11 min.")))
 			.andExpect(content().string(containsString("Kein Anstieg ab 500 m Länge und 7,5 % im Schnitt.")));
@@ -518,7 +528,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.climbs", hasSize(1)))
 			.andExpect(jsonPath("$.slopes[0].level").value(1));
 
-		settings.update(USER.id(), new Settings(5, 500, 7.5, 25, 18));
+		settings.update(USER.id(), new Settings(5, 500, 7.5, 25, 18, 13));
 		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
 			.andExpect(jsonPath("$.climbs", hasSize(0)));
 	}
@@ -615,7 +625,7 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("data-view=\"tour-settings\"")))
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
+			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18, "mtbSpeed": 13}""")).andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -750,7 +760,7 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString(">Noch keins</span>")))
 			.andExpect(content().string(containsString("Version vom</span> <span>29.07.2026</span>")));
 
-		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18));
+		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18, 13));
 
 		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
 	}

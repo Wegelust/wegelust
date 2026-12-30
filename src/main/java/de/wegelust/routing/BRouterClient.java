@@ -53,12 +53,21 @@ class BRouterClient implements RoutingProvider {
 				.body(String.class);
 			return parse(body);
 		} catch (RestClientResponseException e) {
-			throw translate(e.getResponseBodyAsString());
+			String error = e.getResponseBodyAsString();
+			// it explains why there is no route, but not that it failed, for example because the profile is missing
+			if (e.getStatusCode().is5xxServerError() && error.isBlank()) {
+				throw unavailable(e);
+			}
+			throw translate(error);
 		} catch (RestClientException e) {
-			LOG.warn("BRouter does not answer: {}", e.getClass().getSimpleName());
-			throw RoutingException.unavailable(
-				"Die Berechnung von Routen ist gerade nicht erreichbar. Versuche es in ein paar Minuten noch einmal.", e);
+			throw unavailable(e);
 		}
+	}
+
+	private static RoutingException unavailable(RestClientException e) {
+		LOG.warn("BRouter does not answer: {}", e.getClass().getSimpleName());
+		return RoutingException.unavailable(
+			"Die Berechnung von Routen ist gerade nicht erreichbar. Versuche es in ein paar Minuten noch einmal.", e);
 	}
 
 	/** Settings of a BRouter profile can be overridden with parameters named profile:setting. */
@@ -68,6 +77,11 @@ class BRouterClient implements RoutingProvider {
 			case ROAD_FAST -> "profile=fastbike";
 			case GRAVEL_UNPAVED -> "profile=gravel&profile:prefer_unpaved_paths=1";
 			case GRAVEL_FAST -> "profile=gravel";
+			// see docker/brouter/wegelust-mtb.brf
+			case MTB_EASY -> "profile=wegelust-mtb&profile:max_scale=1";
+			case MTB_MEDIUM -> "profile=wegelust-mtb&profile:max_scale=2";
+			case MTB_HARD -> "profile=wegelust-mtb&profile:max_scale=3";
+			case MTB_ANY -> "profile=wegelust-mtb&profile:max_scale=6&profile:ignore_rules=1";
 		};
 	}
 
