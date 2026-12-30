@@ -2,7 +2,6 @@ package de.wegelust.tour;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
-import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.user.UserCache;
@@ -11,6 +10,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -27,8 +27,6 @@ public class TourOverviewService {
 
 	static final int COLORS = 4;
 	private static final double TOLERANCE_METERS = 5;
-	/** Detours and a different start do not make it another tour. */
-	private static final double SAME_TOUR_SHARE = 0.8;
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
@@ -55,25 +53,29 @@ public class TourOverviewService {
 
 	/** @param rides lines by id. The first ride of a way represents it, so colors stay when one is added. */
 	static List<RideLine> groupRides(Map<Long, List<Coordinate>> rides) {
+		Map<Long, ComparableLine> comparable = comparable(rides);
 		Map<Long, List<Coordinate>> ways = new LinkedHashMap<>();
-		Map<Long, RiddenWays> cells = new HashMap<>();
 		Map<Long, List<Long>> groups = new HashMap<>();
-		rides.forEach((id, ride) -> {
-			RiddenWays ridden = RiddenWays.of(List.of(ride));
+		comparable.forEach((id, ride) -> {
 			long group = ways.keySet().stream()
-				.filter(first -> ridden.share(ways.get(first)) >= SAME_TOUR_SHARE
-					&& cells.get(first).share(ride) >= SAME_TOUR_SHARE)
+				.filter(first -> comparable.get(first).isSameWay(ride))
 				.findFirst()
 				.orElse(id);
 			if (group == id) {
-				ways.put(id, ride);
-				cells.put(id, ridden);
+				ways.put(id, rides.get(id));
 			}
 			groups.computeIfAbsent(group, _ -> new ArrayList<>()).add(id);
 		});
-		return calculate(ways, List.copyOf(rides.values())).stream()
+		return calculate(ways, comparable.values()).stream()
 			.map(line -> new RideLine(line, groups.get(line.id())))
 			.toList();
+	}
+
+	/** Keeps the order. */
+	static Map<Long, ComparableLine> comparable(Map<Long, List<Coordinate>> lines) {
+		Map<Long, ComparableLine> comparable = new LinkedHashMap<>();
+		lines.forEach((id, line) -> comparable.put(id, new ComparableLine(line)));
+		return comparable;
 	}
 
 	/** The rides that followed a tour, by the id of the tour. Tours that have not been ridden are missing. */
@@ -82,30 +84,24 @@ public class TourOverviewService {
 	}
 
 	/** A ride belongs to a tour if both cover each other. Passing a short tour on a long ride is not enough. */
-	static Map<Long, List<Long>> match(Map<Long, List<Coordinate>> tours, Map<Long, List<Coordinate>> rides) {
+	static Map<Long, List<Long>> match(Map<Long, ComparableLine> tours, Map<Long, ComparableLine> rides) {
 		Map<Long, List<Long>> matches = new HashMap<>();
-		Map<Long, RiddenWays> ways = new HashMap<>();
-		rides.forEach((rideId, ride) -> {
-			RiddenWays ridden = RiddenWays.of(List.of(ride));
-			tours.forEach((tourId, tour) -> {
-				if (ridden.share(tour) >= SAME_TOUR_SHARE
-					&& ways.computeIfAbsent(tourId, _ -> RiddenWays.of(List.of(tour))).share(ride) >= SAME_TOUR_SHARE) {
-					matches.computeIfAbsent(tourId, _ -> new ArrayList<>()).add(rideId);
-				}
-			});
-		});
+		rides.forEach((rideId, ride) -> tours.forEach((tourId, tour) -> {
+			if (ride.isSameWay(tour)) {
+				matches.computeIfAbsent(tourId, _ -> new ArrayList<>()).add(rideId);
+			}
+		}));
 		return matches;
 	}
 
 	/** @param tours lines by id. Tours only influence the color of those that follow, so colors stay when one is added. */
-	static List<Line> calculate(Map<Long, List<Coordinate>> tours, List<List<Coordinate>> rides) {
+	static List<Line> calculate(Map<Long, List<Coordinate>> tours, Collection<ComparableLine> rides) {
 		List<Candidate> candidates = tours.entrySet().stream()
 			.map(tour -> new Candidate(tour.getKey(), Geo.simplify(tour.getValue(), TOLERANCE_METERS)))
 			.toList();
-		for (List<Coordinate> ride : rides) {
-			RiddenWays ridden = RiddenWays.of(List.of(ride));
+		for (ComparableLine ride : rides) {
 			candidates.stream()
-				.filter(tour -> ridden.share(tour.line) >= SAME_TOUR_SHARE)
+				.filter(tour -> ride.covers(tour.comparable))
 				.forEach(tour -> tour.weight++);
 		}
 		for (int i = 0; i < candidates.size(); i++) {
@@ -125,15 +121,14 @@ public class TourOverviewService {
 		int[] used = new int[COLORS];
 		Integer sameColor = null;
 		for (Candidate other : others) {
-			double share = other.ways.share(tour.line);
-			if (share >= SAME_TOUR_SHARE && tour.ways.share(other.line) >= SAME_TOUR_SHARE) {
+			if (other.comparable.isSameWay(tour.comparable)) {
 				tour.weight++;
 				other.weight++;
 				if (sameColor == null) {
 					sameColor = other.color;
 				}
 			}
-			sharedMeters[other.color] += share * tour.length;
+			sharedMeters[other.color] += other.comparable.share(tour.comparable) * tour.length;
 			used[other.color]++;
 		}
 		tour.color = sameColor != null ? sameColor : IntStream.range(0, COLORS).boxed()
@@ -163,8 +158,8 @@ public class TourOverviewService {
 		private synchronized Overview overview() {
 			Map<Long, List<Coordinate>> current = tours.findAllCoordinates(userId);
 			if (overview == null || !current.equals(overview.tours)) {
-				Map<Long, List<Coordinate>> rides = recordings.findAllCoordinates(userId);
-				overview = new Overview(current, calculate(current, List.copyOf(rides.values())), match(current, rides));
+				Map<Long, ComparableLine> rides = comparable(recordings.findAllCoordinates(userId));
+				overview = new Overview(current, calculate(current, rides.values()), match(comparable(current), rides));
 			}
 			return overview;
 		}
@@ -185,7 +180,7 @@ public class TourOverviewService {
 		private final long id;
 		private final List<Coordinate> line;
 		private final double length;
-		private final RiddenWays ways;
+		private final ComparableLine comparable;
 		private int weight;
 		private int color;
 
@@ -193,7 +188,7 @@ public class TourOverviewService {
 			this.id = id;
 			this.line = line;
 			this.length = Geo.length(line);
-			this.ways = RiddenWays.of(List.of(line));
+			this.comparable = new ComparableLine(line);
 		}
 	}
 }
