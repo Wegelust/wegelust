@@ -11,6 +11,8 @@ import de.wegelust.user.SignedInUser;
 import de.wegelust.user.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -125,15 +127,16 @@ class KomootImportTest {
 			.andExpect(content().string(not(containsString("Alte Hütte")))).andExpect(content().string(not(containsString("Kuchen"))));
 	}
 
-	@Test
-	void toursCanBeRiddenWithATouringBike() throws Exception {
+	@ParameterizedTest
+	@CsvSource({"TOURING, Tour", "MTB, MTB"})
+	void toursCanHaveABikeThatPlanningDoesNotKnow(String bike, String name) throws Exception {
 		for (String[] tour : new String[][]{{"Albtal", "PLANNED"}, {"Murgtal (Completed)", "RIDDEN"}}) {
 			mvc.perform(multipart("/api/import/komoot").file(new MockMultipartFile("file", "1.gpx", null, komoot(tour[0].length(), tour[0], 8, "")))
-				.param("type", tour[1]).param("bike", "TOURING").with(user(anna)).with(csrf())).andExpect(status().isOk());
+				.param("type", tour[1]).param("bike", bike).with(user(anna)).with(csrf())).andExpect(status().isOk());
 		}
 
 		for (String path : List.of("/touren/1", "/aufzeichnungen/1")) {
-			show(path).andExpect(status().isOk()).andExpect(content().string(containsString("· Tour")))
+			show(path).andExpect(status().isOk()).andExpect(content().string(containsString("· " + name)))
 				.andExpect(content().string(containsString("Rad in Rennrad ändern")))
 				.andExpect(content().string(containsString("Rad in Gravel ändern")));
 			mvc.perform(post(path + "/bike").param("bike", "ROAD").with(user(anna)).with(csrf())).andExpect(redirectedUrl(path));
