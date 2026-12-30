@@ -115,6 +115,16 @@ Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME
 
 Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und Aufzeichnungen.
 
+**Beim Entwickeln:** Mit dem Profil `dev` gibt es diese Konten sofort. Für `admin` und `user` genügt ein Klick auf der Anmeldeseite.
+
+| Benutzername | Passwort | Rolle | Besonderheit |
+|---|---|---|---|
+| `admin` | `wegelust-testen` | Admin | braucht keinen Passkey |
+| `user` | `wegelust-testen` | Nutzer | anfangs ohne Touren und Fahrten |
+| `demo` | `wegelust-testen` | Testnutzer | mit fertigen Touren und Fahrten, siehe unten |
+
+Die Konten bleiben in der Datenbank, das Profil gehört deshalb nicht auf einen Server.
+
 - **Erster Admin:** Solange es keinen Admin gibt, steht nach jedem Start ein Link im Log der Anwendung („There is no admin yet“). Er gilt 7 Tage und genau einmal, ein Neustart ersetzt ihn.
 - **Weitere Nutzer** lädt ein Admin unter „Einstellungen → Verwaltung“ ein. Eine Registrierung ohne Einladung gibt es nicht.
 - **Passkey:** Admins brauchen neben dem Passwort einen Passkey, z. B. mit Touch ID. Andere richten ihn freiwillig unter „Einstellungen → Konto“ ein. Er funktioniert nur unter der Adresse in `WEGELUST_BASE_URL` (Standard: `http://localhost:8080`), auch `127.0.0.1` ist eine andere.

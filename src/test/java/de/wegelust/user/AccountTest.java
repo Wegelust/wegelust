@@ -307,6 +307,12 @@ class AccountTest {
 	}
 
 	@Test
+	void theAccountsForDevelopmentDoNotExistWithoutTheProfile() throws Exception {
+		perform(get("/anmelden")).andExpect(content().string(not(containsString("Als Admin anmelden"))));
+		login(DevAccounts.ADMIN, DevAccounts.PASSWORD).andExpect(redirectedUrl("/anmelden?fehler"));
+	}
+
+	@Test
 	void anAdminNeedsAPasskey() throws Exception {
 		users.insert("chefin", encoder.encode(PASSWORD), Role.ADMIN);
 		login("chefin", PASSWORD).andExpect(redirectedUrl("/anmelden/einrichten"));

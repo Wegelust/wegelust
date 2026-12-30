@@ -2,8 +2,10 @@ package de.wegelust.web;
 
 import de.wegelust.user.AccountException;
 import de.wegelust.user.AccountService;
+import de.wegelust.user.DevAccounts;
 import de.wegelust.user.User;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Controller;
@@ -14,16 +16,20 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.List;
+
 /** Everything on the way to being signed in. */
 @Controller
 class LoginController {
 
 	private final AccountService accounts;
 	private final ImportMap importMap;
+	private final List<DevAccounts.Account> devAccounts;
 
-	LoginController(AccountService accounts, ImportMap importMap) {
+	LoginController(AccountService accounts, ImportMap importMap, ObjectProvider<DevAccounts> devAccounts) {
 		this.accounts = accounts;
 		this.importMap = importMap;
+		this.devAccounts = devAccounts.stream().flatMap(dev -> dev.all().stream()).toList();
 	}
 
 	@ModelAttribute
@@ -32,7 +38,8 @@ class LoginController {
 	}
 
 	@GetMapping("/anmelden")
-	String login() {
+	String login(Model model) {
+		model.addAttribute("devAccounts", devAccounts);
 		return "login";
 	}
 
