@@ -65,7 +65,7 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 	const folder = find("folder");
 	const list = find("list");
 	const start = find("start");
-	/** What is in the folder. */
+	/** What is in the folder, with paths. */
 	let files = [];
 	let tours = [];
 	let running = null;
@@ -287,7 +287,7 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 	folder.addEventListener("change", () => {
 		// cancelling the dialog keeps what is there
 		if (folder.files.length > 0) {
-			files = [...folder.files];
+			files = [...folder.files].map((file) => ({ file, path: file.webkitRelativePath || file.name }));
 			showFolder();
 		}
 	});
@@ -318,5 +318,17 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 
 	return {
 		hasTours: () => tours.length > 0,
+		/** As if the user had chosen the folder. An import that is still running goes on instead. */
+		open(dropped) {
+			if (running) {
+				onRead(true);
+				return;
+			}
+			files = dropped;
+			const transfer = new DataTransfer();
+			files.forEach(({ file }) => transfer.items.add(file));
+			folder.files = transfer.files;
+			showFolder();
+		},
 	};
 }

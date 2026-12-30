@@ -27,18 +27,21 @@ export function readKomootTour(gpx) {
 	};
 }
 
-/** The tours in a folder with their pictures, which are in a folder with the same name as the file. */
+/**
+ * The tours in a folder with their pictures, which are in a folder with the same name as the file.
+ *
+ * `files` have their `path` in the folder. `others` is the number of GPX files that do not come from Komoot.
+ */
 export async function readKomootFolder(files) {
-	const pathOf = (file) => file.webkitRelativePath || file.name;
-	const pictures = Map.groupBy(files.filter(({ name }) => /\.(jpe?g|png)$/i.test(name)), (file) => pathOf(file).replace(/\/[^/]*$/, ""));
+	const pictures = Map.groupBy(files.filter(({ path }) => /\.(jpe?g|png)$/i.test(path)), ({ path }) => path.replace(/\/[^/]*$/, ""));
 	const tours = new Map();
 	let others = 0;
-	for (const file of files.filter(({ name }) => /\.gpx$/i.test(name))) {
+	for (const { file, path } of files.filter(({ path }) => /\.gpx$/i.test(path))) {
 		const tour = readKomootTour(await file.slice(0, HEAD_BYTES).text());
 		if (tour) {
 			// the same tour may have been exported with several names
 			const previous = tours.get(tour.id);
-			const own = pictures.get(`${pathOf(file).replace(/\.gpx$/i, "")}_images`) ?? [];
+			const own = (pictures.get(`${path.replace(/\.gpx$/i, "")}_images`) ?? []).map((picture) => picture.file);
 			const latest = previous && previous.file.lastModified > file.lastModified ? previous.file : file;
 			tours.set(tour.id, { ...tour, file: latest, pictures: [...(previous?.pictures ?? []), ...own] });
 		} else {

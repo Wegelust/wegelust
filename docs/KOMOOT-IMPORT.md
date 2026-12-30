@@ -13,7 +13,7 @@ Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern. 
 
 ## Entschieden
 
-- Der Nutzer exportiert seine Touren auf dem eigenen Rechner mit [komootgpx](https://github.com/timschneeb/KomootGPX) und wählt danach den Ordner in Wegelust aus. Das Passwort gibt er nur im Terminal ein.
+- Der Nutzer exportiert seine Touren auf dem eigenen Rechner mit [komootgpx](https://github.com/timschneeb/KomootGPX) und wählt danach den Ordner in Wegelust aus oder zieht ihn in das Fenster. Das Passwort gibt er nur im Terminal ein.
 - Die POIs aus dem Export übernimmt Wegelust nicht. Namen, Tipps und Fotos stammen meist von anderen Nutzern. `--no-poi` steht nicht in der Anleitung, weil komootgpx damit auch eigene Bilder weglässt, die an einem solchen Punkt hängen.
 
 ## Vorschläge, noch nicht bestätigt
