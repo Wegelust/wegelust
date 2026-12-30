@@ -272,18 +272,6 @@
 		</a>
 	</header>
 	<p class="message message--error" id="help-error" role="alert" hidden></p>
-	<details class="group disclosure">
-		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
-		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte Orte und Übernachtungen kommen mit.</p>
-		<p><strong>Geht nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
-		<ol class="steps">
-			<li>Gerät mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
-			<li>Geplante Tour öffnen und auf „Auf Garmin-Gerät kopieren“ klicken.</li>
-			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
-			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach auf dem Gerät unter Navigation → Strecken.</li>
-		</ol>
-		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
-	</details>
 	<details class="group disclosure" th:unless="${user.isDemo()}">
 		<summary class="group__title group__bar">Touren importieren</summary>
 		<p>Damit deine Fahrten in Wegelust stehen. Ist dieselbe Fahrt schon da, kommt sie nicht doppelt dazu.</p>
@@ -295,6 +283,18 @@
 		</th:block>
 		<h3 class="field__label">Aus Apple Health</h3>
 		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple}">Verbundene Dienste</a>.</p>
+	</details>
+	<details class="group disclosure">
+		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
+		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte Orte und Übernachtungen kommen mit.</p>
+		<p><strong>Geht nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
+		<ol class="steps">
+			<li>Gerät mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
+			<li>Geplante Tour öffnen und auf „Auf Garmin-Gerät kopieren“ klicken.</li>
+			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
+			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach auf dem Gerät unter Navigation → Strecken.</li>
+		</ol>
+		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>
