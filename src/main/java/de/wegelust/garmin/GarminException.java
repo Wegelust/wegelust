@@ -17,6 +17,8 @@ public class GarminException extends RuntimeException {
 	enum Reason {
 		/** The user needs a new API key. */
 		KEY_REJECTED,
+		/** Garmin does not accept more requests for some time. */
+		LIMITED,
 		/** There is no point in asking for anything else now. */
 		UNAVAILABLE,
 		/** Something may be wrong with this request only. */

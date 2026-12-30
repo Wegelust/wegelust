@@ -127,7 +127,7 @@ class GarminClient {
 					throw new GarminException("Garmin nimmt den API-Key nicht an. Vielleicht ist er abgelaufen.", Reason.KEY_REJECTED);
 				}
 				if (status == 429) {
-					throw new GarminException("Garmin nimmt gerade keine weiteren Anfragen an. Versuche es später noch einmal.", Reason.UNAVAILABLE);
+					throw new GarminException("Garmin nimmt gerade keine weiteren Anfragen an. Versuche es später noch einmal.", Reason.LIMITED);
 				}
 				String location = response.headers().firstValue("Location").orElse(null);
 				if (status < 300 || status >= 400 || location == null) {
