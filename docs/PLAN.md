@@ -19,7 +19,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, beide aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. |
 | Gemerkte Auswahl | In der Datenbank: Karte, Ebenen, Heatmap, Startpunkt für „Auf gut Glück“ und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
-| Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export. |
+| Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md). |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
 | Name | Wegelust, bis Ende 2026 Radtour. Package, Klassen, Maven, Konfiguration (`WEGELUST_*`), Datenbank und Docker-Volumes heißen `wegelust`. Nur die Schlüssel im Browser behalten `radtour`. | Der Name lädt zum Entdecken ein. Kartenausschnitt und gemerkter Garmin-Ordner bleiben im Browser erhalten. |
@@ -59,13 +59,14 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] „Auf Garmin-Gerät kopieren“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Wegelust auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - [x] GPX-Import mit mehreren Dateien, Auswahl geplant oder gefahren, Erkennung von Duplikaten
 - Importierte Planungen behalten ihren Verlauf und haben keine Wegpunkte. Sie lassen sich umbenennen, aber nicht umplanen.
+- [x] „Neue Tour daraus planen“ öffnet den Planer mit einer Route entlang einer importierten Strecke oder einer Fahrt, um sie zu ändern. Wegelust sucht dafür Wegpunkte, mit denen die berechnete Route der Strecke folgt. Wo das nicht geht, zum Beispiel weil ein Weg in der Karte fehlt, verläuft sie anders, und die ursprüngliche Strecke ist grau zu sehen. Das Original bleibt, wie es ist, und gespeichert wird erst mit „Speichern“.
 
 ### Phase 3: Heatmap
 
 - [x] Gefahrene Tracks als ein- und ausschaltbare Kartenebene
 - [x] Häufig befahrene Abschnitte sind stärker hervorgehoben
 - [x] Eigener Knopf neben den Kartenebenen. Ein Popover wählt alle Fahrten, nur Rennrad, nur Gravel oder keine.
-- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern.
+- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern. „MTB“ und „Tour“ gibt es vorerst nur beim [Import von Komoot](KOMOOT-IMPORT.md).
 
 ### Phase 4: POIs
 
@@ -245,7 +246,7 @@ Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests o
   - Wird eine Fahrt als Plan übernommen, ihren Schnitt mitnehmen.
   - Ohne Zeiten, oder wenn der Schnitt nicht zwischen 5 und 60 km/h liegt, bleibt es bei der Geschwindigkeit des Rads.
   - Eingabefeld in der Detailansicht, weil sich importierte Pläne nicht im Planer bearbeiten lassen.
-- Phase 6: Bilder mit GPS-Daten auf der Karte, Zuordnung zu Touren.
+- Phase 6: Bilder und der Import von Komoot sind fertig, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md).
 - Zu Phase 7: Rundreisen über mehrere Tage.
 
 ## Datenschutz

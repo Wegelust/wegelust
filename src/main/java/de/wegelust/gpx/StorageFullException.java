@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 @ResponseStatus(HttpStatus.UNPROCESSABLE_CONTENT)
 public class StorageFullException extends RuntimeException {
 
-	StorageFullException() {
+	public StorageFullException() {
 		super("No space left for this user");
 	}
 }

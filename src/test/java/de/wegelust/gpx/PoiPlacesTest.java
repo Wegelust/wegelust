@@ -34,4 +34,12 @@ class PoiPlacesTest {
 			new RememberedPoi("gpx/1", PoiType.CAMP_SITE, "Zelten", null, null, 8, 49),
 			new RememberedPoi("gpx/2", PoiType.OTHER, "Gipfel", null, null, 8, 49));
 	}
+
+	/** Files that have been exported before the type got another name. */
+	@Test
+	void recognizesOldNames() {
+		Coordinate position = new Coordinate(8, 49);
+		assertThat(PoiPlaces.toPois(List.of(new GpxPlace("Ort", "Ort, Mo-Fr", "Flag, Blue", null, position))))
+			.containsExactly(new RememberedPoi("gpx/1", PoiType.OTHER, null, "Mo-Fr", null, 8, 49));
+	}
 }

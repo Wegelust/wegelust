@@ -164,7 +164,7 @@ public final class FitCourse {
 		String away = meters < ON_ROUTE_METERS ? ""
 			: meters < 995 ? ", %d m abseits".formatted(Math.round(meters / 10) * 10)
 			: String.format(Locale.GERMAN, ", %.1f km abseits", meters / 1000);
-		byte[] name = shorten(Objects.requireNonNullElse(stop.place().name(), "Ort"), NAME_SIZE - 1 - away.length());
+		byte[] name = shorten(Objects.requireNonNullElse(stop.place().name(), "POI"), NAME_SIZE - 1 - away.length());
 		return ByteBuffer.allocate(name.length + away.length()).put(name).put(away.getBytes(StandardCharsets.UTF_8)).array();
 	}
 

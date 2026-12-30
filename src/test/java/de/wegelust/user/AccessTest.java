@@ -87,9 +87,8 @@ class AccessTest {
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1}]}""";
 
 	/** What the endpoints with an id need to get as far as looking for it. */
-	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/name", "name=Neu",
-		"POST /aufzeichnungen/{id}/name", "name=Neu", "POST /touren/{id}/bike", "bike=GRAVEL",
-		"POST /aufzeichnungen/{id}/bike", "bike=GRAVEL");
+	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/details", "name=Neu",
+		"POST /aufzeichnungen/{id}/details", "name=Neu&bike=GRAVEL");
 
 	@Autowired
 	private MockMvc mvc;
@@ -235,13 +234,18 @@ class AccessTest {
 		for (String endpoint : withId) {
 			String[] parts = endpoint.split(" ");
 			long id = parts[1].contains("aufzeichnungen") || parts[1].contains("recordings") ? recording : tour;
-			MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(parts[0]), parts[1].replace("{id}", "" + id))
-				.with(user(ben)).with(csrf());
+			String path = parts[1].replace("{id}", "" + id);
+			if (path.endsWith("/bilder")) {
+				mvc.perform(multipart(path).file(new MockMultipartFile("files", new byte[]{1})).with(user(ben)).with(csrf()))
+					.andExpect(status().isNotFound());
+				continue;
+			}
+			MockHttpServletRequestBuilder request = request(HttpMethod.valueOf(parts[0]), path).with(user(ben)).with(csrf());
 			if (parts[0].equals("PUT")) {
 				request.contentType(MediaType.APPLICATION_JSON).content(TOUR);
 			}
-			String parameter = PARAMETERS.get(endpoint);
-			if (parameter != null) {
+			String parameters = PARAMETERS.get(endpoint);
+			for (String parameter : parameters == null ? new String[0] : parameters.split("&")) {
 				request.param(parameter.split("=")[0], parameter.split("=")[1]);
 			}
 			int status = mvc.perform(request).andReturn().getResponse().getStatus();
@@ -320,8 +324,6 @@ class AccessTest {
 		jdbc.sql("update recording set gpx = :gpx").param("gpx", randomBytes(21_000)).update();
 		mvc.perform(post("/api/tours").with(user(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(TOUR))
 			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("voll")));
-		mvc.perform(post("/aufzeichnungen/" + recording + "/plan").with(user(anna)).with(csrf()))
-			.andExpect(status().isUnprocessableContent());
 		assertThat(tours.findAll(anna.id())).hasSize(1);
 	}
 

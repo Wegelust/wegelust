@@ -63,7 +63,7 @@ class DemoData {
 				tours.insert(userId, plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois, plan.limits,
 					plan.speed, plan.route.toRoute());
 			}
-			for (Bike bike : Bike.values()) {
+			for (Bike bike : List.of(Bike.ROAD, Bike.GRAVEL)) {
 				for (Resource file : files("rides/" + bike.name().toLowerCase() + "/*.gpx")) {
 					importService.importRide(userId, bike, file.getContentAsByteArray());
 				}

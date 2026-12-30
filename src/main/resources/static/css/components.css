@@ -246,12 +246,18 @@
 	text-decoration: none;
 }
 
+/* with other content around it, the sign is as wide as in a panel that only has such links */
+.group > .forward {
+	margin-inline: calc(var(--space-3) - var(--space-4));
+}
+
 .group:has(+ .forward) {
 	border-bottom: 1px solid var(--color-line);
 }
 
-/* the sign, below the text and the focus ring. Its tip overlaps the rest, so that there is no gap. */
-.forward::after {
+/* the sign, below the text and the focus ring. Its tip overlaps the rest, so that there is no gap. Also used in a list, for the
+   tour that is shown on the map. */
+.forward::after, .import-files__item:has(.import-files__shape[aria-expanded="true"])::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -790,8 +796,10 @@ a.switch__option {
 }
 
 /* subpanel: a page of the panel, next to it */
-.planner__panel:has(> .forward) {
-	anchor-name: --settings;
+.planner__panel:has(.forward) {
+	anchor-name: --parent;
+	/* titles that stay at the top must not cover the page, when that is above the panel */
+	isolation: isolate;
 }
 
 .subpanel {
@@ -799,7 +807,7 @@ a.switch__option {
 
 	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
 	/* not shorter than the panel, so that it is next to each link */
-	min-height: anchor-size(--settings height);
+	min-height: anchor-size(--parent height);
 	scroll-padding-top: var(--subpanel-head-height);
 }
 
@@ -849,6 +857,17 @@ a.switch__option {
 	scroll-padding-top: calc(var(--subpanel-head-height) + 3.5rem);
 }
 
+/* what to do with the content, stays visible while that is scrolled */
+.subpanel__foot {
+	position: sticky;
+	bottom: 0;
+	z-index: 3;
+	display: grid;
+	padding: var(--space-3) var(--space-4);
+	border-top: 1px solid var(--color-line);
+	background: var(--color-surface);
+}
+
 /* Next to the panel it would cover the box for the map. It covers the panel instead, whose title and icons stay visible. */
 @media (48rem < width <= 68.25rem) {
 	.subpanel {
@@ -857,7 +876,7 @@ a.switch__option {
 		top: var(--subpanel-top);
 		/* up to the text next to the icons */
 		left: calc(var(--gap) + 3.5rem);
-		min-height: calc(anchor-size(--settings height) - var(--subpanel-head-height));
+		min-height: calc(anchor-size(--parent height) - var(--subpanel-head-height));
 		max-height: calc(100dvh - var(--subpanel-top) - var(--gap));
 	}
 }
@@ -2444,6 +2463,59 @@ button.line-label {
 	font-variant-numeric: tabular-nums;
 }
 
+/* skeleton: bars where the texts of a list will be, only visible if loading takes long enough to notice */
+.skeleton {
+	overflow: hidden;
+	animation: skeleton-appear 0.2s 0.15s backwards;
+}
+
+.skeleton__bar {
+	height: 0.75rem;
+	margin: calc((1lh - 0.75rem) / 2) 0;
+	border-radius: var(--radius-control);
+	background: var(--color-line);
+}
+
+.skeleton__bar--name {
+	width: 70%;
+}
+
+.skeleton__bar--distance {
+	width: 3.5rem;
+}
+
+.skeleton__bar--detail {
+	width: 45%;
+	opacity: 0.6;
+}
+
+/* names have different lengths */
+.skeleton > :nth-child(3n + 2) .skeleton__bar--name {
+	width: 88%;
+}
+
+.skeleton > :nth-child(3n) .skeleton__bar--name {
+	width: 52%;
+}
+
+@keyframes skeleton-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.skeleton__bar {
+		animation: skeleton-pulse 0.9s ease-in-out infinite alternate;
+	}
+
+	@keyframes skeleton-pulse {
+		to {
+			opacity: 0.35;
+		}
+	}
+}
+
 .tour-group {
 	display: flex;
 	align-items: center;
@@ -2497,8 +2569,22 @@ button.line-label {
 }
 
 /* tour-head */
+.tour-head__bar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-height: 2rem;
+	/* the symbols line up with the content below */
+	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
+}
+
+/* also in the middle if it is a link */
+.tour-head__bar .icon-button:not([hidden]) {
+	display: grid;
+}
+
 .tour-head__back {
-	justify-self: start;
+	margin-right: auto;
 	font-size: var(--font-size-s);
 }
 
@@ -2622,58 +2708,57 @@ button.line-label {
 	color: var(--color-text-muted);
 }
 
-/* manage: what is rarely needed */
-.manage {
-	grid-template-columns: 1fr auto;
-	align-items: start;
-	margin-top: auto;
+/* tour-edit: takes the place of the name */
+.tour-edit:not([hidden]) {
+	display: grid;
+	gap: var(--space-3);
 }
 
-.manage__export {
+.tour-edit .switch {
 	display: grid;
-	grid-column: 1 / -1;
+	gap: var(--space-1);
+}
+
+.tour-edit__actions {
+	display: flex;
+	align-items: center;
 	gap: var(--space-2);
 }
 
-.manage__export > .button {
-	text-align: center;
-}
-
 /* the text lines up with the content above */
-.manage__rename > summary {
-	margin-left: calc(-1 * var(--space-2) - 2px);
-}
-
-.manage__delete {
+.tour-edit__actions > .button--danger {
+	margin-left: auto;
 	margin-right: calc(-1 * var(--space-2) - 2px);
 }
 
-.manage__rename > summary {
-	list-style: none;
+/* tour-foot: at the bottom of the window */
+.tour-foot {
+	margin-top: auto;
 }
 
-.manage__rename > summary::-webkit-details-marker {
-	display: none;
-}
-
-/* the form needs the whole width */
-.manage__rename[open] {
-	grid-column: 1 / -1;
-}
-
-.manage__rename[open] > .save {
-	margin-top: var(--space-2);
-}
-
-/* its text is too long for the row with the others */
-.manage__bike {
-	grid-column: 1 / -1;
+.tour-foot__plan {
+	display: flex;
+	justify-self: start;
+	align-items: center;
+	gap: var(--space-2);
 	margin-left: calc(-1 * var(--space-2) - 2px);
+}
+
+.tour-foot__plan svg {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 /* import-files */
 .import-files, .import-files__list {
 	display: grid;
+	/* a long command scrolls, it does not widen the list */
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }
 
@@ -2684,6 +2769,119 @@ button.line-label {
 	list-style: none;
 }
 
+/* the shape of the track, opens the map */
+.import-files__item:has(.import-files__shape) {
+	--forward-color: color-mix(in srgb, var(--color-sign) 14%, var(--color-surface));
+	--forward-tip: 1.125rem;
+
+	position: relative;
+	isolation: isolate;
+	grid-template-columns: 1fr auto;
+	column-gap: var(--space-3);
+}
+
+.import-files__item:has(.import-files__shape) > :is(.import-files__name, .hint) {
+	grid-column: 1;
+}
+
+.import-files__item > .import-files__shape {
+	grid-area: 1 / 2 / span 2;
+	width: 4rem;
+	height: 3rem;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+
+.import-files__item > .import-files__shape:disabled {
+	cursor: default;
+}
+
+.import-files__item > .import-files__shape:not(:disabled):hover {
+	border-color: currentColor;
+}
+
+/* the sign is only behind the tour, not behind its switches */
+.import-files__item:has(.import-files__shape[aria-expanded="true"])::after {
+	grid-area: 1 / 1 / span 2 / -1;
+	/* the tip is next to the switches, in the padding of the page */
+	inset: calc(-1 * var(--space-1)) -0.9375rem calc(-1 * var(--space-1)) -0.6875rem;
+}
+
+.import-files__item:has(.import-files__shape[aria-expanded="true"]) > :is(.import-files__name, .import-files__shape) {
+	color: var(--color-sign-dark);
+}
+
+.import-files__shape svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.import-files__item > .import-files__choices {
+	grid-column: 1 / -1;
+	/* space for the sign */
+	margin-top: var(--space-1);
+}
+
+/* track-map: one tour on a map, next to the page with the list */
+.track-map {
+	--subpanel-head-height: 2.875rem;
+	--track-map-left: calc(var(--gap) + 2 * (var(--panel-width) + var(--space-2)));
+
+	left: var(--track-map-left);
+	display: flex;
+	flex-direction: column;
+	/* narrower if there is not enough space, so that it never covers the list */
+	width: min(var(--panel-width), 100vw - var(--track-map-left) - var(--gap));
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.track-map__detail {
+	padding: var(--space-2) var(--space-4);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.track-map__map {
+	flex: 1;
+	min-height: 0;
+}
+
+@media (48rem < width <= 68.25rem) {
+	/* the list covers the panel there */
+	.track-map {
+		--track-map-left: calc(var(--gap) + 3.5rem + var(--panel-width) + var(--space-2));
+	}
+}
+
+/* the page is scrolled instead */
+.subpanel .import-files__list {
+	overflow: visible;
+	max-height: none;
+}
+
+.import-files__choices {
+	display: grid;
+	/* the bike has more options than the type */
+	grid-template-columns: auto auto;
+	gap: var(--space-2);
+}
+
+.import-files__choices .switch__option span {
+	padding-inline: var(--space-1);
+	font-size: var(--font-size-s);
+}
+
 .import-files__item {
 	display: grid;
 	gap: var(--space-1);
@@ -2692,6 +2890,181 @@ button.line-label {
 .import-files__name {
 	overflow-wrap: anywhere;
 	font-size: var(--font-size-s);
+}
+
+.import-files__all {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1) var(--space-3);
+}
+
+/* command: to copy into a terminal, long ones scroll instead of making the panel wider */
+.group > .disclosure,
+.steps > li {
+	min-width: 0;
+}
+
+.command {
+	overflow-x: auto;
+	margin-top: var(--space-1);
+	padding: var(--space-2);
+	border-radius: var(--radius-control);
+	background: var(--color-ground);
+	font-size: var(--font-size-s);
+	user-select: all;
+}
+
+/* pictures: of a tour, small ones next to each other */
+.pictures {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+	gap: var(--space-2);
+	/* room for the focus ring */
+	padding: 5px 0 0;
+	list-style: none;
+}
+
+.pictures__item {
+	display: block;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: var(--color-ground);
+	cursor: pointer;
+}
+
+.pictures__item img {
+	display: block;
+	width: 100%;
+	aspect-ratio: 1;
+	border-radius: inherit;
+	object-fit: cover;
+}
+
+.pictures-form {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.pictures-form__actions {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+}
+
+.pictures-form__actions > [data-pictures-edit] {
+	margin-inline: calc(-1 * var(--space-2));
+}
+
+.pictures__entry {
+	position: relative;
+}
+
+/* the whole picture can be clicked to choose it */
+.pictures__choice:not([hidden]) {
+	position: absolute;
+	inset: 0;
+	padding: var(--space-2);
+	border-radius: var(--radius-control);
+	cursor: pointer;
+}
+
+.pictures__choice:has(:checked) {
+	box-shadow: inset 0 0 0 3px var(--color-error);
+}
+
+.pictures__choice input {
+	display: block;
+	width: 1.125rem;
+	height: 1.125rem;
+	margin: 0;
+	accent-color: var(--color-error);
+}
+
+.pictures__add:not([hidden]) {
+	display: grid;
+	gap: var(--space-2);
+}
+
+/* picture: a large one in front of the page */
+.dialog.picture {
+	width: fit-content;
+	max-width: 94vw;
+	max-height: 94dvh;
+}
+
+.picture__image {
+	display: block;
+	width: min(var(--picture-width), 94vw - 2 * var(--space-4), (94dvh - 7rem) * var(--picture-ratio));
+	max-width: 100%;
+	height: auto;
+	aspect-ratio: var(--picture-ratio);
+	margin: 0 auto;
+	background: center / cover no-repeat;
+}
+
+.picture__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-2) var(--space-3);
+	margin-top: var(--space-3);
+}
+
+.picture__bar > p {
+	flex: 1;
+}
+
+/* the map positions the marker with transform, so only the image in it is scaled */
+.marker--picture, .marker--picture.marker--highlighted {
+	width: 1.75rem;
+	height: 1.75rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.marker--picture img {
+	display: block;
+	width: 100%;
+	/* a height in percent would let upright pictures grow, as the row of the grid has none */
+	aspect-ratio: 1;
+	border: 2px solid var(--color-surface);
+	border-radius: var(--radius-control);
+	object-fit: cover;
+}
+
+.marker--picture:is(:hover, :focus-visible, .marker--highlighted) {
+	z-index: 2;
+}
+
+.marker--picture:is(:hover, :focus-visible, .marker--highlighted) img {
+	scale: 1.5;
+}
+
+.marker--picture.marker--highlighted img {
+	box-shadow: 0 0 0 2px var(--color-route);
+}
+
+.marker--picture:focus-visible {
+	outline: none;
+}
+
+.marker--picture:focus-visible img {
+	outline: 2px solid var(--color-route);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.marker--picture img {
+		transition: scale 0.2s ease-out;
+	}
+
+	/* a spring that swings a little too far once */
+	.marker--picture:is(:hover, :focus-visible, .marker--highlighted) img {
+		transition: scale 0.6s linear(0, 0.088, 0.293, 0.539, 0.771, 0.955, 1.079, 1.145, 1.163, 1.148, 1.114, 1.074, 1.036, 1.006, 0.987, 0.976, 0.973, 0.976, 0.982, 0.988, 1);
+	}
 }
 
 /* import-preview: as wide as the panel, the texts do not fit next to each other */

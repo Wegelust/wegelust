@@ -17,11 +17,15 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Reads and writes GPX 1.1. */
 public final class Gpx {
 
 	private static final String NAMESPACE = "http://www.topografix.com/GPX/1/1";
+	private static final Pattern KOMOOT_TOUR = Pattern.compile("https?://www\\.komoot\\.(?:de|com)/(?:[a-z-]+/)?tour/(\\d{1,20})(?:[/?#].*)?");
 
 	private Gpx() {
 	}
@@ -36,18 +40,27 @@ public final class Gpx {
 			XMLStreamReader reader = factory.createXMLStreamReader(input);
 			List<GpxTrack> tracks = new ArrayList<>();
 			List<GpxPlace> places = new ArrayList<>();
+			String komootId = null;
 			while (reader.hasNext()) {
 				if (reader.next() == XMLStreamConstants.START_ELEMENT) {
 					switch (reader.getLocalName()) {
 						case "trk" -> addIfUsable(tracks, readTrack(reader, "trk", "trkpt"));
 						case "rte" -> addIfUsable(tracks, readTrack(reader, "rte", "rtept"));
 						case "wpt" -> places.add(readPlace(reader));
+						// those of tracks and places have been read with them, so this one belongs to the whole file
+						case "link" -> {
+							Matcher tour = KOMOOT_TOUR.matcher(Objects.requireNonNullElse(reader.getAttributeValue(null, "href"), ""));
+							if (tour.matches()) {
+								komootId = tour.group(1);
+							}
+						}
 						default -> {
 						}
 					}
 				}
 			}
-			return new GpxFile(tracks, places);
+			// at Komoot other people have written them
+			return new GpxFile(tracks, komootId == null ? places : List.of(), komootId);
 		} catch (XMLStreamException | IllegalArgumentException e) {
 			throw new GpxException("Not a readable GPX file", e);
 		}

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -38,8 +38,24 @@
 	<div id="tours-content" th:if="${view != 'tours'}"></div>
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
+<!--/* takes the place of a list until that is loaded */-->
+<template id="tours-skeleton">
+	<div id="tours-content" aria-busy="true">
+		<div th:replace="~{fragments/tours :: listHead(null, 6)}"></div>
+		<div class="group">
+			<p class="visually-hidden">Touren werden geladen …</p>
+			<ul class="tour-list skeleton" aria-hidden="true">
+				<li class="tour-list__item" th:each="i : ${#numbers.sequence(1, 12)}">
+					<span class="skeleton__bar skeleton__bar--name"></span>
+					<span class="skeleton__bar skeleton__bar--distance"></span>
+					<span class="skeleton__bar skeleton__bar--detail"></span>
+				</li>
+			</ul>
+		</div>
+	</div>
+</template>
 
-<main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
+<main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import' && view != 'komoot-export'}">
 	<h1 class="visually-hidden">Dateien importieren</h1>
 	<p class="message message--error" id="import-error" role="alert" hidden></p>
 	<div class="group" th:if="${user.isDemo()}">
@@ -62,8 +78,8 @@
 			</fieldset>
 			<button class="button" type="submit">Importieren</button>
 		</form>
-		<section class="group" id="garmin-rides" aria-labelledby="garmin-rides-title" th:if="${garminAvailable && !user.isDemo()}">
-			<h2 class="group__title" id="garmin-rides-title">Aus Garmin Connect importieren</h2>
+		<details class="group disclosure" id="garmin-rides" th:if="${garminAvailable && !user.isDemo()}">
+			<summary class="group__title group__bar">Garmin Connect</summary>
 			<p class="hint" data-garmin="hint">Importiert alle Radfahrten, die noch nicht in Wegelust sind.</p>
 			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste#garmin}">API-Key eintragen</a></p>
 			<div class="trip__progress" data-garmin="progress" hidden>
@@ -74,10 +90,32 @@
 			<div class="message message--error" role="alert" data-garmin="problem" hidden></div>
 			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
-		</section>
+		</details>
+		<details class="group disclosure" id="komoot-import" th:if="${!user.isDemo()}" th:open="${view == 'komoot-export'}">
+			<summary class="group__title group__bar">Komoot</summary>
+			<p class="hint">Übernimmt geplante und gefahrene Touren mit Bildern. Du exportierst sie zuerst auf deinem Rechner, Wegelust erfährt deine Zugangsdaten nicht.</p>
+			<a class="forward" th:href="@{/import/komoot}" th:attrappend="aria-current=${view == 'komoot-export' ? 'page' : null}">
+				<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/><path d="m6 7.5 2.5 2.5L6 12.5M10.5 12.5H14"/></svg>
+				<span class="group__title">So exportierst du deine Touren</span>
+				<span class="hint">Mit komootgpx auf deinem Rechner</span>
+			</a>
+			<fieldset class="import-files" data-komoot="choice">
+				<legend class="visually-hidden">Touren von Komoot</legend>
+				<label class="field">
+					<span class="field__label">Ordner mit den Touren</span>
+					<input class="field__input" type="file" webkitdirectory data-komoot="folder">
+				</label>
+			</fieldset>
+			<div class="message message--error" role="alert" data-komoot="folder-problem" hidden></div>
+			<a class="forward" th:href="@{/import/komoot/touren}" data-komoot="link" hidden>
+				<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 1.2 1.2L6.5 4M3 10l1.2 1.2L6.5 9M3 15l1.2 1.2L6.5 14M9.5 5.25H17M9.5 10.25H17M9.5 15.25H17"/></svg>
+				<span class="group__title" data-komoot="state"></span>
+				<span class="hint" data-komoot="state-detail"></span>
+			</a>
+		</details>
 	</div>
 	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
-		<h2 class="group__title group__bar" id="import-places-title">Orte in der Datei</h2>
+		<h2 class="group__title group__bar" id="import-places-title">POIs in der Datei</h2>
 		<ul class="pois__list" id="import-places-list"></ul>
 	</section>
 	<form class="group group--sticky" id="import-preview" method="post" th:action="@{/touren/import}" aria-label="Vorschau" hidden>
@@ -108,6 +146,86 @@
 		</div>
 	</form>
 </main>
+
+<section class="planner__panel subpanel" id="komoot-export" tabindex="-1" aria-labelledby="komoot-export-title" th:hidden="${view != 'komoot-export'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="komoot-export-title">So exportierst du deine Touren</h2>
+		<a class="icon-button" th:href="@{/import}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<div class="group">
+		<ol class="steps">
+			<li><strong>uv installieren.</strong> Mit <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a> startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
+			<li><strong>Liste mit den Radtypen holen.</strong> Daraus erkennt Wegelust Rennrad, Gravel, MTB und Tour und wählt Wanderungen ab. Ohne sie musst du das Rad bei jeder Tour selbst einstellen. Öffne ein Terminal und führe diese Befehle nacheinander aus:
+				<pre class="command" tabindex="0" aria-label="Befehle für die Liste"><code>mkdir komoot
+uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
+				Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.
+			</li>
+			<li><strong>Touren exportieren.</strong> Bei vielen Touren dauert das eine Weile. Vielleicht musst du dich noch einmal anmelden.
+				<pre class="command" tabindex="0" aria-label="Befehl für den Export"><code>uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
+			</li>
+			<li><strong>Ordner auswählen.</strong> Wähle beim Import unter „Ordner mit den Touren“ den Ordner <code>komoot</code> aus, oder ziehe ihn in das Fenster. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
+		</ol>
+		<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit denselben Befehlen.</p>
+	</div>
+</section>
+
+<!--/* Only the browser knows the folder, so this page is never open at first. */-->
+<section class="planner__panel subpanel" id="komoot-tours" tabindex="-1" aria-labelledby="komoot-tours-title" hidden>
+	<header class="subpanel__head">
+		<h2 class="group__title" id="komoot-tours-title">Touren aus dem Ordner</h2>
+		<a class="icon-button" th:href="@{/import}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<div class="group">
+		<p class="message" role="status" data-komoot="result" hidden></p>
+		<div class="message import-files" data-komoot="decisions" hidden></div>
+		<div class="message message--error" role="alert" data-komoot="problem" hidden></div>
+		<button class="button button--outline" type="button" data-komoot="again" hidden>Weitere Touren auswählen</button>
+		<fieldset class="import-files" data-komoot="selection">
+			<legend class="visually-hidden">Welche Touren, und welches Rad gehört dazu?</legend>
+			<p class="hint"><span role="status" data-komoot="found"></span> <span data-komoot="bikes"></span></p>
+			<div class="message message--warning" role="status" data-komoot="no-bikes" hidden>
+				<p><strong>Die Liste mit den Radtypen fehlt</strong>, deshalb steht alles auf Rennrad. Hole sie im Terminal dort, wo du die Touren exportiert hast, und wähle den Ordner danach noch einmal aus:</p>
+				<pre class="command" tabindex="0" aria-label="Befehl für die Liste"><code>uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
+			</div>
+			<div class="import-files__all">
+				<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
+				<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>
+			</div>
+			<details class="disclosure" data-komoot="new">
+				<summary class="group__title group__bar"><span data-komoot="new-title"></span> <span class="hint" data-komoot="new-chosen"></span></summary>
+				<ul class="import-files__list" data-komoot="new-list"></ul>
+			</details>
+			<details class="disclosure" data-komoot="known">
+				<summary class="group__title group__bar"><span data-komoot="known-title"></span> <span class="hint" data-komoot="known-chosen"></span></summary>
+				<p class="hint">Der Import ergänzt bei ihnen nur neue Bilder. Hat sich eine Strecke in Komoot geändert, fragt er nach.</p>
+				<ul class="import-files__list" data-komoot="known-list"></ul>
+			</details>
+		</fieldset>
+	</div>
+	<div class="subpanel__foot" data-komoot="foot">
+		<button class="button" type="button" data-komoot="start" disabled>Importieren</button>
+		<div class="trip__progress" data-komoot="progress" hidden>
+			<p role="status" data-komoot="progress-text"></p>
+			<progress class="trip__progress-bar" data-komoot="bar" aria-label="Fortschritt"></progress>
+			<button class="button button--quiet" type="button" data-komoot="stop">Abbrechen</button>
+		</div>
+	</div>
+</section>
+
+<section class="planner__panel track-map" id="komoot-map" aria-labelledby="komoot-map-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="komoot-map-title"></h2>
+		<button class="icon-button" type="button" data-komoot-map="close" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</button>
+	</header>
+	<p class="track-map__detail" data-komoot-map="detail"></p>
+	<div class="track-map__map" data-komoot-map="map"></div>
+</section>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
 	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'services' && view != 'account' && view != 'administration'}">
@@ -285,10 +403,12 @@
 		</th:block>
 		<h3 class="field__label">Aus Apple Health</h3>
 		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple}">Verbundene Dienste</a>.</p>
+		<h3 class="field__label">Aus Komoot</h3>
+		<p>Exportiere deine Touren am Computer mit dem freien Programm komootgpx und wähle den Ordner unter <a th:href="@{/import#komoot-import}">Import</a> aus. Dort steht auch, wie der Export geht. Geplante und gefahrene Touren kommen mit Bildern, dein Passwort erfährt Wegelust nicht.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
-		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte Orte und Übernachtungen kommen mit.</p>
+		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte POIs und Übernachtungen kommen mit.</p>
 		<p><strong>Geht nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
 		<ol class="steps">
 			<li>Gerät mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
@@ -552,6 +672,10 @@
 		<ol class="days" id="day-list"></ol>
 	</section>
 
+	<div class="group" id="original" hidden>
+		<p class="hint" id="original-text" role="status"></p>
+	</div>
+
 	<section class="group" id="stops" aria-labelledby="stops-title">
 		<div class="group__head group__bar">
 			<h2 class="group__title" id="stops-title">Wegpunkte</h2>
@@ -740,7 +864,7 @@
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
-<div class="file-drop" id="file-drop" hidden><p class="file-drop__text">GPX- oder FIT-Datei hier ablegen</p></div>
+<div class="file-drop" id="file-drop" hidden><p class="file-drop__text">Dateien oder Komoot-Ordner hier ablegen</p></div>
 
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
 <script type="module" th:src="@{/js/planner.js}"></script>

@@ -6,12 +6,13 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.NewRecording;
-import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingRepository.Overlap;
+import de.wegelust.recording.RecordingSources;
 import de.wegelust.recording.SameRide;
 import de.wegelust.routing.Bike;
 import de.wegelust.tour.TourRepository;
+import de.wegelust.tour.TourSources;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -25,6 +26,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.HexFormat;
@@ -49,15 +51,19 @@ public class GpxImportService {
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
+	private final TourSources tourSources;
+	private final RecordingSources recordingSources;
 	private final StorageUsage storage;
 	private final ZoneId timeZone;
 	/** One import after the other for each user, so that several at the same time do not share the space that is left. */
 	private final Lock[] importing = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
 
-	GpxImportService(TourRepository tours, RecordingRepository recordings, StorageUsage storage,
-					 WegelustProperties properties) {
+	GpxImportService(TourRepository tours, RecordingRepository recordings, TourSources tourSources,
+					 RecordingSources recordingSources, StorageUsage storage, WegelustProperties properties) {
 		this.tours = tours;
 		this.recordings = recordings;
+		this.tourSources = tourSources;
+		this.recordingSources = recordingSources;
 		this.storage = storage;
 		this.timeZone = properties.timeZone();
 	}
@@ -116,7 +122,7 @@ public class GpxImportService {
 				failed.add(fileName);
 				continue;
 			}
-			if (gpx.tracks().isEmpty() || gpx.tracks().size() > MAX_TRACKS || pois.size() > MAX_PLACES) {
+			if (gpx.tracks().isEmpty() || gpx.tracks().size() > MAX_TRACKS || gpx.places().size() > MAX_PLACES) {
 				failed.add(fileName);
 				continue;
 			}
@@ -127,17 +133,19 @@ public class GpxImportService {
 					tooMuch.add(fileName);
 					break;
 				}
-				String name = chosenName == null ? name(track, fileName) : chosenName;
+				String name = chosenName == null ? name(gpx, track, fileName) : chosenName;
 				if (types.get(i) == ImportType.PLANNED) {
-					Optional<Long> id = storeTour(userId, name, bikes.get(i), pois, track.coordinates());
-					if (id.isPresent()) {
-						importedTours.add(id.get());
+					Stored stored = storeTour(userId, name, bikes.get(i), pois, track.coordinates());
+					if (stored.outcome() == Outcome.NEW) {
+						importedTours.add(stored.id());
 					} else {
 						duplicates++;
 					}
+					rememberTour(userId, gpx, stored.id(), track);
 					continue;
 				}
 				Stored stored = storeRecording(userId, name, bikes.get(i), track, original, upload.fit());
+				rememberRecording(userId, gpx, stored.id(), track);
 				switch (stored.outcome()) {
 					case NEW -> importedRecordings.add(stored.id());
 					case DUPLICATE -> duplicates++;
@@ -182,17 +190,101 @@ public class GpxImportService {
 			if (!storage.fits(userId, file.content().length)) {
 				throw new StorageFullException();
 			}
-			String shortName = name(new GpxTrack(name == null || name.isBlank() ? null : name, track.coordinates(), track.times()), "0");
+			String shortName = name(file.gpx(), new GpxTrack(name == null || name.isBlank() ? null : name, track.coordinates(), track.times()), "0");
 			return storeRecording(userId, shortName, file.bike() == null ? bike : file.bike(), track, file.content(), file.fit());
 		} finally {
 			lock.unlock();
 		}
 	}
 
+	/**
+	 * A file that komootgpx has exported. What has been imported before stays as it is, unless the user decides otherwise.
+	 *
+	 * @param force also if it has been deleted here or changed at Komoot since the last import
+	 * @throws GpxException         if the file is not readable or does not come from Komoot
+	 * @throws StorageFullException if there is no space left
+	 */
+	public KomootImport importFromKomoot(long userId, byte[] content, ImportType type, Bike bike, boolean force) {
+		UploadedFile file = UploadedFile.read(content);
+		GpxFile gpx = file.gpx();
+		if (gpx.komootId() == null || gpx.tracks().size() != 1) {
+			throw new GpxException("Not a tour of Komoot");
+		}
+		GpxTrack track = gpx.tracks().getFirst();
+		if (Geo.isTooLong(track.coordinates())) {
+			throw new GpxException("The track is too long");
+		}
+		String hash = hash(track.coordinates(), null);
+		Lock lock = importing[(int) (userId % importing.length)];
+		lock.lock();
+		try {
+			KomootTour known = findKomootTour(userId, gpx.komootId()).orElse(null);
+			if (known != null && !force) {
+				return new KomootImport(known.id() == null ? KomootOutcome.DELETED
+					: hash.equals(known.hash()) ? KomootOutcome.KNOWN : KomootOutcome.CHANGED, known.type(), known.id());
+			}
+			if (!storage.fits(userId, file.content().length)) {
+				throw new StorageFullException();
+			}
+			String name = name(gpx, track, gpx.komootId());
+			boolean replace = known != null && known.id() != null;
+			ImportType kind = replace ? known.type() : type;
+			Stored stored;
+			if (kind == ImportType.PLANNED) {
+				stored = replace ? replaceTour(userId, known.id(), track.coordinates())
+					: storeTour(userId, name, bike, List.of(), track.coordinates());
+				rememberTour(userId, gpx, stored.id(), track);
+			} else {
+				stored = replace ? replaceRecording(userId, known.id(), name, bike, track, file.content())
+					: storeRecording(userId, name, bike, track, file.content(), false);
+				rememberRecording(userId, gpx, stored.id(), track);
+			}
+			return new KomootImport(KomootOutcome.valueOf(stored.outcome().name()), kind, stored.id());
+		} finally {
+			lock.unlock();
+		}
+	}
+
+	/** Also if it has been deleted here. */
+	public Optional<KomootTour> findKomootTour(long userId, String komootId) {
+		return Stream.concat(
+				tourSources.find(userId, TourSources.Source.KOMOOT, komootId).map(GpxImportService::toKomootTour).stream(),
+				recordingSources.find(userId, RecordingSources.Source.KOMOOT, komootId).map(GpxImportService::toKomootTour).stream())
+			// it may have been imported as a plan first, and later as a ride
+			.min(Comparator.comparing(tour -> tour.id() == null));
+	}
+
+	/** The tours of Komoot that have already been imported, also those that have been deleted here. */
+	public List<KomootTour> findKomootTours(long userId) {
+		return Stream.concat(tourSources.findAll(userId, TourSources.Source.KOMOOT).stream().map(GpxImportService::toKomootTour),
+			recordingSources.findAll(userId, RecordingSources.Source.KOMOOT).stream().map(GpxImportService::toKomootTour)).toList();
+	}
+
+	private static KomootTour toKomootTour(TourSources.Known known) {
+		return new KomootTour(known.externalId(), ImportType.PLANNED, known.tourId(), known.contentHash());
+	}
+
+	private static KomootTour toKomootTour(RecordingSources.Known known) {
+		return new KomootTour(known.externalId(), ImportType.RIDDEN, known.recordingId(), known.contentHash());
+	}
+
+	private void rememberTour(long userId, GpxFile gpx, long id, GpxTrack track) {
+		if (gpx.komootId() != null) {
+			tourSources.remember(userId, TourSources.Source.KOMOOT, gpx.komootId(), id, hash(track.coordinates(), null));
+		}
+	}
+
+	private void rememberRecording(long userId, GpxFile gpx, long id, GpxTrack track) {
+		if (gpx.komootId() != null) {
+			recordingSources.remember(userId, RecordingSources.Source.KOMOOT, gpx.komootId(), id, hash(track.coordinates(), null));
+		}
+	}
+
 	/** A ride that comes with the application instead of from the user. */
 	public void importRide(long userId, Bike bike, byte[] content) {
-		GpxTrack track = UploadedFile.read(content).gpx().tracks().getFirst();
-		storeRecording(userId, name(track, "GPX"), bike, track, content, false);
+		GpxFile gpx = UploadedFile.read(content).gpx();
+		GpxTrack track = gpx.tracks().getFirst();
+		storeRecording(userId, name(gpx, track, "GPX"), bike, track, content, false);
 	}
 
 	/** What an import of the file would store, without doing so. */
@@ -212,8 +304,8 @@ public class GpxImportService {
 		if (Geo.isTooLong(line)) {
 			throw new GpxException("The track is too long");
 		}
-		return new Preview(gpx.tracks().size(), name(track, fileName(file)),
-			track.startedAt() == null ? ImportType.PLANNED : ImportType.RIDDEN, upload.bike(), line, Geo.length(line), Geo.ascent(line),
+		return new Preview(gpx.tracks().size(), name(gpx, track, fileName(file)),
+			gpx.isRidden(track) ? ImportType.RIDDEN : ImportType.PLANNED, upload.bike(), line, Geo.length(line), Geo.ascent(line),
 			PoiPlaces.toPois(gpx.places()));
 	}
 
@@ -221,8 +313,9 @@ public class GpxImportService {
 		return file.getOriginalFilename() == null ? "GPX" : file.getOriginalFilename();
 	}
 
-	private String name(GpxTrack track, String fileName) {
-		String name = track.name() == null || track.name().isBlank() ? fileName.replaceFirst("(?i)\\.(gpx|fit|zip)$", "") : track.name();
+	private String name(GpxFile gpx, GpxTrack track, String fileName) {
+		String given = gpx.nameOf(track);
+		String name = given == null || given.isBlank() ? fileName.replaceFirst("(?i)\\.(gpx|fit|zip)$", "") : given;
 		Instant startedAt = track.startedAt();
 		if (track.name() == null && startedAt != null && MEANINGLESS_NAME.matcher(name).matches()) {
 			return "Fahrt vom " + DAY.format(startedAt.atZone(timeZone));
@@ -230,26 +323,50 @@ public class GpxImportService {
 		return name.codePointCount(0, name.length()) <= MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, MAX_NAME_LENGTH));
 	}
 
-	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
-	public long planFrom(long userId, Recording recording) {
-		storage.check(userId);
-		return storeTour(userId, recording.name(), recording.bike(), List.of(), recording.coordinates())
-			.or(() -> tours.findImported(userId, hash(recording.coordinates(), null)))
-			.orElseThrow();
+	private Stored storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
+		String hash = hash(line, null);
+		Optional<Long> inserted = tours.insertImported(userId, name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash);
+		long id = inserted.or(() -> tours.findImported(userId, hash)).orElseThrow();
+		return new Stored(inserted.isPresent() ? Outcome.NEW : Outcome.DUPLICATE, id);
 	}
 
-	private Optional<Long> storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {
-		return tours.insertImported(userId, name, bike, pois, line, Geo.length(line), Geo.ascent(line), hash(line, null));
+	private Stored replaceTour(long userId, long id, List<Coordinate> line) {
+		String hash = hash(line, null);
+		// it may have been changed into a tour that is already there
+		long target = tours.findImported(userId, hash).orElse(id);
+		if (target == id) {
+			tours.replaceImported(userId, id, line, Geo.length(line), Geo.ascent(line), hash);
+			return new Stored(Outcome.REPLACED, id);
+		}
+		return new Stored(Outcome.DUPLICATE, target);
+	}
+
+	private Stored replaceRecording(long userId, long id, String name, Bike bike, GpxTrack track, byte[] content) {
+		NewRecording recording = newRecording(name, bike, track, content, false);
+		long target = recordings.findByHash(userId, recording.hash()).orElse(id);
+		// the recording of the device is the better one
+		boolean replace = target == id && recordings.findFit(userId, id).isEmpty();
+		if (replace) {
+			recordings.replace(userId, id, recording);
+		}
+		return new Stored(replace ? Outcome.REPLACED : Outcome.DUPLICATE, target);
 	}
 
 	/** @param content the file, null if it contains other tracks as well */
 	private Stored storeRecording(long userId, String name, Bike bike, GpxTrack track, byte @Nullable [] content, boolean fit) {
+		return storeRecording(userId, newRecording(name, bike, track, content, fit), fit);
+	}
+
+	private static NewRecording newRecording(String name, Bike bike, GpxTrack track, byte @Nullable [] content, boolean fit) {
 		List<Coordinate> line = track.coordinates();
-		NewRecording recording = new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
+		return new NewRecording(name, bike, track.startedAt(), line, track.times(), Geo.length(line),
 			Geo.ascent(line), RideTimes.of(line, track.times()).map(RideTimes::moving).orElse(null),
 			fit ? null : content, fit ? content : null,
 			// the same way ridden on two days is not a duplicate
 			hash(line, String.valueOf(track.startedAt())));
+	}
+
+	private Stored storeRecording(long userId, NewRecording recording, boolean fit) {
 		Optional<Long> identical = recordings.findByHash(userId, recording.hash());
 		if (identical.isPresent()) {
 			return new Stored(Outcome.DUPLICATE, identical.get());
@@ -289,7 +406,29 @@ public class GpxImportService {
 		NEW, DUPLICATE, REPLACED
 	}
 
-	/** @param id of the new recording, or the one that already was there */
+	/** The first three as for other files. */
+	public enum KomootOutcome {
+		NEW, DUPLICATE, REPLACED,
+		/** Has been imported before, nothing has changed. */
+		KNOWN,
+		/** Has been imported before, but the line in the file is another one now. */
+		CHANGED,
+		/** Has been imported before and was deleted here. */
+		DELETED
+	}
+
+	/** @param id of the tour or recording, null if it has been deleted */
+	public record KomootImport(KomootOutcome outcome, ImportType type, @Nullable Long id) {
+	}
+
+	/**
+	 * @param id   of the tour or recording, null if it has been deleted
+	 * @param hash of the line at the last import
+	 */
+	public record KomootTour(String komootId, ImportType type, @Nullable Long id, @Nullable String hash) {
+	}
+
+	/** @param id of the new tour or recording, or the one that already was there */
 	public record Stored(Outcome outcome, long id) {
 	}
 

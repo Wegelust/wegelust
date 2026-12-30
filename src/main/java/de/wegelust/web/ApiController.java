@@ -13,12 +13,14 @@ import de.wegelust.heatmap.HeatmapService;
 import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
+import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingSummary;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.Route;
+import de.wegelust.routing.RouteFollower;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
@@ -71,6 +73,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toMap;
@@ -83,6 +86,7 @@ class ApiController {
 	/** Enough for a trip of three weeks with supplies. */
 	private static final int MAX_WAYPOINTS = 300;
 
+	private static final int MAX_NAME_LENGTH = 200;
 	private static final int MAX_CALCULATIONS = 2;
 	private static final int MAX_WAITING = 8;
 	private static final Duration CALCULATION_WAIT = Duration.ofSeconds(20);
@@ -102,12 +106,13 @@ class ApiController {
 	private final GpxImportService importService;
 	private final SearchQueue searches;
 	private final StorageUsage storage;
+	private final RouteFollower follower;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
 				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
-				  StorageUsage storage) {
+				  StorageUsage storage, RouteFollower follower) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -121,6 +126,7 @@ class ApiController {
 		this.importService = importService;
 		this.searches = searches;
 		this.storage = storage;
+		this.follower = follower;
 	}
 
 	@PostMapping("/routes")
@@ -131,8 +137,12 @@ class ApiController {
 			climbs(user, route.coordinates()));
 	}
 
-	/** Only some at the same time for each user, so that nobody occupies BRouter. */
 	private Route calculate(SignedInUser user, List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
+		return calculate(user, () -> routes.calculate(waypoints, mode, profile));
+	}
+
+	/** Only some at the same time for each user, so that nobody occupies BRouter. */
+	private <T> T calculate(SignedInUser user, Supplier<T> calculation) {
 		Semaphore running = calculations.get(user.id(), _ -> new Semaphore(MAX_CALCULATIONS, true));
 		try {
 			// those who wait occupy a thread of the server
@@ -144,7 +154,7 @@ class ApiController {
 			throw RoutingException.unavailable("Die Berechnung wurde abgebrochen.", e);
 		}
 		try {
-			return routes.calculate(waypoints, mode, profile);
+			return calculation.get();
 		} finally {
 			running.release();
 		}
@@ -201,6 +211,31 @@ class ApiController {
 	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		return new RecordingResponse(toArrays(recordings.findById(user.id(), id)
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
+	}
+
+	/** A new route along an imported one, which itself can not be changed. Nothing is stored. */
+	@PostMapping("/tours/{id}/draft")
+	DraftResponse draftFromTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		Tour tour = find(user, id);
+		if (tour.mode() != RouteMode.IMPORTED) {
+			throw new IllegalArgumentException("Only an imported route has no waypoints");
+		}
+		// both are in the same list
+		String name = tour.name() + " (neu)";
+		return draft(user, name.length() > MAX_NAME_LENGTH ? tour.name() : name, tour.bike(), tour.coordinates(), tour.pois());
+	}
+
+	/** A new route along a ride. */
+	@PostMapping("/recordings/{id}/draft")
+	DraftResponse draftFromRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		Recording recording = recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		return draft(user, recording.name(), recording.bike(), recording.coordinates(), List.of());
+	}
+
+	private DraftResponse draft(SignedInUser user, String name, Bike bike, List<Coordinate> line, List<RememberedPoi> remembered) {
+		BikeProfile profile = BikeProfile.toFollow(bike);
+		RouteFollower.Followed followed = calculate(user, () -> follower.follow(line, profile));
+		return new DraftResponse(name, followed.mode(), profile, followed.waypoints(), remembered, toArrays(line));
 	}
 
 	@PostMapping("/tours")
@@ -419,6 +454,11 @@ class ApiController {
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
 						@Nullable DayLimits limits, @Nullable Double speed) {
+	}
+
+	/** @param original the line that the route follows as far as possible */
+	record DraftResponse(String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints, List<RememberedPoi> pois,
+						 List<double[]> original) {
 	}
 
 	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type, @Nullable Bike bike,

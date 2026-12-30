@@ -48,6 +48,9 @@ const SCROLL_LINE = 40;
 /** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
 const FADED_OPACITY = 0.3;
 const PREVIEW_OPACITY = 0.6;
+/** Of a line while something is calculated for it, and how long it takes to get there, in milliseconds. */
+const PULSE_OPACITY = 0.35;
+const PULSE_DURATION = 800;
 /** Of the other lines behind a selected tour. */
 const DIMMED_OPACITY = 0.35;
 /** How long the ridden ways take to appear and to disappear, in milliseconds. */
@@ -154,6 +157,14 @@ const SATELLITE_ROAD_NUMBERS_MINZOOM = 11;
 function inGerman(textField) {
 	const replace = (part) => Array.isArray(part) ? part.map(replace) : part === "name_en" ? "name:de" : part;
 	return ["coalesce", ["get", "name:de"], replace(textField)];
+}
+
+export function useGermanNames(map) {
+	for (const { id, layout } of map.getStyle().layers) {
+		if (JSON.stringify(layout?.["text-field"])?.includes('"name_en"')) {
+			map.setLayoutProperty(id, "text-field", inGerman(layout["text-field"]));
+		}
+	}
 }
 
 function storedView() {
@@ -412,11 +423,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const { layers } = map.getStyle();
 		// Names are at the end of the style and stay readable on top of the shaded hills.
 		const names = layers[layers.findLastIndex(({ type }) => type !== "symbol") + 1]?.id;
-		for (const { id, layout } of layers) {
-			if (JSON.stringify(layout?.["text-field"])?.includes('"name_en"')) {
-				map.setLayoutProperty(id, "text-field", inGerman(layout["text-field"]));
-			}
-		}
+		useGermanNames(map);
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
 		sharedNames = layers.filter((layer) => layer.type === "symbol" && standardLayers.includes(layer.id)
 			&& ["place", "transportation_name"].includes(layer["source-layer"]));
@@ -485,7 +492,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		if (cycleRoutesUrl) {
 			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		}
-		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -559,6 +566,14 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.addLayer({ id, type: "line", source: id, layout, paint: { "line-gradient": invisible, "line-width": 3 } });
 		});
 		// below the route, so that only what differs from it is visible
+		map.addLayer({
+			id: "original-outline", type: "line", source: "original", layout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(...PLANNED_WIDTH.outline) },
+		});
+		map.addLayer({
+			id: "original", type: "line", source: "original", layout,
+			paint: { "line-color": token("--color-text-muted"), "line-width": lineWidth(...PLANNED_WIDTH.line) },
+		});
 		const detoursLayout = { "line-join": "round", "line-sort-key": ["to-number", highlighted] };
 		const detourOpacity = ["case", highlighted, 1, PREVIEW_OPACITY];
 		map.addLayer({
@@ -668,6 +683,31 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	}
 
 	/** When the data of the default map was exported, as year, month and day. Null if its address does not tell. */
+	let pulse = null;
+
+	function pulseOriginal(pulsing) {
+		clearInterval(pulse);
+		pulse = null;
+		const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		let faint = false;
+		const fade = (opacity) => ready.then(() => ["original-outline", "original"].forEach((layer) => {
+			map.setPaintProperty(layer, "line-opacity-transition", { duration: PULSE_DURATION, delay: 0 });
+			map.setPaintProperty(layer, "line-opacity", opacity);
+		}));
+		const next = () => {
+			faint = !faint;
+			fade(faint ? PULSE_OPACITY : 1);
+		};
+		if (!pulsing) {
+			fade(1);
+		} else if (calm) {
+			fade(PREVIEW_OPACITY);
+		} else {
+			next();
+			pulse = setInterval(next, PULSE_DURATION);
+		}
+	}
+
 	async function dataDate() {
 		await ready;
 		const tiles = () => map.getSource("openmaptiles")?.tiles;
@@ -737,6 +777,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			})))),
 		metersPerPixel: () => EQUATOR * Math.cos((map.getCenter().lat * Math.PI) / 180) / (WORLD_SIZE * 2 ** map.getZoom()),
 		/** The way through a waypoint that is still held. */
+		/** The line that a new route is made from. It pulses as long as that is calculated. */
+		setOriginal(coordinates, pulsing) {
+			setData("original", collection(coordinates.length > 1 ? [line(coordinates)] : []));
+			pulseOriginal(pulsing && coordinates.length > 1);
+		},
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** The ways through remembered places in parts, each with its coordinates and whether it is highlighted. */
 		setDetours: (detours) => setData("detours", collection(detours

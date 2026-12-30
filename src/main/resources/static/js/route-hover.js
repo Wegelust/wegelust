@@ -45,7 +45,7 @@ export function nearestPlace(map, { coordinates, distances }, point, maxDistance
 
 /**
  * Follows the pointer along the route. `hoveredRoute` returns the route, or null if there is nothing to follow.
- * `onHover` receives the place on the route, or null when the pointer has left it.
+ * `onHover` receives the place on the route, or null when the pointer has left it or is over a picture, which can be clicked itself.
  */
 export function createRouteHover(routeMap, hoveredRoute, onHover) {
 	const { map } = routeMap;
@@ -60,7 +60,7 @@ export function createRouteHover(routeMap, hoveredRoute, onHover) {
 
 	map.on("mousemove", ({ point, originalEvent }) => {
 		const route = hoveredRoute();
-		const place = route && !originalEvent.buttons && !map.isMoving()
+		const place = route && !originalEvent.buttons && !map.isMoving() && !originalEvent.target.closest(".marker--picture")
 			? nearestPlace(map, route, point, REACH, current?.distanceFromStart)
 			: null;
 		if (place) {

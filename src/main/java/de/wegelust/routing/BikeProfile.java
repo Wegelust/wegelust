@@ -16,6 +16,11 @@ public enum BikeProfile {
 		this.bike = bike;
 	}
 
+	/** To follow a line with a bike. Looking for unpaved ways would need more waypoints to stay on it. */
+	public static BikeProfile toFollow(Bike bike) {
+		return bike == Bike.ROAD ? ROAD_QUIET : GRAVEL_FAST;
+	}
+
 	public Bike bike() {
 		return bike;
 	}

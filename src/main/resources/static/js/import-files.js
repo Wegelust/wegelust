@@ -1,7 +1,15 @@
+import { readKomootTour } from "./komoot-export.js";
+
 /** Only the points of a track count, planned routes may contain the time of their creation as well. */
 function containsTimes(gpx) {
 	const track = gpx.search(/<(?:\w+:)?trkpt\b/);
 	return track !== -1 && /<(?:\w+:)?time>/.test(gpx.slice(track));
+}
+
+/** Planned tours of Komoot have times as well. */
+function isRidden(gpx) {
+	const komoot = readKomootTour(gpx);
+	return komoot ? komoot.type === "RIDDEN" : containsTimes(gpx);
 }
 
 /** Devices write FIT files while riding. Garmin Connect puts them into a ZIP file. */
@@ -15,7 +23,7 @@ export function bikeOf(gpx) {
 	return /gravel/i.test(type) ? "GRAVEL" : "ROAD";
 }
 
-function option(name, value, text, checked) {
+export function option(name, value, text, checked) {
 	const label = document.createElement("label");
 	label.className = "switch__option";
 	const input = document.createElement("input");
@@ -26,7 +34,7 @@ function option(name, value, text, checked) {
 	return label;
 }
 
-function choiceOf(label, ...choices) {
+export function choiceOf(label, ...choices) {
 	const options = document.createElement("div");
 	options.className = "switch__options";
 	options.setAttribute("role", "radiogroup");
@@ -64,7 +72,7 @@ export function setupImportFiles(form, onSingle) {
 			const name = document.createElement("span");
 			name.className = "import-files__name";
 			name.textContent = file.name;
-			const ridden = isFromDevice(file) || containsTimes(contents[index]);
+			const ridden = isFromDevice(file) || isRidden(contents[index]);
 			const bike = bikeOf(contents[index]);
 			item.append(name,
 				choiceOf(`${file.name}: Art`, option(`type-${index}`, "RIDDEN", "Gefahren", ridden),

@@ -15,7 +15,8 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 ## Integration
 
 - Import von GPX Tracks
-  - Übernahme von z. B. Komoot Daten
+- „Touren von Komoot holen“ übernimmt einen Ordner, den der Nutzer mit komootgpx exportiert hat, mit Bildern
+  - Wegelust erfährt die Zugangsdaten nicht, siehe [KOMOOT-IMPORT.md](docs/KOMOOT-IMPORT.md)
 - Import gefahrener Strecken als FIT-Datei, auch als ZIP aus Garmin Connect
 - „Aus Garmin Connect importieren“ lädt neue Radfahrten aus Garmin Connect, mit einem eigenen API-Key
   - nur wenn `WEGELUST_GARMIN_ENCRYPTION_KEY` gesetzt ist, siehe [RIDE-SYNC.md](docs/RIDE-SYNC.md#umgang-mit-dem-key)

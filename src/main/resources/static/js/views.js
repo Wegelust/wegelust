@@ -4,25 +4,31 @@ import { setupFileDrop } from "./file-drop.js";
 import { setupGarminRides } from "./garmin-rides.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
+import { readKomootFolder } from "./komoot-export.js";
+import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
 import { isEnded } from "./sign-in.js";
+import { setupTourEdit } from "./tour-edit.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
-	planner: "Route planen", tours: "Touren", import: "Dateien importieren", settings: "Einstellungen",
+	planner: "Route planen", tours: "Touren", import: "Dateien importieren", "komoot-export": "Touren aus Komoot exportieren",
+	"komoot-tours": "Touren aus Komoot importieren", settings: "Einstellungen",
 	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
-	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
+	"/": "planner", "/import": "import", "/import/komoot": "komoot-export", "/import/komoot/touren": "komoot-tours",
+	"/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
 	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = {
+	"komoot-export": "import", "komoot-tours": "import",
 	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
 	services: "settings", account: "settings", administration: "settings",
 };
@@ -32,14 +38,16 @@ const PAGE_CONTENTS = {
 };
 /** Where it is said that something in the settings needs attention. */
 const NOTICES = ["#settings-notice", "#services-state", "#administration-state"];
-const SETTINGS = "/einstellungen";
+/** Where a page leads to when it is closed. */
+const PARENT_PATHS = { import: "/import", settings: "/einstellungen" };
 const ACCOUNT = "/konto";
+const KOMOOT_TOURS = "/import/komoot/touren";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
 /**
  * The view that belongs to a path, or null if it is not one of the views. The planner may have the `id` of the tour
- * to edit. Tours have the `kind` of their list, and `selected` tells whether the path is one of them.
+ * to edit, or the `source` that a new route follows. Tours have the `kind` of their list, and `selected` tells whether the path is one of them.
  */
 function parse(path) {
 	if (VIEWS[path]) {
@@ -48,6 +56,10 @@ function parse(path) {
 	const edited = path.match(/^\/touren\/(\d+)\/bearbeiten$/);
 	if (edited) {
 		return { path, view: "planner", id: edited[1] };
+	}
+	const source = path.match(/^((?:\/touren|\/aufzeichnungen)\/\d+)\/planen$/);
+	if (source) {
+		return { path, view: "planner", id: null, source: source[1] };
 	}
 	const match = path.match(/^(\/touren|\/aufzeichnungen)(\/\d+)?$/);
 	return match && {
@@ -65,6 +77,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
+		"komoot-export": document.querySelector("#komoot-export"),
+		"komoot-tours": document.querySelector("#komoot-tours"),
 		settings: document.querySelector("#preferences"),
 		"map-settings": document.querySelector("#map-settings"),
 		"tour-settings": document.querySelector("#tour-settings"),
@@ -74,7 +88,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		account: document.querySelector("#account"),
 		administration: document.querySelector("#administration"),
 	};
-	const pageLinks = [...panels.settings.querySelectorAll(".forward")].filter(({ pathname }) => parse(pathname));
+	const pageLinks = [...document.querySelectorAll(".planner__panel .forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");
@@ -88,11 +102,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const previewForm = document.querySelector("#import-preview");
 	const importPreview = setupImportPreview(previewForm);
 	const garminBlock = document.querySelector("#garmin-rides");
-	const garminRides = garminBlock && setupGarminRides(garminBlock, () => {
-		// what is new has to be visible
-		Object.values(LISTS).forEach((list) => delete listStates[list]);
-		recordingsChanged();
-	});
+	const garminRides = garminBlock && setupGarminRides(garminBlock, somethingImported);
+	const komootBlock = document.querySelector("#komoot-import");
+	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], document.querySelector("#komoot-map"),
+		{ onRead: showKomootTours, onImported: somethingImported });
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
@@ -109,6 +122,23 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	let savedId = null;
 	/** Counts navigations, to ignore answers that belong to a previous one. */
 	let navigations = 0;
+
+	function somethingImported() {
+		// what is new has to be visible
+		Object.values(LISTS).forEach((list) => delete listStates[list]);
+		lines.forgetRecordings();
+		recordingsChanged();
+	}
+
+	/** Not if something else has been opened while the folder was read. */
+	function showKomootTours(available) {
+		const importVisible = current.view === "import" || PARENTS[current.view] === "import";
+		if (available && importVisible && current.view !== "komoot-tours") {
+			navigate(parse(KOMOOT_TOURS), true);
+		} else if (!available && current.view === "komoot-tours") {
+			navigate(parse(PARENT_PATHS.import), true);
+		}
+	}
 
 	const unsaved = () => current.view === "planner" && planner.hasUnsavedChanges();
 
@@ -128,7 +158,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			panel.hidden = !visible(name);
 		});
 		// only the content changes if another page has been open
-		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[previous]));
+		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[view] === PARENTS[previous]));
 		document.querySelectorAll("nav [data-nav]").forEach((link) => {
 			if (link.dataset.nav === (PARENTS[view] ?? view)) {
 				link.setAttribute("aria-current", "page");
@@ -143,6 +173,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				link.removeAttribute("aria-current");
 			}
 		});
+		if (view !== "komoot-tours") {
+			komootImport?.closeMap();
+		}
 		if (hadFocus) {
 			// closing a page leads back to its link
 			const link = PARENTS[previous] === view && pageLinks.find(({ pathname }) => parse(pathname).view === previous);
@@ -199,6 +232,15 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	}
 
+	/** Shows at once which list has been chosen, because loading many tours takes a while. */
+	function showSkeleton({ path }) {
+		const element = document.querySelector("#tours-skeleton").content.firstElementChild.cloneNode(true);
+		[...element.querySelectorAll(".switch__option")].find((option) => option.getAttribute("href") === path).setAttribute("aria-current", "page");
+		element.querySelector("#tour-search").disabled = true;
+		showContent({ path: null, element });
+		panels.tours.scrollTop = 0;
+	}
+
 	/** Has to be called when the panel is visible, otherwise it can not be scrolled. */
 	function restoreList() {
 		const state = listStates[content];
@@ -241,7 +283,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showPreviewed(paths) {
 		setGroup(paths.length > 1 ? paths : null);
 		const entry = () => panels.tours.querySelector(`[data-path="${paths[0]}"]`);
-		if (paths.length === 0) {
+		// the list may still be loading
+		if (paths.length === 0 || !entry()) {
 			return;
 		}
 		if (entry().hidden || paths.length > 1) {
@@ -281,8 +324,14 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 
 	/** With `loaded` the panel of the tours has already been loaded. */
 	async function open(target, loaded = null) {
+		if (target.view === "komoot-tours" && !komootImport?.hasTours()) {
+			// the folder is gone, for example after going back
+			history.replaceState(null, "", PARENT_PATHS.import);
+			target = parse(PARENT_PATHS.import);
+		}
 		const navigation = ++navigations;
 		rememberList();
+		const previous = current;
 		current = target;
 		showImport(null);
 		if (PAGE_CONTENTS[target.view]) {
@@ -304,36 +353,55 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			showTour(null);
 			if (target.view === "planner") {
 				show("planner");
-				planner.open(target.id);
+				planner.open(target.id, target.source);
 				return;
 			}
 			planner.close();
-			showError(importError, "");
 			if (target.view === "tour-settings") {
 				preferences.open();
 			}
-			if (target.view === "import") {
+			if (target.view === "import" || PARENTS[target.view] === "import") {
 				garminRides?.open();
 			}
 			closeImportPreview();
+			// the link of the page has to be visible
+			openSection(PARENTS[target.view] === "import" || target.komoot ? "komoot-import" : target.section);
 			show(target.view);
 			if (target.files) {
 				showFiles(target.files, navigation);
 			}
+			if (target.komoot) {
+				komootImport.open(target.komoot);
+			}
+			showError(importError, target.problem ?? "");
 			return;
 		}
 		showError(errorMessage, "");
-		// the panel appears together with its content
+		const wasVisible = toursVisible();
+		if (!loaded && !target.selected && target.path !== content) {
+			if (!wasVisible) {
+				planner.close();
+			}
+			if (previous.kind !== target.kind) {
+				// the map must not show the tours of the other list
+				lines.hide();
+				showTour(null);
+			}
+			showSkeleton(target);
+			show("tours");
+		}
+		// the panel of a single tour appears together with its content
 		const next = loaded ?? await load(target.path);
 		if (navigation !== navigations) {
 			return;
 		}
-		const wasVisible = toursVisible();
-		if (!wasVisible) {
+		if (!toursVisible()) {
 			planner.close();
 		}
 		if (next) {
 			showContent(next);
+		} else if (!content) {
+			document.querySelector("#tours-content .skeleton")?.closest(".group").remove();
 		}
 		show("tours");
 		if (next) {
@@ -445,9 +513,35 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		navigate({ ...parse("/import"), files }, true);
 	}
 
+	/** Tours of Komoot are shown with their pictures, and with what has already been imported. A single file has a preview. */
+	async function openDropped(dropped, isFolder) {
+		const show = (values) => navigate({ ...parse(PARENT_PATHS.import), ...values }, true);
+		if (!dropped) {
+			show({ problem: "Der Ordner ließ sich nicht lesen." });
+			return;
+		}
+		if (!isFolder && dropped.length === 1) {
+			openFiles([dropped[0].file]);
+			return;
+		}
+		const routes = dropped.filter(({ path }) => /\.(gpx|fit|zip)$/i.test(path));
+		// an unreadable file is reported by the import
+		const komoot = await readKomootFolder(dropped).catch(() => null);
+		const onlyKomoot = komoot?.others === 0 && routes.every(({ path }) => /\.gpx$/i.test(path));
+		if (komoot?.tours.length > 0 && (isFolder || onlyKomoot)) {
+			show({ komoot: dropped });
+		} else if (!isFolder) {
+			openFiles(dropped.map(({ file }) => file));
+		} else if (routes.length > 0) {
+			openFiles(routes.map(({ file }) => file));
+		} else {
+			show({ problem: "In diesem Ordner ist keine GPX-, FIT- oder ZIP-Datei." });
+		}
+	}
+
 	// others would see where somebody lives
 	if (document.body.dataset.demo !== "true") {
-		setupFileDrop(document.querySelector("#file-drop"), openFiles);
+		setupFileDrop(document.querySelector("#file-drop"), openDropped);
 	}
 
 	function showTours(target, navigation, animate) {
@@ -552,7 +646,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		// the link of an open page closes it
 		const opened = pageLinks.includes(link) && parse(link.pathname).view === current.view;
-		const target = parse(opened ? SETTINGS : link.pathname);
+		const target = parse(opened ? PARENT_PATHS[PARENTS[current.view]] : link.pathname);
 		if (target) {
 			event.preventDefault();
 			navigate({ ...target, section: link.hash.slice(1) }, true);
@@ -576,17 +670,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			lines.closePreview();
 		}
 	});
-	/** Closes the page of the settings, also while typing. */
+	/** Closes the page next to a panel, also while typing. */
 	document.addEventListener("keydown", (event) => {
 		if (event.key === "Escape" && !event.defaultPrevented && !dialog.open && PARENTS[current.view]
 			&& !document.querySelector(":popover-open")) {
 			event.preventDefault();
-			navigate(parse(SETTINGS), true);
+			navigate(parse(PARENT_PATHS[PARENTS[current.view]]), true);
 		}
 	});
 	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */
 	document.addEventListener("keydown", (event) => {
-		if (event.key !== "Escape" || event.defaultPrevented || dialog.open || !toursVisible() || event.target.matches("input")) {
+		if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || !toursVisible() || event.target.matches("input")) {
 			return;
 		}
 		if (!current.selected) {
@@ -596,13 +690,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 
-	// toggle events do not bubble
-	panels.tours.addEventListener("toggle", ({ target }) => {
-		if (target.open && target.matches(".manage__rename")) {
-			target.scrollIntoView({ block: "nearest" });
-			target.querySelector("input").select();
-		}
-	}, true);
+	setupTourEdit(panels.tours);
 
 	/** Sends a form and shows the answer, unless something else has been opened in the meantime. */
 	async function sendForm(form, body, errorElement, replaceHistory) {

@@ -30,7 +30,7 @@ record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bik
 		try {
 			FitActivity activity = FitActivity.read(content);
 			List<GpxTrack> tracks = activity.track().coordinates().size() > 1 ? List.of(activity.track()) : List.of();
-			return new UploadedFile(new GpxFile(tracks, List.of()), content, true, activity.gravel() ? Bike.GRAVEL : null);
+			return new UploadedFile(new GpxFile(tracks, List.of(), null), content, true, activity.gravel() ? Bike.GRAVEL : null);
 		} catch (IllegalArgumentException e) {
 			throw new GpxException("Not a readable FIT file", e);
 		}

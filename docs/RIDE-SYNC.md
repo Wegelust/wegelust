@@ -166,7 +166,7 @@ Eine Fahrt kann mehrere Quellen haben, z. B. Garmin und Apple Health. Die IDs st
 | Spalte | Inhalt |
 |---|---|
 | `user_id` | Nutzer, wird mit dem Konto gelöscht |
-| `source` | `GARMIN` oder `APPLE_HEALTH`, später weitere |
+| `source` | `GARMIN`, `APPLE_HEALTH` oder `KOMOOT`, später weitere |
 | `external_id` | ID der Aktivität bei dieser Quelle |
 | `recording_id` | Aufzeichnung in Wegelust, leer nach dem Löschen oder wenn die Fahrt nicht übernommen wurde |
 

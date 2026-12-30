@@ -15,7 +15,7 @@ const TYPES = {
 	GUEST_HOUSE: { label: "Pension", icon: "🏡" },
 	HOSTEL: { label: "Hostel", icon: "🛏️" },
 	CAMP_SITE: { label: "Campingplatz", icon: "⛺" },
-	OTHER: { label: "Ort", icon: "📍" },
+	OTHER: { label: "Sonstiger POI", icon: "📍" },
 };
 
 /** A box with an arrow that leaves it. */
@@ -345,11 +345,11 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		const messages = [];
 		const missing = uncovered.reduce((sum, { from, to }) => sum + to - from, 0);
 		if (missing >= distances.at(-1) - 1 && uncovered.length > 0) {
-			return "Für dieses Gebiet gibt es noch keine Daten zu Orten. Der Admin kann die Region ergänzen.";
+			return "Für dieses Gebiet gibt es noch keine Daten zu POIs. Der Admin kann die Region ergänzen.";
 		}
 		if (uncovered.length > 0) {
 			const parts = uncovered.map(({ from, to }) => `km ${kilometer.format(from / 1000)} bis ${kilometer.format(to / 1000)}`);
-			messages.push(`Keine Daten zu Orten von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
+			messages.push(`Keine Daten zu POIs von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
 		}
 		if (pois.length === 0) {
 			messages.unshift("Nichts gefunden. Suche mit größerem Abstand erneut.");
