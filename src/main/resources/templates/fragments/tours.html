@@ -141,7 +141,7 @@
 		<ul class="pois__list" id="tour-pois"></ul>
 	</details>
 	<details th:replace="~{:: climbs}"></details>
-	<section th:replace="~{:: pictures(${'/touren/' + tour.id})}"></section>
+	<th:block th:replace="~{:: pictures(${'/touren/' + tour.id})}"></th:block>
 	<details class="group disclosure">
 		<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
 		<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
@@ -203,7 +203,7 @@
 
 	<details th:replace="~{:: climbs}"></details>
 
-	<section th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></section>
+	<th:block th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></th:block>
 
 	<details class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
 		<summary class="group__title group__bar">Geplant als</summary>
@@ -221,11 +221,10 @@
 	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, ${recording.bike}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
 </article>
 
-<section class="group" th:fragment="pictures(path)" aria-labelledby="pictures-title" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
-	<div class="pictures-head">
-		<h3 class="group__title" id="pictures-title" th:text="${#lists.isEmpty(pictures) ? 'Bilder' : 'Bilder (' + #lists.size(pictures) + ')'}"></h3>
-		<button class="button button--quiet" type="button" data-pictures-edit th:unless="${#lists.isEmpty(pictures)}">Bearbeiten</button>
-	</div>
+<th:block th:fragment="pictures(path)" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
+<!--/* open if they have just been changed */-->
+<details class="group disclosure" id="pictures" th:open="${picturesChanged}">
+	<summary class="group__title group__bar" th:text="${'Bilder (' + #lists.size(pictures) + ')'}"></summary>
 	<div class="message message--error" role="alert" th:if="${failedPictures != null and !#lists.isEmpty(failedPictures)}">
 		Kein lesbares Bild (JPEG oder PNG):
 		<ul><li th:each="file : ${failedPictures}" th:text="${file}"></li></ul>
@@ -244,7 +243,10 @@
 				</label>
 			</li>
 		</ul>
-		<button class="button button--outline button--danger" type="submit" data-pictures-delete hidden disabled>Bilder löschen</button>
+		<div class="pictures-form__actions">
+			<button class="button button--quiet" type="button" data-pictures-edit>Bearbeiten</button>
+			<button class="button button--outline button--danger" type="submit" data-pictures-delete hidden disabled>Bilder löschen</button>
+		</div>
 	</form>
 	<form class="pictures__add" method="post" enctype="multipart/form-data" th:action="@{${path + '/bilder'}}" th:unless="${user.isDemo()}">
 		<label class="field">
@@ -253,16 +255,18 @@
 		</label>
 		<button class="button button--outline" type="submit">Hochladen</button>
 	</form>
-	<dialog class="dialog picture" id="picture" aria-label="Bild">
-		<img class="picture__image" alt="">
-		<div class="picture__bar">
-			<p data-picture-text></p>
-			<button class="button button--quiet" type="button" data-picture-step="-1">Zurück</button>
-			<button class="button button--quiet" type="button" data-picture-step="1">Weiter</button>
-			<button class="button" type="button" data-picture-close>Schließen</button>
-		</div>
-	</dialog>
-</section>
+</details>
+<!--/* also opened from the map while the pictures are folded */-->
+<dialog class="dialog picture" id="picture" aria-label="Bild">
+	<img class="picture__image" alt="">
+	<div class="picture__bar">
+		<p data-picture-text></p>
+		<button class="button button--quiet" type="button" data-picture-step="-1">Zurück</button>
+		<button class="button button--quiet" type="button" data-picture-step="1">Weiter</button>
+		<button class="button" type="button" data-picture-close>Schließen</button>
+	</div>
+</dialog>
+</th:block>
 
 <details class="group disclosure" th:fragment="climbs">
 	<summary class="group__title group__bar" th:text="${'Anstiege (' + #lists.size(climbs) + ')'}"></summary>
