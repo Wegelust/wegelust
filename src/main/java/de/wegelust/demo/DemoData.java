@@ -11,6 +11,7 @@ import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.TourRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -61,8 +62,8 @@ class DemoData {
 			// the newest one is on top of the list
 			for (Resource file : files("tours/*.json").reversed()) {
 				Plan plan = mapper.readValue(file.getContentAsByteArray(), Plan.class);
-				tours.insert(userId, plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois, plan.limits,
-					plan.speed, plan.route.toRoute());
+				tours.insert(userId, new PlannedTour(plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois,
+					plan.limits, plan.speed, plan.route.toRoute()));
 			}
 			for (Bike bike : List.of(Bike.ROAD, Bike.GRAVEL)) {
 				for (Resource file : files("rides/" + bike.name().toLowerCase() + "/*.gpx")) {

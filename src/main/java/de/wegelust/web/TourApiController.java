@@ -13,6 +13,7 @@ import de.wegelust.routing.Waypoint;
 import de.wegelust.storage.StorageUsage;
 import de.wegelust.surface.SurfaceQueue;
 import de.wegelust.surface.Surfaces;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
@@ -109,9 +110,7 @@ class TourApiController {
 	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
 		storage.check(user.id());
-		Route route = calculate(user, request);
-		return Map.of("id", tours.insert(user.id(), request.name().strip(), request.mode(), request.profile(),
-			request.waypoints(), request.pois(), request.waypointPois(), request.limits(), request.speed(), route));
+		return Map.of("id", tours.insert(user.id(), plan(user, request)));
 	}
 
 	@PutMapping("/tours/{id}")
@@ -123,9 +122,7 @@ class TourApiController {
 		}
 		checkPlaces(request);
 		storage.check(user.id());
-		Route route = calculate(user, request);
-		tours.update(user.id(), id, request.name().strip(), request.mode(), request.profile(), request.waypoints(),
-			request.pois(), request.waypointPois(), request.limits(), request.speed(), route);
+		tours.update(user.id(), id, plan(user, request));
 		return Map.of("id", id);
 	}
 
@@ -137,8 +134,10 @@ class TourApiController {
 		}
 	}
 
-	private Route calculate(SignedInUser user, TourRequest request) {
-		return limit.calculate(user, () -> routes.calculate(request.waypoints(), request.mode(), request.profile()));
+	private PlannedTour plan(SignedInUser user, TourRequest request) {
+		Route route = limit.calculate(user, () -> routes.calculate(request.waypoints(), request.mode(), request.profile()));
+		return new PlannedTour(request.name().strip(), request.mode(), request.profile(), request.waypoints(), request.pois(),
+			request.waypointPois(), request.limits(), request.speed(), route);
 	}
 
 	/**

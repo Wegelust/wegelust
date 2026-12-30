@@ -105,9 +105,9 @@ class SurfaceMigrationTest {
 
 	/** As it was before the surfaces were stored. */
 	private long insert(List<Coordinate> line) {
-		long id = tours.insert(user, "Tour", RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST,
+		long id = tours.insert(user, new PlannedTour("Tour", RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST,
 			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.02, null, null)), List.of(), List.of(), null, null,
-			new Route(line, LENGTH, 0, List.of(0.0, LENGTH), List.of(0.0), List.of()));
+			new Route(line, LENGTH, 0, List.of(0.0, LENGTH), List.of(0.0), List.of())));
 		jdbc.sql("update tour set surfaces = null where id = :id").param("id", id).update();
 		return id;
 	}

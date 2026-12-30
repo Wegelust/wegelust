@@ -11,6 +11,7 @@ import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.user.Role;
 import de.wegelust.user.UserRepository;
@@ -79,8 +80,8 @@ class ImportLimitsTest {
 	}
 
 	private long tour(List<RememberedPoi> remembered, RememberedPoi night) {
-		return tours.insert(anna, "Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
-			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, night.id())), remembered, List.of(night), null, null, ROUTE);
+		return tours.insert(anna, new PlannedTour("Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
+			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, night.id())), remembered, List.of(night), null, null, ROUTE));
 	}
 
 	@Test
@@ -92,8 +93,8 @@ class ImportLimitsTest {
 		tours.delete(anna, first);
 		assertThat(places()).containsExactlyInAnyOrder("b", "other night");
 
-		tours.update(anna, second, "Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
-			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, null)), List.of(place("c")), List.of(), null, null, ROUTE);
+		tours.update(anna, second, new PlannedTour("Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
+			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, null)), List.of(place("c")), List.of(), null, null, ROUTE));
 		assertThat(places()).containsExactly("c");
 	}
 
