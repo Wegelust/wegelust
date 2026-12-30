@@ -324,6 +324,11 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 
 	new ResizeObserver(render).observe(container);
 
+	function useSurfaces(newSurfaces) {
+		surfaces = newSurfaces;
+		container.classList.toggle("profile--surfaces", surfaces.length > 0);
+	}
+
 	return {
 		/**
 		 * Hidden if there is no route, or if an imported file contains no elevation. The surfaces are sections with
@@ -332,8 +337,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		update(newCoordinates, newDistances, newSurfaces) {
 			coordinates = newCoordinates;
 			distances = newDistances;
-			surfaces = newSurfaces;
-			container.classList.toggle("profile--surfaces", surfaces.length > 0);
+			useSurfaces(newSurfaces);
 			active = null;
 			climbs = [];
 			pauses = [];
@@ -344,6 +348,11 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			container.hidden =
 				coordinates.length < 2 || distances.at(-1) === 0 || coordinates.some((coordinate) => coordinate.length < 3);
 			container.inert = container.hidden;
+			render();
+		},
+		/** Shows surfaces that have been found after the route was updated. */
+		setSurfaces(newSurfaces) {
+			useSurfaces(newSurfaces);
 			render();
 		},
 		/** Moves the crosshair to a distance from the start, or hides it with null. `onHover` is not called. */

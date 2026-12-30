@@ -72,7 +72,7 @@ class SurfaceMigrationTest {
 		assertThat(tours.findById(user, planned).orElseThrow().surfaces()).extracting(SurfaceSection::surface)
 			.containsExactly(Surface.ASPHALT, Surface.SAND);
 		assertThat(updatedAt(planned)).isEqualTo(before);
-		assertThat(tours.findById(user, imported).orElseThrow().surfaces()).isEmpty();
+		assertThat(tours.findById(user, imported).orElseThrow().surfaces()).isNull();
 
 		clearInvocations(routing);
 		migration.migrate();

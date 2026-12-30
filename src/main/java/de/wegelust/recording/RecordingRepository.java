@@ -4,6 +4,7 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.CoordinateJson;
 import de.wegelust.geo.SimplifiedLines;
 import de.wegelust.routing.Bike;
+import de.wegelust.routing.SurfaceSection;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -76,7 +77,7 @@ public class RecordingRepository {
 
 	public Optional<Recording> findById(long userId, long id) {
 		return jdbc.sql("""
-				select id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters
+				select id, name, bike, started_at, coordinates, times, distance_meters, ascent_meters, surfaces
 				from recording where user_id = :userId and id = :id""")
 			.param("userId", userId)
 			.param("id", id)
@@ -90,7 +91,9 @@ public class RecordingRepository {
 					coordinateJson.read(rs.getString("coordinates")),
 					readTimes(rs.getString("times")),
 					rs.getDouble("distance_meters"),
-					rs.getDouble("ascent_meters"));
+					rs.getDouble("ascent_meters"),
+					rs.getString("surfaces") == null ? null
+						: Arrays.asList(mapper.readValue(rs.getString("surfaces"), SurfaceSection[].class)));
 			})
 			.optional();
 	}
@@ -148,7 +151,7 @@ public class RecordingRepository {
 				update recording set started_at = :startedAt, ended_at = :endedAt, coordinates = :coordinates::jsonb,
 				  simplified = :simplified::jsonb,
 				  times = :times::jsonb, distance_meters = :distance, ascent_meters = :ascent, moving_seconds = :moving,
-				  gpx = :gpx, fit = :fit, content_hash = :hash
+				  gpx = :gpx, fit = :fit, content_hash = :hash, surfaces = null
 				where user_id = :userId and id = :id"""), userId, recording)
 			.param("id", id)
 			.update();

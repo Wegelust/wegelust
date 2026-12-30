@@ -224,6 +224,18 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void tellsThatSurfacesOfImportedLinesHaveToBeFound() throws Exception {
+		jdbc.sql("""
+				insert into recording (user_id, name, bike, coordinates, simplified, distance_meters, ascent_meters, content_hash)
+				select id, 'Fahrt', 'ROAD', '[[8,49],[8,49.1]]', '[[8,49],[8,49.1]]', 11000, 0, 'hash' from app_user order by id limit 1""").update();
+		mvc.perform(get("/api/recordings/1")).andExpect(jsonPath("$.surfaces").value(nullValue()));
+		mvc.perform(get("/api/recordings/1/surfaces")).andExpect(status().isOk()).andExpect(jsonPath("$.surfaces").value(nullValue()));
+		mvc.perform(get("/api/recordings/2/surfaces")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/tours/1/surfaces")).andExpect(status().isNotFound());
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("id=\"tour-surfaces\"")));
+	}
+
+	@Test
 	void savesLoadsUpdatesExportsAndDeletesTour() throws Exception {
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
 			.andExpect(status().isOk()).andExpect(jsonPath("$.id").value(1));

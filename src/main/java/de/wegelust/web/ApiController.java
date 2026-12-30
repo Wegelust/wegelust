@@ -36,6 +36,8 @@ import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
+import de.wegelust.surface.SurfaceQueue;
+import de.wegelust.surface.Surfaces;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
@@ -108,12 +110,13 @@ class ApiController {
 	private final SearchQueue searches;
 	private final StorageUsage storage;
 	private final RouteFollower follower;
+	private final SurfaceQueue surfaces;
 
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
 				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
-				  StorageUsage storage, RouteFollower follower) {
+				  StorageUsage storage, RouteFollower follower, SurfaceQueue surfaces) {
 		this.routes = routes;
 		this.tours = tours;
 		this.overview = overview;
@@ -128,6 +131,7 @@ class ApiController {
 		this.searches = searches;
 		this.storage = storage;
 		this.follower = follower;
+		this.surfaces = surfaces;
 	}
 
 	@PostMapping("/routes")
@@ -213,8 +217,19 @@ class ApiController {
 
 	@GetMapping("/recordings/{id}")
 	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		return new RecordingResponse(toArrays(recordings.findById(user.id(), id)
-			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).coordinates()));
+		Recording recording = recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		return new RecordingResponse(toArrays(recording.coordinates()), recording.surfaces());
+	}
+
+	/** Asked again and again as long as those of an imported tour still have to be found. */
+	@GetMapping("/tours/{id}/surfaces")
+	Surfaces surfacesOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		return surfaces.ofTour(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	@GetMapping("/recordings/{id}/surfaces")
+	Surfaces surfacesOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
+		return surfaces.ofRecording(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
 	/** A new route along an imported one, which itself can not be changed. Nothing is stored. */
@@ -451,7 +466,7 @@ class ApiController {
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
-						@Nullable DayLimits limits, @Nullable Double speed, List<SurfaceSection> surfaces) {
+						@Nullable DayLimits limits, @Nullable Double speed, @Nullable List<SurfaceSection> surfaces) {
 	}
 
 	/** @param original the line that the route follows as far as possible */
@@ -464,7 +479,7 @@ class ApiController {
 								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}
 
-	record RecordingResponse(List<double[]> coordinates) {
+	record RecordingResponse(List<double[]> coordinates, @Nullable List<SurfaceSection> surfaces) {
 	}
 
 	/** @param ascentMeters null if any ascent is fine */

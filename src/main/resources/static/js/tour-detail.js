@@ -122,8 +122,19 @@ export function createTourDetail(routeMap, profile, panel) {
 		}
 	});
 
+	function showSurfacesOf(newRoute) {
+		const surfaces = panel.querySelector("#tour-surfaces");
+		if (surfaces) {
+			showSurfaces(surfaces, newRoute, hoverSurface);
+		} else {
+			hoverSurface(null);
+		}
+	}
+
 	return {
 		deselect,
+		/** Has to be called after the surfaces of the shown route have been found. */
+		surfacesFound: () => showSurfacesOf(route),
 		/** Has to be called after the panel has changed. Null removes everything from the map. */
 		show(newRoute) {
 			pinned = null;
@@ -140,12 +151,7 @@ export function createTourDetail(routeMap, profile, panel) {
 			}) : [];
 			showDays();
 			showFitButton(Boolean(route));
-			const surfaces = panel.querySelector("#tour-surfaces");
-			if (surfaces) {
-				showSurfaces(surfaces, route, hoverSurface);
-			} else {
-				hoverSurface(null);
-			}
+			showSurfacesOf(route);
 			if (!route) {
 				profile.setPlaces([], []);
 				return;

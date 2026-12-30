@@ -50,6 +50,9 @@ export const loadTour = (id) => request(`/api/tours/${id}`);
 /** A new route along an imported tour or a ride, which has the given path. */
 export const createDraft = (path) =>
 	request(path.replace("/touren", "/api/tours").replace("/aufzeichnungen", "/api/recordings") + "/draft", { method: "POST" });
+/** The path is that of a tour or a ride. They are null as long as they still have to be found. */
+export const loadSurfaces = (path) =>
+	request(`${path.replace("/touren", "/api/tours").replace("/aufzeichnungen", "/api/recordings")}/surfaces`);
 export const loadTourLines = () => request("/api/tours/lines");
 export const loadRecordingLines = () => request("/api/recordings/lines");
 export const loadRecording = (id) => request(`/api/recordings/${id}`);

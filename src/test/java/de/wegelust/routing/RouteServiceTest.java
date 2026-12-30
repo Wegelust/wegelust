@@ -5,9 +5,14 @@ import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -121,5 +126,72 @@ class RouteServiceTest {
 		assertThatThrownBy(() -> failing.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET))
 			.isInstanceOf(RoutingException.class).hasMessage("Kein Weg");
 		failing.close();
+	}
+
+	@Test
+	void backgroundWaitsForThoseWhoArePlanning() throws Exception {
+		Coordinate planned = new Coordinate(1, 49);
+		CountDownLatch planning = new CountDownLatch(1);
+		CountDownLatch finish = new CountDownLatch(1);
+		AtomicInteger inBackground = new AtomicInteger();
+		RouteService shared = new RouteService((from, to, _) -> {
+			if (from.equals(planned)) {
+				planning.countDown();
+				await(finish);
+			} else {
+				inBackground.incrementAndGet();
+			}
+			return new RoutingProvider.Leg(List.of(from, to), 0);
+		}, 4);
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			Future<?> route = threads.submit(() -> shared.calculate(
+				List.of(new Waypoint(1, 49, null, null), new Waypoint(2, 49, null, null)), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET));
+			planning.await();
+			Future<List<RoutingProvider.Leg>> legs = threads.submit(() -> shared.findLegsWhenIdle(
+				List.of(List.of(new Coordinate(3, 49), new Coordinate(4, 49)), List.of(new Coordinate(4, 49), new Coordinate(5, 49))),
+				BikeProfile.ROAD_QUIET, 1));
+			Thread.sleep(100);
+			assertThat(inBackground).hasValue(0);
+			finish.countDown();
+			route.get();
+			assertThat(legs.get()).hasSize(2);
+		} finally {
+			shared.close();
+		}
+	}
+
+	@Test
+	void backgroundGivesUpOneLegThatNeverEnds() throws Exception {
+		Coordinate endless = new Coordinate(3, 49);
+		CountDownLatch finish = new CountDownLatch(1);
+		RouteService service = new RouteService((from, to, _) -> {
+			if (from.equals(endless)) {
+				await(finish);
+			}
+			return new RoutingProvider.Leg(List.of(from, to), 0);
+		}, 4, Duration.ofMillis(50));
+		List<Coordinate> stuck = List.of(endless, new Coordinate(4, 49));
+		List<Coordinate> other = List.of(new Coordinate(4, 49), new Coordinate(5, 49));
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			assertThat(service.findLegsWhenIdle(List.of(stuck, other), BikeProfile.ROAD_QUIET, 1)).extracting(leg -> leg.coordinates().size())
+				.containsExactly(0, 2);
+			// the first one still occupies BRouter
+			Future<List<RoutingProvider.Leg>> second = threads.submit(() -> service.findLegsWhenIdle(List.of(stuck), BikeProfile.ROAD_QUIET, 1));
+			Thread.sleep(200);
+			assertThat(second.isDone()).isFalse();
+			finish.countDown();
+			assertThat(second.get().getFirst().coordinates()).hasSize(2);
+		} finally {
+			finish.countDown();
+			service.close();
+		}
+	}
+
+	private static void await(CountDownLatch latch) {
+		try {
+			latch.await();
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+		}
 	}
 }

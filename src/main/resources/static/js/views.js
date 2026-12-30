@@ -312,7 +312,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		try {
 			const tour = await lines.load(path);
 			if (navigation === navigations) {
-				showTour(tour, animate);
+				showTour(tour, animate, path);
 			}
 		} catch (error) {
 			if (navigation === navigations) {

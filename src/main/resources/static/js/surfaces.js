@@ -60,7 +60,13 @@ export function showSurfaces(container, route, onHover) {
 	// the row below the pointer disappears without an event
 	onHover(null);
 	const surfaces = knownSurfaces(route);
-	container.hidden = surfaces.length === 0;
+	// those of an imported tour are found some time after the import
+	const pending = container.querySelector("[data-surfaces-pending]");
+	const isPending = Boolean(pending && route && route.surfaces === null);
+	if (pending) {
+		pending.hidden = !isPending;
+	}
+	container.hidden = surfaces.length === 0 && !isPending;
 	const sums = sumUp(surfaces);
 	const total = sums.reduce((sum, { length }) => sum + length, 0);
 	const bar = element("div", "surfaces__bar");
@@ -86,6 +92,8 @@ export function showSurfaces(container, route, onHover) {
 		list.append(item);
 	}
 	container.querySelectorAll(".surfaces__bar, .surfaces__list").forEach((old) => old.remove());
-	container.append(bar, list);
-	container.querySelector(".surfaces__short")?.replaceChildren(...shorten(sums, total));
+	if (surfaces.length > 0) {
+		container.append(bar, list);
+	}
+	container.querySelector(".surfaces__short")?.replaceChildren(...(isPending ? ["wird noch ermittelt"] : shorten(sums, total)));
 }

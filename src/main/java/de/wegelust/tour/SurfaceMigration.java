@@ -7,6 +7,7 @@ import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.Surface;
 import de.wegelust.routing.SurfaceSection;
+import de.wegelust.surface.SurfaceQueue;
 import jakarta.annotation.PreDestroy;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -25,7 +26,8 @@ import java.util.Map;
 
 /**
  * Adds the surfaces to planned tours that were saved before Wegelust stored them. The tours themselves do not change.
- * Can be deleted, together with its test, as soon as it has run once everywhere: nothing else uses it.
+ * Imported tours and rides are left to the {@link SurfaceQueue}, which only has to hurry with all the old ones.
+ * Can be deleted, together with its test and {@link SurfaceQueue#hurry()}, as soon as it has run once everywhere.
  */
 @Component
 class SurfaceMigration {
@@ -41,19 +43,22 @@ class SurfaceMigration {
 	private final JdbcClient jdbc;
 	private final TourRepository tours;
 	private final RouteService routes;
+	private final SurfaceQueue queue;
 	private final JsonMapper mapper;
 	private @Nullable Thread worker;
 
-	SurfaceMigration(JdbcClient jdbc, TourRepository tours, RouteService routes, JsonMapper mapper) {
+	SurfaceMigration(JdbcClient jdbc, TourRepository tours, RouteService routes, SurfaceQueue queue, JsonMapper mapper) {
 		this.jdbc = jdbc;
 		this.tours = tours;
 		this.routes = routes;
+		this.queue = queue;
 		this.mapper = mapper;
 	}
 
 	/** In the background, because it takes a moment for each tour. What is missing after a restart is done then. */
 	@EventListener(ApplicationReadyEvent.class)
 	void start() {
+		queue.hurry();
 		worker = Thread.ofVirtual().name("surface-migration").start(() -> {
 			try {
 				migrate();
@@ -97,6 +102,7 @@ class SurfaceMigration {
 					throw e;
 				}
 				LOG.info("Tour {} stays without surfaces: {}", entry.id, e.getMessage());
+				jdbc.sql("update tour set surfaces = '[]'::jsonb where id = :id and surfaces is null").param("id", entry.id).update();
 			}
 		}
 		LOG.info("Added the surfaces to {} of {} tours", migrated, entries.size());

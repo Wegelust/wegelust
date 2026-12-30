@@ -22,10 +22,10 @@ import java.util.List;
  * @param limits       null unless it is a trip of several days
  * @param speed        average in km/h including climbs, null for the usual one of the bike
  * @param days         empty unless it is a trip of several days
- * @param surfaces     what the ways are made of, empty if that is not known
+ * @param surfaces     what the ways are made of, null if that still has to be found, empty if that is not possible
  */
 public record Tour(long id, String name, RouteMode mode, Bike bike, @Nullable BikeProfile profile,
 				   List<Waypoint> waypoints, List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
 				   double distanceMeters, double ascentMeters, @Nullable DayLimits limits, @Nullable Double speed,
-				   List<TripDay> days, List<SurfaceSection> surfaces) {
+				   List<TripDay> days, @Nullable List<SurfaceSection> surfaces) {
 }

@@ -10,15 +10,20 @@ import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.List;
 
 @Service
@@ -27,6 +32,7 @@ public class RouteService {
 	/** Between the waypoints, as the crow flies. */
 	private static final double MAX_METERS = 5_000_000;
 	private static final Duration MAX_DURATION = Duration.ofMinutes(2);
+	private static final RoutingProvider.Leg GIVEN_UP = new RoutingProvider.Leg(List.of(), 0);
 
 	private final RoutingProvider provider;
 	/** Of a single route, so that there is always one left for others. */
@@ -38,12 +44,24 @@ public class RouteService {
 	/** Leaves one of the threads above to those who are planning, so that they do not have to wait for a search. */
 	private final ExecutorService searches;
 
+	/** Calculations that somebody is waiting for. Guarded by this object, like the waiting for none of them. */
+	private int urgent;
+
+	/** For a short way in the background. Mostly it takes some milliseconds, but a few ones never end. */
+	private final Duration patience;
+	private final AtomicReference<@Nullable Object> givenUp = new AtomicReference<>();
+
 	@Autowired
 	RouteService(RoutingProvider provider, WegelustProperties properties) {
 		this(provider, properties.brouter().effectiveParallelism());
 	}
 
 	public RouteService(RoutingProvider provider, int parallelism) {
+		this(provider, parallelism, Duration.ofSeconds(5));
+	}
+
+	RouteService(RoutingProvider provider, int parallelism, Duration patience) {
+		this.patience = patience;
 		this.provider = provider;
 		this.parallelLegs = Math.max(1, parallelism - 1);
 		this.executor = Executors.newFixedThreadPool(parallelism);
@@ -55,7 +73,7 @@ public class RouteService {
 	 * which is needed to insert further ones in the right place.
 	 */
 	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
-		return calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile));
+		return urgently(() -> calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile)));
 	}
 
 	/** The same as {@link #calculate}, as a part of a search. */
@@ -116,24 +134,102 @@ public class RouteService {
 	 *                  {@link CancellationException}
 	 */
 	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled) {
-		return calculateLegs(stops, profile, cancelled, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join()));
+		return urgently(() -> calculateLegs(stops, profile, cancelled,
+			task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())));
 	}
 
 	/** Routes between each pair of stops, for a search. Null where there is no way. */
 	List<RoutingProvider.@Nullable Leg> findLegs(List<List<Coordinate>> pairs, BikeProfile profile) {
-		List<CompletableFuture<RoutingProvider.@Nullable Leg>> futures = pairs.stream()
-			.map(pair -> CompletableFuture.<RoutingProvider.@Nullable Leg>supplyAsync(() -> {
-				try {
-					return provider.route(pair.getFirst(), pair.getLast(), profile);
-				} catch (RoutingException e) {
-					if (e.isServiceUnavailable()) {
-						throw e;
+		return urgently(() -> {
+			List<CompletableFuture<RoutingProvider.@Nullable Leg>> futures = pairs.stream()
+				.map(pair -> CompletableFuture.<RoutingProvider.@Nullable Leg>supplyAsync(() -> findLeg(pair, profile),
+					task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())))
+				.toList();
+			return futures.stream().map(RouteService::join).toList();
+		});
+	}
+
+	/**
+	 * Routes between each pair of stops, for work in the background that nobody is waiting for. As long as there are other
+	 * calculations no further pair is started. Null where there is no way, and without coordinates where it takes too long to
+	 * find one.
+	 *
+	 * @param parallelism how many pairs are routed at the same time
+	 */
+	public List<RoutingProvider.@Nullable Leg> findLegsWhenIdle(List<List<Coordinate>> pairs, BikeProfile profile, int parallelism)
+			throws InterruptedException {
+		Semaphore running = new Semaphore(parallelism);
+		AtomicBoolean failed = new AtomicBoolean();
+		List<CompletableFuture<RoutingProvider.@Nullable Leg>> futures = new ArrayList<>();
+		for (List<Coordinate> pair : pairs) {
+			running.acquire();
+			if (failed.get()) {
+				running.release();
+				break;
+			}
+			awaitIdle();
+			futures.add(findLegOrGiveUp(pair, profile)
+				.whenComplete((_, error) -> {
+					if (error != null) {
+						failed.set(true);
 					}
-					return null;
-				}
-			}, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())))
-			.toList();
+					running.release();
+				}));
+		}
+		// interruptible, unlike joining them
+		running.acquire(parallelism);
 		return futures.stream().map(RouteService::join).toList();
+	}
+
+	/** BRouter does not stop then, so only one is given up at a time. Otherwise there would soon be none left for others. */
+	private CompletableFuture<RoutingProvider.@Nullable Leg> findLegOrGiveUp(List<Coordinate> pair, BikeProfile profile) {
+		CompletableFuture<RoutingProvider.@Nullable Leg> result = new CompletableFuture<>();
+		executor.execute(() -> {
+			CompletableFuture.delayedExecutor(patience.toMillis(), TimeUnit.MILLISECONDS).execute(() -> {
+				if (!result.isDone() && givenUp.compareAndSet(null, result) && !result.complete(GIVEN_UP)) {
+					givenUp.set(null);
+				}
+			});
+			try {
+				result.complete(findLeg(pair, profile));
+			} catch (Throwable e) {
+				result.completeExceptionally(e);
+			} finally {
+				givenUp.compareAndSet(result, null);
+			}
+		});
+		return result;
+	}
+
+	private RoutingProvider.@Nullable Leg findLeg(List<Coordinate> pair, BikeProfile profile) {
+		try {
+			return provider.route(pair.getFirst(), pair.getLast(), profile);
+		} catch (RoutingException e) {
+			if (e.isServiceUnavailable()) {
+				throw e;
+			}
+			return null;
+		}
+	}
+
+	private <T> T urgently(Supplier<T> calculation) {
+		synchronized (this) {
+			urgent++;
+		}
+		try {
+			return calculation.get();
+		} finally {
+			synchronized (this) {
+				urgent--;
+				notifyAll();
+			}
+		}
+	}
+
+	private synchronized void awaitIdle() throws InterruptedException {
+		while (urgent > 0) {
+			wait();
+		}
 	}
 
 	/**

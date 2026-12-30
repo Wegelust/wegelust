@@ -79,7 +79,7 @@ public class TourRepository {
 					rs.getObject("speed", Double.class),
 					rs.getString("days") == null ? List.of()
 						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class)),
-					rs.getString("surfaces") == null ? List.of()
+					rs.getString("surfaces") == null ? null
 						: Arrays.asList(mapper.readValue(rs.getString("surfaces"), SurfaceSection[].class))),
 				Arrays.asList(mapper.readValue(rs.getString("pois"), String[].class))))
 			.optional()
@@ -243,7 +243,7 @@ public class TourRepository {
 	public void replaceImported(long userId, long id, List<Coordinate> coordinates, double distance, double ascent, String hash) {
 		jdbc.sql("""
 				update tour set coordinates = :coordinates::jsonb, simplified = :simplified::jsonb, distance_meters = :distance, ascent_meters = :ascent,
-				  content_hash = :hash, updated_at = now()
+				  content_hash = :hash, surfaces = null, updated_at = now()
 				where user_id = :userId and id = :id and mode = 'IMPORTED'""")
 			.param("userId", userId)
 			.param("id", id)
