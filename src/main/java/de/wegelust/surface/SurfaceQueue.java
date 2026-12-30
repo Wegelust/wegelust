@@ -35,15 +35,12 @@ public class SurfaceQueue {
 	private static final Logger LOG = LoggerFactory.getLogger(SurfaceQueue.class);
 	/** BRouter may start at the same time, or be updated. */
 	private static final Duration RETRY_DELAY = Duration.ofSeconds(30);
-	/** One less than BRouter may do at the same time. */
-	private static final int HURRIED_PARALLELISM = 3;
 
 	private final SurfaceRepository repository;
 	private final SurfaceFinder finder;
 	private final boolean enabled;
 	private final Set<Key> preferred = new LinkedHashSet<>();
 	private final Semaphore changed = new Semaphore(0);
-	private volatile boolean hurried;
 	private long lastUser;
 	private @Nullable Thread worker;
 
@@ -100,12 +97,6 @@ public class SurfaceQueue {
 		return surfaces;
 	}
 
-	/** Uses BRouter as much as possible until nothing is left. Those who are planning still go first. */
-	public void hurry() {
-		hurried = true;
-		changed.release();
-	}
-
 	private void work() {
 		try {
 			while (true) {
@@ -134,7 +125,6 @@ public class SurfaceQueue {
 			find(next.get());
 			lines++;
 		}
-		hurried = false;
 		if (lines > 0) {
 			LOG.info("Found the surfaces of {} lines in {} s", lines, Duration.ofNanos(System.nanoTime() - begin).toSeconds());
 		}
@@ -167,7 +157,7 @@ public class SurfaceQueue {
 		}
 		List<SurfaceSection> surfaces;
 		try {
-			surfaces = finder.find(coordinates, BikeProfile.toFollow(line.bike()), hurried ? HURRIED_PARALLELISM : 1);
+			surfaces = finder.find(coordinates, BikeProfile.toFollow(line.bike()), 1);
 		} catch (RoutingException e) {
 			throw e;
 		} catch (RuntimeException e) {

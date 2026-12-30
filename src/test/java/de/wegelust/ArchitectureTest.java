@@ -5,8 +5,6 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-import static com.tngtech.archunit.base.DescribedPredicate.alwaysTrue;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.simpleName;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -14,10 +12,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 @AnalyzeClasses(packages = "de.wegelust", importOptions = DoNotIncludeTests.class)
 class ArchitectureTest {
 
-	/** SurfaceMigration is only there until it has run everywhere. Its exception can be deleted together with it. */
 	@ArchTest
-	static final ArchRule packagesHaveNoCycles = slices().matching("de.wegelust.(*)..").should().beFreeOfCycles()
-		.ignoreDependency(simpleName("SurfaceMigration"), alwaysTrue());
+	static final ArchRule packagesHaveNoCycles = slices().matching("de.wegelust.(*)..").should().beFreeOfCycles();
 
 	@ArchTest
 	static final ArchRule nothingDependsOnTheWeb = noClasses().that().resideOutsideOfPackage("de.wegelust.web..")
