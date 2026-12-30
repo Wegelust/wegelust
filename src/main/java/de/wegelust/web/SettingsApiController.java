@@ -53,6 +53,13 @@ class SettingsApiController {
 		return request;
 	}
 
+	@PutMapping("/remembered/achievements")
+	Remembered.AchievementChoice rememberAchievements(@AuthenticationPrincipal SignedInUser user,
+													  @Valid @RequestBody Remembered.AchievementChoice request) {
+		remembered.updateAchievements(user.id(), request);
+		return request;
+	}
+
 	/** Tells an open page whether its user is still signed in, or somebody else. */
 	@GetMapping("/session")
 	Map<String, Long> session(@AuthenticationPrincipal SignedInUser user) {

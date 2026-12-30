@@ -1,5 +1,7 @@
 package de.wegelust.web;
 
+import de.wegelust.achievement.AchievementService;
+import de.wegelust.achievement.Achievements;
 import de.wegelust.heatmap.HeatmapService;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
@@ -34,14 +36,16 @@ class RecordingApiController {
 	private final TourOverviewService overview;
 	private final HeatmapService heatmap;
 	private final SurfaceQueue surfaces;
+	private final AchievementService achievements;
 
 	RecordingApiController(RecordingRepository recordings, OwnLines own, TourOverviewService overview,
-						   HeatmapService heatmap, SurfaceQueue surfaces) {
+						   HeatmapService heatmap, SurfaceQueue surfaces, AchievementService achievements) {
 		this.recordings = recordings;
 		this.own = own;
 		this.overview = overview;
 		this.heatmap = heatmap;
 		this.surfaces = surfaces;
+		this.achievements = achievements;
 	}
 
 	/** The simplified lines of all rides, only one for those along the same way. The newest ride comes first. */
@@ -76,6 +80,11 @@ class RecordingApiController {
 	@GetMapping("/recordings/{id}/surfaces")
 	Surfaces surfacesOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		return surfaces.ofRecording(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+	}
+
+	@GetMapping("/achievements")
+	Achievements achievements(@AuthenticationPrincipal SignedInUser user) {
+		return achievements.find(user.id());
 	}
 
 	@GetMapping("/heatmap")

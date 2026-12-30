@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${achievements != null ? 'Deine Erfolge' : view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -38,10 +38,24 @@
 	<div id="tours-content" th:if="${view != 'tours'}"></div>
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
+<!--/* covers everything but the navigation. The list of the ridden tours is behind it */-->
+<section class="achievements" id="achievements" tabindex="-1" aria-labelledby="achievements-title" th:hidden="${achievements == null}">
+	<div class="achievements-scene"></div>
+	<div class="achievements__ground"></div>
+	<div class="achievements__intro">
+		<a th:href="@{/aufzeichnungen}">← Gefahren</a>
+		<h1 class="achievements__title" id="achievements-title">Deine Erfolge</h1>
+		<p class="achievements__reason" id="achievements-reason" role="status"></p>
+		<p id="achievements-hint" hidden>Diese Berge bist du wirklich gefahren: Jede Kette ist das Höhenprofil einer Fahrt.</p>
+	</div>
+	<button th:replace="~{fragments/tours :: achievementsPause}"></button>
+	<p class="achievements__totals" id="achievements-totals"></p>
+</section>
 <!--/* takes the place of a list until that is loaded */-->
 <template id="tours-skeleton">
 	<div id="tours-content" aria-busy="true">
 		<div th:replace="~{fragments/tours :: listHead(null, 6)}"></div>
+		<div class="achievements-box" data-ridden aria-hidden="true"></div>
 		<div class="group">
 			<p class="visually-hidden">Touren werden geladen …</p>
 			<ul class="tour-list skeleton" aria-hidden="true">

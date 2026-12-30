@@ -234,6 +234,18 @@ Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tag
 
 Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
 
+### Erfolge (fertig)
+
+Fahrten sollen guttun. Deshalb hebt Wegelust hervor, was jemand geschafft hat, ohne zu bewerten oder mit anderen zu vergleichen.
+
+- Der Kasten „Deine Erfolge“ steht über der Liste der gefahrenen Touren und bleibt beim Scrollen oben, dann etwas flacher. Er öffnet die Seite `/erfolge`, einen Eintrag in der Navigation gibt es nicht.
+- Bis zu fünf Fahrten erscheinen als Bergketten, gezeichnet aus ihrem Höhenprofil: die mit dem höchsten Punkt, der größten Entfernung, den meisten Höhenmetern, dem größten Anstieg am Stück, der steilsten Stelle und der größten Anstrengung. Fehlen welche, ergänzen andere Fahrten das Bild.
+- Anstrengung: 100 Höhenmeter zählen so viel wie 5 km im Flachen.
+- Stellen mit mehr als 25 % Steigung zählen nicht. In Galerien und Tunneln stammt die Höhe vom Berg darüber, das sieht wie eine Rampe aus.
+- Der Titel, z. B. „Bergverliebte Asphaltseele“, passt unabhängig vom Geschlecht und nennt immer seinen Grund. Er entsteht aus den letzten zwölf Monaten, oder aus allen Fahrten, wenn es im letzten Jahr weniger als zehn waren.
+- Bewusst nicht dabei: Medaillen, Serien, Höchstgeschwindigkeit und Hinweise, wie viel bis zu einem Ziel fehlt.
+- Die Animation lässt sich anhalten, das merkt sich Wegelust für das Konto.
+
 ### Später
 
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).

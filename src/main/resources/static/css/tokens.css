@@ -12,6 +12,13 @@
 	--color-on-sign: #ffffff;
 	--color-logo-heart: #f5a800;
 	--color-route: #c2187a;
+	/* the mountains of the achievements, from the back to the front, and the sky above them */
+	--color-sky: #ffe3b0;
+	--color-mountain-1: #f3b08a;
+	--color-mountain-2: #dd8a86;
+	--color-mountain-3: #5f9f86;
+	--color-mountain-4: #2c7f5e;
+	--color-mountain-5: #00523a;
 	/* uphill parts of the route, the darker the steeper */
 	--color-slope-start: #f0938c;
 	--color-slope-1: #f5a800;

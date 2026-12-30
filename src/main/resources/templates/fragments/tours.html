@@ -68,6 +68,7 @@
 	<div class="group" th:if="${#lists.isEmpty(months)}">
 		<p class="hint">Noch keine Aufzeichnungen. <a th:href="@{/import}">Importiere GPX-Dateien</a>, um gefahrene Strecken zu sehen.</p>
 	</div>
+	<th:block th:unless="${#lists.isEmpty(months)}"><section th:replace="~{:: achievements}"></section></th:block>
 	<section class="group ride-month" th:each="month : ${months}">
 		<div class="ride-month__head">
 			<h2 class="group__title" th:text="${month.month == null ? 'Ohne Datum' : @format.month(month.month)}"></h2>
@@ -77,6 +78,16 @@
 			<th:block th:each="ride : ${month.rides}"><li th:replace="~{:: ride(${ride}, ${ride.name}, false)}"></li></th:block>
 		</ul>
 	</section>
+</section>
+
+<!--/* the mountains are drawn as soon as they are known */-->
+<section class="achievements-box" id="achievements-box" th:fragment="achievements" aria-labelledby="achievements-box-title">
+	<div class="achievements-scene"></div>
+	<h2 class="achievements-box__title" id="achievements-box-title">Deine Erfolge</h2>
+	<a class="achievements-box__open" th:href="@{/erfolge}" aria-labelledby="achievements-box-title"></a>
+	<button class="achievements-pause" type="button" th:fragment="achievementsPause">
+		<svg viewBox="0 0 16 16" aria-hidden="true"><path class="achievements-pause__stop" d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z"/><path class="achievements-pause__play" d="M4 2v12l10-6z"/></svg>
+	</button>
 </section>
 
 <li class="tour-list__item" th:fragment="ride(ride, title, withYear)" th:data-path="@{/aufzeichnungen/{id}(id=${ride.id})}">
