@@ -226,7 +226,7 @@ Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen un
 | Dienst | Wofür | Zugriff |
 |---|---|---|
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Daten für Karte, Routen und Orte (ODbL) | über die folgenden Dienste |
-| [OpenFreeMap](https://openfreemap.org) | Standardkarte | Browser |
+| [OpenFreeMap](https://openfreemap.org) | Standardkarte, Ebene „MTB-Trails“ | Browser |
 | [Waymarked Trails](https://cycling.waymarkedtrails.org) | Ebene „Radrouten“ | Browser, wenn eingeblendet |
 | [Mapterhorn](https://mapterhorn.com/attribution) | Höhendaten für „Relief“, „Höhenlinien“ und „3D-Gelände“ | Browser, wenn eingeblendet |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellitenbilder | Browser, wenn eingeschaltet und ausgewählt |

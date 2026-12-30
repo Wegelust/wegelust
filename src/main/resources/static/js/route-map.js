@@ -1,6 +1,6 @@
 import mlcontour from "maplibre-contour";
 import * as maplibregl from "maplibre-gl";
-import { SEARCH_COLORS, SLOPE_COLORS, SLOPE_START, TOUR_COLORS, token } from "./colors.js";
+import { SEARCH_COLORS, SLOPE_COLORS, SLOPE_START, TOUR_COLORS, TRAIL_COLORS, token } from "./colors.js";
 
 const VIEW_KEY = "radtour.map-view";
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
@@ -68,6 +68,19 @@ const TERRAIN_PITCH = 60;
 /** Meters between contour lines, by zoom. Few enough to label each of them. Further out they are too dense. */
 const CONTOUR_INTERVALS = { 11: [200], 12: [100], 14: [50] };
 export const CONTOUR_MINZOOM = 11;
+/** Further out the tiles of the default map contain hardly any trails. */
+export const TRAILS_MINZOOM = 12;
+/** The values are "0" to "6", some with a plus or minus. */
+const TRAIL_LEVEL = ["slice", ["get", "mtb_scale"], 0, 1];
+const TRAIL_LEVELS = ["0", "1", "2", "3", "4", "5", "6"];
+/** Ways where cycling is known to be forbidden are not offered. */
+const TRAIL_ALLOWED = ["all", ["!=", ["get", "bicycle"], "no"],
+	["any", ["!=", ["get", "access"], "no"], ["in", ["coalesce", ["get", "bicycle"], ""], ["literal", ["yes", "designated", "permissive"]]]]];
+const HAS_LEVEL = ["in", ["slice", ["coalesce", ["get", "mtb_scale"], ""], 0, 1], ["literal", TRAIL_LEVELS]];
+const IS_TRAIL = ["all", TRAIL_ALLOWED, HAS_LEVEL];
+/** Nobody has entered yet how difficult these paths are. */
+const IS_UNKNOWN_TRAIL = ["all", TRAIL_ALLOWED, ["!", HAS_LEVEL], ["==", ["get", "class"], "path"], ["==", ["get", "subclass"], "path"]];
+const TRAIL_LAYERS = ["mtb-trails-unknown", "mtb-trails-outline", "mtb-trails", "mtb-trails-labels"];
 /** Borders on the satellite image, by the admin level of OpenStreetMap: 4 are the federal states, 2 the countries. */
 const BORDERS = [
 	{ id: "state-borders", level: 4, width: lineWidth(1, 1.75), outlineWidth: lineWidth(2.5, 3.75), dashes: [3, 2] },
@@ -145,6 +158,10 @@ const RELIEF = {
 /** What makes each layer more or less opaque, with the values for a fully opaque one. MapLibre has no opacity for shaded hills. */
 const OPACITIES = {
 	cycleRoutes: { "cycle-routes": { "raster-opacity": 1 } },
+	mtbTrails: {
+		"mtb-trails-unknown": { "line-opacity": 0.8 }, "mtb-trails-outline": { "line-opacity": 0.8 },
+		"mtb-trails": { "line-opacity": 1 }, "mtb-trails-labels": { "text-opacity": 1 },
+	},
 	hillshading: { hillshading: { "hillshade-exaggeration": 0.6 } },
 	contours: { contours: { "line-opacity": 0.7 }, "contour-labels": { "text-opacity": 1 } },
 };
@@ -493,6 +510,39 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			},
 			paint: { "text-halo-width": 1.5 },
 		}, names);
+		// The tiles of the default map tell how difficult the trails are. Another style may have none.
+		const roadSource = layers.find((layer) => layer["source-layer"] === "transportation")?.source;
+		if (roadSource) {
+			const trail = {
+				type: "line", source: roadSource, "source-layer": "transportation", minzoom: TRAILS_MINZOOM, filter: IS_TRAIL,
+				layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+			};
+			const width = (far, near) => ["interpolate", ["linear"], ["zoom"], TRAILS_MINZOOM, far, 16, near];
+			map.addLayer({
+				...trail, id: "mtb-trails-unknown", filter: IS_UNKNOWN_TRAIL, layout: { ...trail.layout, "line-cap": "butt" },
+				paint: { ...OPACITIES.mtbTrails["mtb-trails-unknown"], "line-width": width(1, 2), "line-dasharray": [3, 2] },
+			}, names);
+			map.addLayer({
+				...trail, id: "mtb-trails-outline",
+				paint: { ...OPACITIES.mtbTrails["mtb-trails-outline"], "line-color": "#ffffff", "line-width": width(3, 6.5) },
+			}, names);
+			map.addLayer({
+				...trail, id: "mtb-trails",
+				paint: {
+					"line-color": ["match", TRAIL_LEVEL, ...TRAIL_COLORS.slice(0, -1).flatMap((color, level) => [String(level), color]), TRAIL_COLORS.at(-1)],
+					"line-width": width(1.75, 4),
+				},
+			}, names);
+			// not everybody can tell the colors apart
+			map.addLayer({
+				id: "mtb-trails-labels", type: "symbol", source: roadSource, "source-layer": "transportation", minzoom: 14, filter: IS_TRAIL,
+				layout: {
+					visibility: "none", "symbol-placement": "line", "symbol-spacing": 200,
+					"text-field": ["concat", "S", ["get", "mtb_scale"]], "text-font": ["Noto Sans Regular"], "text-size": 11,
+				},
+				paint: { "text-color": "#1d1a1f", "text-halo-color": "#ffffff", "text-halo-width": 1.75 },
+			}, names);
+		}
 		if (cycleRoutesUrl) {
 			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		}
@@ -746,7 +796,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			mode.scrolling = value;
 		},
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
-		setBaseMap: (name, { cycleRoutes, hillshading, contours, terrain }) => ready.then(() => {
+		setBaseMap: (name, { cycleRoutes, mtbTrails, hillshading, contours, terrain }) => ready.then(() => {
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
 			satelliteLayers.forEach((layer) => show(layer, satellite));
@@ -772,6 +822,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			if (cycleRoutesUrl) {
 				show("cycle-routes", cycleRoutes);
 			}
+			for (const id of TRAIL_LAYERS.filter((layer) => map.getLayer(layer))) {
+				show(id, mtbTrails);
+			}
+			if (map.getLayer("mtb-trails-unknown")) {
+				map.setPaintProperty("mtb-trails-unknown", "line-color", satellite ? "#ffffff" : token("--color-trail-unknown"));
+			}
 			if (terrain !== Boolean(map.getTerrain())) {
 				map.setTerrain(terrain ? { source: "terrain-3d", exaggeration: TERRAIN_EXAGGERATION } : null);
 			}
@@ -781,7 +837,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		tilt: (tilted) => ready.then(() => map.easeTo({ pitch: tilted ? TERRAIN_PITCH : 0, duration: 1000 })),
 		/** How opaque one of the layers on top of the map is, from 0 to 1. */
 		setLayerOpacity: (name, opacity) => ready.then(() => {
-			for (const [layer, paint] of Object.entries(OPACITIES[name])) {
+			for (const [layer, paint] of Object.entries(OPACITIES[name]).filter(([id]) => map.getLayer(id))) {
 				Object.entries(paint).forEach(([property, value]) => map.setPaintProperty(layer, property, value * opacity));
 			}
 		}),

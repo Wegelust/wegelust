@@ -1,9 +1,10 @@
 import { setupMapPopover } from "./map-popover.js";
 import { remember, remembered } from "./remembered.js";
-import { CONTOUR_MINZOOM } from "./route-map.js";
+import { CONTOUR_MINZOOM, TRAILS_MINZOOM } from "./route-map.js";
 
 const LAYERS = [
 	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle" },
+	{ name: "mtbTrails", toggle: "#mtb-trails-toggle" },
 	{ name: "hillshading", toggle: "#hillshading-toggle" },
 	{ name: "contours", toggle: "#contours-toggle" },
 	{ name: "terrain", toggle: "#terrain-toggle", opaque: true },
@@ -61,8 +62,12 @@ function setupOpacity(routeMap, name, toggle) {
 export function setupBaseMap(routeMap) {
 	const choices = document.querySelector("#base-map");
 	const options = [...choices.querySelectorAll("input")];
-	const contours = document.querySelector("#contours-toggle");
-	const contoursNote = document.querySelector("#contours-note");
+	const notes = [
+		{ toggle: "#contours-toggle", note: "#contours-note", minzoom: CONTOUR_MINZOOM },
+		{ toggle: "#mtb-trails-toggle", note: "#mtb-trails-note", minzoom: TRAILS_MINZOOM },
+	].map(({ toggle, note, minzoom }) => ({ toggle: document.querySelector(toggle), note: document.querySelector(note), minzoom }));
+	const trails = document.querySelector("#mtb-trails-toggle");
+	const trailsLegend = document.querySelector("#mtb-trails-legend");
 	const layers = LAYERS.map(({ toggle, ...layer }) => ({ ...layer, toggle: document.querySelector(toggle) }))
 		// the cycle routes can be switched off by the server
 		.filter(({ toggle }) => toggle);
@@ -70,13 +75,16 @@ export function setupBaseMap(routeMap) {
 	const chosenMap = () => options.find(({ checked }) => checked).value;
 	const shownLayers = () => Object.fromEntries(layers.map(({ name, toggle }) => [name, toggle.checked]));
 
-	/** Without it, nothing would seem to happen when the contour lines are switched on. */
-	function updateContoursNote() {
-		contoursNote.hidden = !contours.checked || routeMap.map.getZoom() >= CONTOUR_MINZOOM;
+	/** Without them, nothing would seem to happen when the contour lines or the trails are switched on. */
+	function updateNotes() {
+		for (const { toggle, note, minzoom } of notes) {
+			note.hidden = !toggle.checked || routeMap.map.getZoom() >= minzoom;
+		}
 	}
 
 	function update() {
-		updateContoursNote();
+		updateNotes();
+		trailsLegend.hidden = !trails.checked;
 		routeMap.setBaseMap(chosenMap(), shownLayers());
 	}
 
@@ -124,7 +132,7 @@ export function setupBaseMap(routeMap) {
 	// From above the mountains would look flat. Only when switched, otherwise the map keeps the angle it was left with.
 	const terrain = document.querySelector("#terrain-toggle");
 	terrain.addEventListener("change", () => routeMap.tilt(terrain.checked));
-	routeMap.map.on("zoom", updateContoursNote);
+	routeMap.map.on("zoom", updateNotes);
 	update();
 }
 

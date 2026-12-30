@@ -1,6 +1,6 @@
 # Umsetzungsplan
 
-Stand: 2026-12-29. Grundlage ist die [README](../README.md).
+Stand: 2026-12-30. Grundlage ist die [README](../README.md).
 
 ## Umfang der ersten Lieferung
 
@@ -246,6 +246,61 @@ Fahrten sollen guttun. Deshalb hebt Wegelust hervor, was jemand geschafft hat, o
 - Bewusst nicht dabei: Medaillen, Serien, Höchstgeschwindigkeit und Hinweise, wie viel bis zu einem Ziel fehlt.
 - Berechnet wird nur, wenn Fahrten dazukommen, ersetzt oder gelöscht werden, im Hintergrund und bei vielen Dateien erst nach der letzten. Das Ergebnis steht in der Datenbank und ist Teil der Seite, deshalb sind die Berge sofort zu sehen. Bis neu gerechnet ist, bleibt das alte Bild. Ändert sich die Berechnung selbst, muss die Version in `AchievementRepository` erhöht werden.
 - Die Animation lässt sich anhalten, das merkt sich Wegelust für das Konto.
+
+### MTB (geplant)
+
+Wegelust plant auch für Mountainbikes. Wichtiger als das Tempo ist dabei, wie schwer die Trails sind. Grundlage ist `mtb:scale` aus OpenStreetMap, von S0 (leicht) bis S6.
+
+Entschieden:
+
+- Unter „Wege“ wählt man bei MTB das Können: „Leicht“ (bis S1), „Mittel“ (bis S2) oder „Schwer“ (bis S3).
+
+Vorschläge, die noch geändert werden können:
+
+- „Mittel“ ist der Standard.
+- Bergauf bevorzugt die Route Forstwege, bergab Trails.
+- Wege ohne Angabe gelten als unbekannt, nie als leicht. Die Route darf sie nutzen, zeigt sie aber an.
+- Wege, auf denen Radfahren laut OpenStreetMap verboten ist, sind gesperrt und nicht nur teurer.
+- Ohne eigene Angabe gelten 13 km/h.
+
+Schritt 1: Ebene „MTB-Trails“
+
+- [x] Trails als Linien, gefärbt nach Schwierigkeit, mit Legende und Deckkraft, auf der Standardkarte und auf Satellit. Die Daten stehen als `mtb_scale` schon in den Kacheln von OpenFreeMap, in Stichproben ab Zoom 12.
+- [x] Pfade ohne Angabe neutral darstellen. In Stichproben (Heidelberg, Bad Wildbad, Finale Ligure) hatten bei Zoom 13 und 14 nur etwa 15 bis 55 % der Pfade und Forstwege eine.
+- [x] Auswahl und Deckkraft merken (Migration)
+
+Schritt 2: Mit MTB planen
+
+- [ ] Eigenes BRouter-Profil im Image, ausgehend von `mtb.brf`. Das mitgelieferte kennt keine Grenze nach Können und nimmt bergauf dieselben Trails wie bergab.
+- [ ] Drei Werte in `BikeProfile`, dazu „MTB“ als drittes Rad im Planer
+- [ ] Fahrten und importierten Strecken folgen, ohne Grenze der Schwierigkeit. `BikeProfile.toFollow` nimmt für MTB bisher das Profil für Gravel.
+- [ ] Eigene Geschwindigkeit in den Einstellungen (Migration)
+- [ ] Heatmap nur mit MTB-Fahrten
+- [ ] MTB beim Import und beim Ändern immer anbieten und in GPX, FIT und beim Abruf von Garmin erkennen. Der Abruf macht bisher aus allem außer Gravel ein Rennrad.
+- [ ] Hinweis, dass Verbote in OpenStreetMap fehlen können, zum Beispiel die 2-Meter-Regel in den Wäldern Baden-Württembergs oder gesperrte Forststraßen in Österreich
+
+Schritt 3: Schwierigkeit der Route
+
+- [ ] `BRouterClient` liest neben dem Untergrund auch `mtb:scale`
+- [ ] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
+- [ ] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
+
+Schritt 4: Auf gut Glück
+
+- [ ] Kürzere Standardlänge für MTB, Vorschlag 30 km
+- [ ] Trails gezielt als Zwischenpunkte wählen. Die Suche verteilt ihre Punkte bisher, ohne Trails zu kennen.
+
+Gemessen am 30.12.2026 mit den mitgelieferten Profilen von BRouter 1.7.11, Anteil der Pfade an der Strecke:
+
+| Strecke | `gravel` | `mtb` | `mtb`, `MTB_factor=1` |
+|---|---|---|---|
+| Königstuhl–Heidelberg | 0 % | 42 % | 42 % |
+| Roßkopf–Freiburg | 4 % | 77 % | 77 % |
+| Karlsruhe–Bad Herrenalb | 1 % | 7 % | 23 % |
+
+Für 77 km von Karlsruhe nach Freudenstadt brauchte `mtb` 2,6 s, `gravel` 1,2 s. Das eigene Profil ist zu messen, auch bei „Auf gut Glück“ und Mehrtagestouren.
+
+Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und bergauf und bergab ergeben am Königstuhl verschiedene Wege.
 
 ### Später
 
