@@ -115,9 +115,14 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		drawLines();
 	}
 
+	/** They took a while to calculate, so that a click next to them must not discard them. */
+	const keepsStart = () => search !== null || suggestions.length > 0;
+
 	function showHint() {
 		if (selected !== null) {
 			hint.textContent = "Klicke neben die Runden, um die Auswahl aufzuheben.";
+		} else if (keepsStart()) {
+			hint.textContent = "Ziehe den Startpunkt auf der Karte, um ihn zu ändern.";
 		} else {
 			hint.textContent = start
 				? "Klicke auf die Karte, um den Startpunkt zu ändern."
@@ -321,6 +326,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		button.disabled = true;
 		routeMap.fit(animation.area(start, searchedDistance), { animate: true });
 		showSearch();
+		showHint();
 		showStatus(SEARCHING);
 		tellWaiting(current.signal);
 		try {
@@ -353,6 +359,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 			if (search === current) {
 				search = null;
 				showSearch();
+				showHint();
 				button.disabled = false;
 			}
 		}
@@ -374,14 +381,14 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 			drawLines();
 			showSearch();
 		},
-		/** Selects the round trip at the point. Next to them it ends the selection first, before it moves the start. */
+		/** Selects the round trip at the point. Next to them it ends the selection. It only sets the start without round trips. */
 		clickMap({ point, lngLat }) {
 			const index = suggestionAt(point);
 			if (index !== null) {
 				select(index);
 			} else if (selected !== null) {
 				select(null);
-			} else {
+			} else if (!keepsStart()) {
 				setStart(lngLat.wrap());
 			}
 		},
