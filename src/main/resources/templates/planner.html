@@ -142,6 +142,7 @@
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.25 11.75a3.25 3.25 0 0 0 4.6 0l3-3a3.25 3.25 0 0 0-4.6-4.6l-1 1M11.75 8.25a3.25 3.25 0 0 0-4.6 0l-3 3a3.25 3.25 0 0 0 4.6 4.6l1-1"/></svg>
 		<span class="group__title">Verbundene Dienste</span>
 		<span class="hint">Garmin, Apple Watch</span>
+		<span class="forward__state" id="services-state"><th:block th:if="${servicesNotice != null}"><span th:replace="~{fragments/notice :: notice(${servicesNotice})}"></span></th:block></span>
 	</a>
 	<a class="forward" th:href="@{/konto}" th:attrappend="aria-current=${view == 'account' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="3.25"/><path d="M3.75 17c.6-3.3 3-5 6.25-5s5.65 1.7 6.25 5"/></svg>

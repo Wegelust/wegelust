@@ -48,7 +48,6 @@ class ServicesController {
 		GarminAccount account = garmin.account(user.id()).orElse(null);
 		model.addAttribute("garmin", account);
 		model.addAttribute("garminExpired", account != null && garmin.isExpired(account));
-		model.addAttribute("garminExpiresInDays", account == null ? null : garmin.expiresSoonInDays(account).orElse(null));
 		model.addAttribute("uploadToken", uploadTokens.find(user.id()).orElse(null));
 		return page.show("services", user, model);
 	}
