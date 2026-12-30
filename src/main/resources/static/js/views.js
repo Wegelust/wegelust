@@ -329,6 +329,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			closeImportPreview();
 			show(target.view);
+			openSection(target.section);
 			if (target.files) {
 				showFiles(target.files, navigation);
 			}
