@@ -292,6 +292,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				return;
 			}
 			showPage(target.view, next?.element);
+			openSection(target.section);
 			if (target.view === "help") {
 				showMapDate();
 			}
@@ -341,6 +342,14 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		} else {
 			lines.setSelected(null);
 			showTour(null);
+		}
+	}
+
+	/** A link can lead to a section of a page, which is closed otherwise. */
+	function openSection(id) {
+		const section = id ? document.getElementById(id) : null;
+		if (section?.matches("details")) {
+			section.open = true;
 		}
 	}
 
@@ -546,13 +555,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const target = parse(opened ? SETTINGS : link.pathname);
 		if (target) {
 			event.preventDefault();
-			navigate(target, true);
+			navigate({ ...target, section: link.hash.slice(1) }, true);
 		}
 	});
 	window.addEventListener("popstate", () => {
 		const target = parse(location.pathname);
 		if (target) {
-			navigate(target, false);
+			navigate({ ...target, section: location.hash.slice(1) }, false);
 		}
 	});
 	window.addEventListener("beforeunload", (event) => {
@@ -666,7 +675,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		showTours(current, ++navigations, false);
 	} else {
 		const content = PAGE_CONTENTS[current.view];
-		open(current, content ? { element: document.querySelector(content) } : null);
+		open({ ...current, section: location.hash.slice(1) }, content ? { element: document.querySelector(content) } : null);
 	}
 
 	return { plannerVisible: () => document.body.dataset.view === "planner", tourSaved };

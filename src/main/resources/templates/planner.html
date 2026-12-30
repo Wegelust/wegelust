@@ -63,7 +63,7 @@
 		<section class="group" id="garmin-rides" aria-labelledby="garmin-rides-title" th:if="${garminAvailable && !user.isDemo()}">
 			<h2 class="group__title" id="garmin-rides-title">Aus Garmin Connect importieren</h2>
 			<p class="hint" data-garmin="hint">Importiert alle Radfahrten, die noch nicht in Wegelust sind.</p>
-			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste}">API-Key eintragen</a></p>
+			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste#garmin}">API-Key eintragen</a></p>
 			<div class="trip__progress" data-garmin="progress" hidden>
 				<p role="status" data-garmin="progress-text"></p>
 				<progress class="trip__progress-bar" data-garmin="bar" aria-label="Fortschritt"></progress>
@@ -289,10 +289,10 @@
 		<p>Damit deine Fahrten in Wegelust stehen. Ist dieselbe Fahrt schon da, kommt sie nicht doppelt dazu.</p>
 		<th:block th:if="${garminAvailable}">
 			<h3 class="field__label">Aus Garmin Connect</h3>
-			<p>Verbinde Wegelust einmal mit Garmin Connect, das geht unter <a th:href="@{/einstellungen/dienste}">Verbundene Dienste</a>. Neue Fahrten kommen nicht von allein, den <a th:href="@{/import}">Import</a> startest du nach einer Fahrt selbst.</p>
+			<p>Verbinde Wegelust einmal mit Garmin Connect, das geht unter <a th:href="@{/einstellungen/dienste#garmin}">Verbundene Dienste</a>. Neue Fahrten kommen nicht von allein, den <a th:href="@{/import}">Import</a> startest du nach einer Fahrt selbst.</p>
 		</th:block>
 		<h3 class="field__label">Von der Apple Watch</h3>
-		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste}">Verbundene Dienste</a>.</p>
+		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple-watch}">Verbundene Dienste</a>.</p>
 		<h3 class="field__label">Aus einer Datei</h3>
 		<p>GPX, FIT oder ZIP aus Garmin Connect unter <a th:href="@{/import}">Import</a> auswählen oder in das Fenster ziehen. Das geht auch mit geplanten Touren.</p>
 	</details>
