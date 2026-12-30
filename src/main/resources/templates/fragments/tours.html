@@ -28,8 +28,8 @@
 <div class="group tour-filter" th:fragment="listHead(active, count)">
 	<nav class="switch" aria-label="Touren">
 		<div class="switch__options">
-			<a class="switch__option" th:href="@{/touren}" th:attrappend="aria-current=${active == 'planned' ? 'page' : null}"><span>Geplant</span></a>
 			<a class="switch__option" th:href="@{/aufzeichnungen}" th:attrappend="aria-current=${active == 'ridden' ? 'page' : null}"><span>Gefahren</span></a>
+			<a class="switch__option" th:href="@{/touren}" th:attrappend="aria-current=${active == 'planned' ? 'page' : null}"><span>Geplant</span></a>
 		</div>
 	</nav>
 	<input class="field__input" type="search" id="tour-search" autocomplete="off" placeholder="Nach Namen suchen"
