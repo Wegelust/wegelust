@@ -7,9 +7,11 @@ import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.Bike;
 import de.wegelust.user.UserCache;
+import de.wegelust.user.UserDeleted;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.ArrayList;
 import java.util.BitSet;
@@ -33,6 +35,11 @@ public class HeatmapService {
 
 	@EventListener
 	void on(RecordingsChanged event) {
+		cache.forget(event.userId());
+	}
+
+	@TransactionalEventListener(fallbackExecution = true)
+	void on(UserDeleted event) {
 		cache.forget(event.userId());
 	}
 
