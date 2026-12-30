@@ -262,7 +262,7 @@ class GarminTest {
 		assertThat(progress.problem()).contains("später");
 		assertThat(progress.keyRejected()).isFalse();
 		assertThat(progress.imported()).isEqualTo(1);
-		assertThat(garmin.account(anna).orElseThrow().lastFetchedAt()).isNull();
+		assertThat(garmin.account(anna).orElseThrow().lastFetchedAt()).isNotNull();
 
 		ERRORS.clear();
 		DOWNLOADS.clear();
@@ -324,6 +324,30 @@ class GarminTest {
 		fetch();
 		mvc.perform(get("/einstellungen/dienste").with(user(user)))
 			.andExpect(content().string(containsString("Zuletzt importiert am ")));
+	}
+
+	@Test
+	void showsWithTheKeyWhenAFetchHasEndedEarly() throws Exception {
+		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
+		garmin.setKey(anna, KEY, null);
+		addRide(1, "Albtal", "cycling", ride(1));
+		ERRORS.put(1L, 429);
+		assertThat(fetch().state()).isEqualTo(State.FAILED);
+		mvc.perform(get("/einstellungen/dienste").with(user(user)))
+			.andExpect(content().string(containsString("Mit diesem Key noch nichts importiert")));
+
+		ERRORS.clear();
+		addRide(2, "Turmberg", "cycling", ride(2));
+		ERRORS.put(2L, 429);
+		assertThat(fetch().state()).isEqualTo(State.FAILED);
+		mvc.perform(get("/einstellungen/dienste").with(user(user)))
+			.andExpect(content().string(containsString("Zuletzt importiert am ")));
+
+		// what another key has fetched does not count
+		garmin.removeKey(anna);
+		garmin.setKey(anna, KEY, null);
+		mvc.perform(get("/einstellungen/dienste").with(user(user)))
+			.andExpect(content().string(containsString("Mit diesem Key noch nichts importiert")));
 	}
 
 	@Test

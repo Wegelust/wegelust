@@ -59,7 +59,7 @@ class GarminController {
 
 	/**
 	 * @param connected     whether there is an API key
-	 * @param lastFetchedAt when everything has been fetched the last time
+	 * @param lastFetchedAt when rides have been fetched the last time, even if not all of them
 	 * @param progress      of the last fetch, null if there was none since the start of the application
 	 */
 	record Status(boolean connected, @Nullable String lastFetchedAt, @Nullable GarminProgress progress) {

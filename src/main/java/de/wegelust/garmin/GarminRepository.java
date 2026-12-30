@@ -1,5 +1,6 @@
 package de.wegelust.garmin;
 
+import de.wegelust.recording.RecordingSources.Source;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -17,9 +18,15 @@ class GarminRepository {
 		this.jdbc = jdbc;
 	}
 
+	/** A fetch that has ended early counts as well, if it got at least one ride with this key. */
 	Optional<GarminAccount> findAccount(long userId) {
-		return jdbc.sql("select expires_on, last_fetched_at, created_at from garmin_account where user_id = :userId")
-			.param("userId", userId).query(GarminAccount.class).optional();
+		return jdbc.sql("""
+				select expires_on, created_at, greatest(last_fetched_at, (
+					select max(source.created_at) from recording_source source
+					where source.user_id = account.user_id and source.source = :source and source.created_at >= account.created_at
+				)) as last_fetched_at
+				from garmin_account account where user_id = :userId""")
+			.param("userId", userId).param("source", Source.GARMIN.name()).query(GarminAccount.class).optional();
 	}
 
 	Optional<byte[]> findKey(long userId) {
