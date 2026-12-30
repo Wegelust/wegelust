@@ -255,8 +255,9 @@
 	border-bottom: 1px solid var(--color-line);
 }
 
-/* the sign, below the text and the focus ring. Its tip overlaps the rest, so that there is no gap. */
-.forward::after {
+/* the sign, below the text and the focus ring. Its tip overlaps the rest, so that there is no gap. Also used in a list, for the
+   tour that is shown on the map. */
+.forward::after, .import-files__item:has(.import-files__shape[aria-expanded="true"])::after {
 	content: "";
 	position: absolute;
 	inset: 0;
@@ -2700,6 +2701,101 @@ button.line-label {
 	max-height: 40dvh;
 	padding: 3px;
 	list-style: none;
+}
+
+/* the shape of the track, opens the map */
+.import-files__item:has(.import-files__shape) {
+	--forward-color: color-mix(in srgb, var(--color-sign) 14%, var(--color-surface));
+	--forward-tip: 1.125rem;
+
+	position: relative;
+	isolation: isolate;
+	grid-template-columns: 1fr auto;
+	column-gap: var(--space-3);
+}
+
+.import-files__item:has(.import-files__shape) > :is(.import-files__name, .hint) {
+	grid-column: 1;
+}
+
+.import-files__item > .import-files__shape {
+	grid-area: 1 / 2 / span 2;
+	width: 4rem;
+	height: 3rem;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background: transparent;
+	color: var(--color-text-muted);
+	cursor: pointer;
+}
+
+.import-files__item > .import-files__shape:disabled {
+	cursor: default;
+}
+
+.import-files__item > .import-files__shape:not(:disabled):hover {
+	border-color: currentColor;
+}
+
+/* the sign is only behind the tour, not behind its switches */
+.import-files__item:has(.import-files__shape[aria-expanded="true"])::after {
+	grid-area: 1 / 1 / span 2 / -1;
+	/* the tip is next to the switches, in the padding of the page */
+	inset: calc(-1 * var(--space-1)) -0.9375rem calc(-1 * var(--space-1)) -0.6875rem;
+}
+
+.import-files__item:has(.import-files__shape[aria-expanded="true"]) > :is(.import-files__name, .import-files__shape) {
+	color: var(--color-sign-dark);
+}
+
+.import-files__shape svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.75;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.import-files__item > .import-files__choices {
+	grid-column: 1 / -1;
+	/* space for the sign */
+	margin-top: var(--space-1);
+}
+
+/* track-map: one tour on a map, next to the page with the list */
+.track-map {
+	--subpanel-head-height: 2.875rem;
+	--track-map-left: calc(var(--gap) + 2 * (var(--panel-width) + var(--space-2)));
+
+	left: var(--track-map-left);
+	display: flex;
+	flex-direction: column;
+	/* narrower if there is not enough space, so that it never covers the list */
+	width: min(var(--panel-width), 100vw - var(--track-map-left) - var(--gap));
+	height: 100dvh;
+	overflow: hidden;
+}
+
+.track-map__detail {
+	padding: var(--space-2) var(--space-4);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.track-map__map {
+	flex: 1;
+	min-height: 0;
+}
+
+@media (48rem < width <= 68.25rem) {
+	/* the list covers the panel there */
+	.track-map {
+		--track-map-left: calc(var(--gap) + 3.5rem + var(--panel-width) + var(--space-2));
+	}
 }
 
 /* the page is scrolled instead */

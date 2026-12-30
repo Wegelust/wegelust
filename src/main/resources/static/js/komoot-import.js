@@ -2,9 +2,12 @@ import { call } from "./api.js";
 import { formatAscent, formatKilometers, formatSpeed } from "./format.js";
 import { choiceOf, option } from "./import-files.js";
 import { readKomootFolder } from "./komoot-export.js";
-import { averageSpeed } from "./ride-speed.js";
+import { averageSpeed, readTrack } from "./ride-speed.js";
+import { createTrackMap } from "./track-map.js";
 
 const URL = "/api/import/komoot";
+/** Of the pictures with the shape of a track, in pixels. */
+const SHAPE = { width: 62, height: 46, padding: 5 };
 /** The server answers only so many requests per minute. */
 const RETRY_MILLIS = 10_000;
 
@@ -52,16 +55,38 @@ async function send(url, values, signal) {
 	}
 }
 
+/** The track as the path of an SVG, without details that are smaller than a pixel. */
+function shapeOf(line) {
+	const { width, height, padding } = SHAPE;
+	// degrees of longitude are shorter than those of latitude
+	const scale = Math.cos(line[0][1] * Math.PI / 180);
+	const points = line.map(([lon, lat]) => [lon * scale, -lat]);
+	const range = (axis) => points.reduce(([min, max], point) => [Math.min(min, point[axis]), Math.max(max, point[axis])], [Infinity, -Infinity]);
+	const [[left, right], [top, bottom]] = [range(0), range(1)];
+	const zoom = Math.min((width - 2 * padding) / Math.max(right - left, 1e-6), (height - 2 * padding) / Math.max(bottom - top, 1e-6));
+	const place = ([x, y]) => [width / 2 + (x - (left + right) / 2) * zoom, height / 2 + (y - (top + bottom) / 2) * zoom];
+	let path = "";
+	let last = null;
+	points.map(place).forEach(([x, y], index) => {
+		if (!last || index === points.length - 1 || Math.hypot(x - last[0], y - last[1]) >= 1) {
+			path += `${last ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+			last = [x, y];
+		}
+	});
+	return path;
+}
+
 const count = (number, one, many) => (number === 1 ? `1 ${one}` : `${number} ${many}`);
 
 /**
  * Imports a folder that komootgpx has exported. The browser reads it and sends one tour after the other, so nothing has to be
- * repeated after an interruption. The folder is chosen in `block`, its tours are shown in `page`.
+ * repeated after an interruption. The folder is chosen in `block`, its tours are shown in `page`. `mapPanel` shows one of
+ * them on a map.
  *
  * `onRead` is told whether there are tours to show after a folder has been read. `onImported` is called when something new
  * has arrived.
  */
-export function setupKomootImport(block, page, { onRead, onImported }) {
+export function setupKomootImport(block, page, mapPanel, { onRead, onImported }) {
 	const find = (name) => block.querySelector(`[data-komoot="${name}"]`) ?? page.querySelector(`[data-komoot="${name}"]`);
 	const folder = find("folder");
 	const list = find("list");
@@ -70,6 +95,10 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 	let files = [];
 	let tours = [];
 	let running = null;
+	/** Only created when it is needed. */
+	let trackMap = null;
+	/** The tour on the map. */
+	let shown = null;
 	/** Counts choices, to ignore a folder that has been replaced while it was read. */
 	let choices = 0;
 
@@ -107,6 +136,13 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 		label.append(chosen, ` ${tour.name}`);
 		const detail = document.createElement("span");
 		detail.className = "hint";
+		const shape = document.createElement("button");
+		shape.type = "button";
+		shape.className = "import-files__shape";
+		shape.setAttribute("aria-label", `${tour.name} auf der Karte zeigen`);
+		shape.setAttribute("aria-expanded", "false");
+		// until the file has been read
+		shape.disabled = true;
 		const showDetail = (speed) => {
 			detail.textContent = [
 				tour.distanceMeters !== null && formatKilometers(tour.distanceMeters),
@@ -124,18 +160,23 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 				option(`komoot-type-${tour.id}`, "PLANNED", "Geplant", tour.type === "PLANNED")),
 			choiceOf(`${tour.name}: Rad`, option(`komoot-bike-${tour.id}`, "ROAD", "Rennrad", true),
 				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", false)));
-		item.append(label, detail, switches);
+		item.append(label, detail, shape, switches);
+		const showShape = (line) => {
+			shape.innerHTML = `<svg viewBox="0 0 ${SHAPE.width} ${SHAPE.height}" aria-hidden="true"><path/></svg>`;
+			shape.querySelector("path").setAttribute("d", shapeOf(line));
+			shape.disabled = false;
+		};
 		// what was already known cannot be changed by another import
 		item.querySelectorAll("[type=radio]").forEach((input) => {
 			input.disabled = Boolean(known && !known.deleted);
 		});
 		const valueOf = (kind) => item.querySelector(`[name="komoot-${kind}-${tour.id}"]:checked`).value;
-		return { ...tour, item, chosen, showDetail, deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
+		return { ...tour, item, chosen, detail, shape, showDetail, showShape, deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
 	}
 
 	/**
-	 * Komoot only tells how long a ride took including the pauses. The speed needs the whole file, so it is only read for
-	 * the rides that can be seen. That of a planned tour is an estimation of Komoot and does not help.
+	 * The shape needs the whole file, so it is only read for the tours that can be seen. The speed as well, because Komoot
+	 * only tells how long a ride took including the pauses. That of a planned tour is an estimation and does not help.
 	 */
 	const visible = new Set();
 	let measuring = false;
@@ -156,11 +197,39 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 			const tour = tours.find((other) => other.item === item);
 			// an unreadable file is reported by the import
 			const gpx = await tour?.file.text().catch(() => null);
-			if (gpx) {
-				tour.showDetail(averageSpeed(gpx));
+			const track = gpx && readTrack(gpx);
+			if (track?.line.length > 1) {
+				tour.showShape(track.line);
+				tour.showDetail(tour.type === "RIDDEN" ? averageSpeed(track) : null);
 			}
 		}
 		measuring = false;
+	}
+
+	async function openMap(tour) {
+		const gpx = await tour.file.text().catch(() => null);
+		// something else may have been clicked in the meantime
+		if (!gpx || !tours.includes(tour) || page.hidden) {
+			return;
+		}
+		closeMap();
+		shown = tour;
+		tour.shape.setAttribute("aria-expanded", "true");
+		mapPanel.querySelector("#komoot-map-title").textContent = tour.name;
+		mapPanel.querySelector("[data-komoot-map=detail]").textContent = tour.detail.textContent;
+		mapPanel.hidden = false;
+		trackMap ??= createTrackMap(mapPanel.querySelector("[data-komoot-map=map]"));
+		trackMap.show(readTrack(gpx).line);
+	}
+
+	function closeMap() {
+		const hadFocus = mapPanel.contains(document.activeElement);
+		mapPanel.hidden = true;
+		shown?.shape.setAttribute("aria-expanded", "false");
+		if (hadFocus) {
+			shown?.shape.focus({ preventScroll: true });
+		}
+		shown = null;
 	}
 
 	async function showFolder() {
@@ -178,11 +247,12 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 			if (content.tours.length === 0) {
 				throw new Error("In diesem Ordner ist keine Tour, die mit komootgpx exportiert wurde.");
 			}
+			closeMap();
 			tours = content.tours.map((tour) => createItem(tour, known.get(tour.id)));
 			list.replaceChildren(...tours.map(({ item }) => item));
 			observer.disconnect();
 			visible.clear();
-			tours.filter(({ type }) => type === "RIDDEN").forEach(({ item }) => observer.observe(item));
+			tours.forEach(({ item }) => observer.observe(item));
 			const ridden = tours.filter(({ type }) => type === "RIDDEN").length;
 			find("found").textContent = `${ridden} gefahren, ${tours.length - ridden} geplant.${content.others > 0
 				? ` ${count(content.others, "andere GPX-Datei wird", "andere GPX-Dateien werden")} übergangen.` : ""}`;
@@ -305,6 +375,9 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 		start.hidden = false;
 		// after an interruption the rest can be imported from here
 		find("selection").hidden = !stopped;
+		if (!stopped) {
+			closeMap();
+		}
 		find("foot").hidden = !stopped;
 		find("again").hidden = stopped;
 		const unreadable = showSummary(summary, stopped);
@@ -335,6 +408,12 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 	list.addEventListener("change", showCount);
 	page.addEventListener("click", ({ target }) => {
 		const { komootSelect, komootBike } = target.dataset;
+		const tour = tours.find(({ shape }) => shape.contains(target));
+		if (tour && tour === shown) {
+			closeMap();
+		} else if (tour) {
+			openMap(tour);
+		}
 		if (komootSelect) {
 			tours.forEach(({ chosen }) => {
 				chosen.checked = komootSelect === "all";
@@ -347,6 +426,14 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 			});
 		}
 	});
+	mapPanel.querySelector("[data-komoot-map=close]").addEventListener("click", closeMap);
+	// before the page itself is closed
+	document.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && !event.defaultPrevented && shown && !document.querySelector("dialog[open], :popover-open")) {
+			event.preventDefault();
+			closeMap();
+		}
+	});
 	start.addEventListener("click", () => run(selected(), false));
 	find("stop").addEventListener("click", () => running?.abort());
 	window.addEventListener("beforeunload", (event) => {
@@ -357,6 +444,7 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 
 	return {
 		hasTours: () => tours.length > 0,
+		closeMap,
 		/** As if the user had chosen the folder. An import that is still running goes on instead. */
 		open(dropped) {
 			if (running) {

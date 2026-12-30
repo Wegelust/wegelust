@@ -156,6 +156,14 @@ function inGerman(textField) {
 	return ["coalesce", ["get", "name:de"], replace(textField)];
 }
 
+export function useGermanNames(map) {
+	for (const { id, layout } of map.getStyle().layers) {
+		if (JSON.stringify(layout?.["text-field"])?.includes('"name_en"')) {
+			map.setLayoutProperty(id, "text-field", inGerman(layout["text-field"]));
+		}
+	}
+}
+
 function storedView() {
 	try {
 		return JSON.parse(localStorage.getItem(VIEW_KEY));
@@ -412,11 +420,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		const { layers } = map.getStyle();
 		// Names are at the end of the style and stay readable on top of the shaded hills.
 		const names = layers[layers.findLastIndex(({ type }) => type !== "symbol") + 1]?.id;
-		for (const { id, layout } of layers) {
-			if (JSON.stringify(layout?.["text-field"])?.includes('"name_en"')) {
-				map.setLayoutProperty(id, "text-field", inGerman(layout["text-field"]));
-			}
-		}
+		useGermanNames(map);
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
 		sharedNames = layers.filter((layer) => layer.type === "symbol" && standardLayers.includes(layer.id)
 			&& ["place", "transportation_name"].includes(layer["source-layer"]));

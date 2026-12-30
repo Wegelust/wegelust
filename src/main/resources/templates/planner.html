@@ -226,6 +226,17 @@ uvx komootgpx@1.6.2 -a -I -i -S -L de -o komoot</code></pre>
 	</div>
 </section>
 
+<section class="planner__panel track-map" id="komoot-map" aria-labelledby="komoot-map-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="komoot-map-title"></h2>
+		<button class="icon-button" type="button" data-komoot-map="close" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</button>
+	</header>
+	<p class="track-map__detail" data-komoot-map="detail"></p>
+	<div class="track-map__map" data-komoot-map="map"></div>
+</section>
+
 <main class="planner__panel" id="preferences" tabindex="-1"
 	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'services' && view != 'account' && view != 'administration'}">
 	<div class="group">

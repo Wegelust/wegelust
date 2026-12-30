@@ -102,7 +102,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const garminBlock = document.querySelector("#garmin-rides");
 	const garminRides = garminBlock && setupGarminRides(garminBlock, somethingImported);
 	const komootBlock = document.querySelector("#komoot-import");
-	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], { onRead: showKomootTours, onImported: somethingImported });
+	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], document.querySelector("#komoot-map"),
+		{ onRead: showKomootTours, onImported: somethingImported });
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
@@ -170,6 +171,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				link.removeAttribute("aria-current");
 			}
 		});
+		if (view !== "komoot-tours") {
+			komootImport?.closeMap();
+		}
 		viewChanged(view);
 		if (hadFocus) {
 			// closing a page leads back to its link
