@@ -71,12 +71,12 @@ Die Liste enthält Start, Ende und Startpunkt (`startTimeGMT`, `endTimeGMT`, `st
 
 ### Umgang mit dem Key
 
-Der Key wird verschlüsselt gespeichert, nie wieder angezeigt und nicht geloggt. Der Nutzer kann ihn jederzeit entfernen.
+Der Key wird verschlüsselt gespeichert, nie wieder angezeigt und nicht geloggt. Der Nutzer kann ihn jederzeit entfernen. Einen neuen trägt er erst ein, wenn der alte entfernt ist.
 
 - Verschlüsselt wird mit AES-GCM. Den Schlüssel dafür setzt der Betreiber als `WEGELUST_GARMIN_ENCRYPTION_KEY`, z. B. mit `openssl rand -hex 32`. Er steht nicht in der Datenbank, ein Backup allein verrät also keinen Key.
 - Ist er leer, ist der Abruf aus: Der Block auf der Importseite fehlt, und niemand kann einen Key eintragen. Das ist der Normalfall auf dem Server, bis die [Nutzungsbedingungen](#nutzungsbedingungen) geklärt sind.
 - Ändert er sich, muss jeder seinen Key neu eintragen.
-- Das Ablaufdatum ist freiwillig und steht nur in „Verbundene Dienste“. Eine Erinnerung vor dem Ablauf gibt es noch nicht.
+- Das Ablaufdatum ist freiwillig und steht nur in „Verbundene Dienste“. Dort zeigt ein Icon neben „Garmin“ ab drei Wochen vorher, wann der Key abläuft, und danach, dass er abgelaufen ist.
 
 Die Personal API liefert Aktivitäten als JSON und FIT, nur per Abruf (**dokumentiert**, [Übersicht](https://developer.garmin.com/gc-developer-program/overview)). Einen Webhook gibt es nur mit den Zugängen für Firmen (Starter, Enterprise).
 

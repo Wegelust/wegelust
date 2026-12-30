@@ -92,6 +92,17 @@ public class Format {
 		return duration(Duration.ofSeconds(seconds));
 	}
 
+	/** How far away a day is, e.g. "morgen", "in 4 Tagen" or "in 3 Wochen". Weeks only if they are complete. */
+	public String inDays(long days) {
+		if (days == 0) {
+			return "heute";
+		}
+		if (days == 1) {
+			return "morgen";
+		}
+		return days >= 14 && days % 7 == 0 ? "in " + days / 7 + " Wochen" : "in " + days + " Tagen";
+	}
+
 	public String date(Instant instant) {
 		return DATE.format(instant.atZone(zone));
 	}

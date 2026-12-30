@@ -50,7 +50,7 @@ export function setupGarminRides(block, onImported) {
 		if (keyRejected) {
 			const link = document.createElement("a");
 			link.href = "/einstellungen/dienste";
-			link.textContent = "Neuen API-Key eintragen";
+			link.textContent = "API-Key erneuern";
 			problem.append(" ", link);
 		}
 		if (failed.length > 0) {

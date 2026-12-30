@@ -2,41 +2,56 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div id="services-content" th:fragment="services">
-	<details class="group disclosure" th:open="${garminSaved != null or garminError != null}">
-		<summary class="group__title group__bar">Garmin</summary>
+	<details class="group disclosure" th:open="${garminSaved != null or garminRemoved != null or garminError != null}">
+		<summary class="group__title group__bar">Garmin
+			<span class="notice notice--error" th:if="${garminAvailable && garminExpired}" role="img" title="Der API-Key ist abgelaufen" aria-label="Der API-Key ist abgelaufen">
+				<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5.75v5M10 13.9v.1"/></svg>
+			</span>
+			<span class="notice" th:if="${garminAvailable && garminExpiresInDays != null}" role="img"
+				  th:with="text=${'Der API-Key läuft ' + @format.inDays(garminExpiresInDays) + ' ab'}" th:title="${text}" th:aria-label="${text}">
+				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.25 17.25 16H2.75zM10 8v3.75M10 13.9v.1"/></svg>
+			</span>
+		</summary>
 		<p th:if="${user.isDemo()}">Im Testkonto lassen sich keine Dienste verbinden.</p>
 		<p th:if="${!user.isDemo() && !garminAvailable}">Auf diesem Server ist die Verbindung zu Garmin nicht eingerichtet.</p>
 		<th:block th:if="${!user.isDemo() && garminAvailable}">
-			<p class="message" role="status" th:if="${garminSaved}">Garmin ist verbunden. Unter <a th:href="@{/import}">Import</a> holst du deine Fahrten.</p>
+			<p class="message" role="status" th:if="${garminSaved}">Garmin ist verbunden.</p>
 			<p class="message message--error" role="alert" th:if="${garminError != null}" th:text="${garminError}"></p>
-			<ul class="rows" th:if="${garmin != null}">
-				<li class="rows__item">
-					<div>
-						<strong>API-Key</strong>
-						<p class="hint">Eingetragen am <th:block th:text="${@format.date(garmin.createdAt)}"></th:block><th:block th:if="${garmin.expiresOn != null}" th:text="${', gültig bis ' + @format.date(garmin.expiresOn)}"></th:block></p>
-						<p class="hint" th:text="${garmin.lastFetchedAt == null ? 'Noch keine Fahrten geholt' : 'Fahrten zuletzt geholt am ' + @format.dateTime(garmin.lastFetchedAt)}"></p>
-					</div>
-					<form method="post" th:action="@{/einstellungen/dienste/garmin/entfernen}">
-						<button class="button button--quiet button--danger" type="submit">Entfernen</button>
-					</form>
-				</li>
-			</ul>
-			<p th:if="${garmin == null}">Mit einem API-Key holt Wegelust deine Radfahrten aus Garmin Connect, aber nur, wenn du es startest. Gespeichert wird er verschlüsselt.</p>
-			<ol class="steps">
-				<li>In <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect</a> einen API-Key anlegen. Er wird dort nur einmal angezeigt.</li>
-				<li>Ihn hier eintragen. Ist er abgelaufen, legst du dort einen neuen an.</li>
-			</ol>
-			<form class="sheet__form" method="post" th:action="@{/einstellungen/dienste/garmin}">
-				<label class="field">
-					<span class="field__label" th:text="${garmin == null ? 'API-Key' : 'Neuer API-Key'}"></span>
-					<input class="field__input" type="password" name="key" required autocomplete="off" spellcheck="false">
-				</label>
-				<label class="field">
-					<span class="field__label">Läuft ab am (freiwillig)</span>
-					<input class="field__input" type="date" name="expiresOn">
-				</label>
-				<button class="button" type="submit">Prüfen und speichern</button>
-			</form>
+			<th:block th:if="${garmin != null}">
+				<ul class="rows">
+					<li class="rows__item data-source">
+						<div>
+							<strong>API-Key</strong>
+							<p class="hint" th:if="${garmin.expiresOn == null}" th:text="${'Eingetragen am ' + @format.date(garmin.createdAt)}"></p>
+							<p class="hint" th:if="${garmin.expiresOn != null}" th:text="${(garminExpired ? 'Abgelaufen am ' : 'Gültig bis ') + @format.date(garmin.expiresOn)}"></p>
+							<p class="hint" th:text="${garmin.lastFetchedAt == null ? 'Mit diesem Key noch nichts geholt' : 'Zuletzt geholt am ' + @format.dateTime(garmin.lastFetchedAt)}"></p>
+						</div>
+						<form method="post" th:action="@{/einstellungen/dienste/garmin/entfernen}">
+							<button class="button button--quiet button--danger" type="submit">Entfernen</button>
+						</form>
+					</li>
+				</ul>
+				<p th:if="${garminExpired}">Entferne ihn, dann kannst du einen neuen eintragen.</p>
+				<p th:unless="${garminExpired}">Neue Fahrten holst du unter <a th:href="@{/import}">Import</a>. Für einen neuen API-Key entferne zuerst diesen.</p>
+			</th:block>
+			<th:block th:if="${garmin == null}">
+				<p>Mit einem API-Key holt Wegelust deine Radfahrten aus Garmin Connect, aber nur, wenn du es startest. Gespeichert wird er verschlüsselt.</p>
+				<ol class="steps">
+					<li>In <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect</a> einen API-Key anlegen. Er wird dort nur einmal angezeigt.</li>
+					<li>Ihn hier eintragen. Ist er abgelaufen, legst du dort einen neuen an.</li>
+				</ol>
+				<form class="sheet__form" method="post" th:action="@{/einstellungen/dienste/garmin}">
+					<label class="field">
+						<span class="field__label">API-Key</span>
+						<input class="field__input" type="password" name="key" required autocomplete="off" spellcheck="false">
+					</label>
+					<label class="field">
+						<span class="field__label">Läuft ab am (freiwillig)</span>
+						<input class="field__input" type="date" name="expiresOn">
+					</label>
+					<button class="button" type="submit">Prüfen und speichern</button>
+				</form>
+			</th:block>
 		</th:block>
 	</details>
 	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
@@ -55,7 +70,7 @@
 			</div>
 		</th:block>
 		<ul class="rows" th:if="${uploadToken != null}">
-			<li class="rows__item">
+			<li class="rows__item data-source">
 				<div>
 					<strong>Token</strong>
 					<p class="hint">Erstellt am <th:block th:text="${@format.date(uploadToken.createdAt)}"></th:block>, <th:block th:text="${uploadToken.lastUsedAt == null ? 'noch nicht benutzt' : 'zuletzt benutzt am ' + @format.dateTime(uploadToken.lastUsedAt)}"></th:block></p>
