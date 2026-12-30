@@ -14,6 +14,7 @@ import { createInsertionPreview } from "./insertion-preview.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
+import { moveMarks } from "./marks.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace } from "./place-rows.js";
@@ -94,6 +95,7 @@ let selectedDay = null;
 let nightTarget = null;
 
 setupTooltips();
+moveMarks();
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
