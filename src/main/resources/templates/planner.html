@@ -886,6 +886,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<div th:replace="~{fragments/layer :: layer('hillshading', 'Relief')}"></div>
 			<div th:replace="~{fragments/layer :: layer('contours', 'Höhenlinien')}"></div>
 			<p class="map-popover__note map-popover__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
+			<label class="check"><input type="checkbox" id="terrain-toggle"> 3D-Gelände</label>
 		</fieldset>
 	</div>
 	<div class="map-popover" id="heatmap-choice" popover>

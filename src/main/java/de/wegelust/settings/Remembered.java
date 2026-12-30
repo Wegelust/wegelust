@@ -27,7 +27,7 @@ public record Remembered(MapChoice map, TripForm trip) {
 	/** The opacities are in percent. A layer is hidden with its own switch, so none of them is 0. */
 	public record MapChoice(@NotNull BaseMap baseMap, boolean cycleRoutes, @Min(10) @Max(100) int cycleRoutesOpacity,
 							boolean hillshading, @Min(10) @Max(100) int hillshadingOpacity,
-							boolean contours, @Min(10) @Max(100) int contoursOpacity,
+							boolean contours, @Min(10) @Max(100) int contoursOpacity, boolean terrain,
 							@NotNull Heatmap heatmap) {
 	}
 
