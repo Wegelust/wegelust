@@ -261,8 +261,10 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			find("found").textContent = `${ridden} gefahren, ${tours.length - ridden} geplant.${content.others > 0
 				? ` ${count(content.others, "andere GPX-Datei wird", "andere GPX-Dateien werden")} übergangen.` : ""}`;
 			const withoutBike = tours.filter(({ bike }) => bike === null).length;
-			find("bikes").textContent = tours.every(({ bike }) => bike === undefined)
-				? "Welches Rad es war, steht nur in der Tourenliste aus der Anleitung, und die fehlt hier. Auch Wanderungen können dabei sein. Wähle ab, was du nicht brauchst."
+			const withoutList = tours.every(({ bike }) => bike === undefined);
+			find("no-bikes").hidden = !withoutList;
+			find("bikes").textContent = withoutList
+				? "Auch Wanderungen können dabei sein. Wähle ab, was du nicht brauchst."
 				: `Das Rad kommt aus der Tourenliste von Komoot.${withoutBike > 0
 					? ` ${count(withoutBike, "Tour ohne Rad ist", "Touren ohne Rad sind")} abgewählt.` : ""} Ändere, was nicht stimmt.`;
 			["result", "decisions", "problem"].forEach((name) => showMessage(name));

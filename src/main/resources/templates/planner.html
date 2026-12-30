@@ -210,6 +210,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<fieldset class="import-files" data-komoot="selection">
 			<legend class="visually-hidden">Welche Touren, und welches Rad gehört dazu?</legend>
 			<p class="hint"><span role="status" data-komoot="found"></span> <span data-komoot="bikes"></span></p>
+			<div class="message message--warning" role="status" data-komoot="no-bikes" hidden>
+				<p><strong>Die Liste mit den Radtypen fehlt</strong>, deshalb steht alles auf Rennrad. Hole sie im Terminal dort, wo du die Touren exportiert hast, und wähle den Ordner danach noch einmal aus:</p>
+				<pre class="command" tabindex="0" aria-label="Befehl für die Liste"><code>uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
+			</div>
 			<div class="import-files__all">
 				<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
 				<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>

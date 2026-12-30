@@ -2693,6 +2693,8 @@ button.line-label {
 /* import-files */
 .import-files, .import-files__list {
 	display: grid;
+	/* a long command scrolls, it does not widen the list */
+	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }
 

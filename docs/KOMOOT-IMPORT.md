@@ -41,7 +41,7 @@ Geprüft am 29.12.2026 an zwei gefahrenen und zwei geplanten Touren:
 | Zeiten | Auch geplante Touren haben an jedem Punkt eine Zeit, von Komoot berechnet | Nur nach den Zeiten kämen sie als gefahren in die Heatmap |
 | Name | Bei gefahrenen Touren endet er auf „ (Completed)“ | Daran sind sie zu erkennen, danach wird es entfernt |
 | ID der Tour | Im Dateinamen (mit `-I`) und als Link auf `komoot.de/tour/…` | Tour wiedererkennen, Bilder zuordnen |
-| Sportart | Fehlt im GPX, steht aber in der Tourenliste (`-l`) | Rad daraus vorschlagen: `racebike` ist Rennrad, `mtb_easy` ist Gravel, `mtb` ist MTB, andere Räder sind Tour. Anderes wie `hike` ist abgewählt. Ohne die Liste wählt der Nutzer das Rad. |
+| Sportart | Fehlt im GPX, steht aber in der Tourenliste (`-l`) | Rad daraus vorschlagen: `racebike` ist Rennrad, `mtb_easy` ist Gravel, `mtb` ist MTB, andere Räder sind Tour. Anderes wie `hike` ist abgewählt. Ohne die Liste wählt der Nutzer das Rad, und eine Meldung sagt, wie er sie nachholt. |
 | Highlights | Wegpunkte (`wpt`) mit `<type>Highlight</type>`, ohne Angabe, ob es z. B. eine Hütte ist | Als Highlight ohne POI übernehmen |
 | Tipps und Fotos der Highlights | Texte und Links zu Bildern, meist von anderen Nutzern | Nicht übernehmen, wegen Urheberrecht und Datenschutz |
 | Bilder | JPEG in `<ID>_images`, 2048 × 1536, etwa 0,6 MB. Die Position passt auf 4 m zur Strecke. | Nach Position einordnen |
