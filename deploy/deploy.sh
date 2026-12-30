@@ -17,7 +17,7 @@ elif [ -n "$(docker compose ps --quiet --status running postgres)" ]; then
   chmod 700 backups
   backup="backups/$(date -u +%Y%m%dT%H%M%SZ).dump"
   # Places can be imported again, but the regions belong to the settings.
-  (umask 077 && docker compose exec -T postgres pg_dump -U wegelust -Fc --exclude-table-data=place wegelust > "$backup.part")
+  (umask 077 && docker compose exec -T postgres pg_dump -U wegelust -Fc --exclude-table-data=place --exclude-table-data=trail wegelust > "$backup.part")
   mv "$backup.part" "$backup"
   echo "Saved the database: $backup"
 else

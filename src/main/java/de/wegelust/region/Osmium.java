@@ -32,7 +32,9 @@ class Osmium {
 		"nwr/amenity=fuel,grave_yard,drinking_water,restaurant,cafe,biergarten,pub,fast_food",
 		"nwr/landuse=cemetery",
 		"nwr/tourism=alpine_hut,hotel,motel,guest_house,hostel,camp_site",
-		"nwr/drinking_water=yes");
+		"nwr/drinking_water=yes",
+		// and by TrailTags as a trail
+		"w/mtb:scale");
 
 	private final List<String> command;
 	private final List<String> cleanup;
@@ -42,7 +44,7 @@ class Osmium {
 		this.cleanup = properties.places().osmiumCleanup();
 	}
 
-	/** Keeps only what may be a place, and the points of its outline. */
+	/** Keeps only what may be a place or a trail, and the points of its outline. */
 	void filter(Path directory, String extract, String places, BooleanSupplier cancelled) throws IOException {
 		List<String> arguments = new ArrayList<>(List.of("tags-filter", "--no-progress", "--overwrite", "-o", places, extract));
 		arguments.addAll(FILTERS);
@@ -50,7 +52,7 @@ class Osmium {
 		}, cancelled);
 	}
 
-	/** Passes every place to the consumer, as a feature in GeoJSON with "@type" and "@id" as further properties. */
+	/** Passes every place and trail to the consumer, as a feature in GeoJSON with "@type" and "@id" as further properties. */
 	void export(Path directory, String places, Consumer<String> features, BooleanSupplier cancelled) throws IOException {
 		run(directory, List.of("export", "--no-progress", "-f", "geojsonseq", "-x", "print_record_separator=false",
 			"-a", "type,id", places), features, cancelled);

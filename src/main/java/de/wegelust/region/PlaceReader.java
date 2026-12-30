@@ -5,15 +5,19 @@ import de.wegelust.geo.Geo;
 import de.wegelust.poi.PlaceTags;
 import de.wegelust.poi.PoiProvider.Place;
 import de.wegelust.poi.PoiType;
+import de.wegelust.trail.TrailTags;
+import de.wegelust.trail.TrailWay;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Reads places from the features that osmium has exported. */
+/** Reads places and trails from the features that osmium has exported. */
 final class PlaceReader {
 
 	private final JsonMapper mapper;
@@ -24,10 +28,32 @@ final class PlaceReader {
 
 	/** One for each category the feature belongs to, so usually one or none. */
 	Stream<Place> read(String feature) {
-		JsonNode node = mapper.readTree(feature);
-		Map<String, String> properties = node.path("properties").propertyStream()
+		return places(mapper.readTree(feature));
+	}
+
+	/** Empty if the feature is no trail that may be ridden. */
+	Optional<TrailWay> readTrail(String feature) {
+		// most features are none, so it is not worth parsing them again
+		return feature.contains("\"mtb:scale\"") ? Optional.ofNullable(trail(mapper.readTree(feature))) : Optional.empty();
+	}
+
+	private static @Nullable TrailWay trail(JsonNode node) {
+		Map<String, String> tags = properties(node);
+		if (!"way".equals(tags.get("@type")) || !"LineString".equals(node.path("geometry").path("type").asString(""))) {
+			return null;
+		}
+		List<Coordinate> line = node.path("geometry").path("coordinates").valueStream()
+			.map(point -> new Coordinate(point.path(0).asDouble(), point.path(1).asDouble())).toList();
+		return TrailTags.read(Long.parseLong(tags.get("@id")), tags, line);
+	}
+
+	private static Map<String, String> properties(JsonNode node) {
+		return node.path("properties").propertyStream()
 			.collect(Collectors.toMap(Map.Entry::getKey, property -> property.getValue().asString("")));
-		PlaceTags tags = new PlaceTags(properties);
+	}
+
+	private static Stream<Place> places(JsonNode node) {
+		PlaceTags tags = new PlaceTags(properties(node));
 		return Stream.of(PoiType.Category.SUPPLY, PoiType.Category.LODGING).map(tags::type)
 			.mapMulti((@Nullable PoiType type, java.util.function.Consumer<Place> places) -> {
 				if (type != null) {

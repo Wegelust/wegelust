@@ -1,14 +1,11 @@
-package de.wegelust.poi;
-
-import de.wegelust.geo.Coordinate;
-import de.wegelust.geo.Geo;
+package de.wegelust.geo;
 
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /** A part of a fixed grid, in Central Europe about 11 km wide and high. */
-record Tile(int x, int y) {
+public record Tile(int x, int y) {
 
 	private static final double WIDTH = 0.15;
 	private static final double HEIGHT = 0.1;
@@ -17,12 +14,12 @@ record Tile(int x, int y) {
 	/** Distance between the checked positions on a line. */
 	private static final double STEP_METERS = 1000;
 
-	static Tile of(Coordinate point) {
+	public static Tile of(Coordinate point) {
 		return new Tile((int) Math.floor(point.lon() / WIDTH), (int) Math.floor(point.lat() / HEIGHT));
 	}
 
 	/** All tiles with a part that is closer to the line than the distance, and maybe a few more. */
-	static Set<Tile> near(List<Coordinate> line, double maxDistanceMeters) {
+	public static Set<Tile> near(List<Coordinate> line, double maxDistanceMeters) {
 		Set<Tile> tiles = new LinkedHashSet<>();
 		for (int i = 0; i < line.size(); i++) {
 			Coordinate to = line.get(i);
