@@ -16,7 +16,10 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -35,6 +38,7 @@ public class GarminService {
 	/** So many downloads in a row that fail are not the fault of single rides. */
 	private static final int MAX_FAILURES = 3;
 	private static final int WARNING_DAYS = 21;
+	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy 'um' HH:mm", Locale.GERMAN);
 
 	private final GarminClient client;
 	private final GarminRepository repository;
@@ -135,7 +139,7 @@ public class GarminService {
 		} catch (CancellationException e) {
 			fetch.stopped();
 		} catch (GarminException e) {
-			fetch.fail(e.getMessage(), e.reason() == Reason.KEY_REJECTED);
+			fetch.fail(e.reason() == Reason.LIMITED ? limited() : e.getMessage(), e.reason() == Reason.KEY_REJECTED);
 		} catch (StorageFullException e) {
 			fetch.fail("Dein Speicherplatz ist voll. Lösche Touren oder Aufzeichnungen, die du nicht mehr brauchst.", false);
 		} catch (RuntimeException e) {
@@ -143,6 +147,12 @@ public class GarminService {
 			LOG.warn("Could not fetch the rides of a user from Garmin", e);
 			fetch.fail("Das hat nicht geklappt. Versuche es später noch einmal.", false);
 		}
+	}
+
+	/** With the time, because it is shown until the next fetch, and nothing continues on its own. */
+	private String limited() {
+		return "Garmin hat den Import am " + TIME.format(ZonedDateTime.now(clock))
+			+ " Uhr angehalten. Starte ihn später noch einmal, er macht dann dort weiter.";
 	}
 
 	private void fetchRides(long userId, GarminFetch fetch) {

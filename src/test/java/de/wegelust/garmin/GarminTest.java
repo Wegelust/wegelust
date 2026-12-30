@@ -259,7 +259,7 @@ class GarminTest {
 
 		GarminProgress progress = fetch();
 		assertThat(progress.state()).isEqualTo(State.FAILED);
-		assertThat(progress.problem()).contains("später");
+		assertThat(progress.problem()).matches("Garmin hat den Import am \\d{2}\\.\\d{2}\\.\\d{4} um \\d{2}:\\d{2} Uhr angehalten\\. .*später.*");
 		assertThat(progress.keyRejected()).isFalse();
 		assertThat(progress.imported()).isEqualTo(1);
 		assertThat(garmin.account(anna).orElseThrow().lastFetchedAt()).isNotNull();

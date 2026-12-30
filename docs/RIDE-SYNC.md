@@ -50,6 +50,7 @@ Der **erste Abruf** holt alle alten Radfahrten:
 | Wenige Fahrten, in Sekunden fertig | Keine Vorhersage, direkt das Ergebnis |
 | Viele Fahrten | „120 neue Fahrten, das dauert etwa 2 Minuten.“, Fortschritt und „Abbrechen“ |
 | Fertig | „Fertig: 12 neu, 3 schon vorhanden.“, nicht lesbare Fahrten einzeln genannt |
+| Garmin nimmt keine Anfragen mehr an | Was bis dahin importiert ist, dazu wann Garmin den Import angehalten hat. Weiter geht es erst mit dem nächsten Klick. |
 | Key ungültig oder abgelaufen | Meldung mit Link auf „Verbundene Dienste“ |
 
 - Der Abruf läuft auf dem Server weiter, auch wenn der Nutzer die Seite verlässt. Kommt er zurück, sieht er den aktuellen Stand.
