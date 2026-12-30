@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import de.wegelust.WegelustProperties;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -12,7 +13,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.Optional;
 
-/** An admin and a normal user for development. The login page has a button for each, and this admin needs no passkey. */
+/**
+ * An admin and a normal user for development. The login page has a button for each, and this admin needs no passkey.
+ * Everybody could sign in on a server, so there the application does not start with this profile.
+ */
 @Component
 @Profile("dev")
 public class DevAccounts {
@@ -29,7 +33,11 @@ public class DevAccounts {
 	private final UserRepository users;
 	private final PasswordEncoder encoder;
 
-	DevAccounts(UserRepository users, PasswordEncoder encoder) {
+	DevAccounts(UserRepository users, PasswordEncoder encoder, WegelustProperties properties) {
+		if (!"localhost".equals(properties.baseUrl().getHost())) {
+			throw new IllegalStateException("The profile \"dev\" is only for development, because everybody knows the password of its admin."
+				+ " It needs a base URL with localhost, not " + properties.baseUrl());
+		}
 		this.users = users;
 		this.encoder = encoder;
 	}
@@ -51,10 +59,6 @@ public class DevAccounts {
 
 	public List<Account> all() {
 		return ALL;
-	}
-
-	boolean needsNoPasskey(SignedInUser user) {
-		return user.getUsername().equals(ADMIN);
 	}
 
 	/** @param label of the button on the login page */

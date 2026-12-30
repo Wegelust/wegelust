@@ -1,6 +1,6 @@
 package de.wegelust.user;
 
-import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.core.Authentication;
@@ -17,16 +17,15 @@ import java.util.Optional;
 
 /** Checks name and password, unless there have been too many failed attempts. */
 @Component
+// Spring Security uses none if there are two
+@Profile("!dev")
 class LoginProvider extends DaoAuthenticationProvider {
 
 	private final LoginAttempts attempts;
 	private final UserRepository users;
 	private final Passkeys passkeys;
-	/** Only with the profile for development. */
-	private final Optional<DevAccounts> devAccounts;
 
-	LoginProvider(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts, Passkeys passkeys,
-				  ObjectProvider<DevAccounts> devAccounts) {
+	LoginProvider(UserRepository users, PasswordEncoder encoder, LoginAttempts attempts, Passkeys passkeys) {
 		super(username -> users.findForLogin(username).orElseThrow(() -> new UsernameNotFoundException("Unknown user")));
 		setPasswordEncoder(encoder);
 		// Otherwise a locked account could be told from a wrong password without knowing it.
@@ -40,7 +39,6 @@ class LoginProvider extends DaoAuthenticationProvider {
 		this.attempts = attempts;
 		this.users = users;
 		this.passkeys = passkeys;
-		this.devAccounts = Optional.ofNullable(devAccounts.getIfAvailable());
 	}
 
 	@Override
@@ -75,8 +73,9 @@ class LoginProvider extends DaoAuthenticationProvider {
 		return SignIn.withAuthorities(user, authorities, authentication.getDetails());
 	}
 
-	private boolean needsPasskey(SignedInUser user) {
-		return user.isAdmin() && devAccounts.filter(accounts -> accounts.needsNoPasskey(user)).isEmpty();
+	/** Whether somebody without a passkey has to set one up before going on. */
+	boolean needsPasskey(SignedInUser user) {
+		return user.isAdmin();
 	}
 
 	static class TooManyAttemptsException extends AuthenticationException {
