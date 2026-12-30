@@ -51,6 +51,7 @@ import static java.util.stream.Collectors.toSet;
 class TourApiController {
 
 	private final TourRepository tours;
+	private final OwnLines own;
 	private final TourOverviewService overview;
 	private final RouteService routes;
 	private final SurfaceQueue surfaces;
@@ -58,9 +59,10 @@ class TourApiController {
 	private final RouteLimit limit;
 	private final LineAnalysis analyses;
 
-	TourApiController(TourRepository tours, TourOverviewService overview, RouteService routes,
+	TourApiController(TourRepository tours, OwnLines own, TourOverviewService overview, RouteService routes,
 					  SurfaceQueue surfaces, StorageUsage storage, RouteLimit limit, LineAnalysis analyses) {
 		this.tours = tours;
+		this.own = own;
 		this.overview = overview;
 		this.routes = routes;
 		this.surfaces = surfaces;
@@ -71,7 +73,7 @@ class TourApiController {
 
 	@GetMapping("/tours/{id}")
 	TourResponse tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		Tour tour = find(user, id);
+		Tour tour = own.tour(user, id);
 		LineAnalysis.Result analysis = analyses.of(user, tour.coordinates());
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), LineJson.toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
@@ -115,7 +117,7 @@ class TourApiController {
 	@PutMapping("/tours/{id}")
 	Map<String, Long> update(@AuthenticationPrincipal SignedInUser user, @PathVariable long id,
 							 @Valid @RequestBody TourRequest request) {
-		Tour tour = find(user, id);
+		Tour tour = own.tour(user, id);
 		if (tour.mode() == RouteMode.IMPORTED) {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
@@ -139,15 +141,11 @@ class TourApiController {
 		return limit.calculate(user, () -> routes.calculate(request.waypoints(), request.mode(), request.profile()));
 	}
 
-	private Tour find(SignedInUser user, long id) {
-		return tours.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-	}
-
 	/**
 	 * @param limits null unless it is a trip of several days
 	 * @param speed  average in km/h, null for that of the bike
 	 */
-	record TourRequest(@NotBlank @Size(max = 200) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
+	record TourRequest(@NotBlank @Size(max = Tour.MAX_NAME_LENGTH) String name, @NotNull RouteMode mode, @NotNull BikeProfile profile,
 					   @NotNull @Size(max = RouteApiController.MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
 					   @NotNull @Size(max = 200) List<@Valid RememberedPoi> pois,
 					   @NotNull @Size(max = RouteApiController.MAX_WAYPOINTS) List<@Valid RememberedPoi> waypointPois,

@@ -388,13 +388,13 @@ public class TripService {
 			for (int i = 0; i < way.via().size(); i++) {
 				double position = way.viaDistances().get(i);
 				if (places.stream().noneMatch(stop -> Math.abs(stop.position() - position) < NEAR_STOP)) {
-					stops.add(new Stop(position, toWaypoint(way.via().get(i))));
+					stops.add(new Stop(position, Waypoint.of(way.via().get(i))));
 				}
 			}
 			stops.sort(Comparator.comparingDouble(Stop::position));
-			List<Waypoint> waypoints = new ArrayList<>(List.of(toWaypoint(criteria.start())));
+			List<Waypoint> waypoints = new ArrayList<>(List.of(Waypoint.of(criteria.start())));
 			stops.forEach(stop -> waypoints.add(stop.waypoint()));
-			waypoints.add(toWaypoint(criteria.destination()));
+			waypoints.add(Waypoint.of(criteria.destination()));
 
 			// the same calculation as for planning, so that the route does not change afterwards
 			Route route = routes.calculateForSearch(waypoints, RouteMode.MULTI_DAY, criteria.profile());
@@ -484,10 +484,6 @@ public class TripService {
 	private static Poi moved(Poi poi, double meters) {
 		return new Poi(poi.id(), poi.type(), poi.name(), poi.openingHours(), poi.website(), poi.lon(), poi.lat(), poi.area(),
 			poi.distanceToRoute(), poi.distanceFromStart() + meters);
-	}
-
-	private static Waypoint toWaypoint(Coordinate point) {
-		return new Waypoint(point.lon(), point.lat(), null, null);
 	}
 
 	/** @param position on the way, in meters from the start */

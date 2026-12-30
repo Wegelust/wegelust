@@ -160,7 +160,7 @@ public class SuggestionService {
 			while (next < stops.size() && stops.get(next).distanceFromStart() < candidate.waypointDistances().get(i)) {
 				result.add(toWaypoint(stops.get(next++)));
 			}
-			result.add(toWaypoint(candidate.waypoints().get(i)));
+			result.add(Waypoint.of(candidate.waypoints().get(i)));
 		}
 		stops.stream().skip(next).map(SuggestionService::toWaypoint).forEach(result::add);
 		return result;
@@ -168,10 +168,6 @@ public class SuggestionService {
 
 	private static Waypoint toWaypoint(PoiService.Poi poi) {
 		return new Waypoint(poi.lon(), poi.lat(), null, poi.id());
-	}
-
-	private static Waypoint toWaypoint(Coordinate point) {
-		return new Waypoint(point.lon(), point.lat(), null, null);
 	}
 
 	/** @param stops sorted by their distance from the start */
@@ -192,7 +188,7 @@ public class SuggestionService {
 		Supply wanted = criteria.supply();
 		double cost = candidate.cost();
 		if (supplied == null) {
-			return new Rated(new Suggestion(candidate.waypoints().stream().map(SuggestionService::toWaypoint).toList(),
+			return new Rated(new Suggestion(candidate.waypoints().stream().map(Waypoint::of).toList(),
 				candidate.coordinates(), candidate.distance(), candidate.ascent(), candidate.distanceFits(),
 				candidate.ascentFits(), candidate.riddenShare(), null), candidate.fits(),
 				wanted == null ? cost : cost + NOT_CHECKED_COST);

@@ -28,4 +28,7 @@ public record Tour(long id, String name, RouteMode mode, Bike bike, @Nullable Bi
 				   List<Waypoint> waypoints, List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<Coordinate> coordinates,
 				   double distanceMeters, double ascentMeters, @Nullable DayLimits limits, @Nullable Double speed,
 				   List<TripDay> days, @Nullable List<SurfaceSection> surfaces) {
+
+	/** Also for rides, both can be renamed in the same way. */
+	public static final int MAX_NAME_LENGTH = 200;
 }

@@ -15,6 +15,7 @@ import de.wegelust.recording.SameRide;
 import de.wegelust.routing.Bike;
 import de.wegelust.storage.StorageFullException;
 import de.wegelust.storage.StorageUsage;
+import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.tour.TourSources;
 import de.wegelust.track.Track;
@@ -34,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
@@ -48,8 +50,6 @@ public class ImportService {
 	/** Far more than any device writes into one file. */
 	private static final int MAX_TRACKS = 500;
 	private static final int MAX_PLACES = 1000;
-	/** The same as when a tour is saved. */
-	private static final int MAX_NAME_LENGTH = 200;
 	/** Devices and Garmin Connect name their files after numbers, such as 24870663294_ACTIVITY or 2026-10-27-15-17-23. */
 	private static final Pattern MEANINGLESS_NAME = Pattern.compile("[\\dA-Z_-]+");
 	private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.uuuu");
@@ -79,16 +79,20 @@ public class ImportService {
 	 * @param chosenName used instead of the name in the file, null to keep that
 	 */
 	public ImportResult importFiles(long userId, List<Upload> files, @Nullable String chosenName) {
+		return oneAfterTheOther(userId, () -> importAll(userId, files, chosenName));
+	}
+
+	private <T> T oneAfterTheOther(long userId, Supplier<T> work) {
 		Lock lock = importing[(int) (userId % importing.length)];
 		lock.lock();
 		try {
-			return importOneByOne(userId, files, chosenName);
+			return work.get();
 		} finally {
 			lock.unlock();
 		}
 	}
 
-	private ImportResult importOneByOne(long userId, List<Upload> files, @Nullable String chosenName) {
+	private ImportResult importAll(long userId, List<Upload> files, @Nullable String chosenName) {
 		List<Long> importedTours = new ArrayList<>();
 		List<Long> importedRecordings = new ArrayList<>();
 		int duplicates = 0;
@@ -181,17 +185,13 @@ public class ImportService {
 		if (Geo.isTooLong(track.coordinates())) {
 			throw new UnreadableFileException("The track is too long");
 		}
-		Lock lock = importing[(int) (userId % importing.length)];
-		lock.lock();
-		try {
+		return oneAfterTheOther(userId, () -> {
 			if (!storage.fits(userId, file.content().length)) {
 				throw new StorageFullException();
 			}
 			String shortName = name(file.gpx(), new Track(name == null || name.isBlank() ? null : name, track.coordinates(), track.times()), "0");
 			return storeRecording(userId, shortName, file.bike() == null ? bike : file.bike(), track, file.content(), file.fit());
-		} finally {
-			lock.unlock();
-		}
+		});
 	}
 
 	/**
@@ -212,9 +212,7 @@ public class ImportService {
 			throw new UnreadableFileException("The track is too long");
 		}
 		String hash = hash(track.coordinates(), null);
-		Lock lock = importing[(int) (userId % importing.length)];
-		lock.lock();
-		try {
+		return oneAfterTheOther(userId, () -> {
 			KomootTour known = findKomootTour(userId, gpx.komootId()).orElse(null);
 			if (known != null && !force) {
 				return new KomootImport(known.id() == null ? KomootOutcome.DELETED
@@ -237,9 +235,7 @@ public class ImportService {
 				rememberRecording(userId, gpx, stored.id(), track);
 			}
 			return new KomootImport(KomootOutcome.valueOf(stored.outcome().name()), kind, stored.id());
-		} finally {
-			lock.unlock();
-		}
+		});
 	}
 
 	/** Also if it has been deleted here. */
@@ -308,7 +304,7 @@ public class ImportService {
 		if (track.name() == null && startedAt != null && MEANINGLESS_NAME.matcher(name).matches()) {
 			return "Fahrt vom " + DAY.format(startedAt.atZone(timeZone));
 		}
-		return name.codePointCount(0, name.length()) <= MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, MAX_NAME_LENGTH));
+		return name.codePointCount(0, name.length()) <= Tour.MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, Tour.MAX_NAME_LENGTH));
 	}
 
 	private Stored storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {

@@ -53,9 +53,9 @@ public class RouteFollower {
 		List<Section> sections = simplify(split(points, profile, end), points, profile, end);
 
 		List<Waypoint> waypoints = new ArrayList<>();
-		sections.forEach(section -> waypoints.add(waypoint(points.get(section.from))));
+		sections.forEach(section -> waypoints.add(Waypoint.of(points.get(section.from))));
 		if (!roundTrip) {
-			waypoints.add(waypoint(points.getLast()));
+			waypoints.add(Waypoint.of(points.getLast()));
 		}
 		return new Followed(waypoints, roundTrip ? RouteMode.ROUND_TRIP : RouteMode.A_TO_B);
 	}
@@ -173,10 +173,6 @@ public class RouteFollower {
 		}
 		result.add(line.getLast());
 		return result;
-	}
-
-	private static Waypoint waypoint(Coordinate point) {
-		return new Waypoint(point.lon(), point.lat(), null, null);
 	}
 
 	/** A part of the line between two of its points, and where it is split if the route does not follow it. */

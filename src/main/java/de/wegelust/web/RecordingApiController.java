@@ -30,13 +30,15 @@ import java.util.stream.IntStream;
 class RecordingApiController {
 
 	private final RecordingRepository recordings;
+	private final OwnLines own;
 	private final TourOverviewService overview;
 	private final HeatmapService heatmap;
 	private final SurfaceQueue surfaces;
 
-	RecordingApiController(RecordingRepository recordings, TourOverviewService overview, HeatmapService heatmap,
-						   SurfaceQueue surfaces) {
+	RecordingApiController(RecordingRepository recordings, OwnLines own, TourOverviewService overview,
+						   HeatmapService heatmap, SurfaceQueue surfaces) {
 		this.recordings = recordings;
+		this.own = own;
 		this.overview = overview;
 		this.heatmap = heatmap;
 		this.surfaces = surfaces;
@@ -67,7 +69,7 @@ class RecordingApiController {
 
 	@GetMapping("/recordings/{id}")
 	RecordingResponse recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		Recording recording = recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		Recording recording = own.recording(user, id);
 		return new RecordingResponse(LineJson.toArrays(recording.coordinates()), recording.surfaces());
 	}
 
