@@ -2,7 +2,7 @@ package de.wegelust.fit;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
-import de.wegelust.gpx.GpxPlace;
+import de.wegelust.track.TrackPlace;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.ByteBuffer;
@@ -80,7 +80,7 @@ public final class FitCourse {
 	}
 
 	/** A place together with the position on the route that is closest to it. */
-	private record Stop(GpxPlace place, Geo.Projection projection) {
+	private record Stop(TrackPlace place, Geo.Projection projection) {
 	}
 
 	private final ByteArrayOutputStream data = new ByteArrayOutputStream();
@@ -94,7 +94,7 @@ public final class FitCourse {
 	 * @param places devices expect them on the route, so they are moved there and their name tells how far away they are
 	 * @param speed  average in km/h, for the times
 	 */
-	public static byte[] write(String name, List<Coordinate> line, List<GpxPlace> places, double speed, Instant createdAt) {
+	public static byte[] write(String name, List<Coordinate> line, List<TrackPlace> places, double speed, Instant createdAt) {
 		if (line.size() < 2) {
 			throw new IllegalArgumentException("A course needs at least two points");
 		}
@@ -130,7 +130,7 @@ public final class FitCourse {
 		return course.toFile();
 	}
 
-	private void addPlaces(List<GpxPlace> places, List<Coordinate> line, double[] distances, long start, double metersPerSecond) {
+	private void addPlaces(List<TrackPlace> places, List<Coordinate> line, double[] distances, long start, double metersPerSecond) {
 		if (places.isEmpty()) {
 			return;
 		}
@@ -169,7 +169,7 @@ public final class FitCourse {
 	}
 
 	/** Only types that old devices know as well. */
-	private static int typeOf(GpxPlace place) {
+	private static int typeOf(TrackPlace place) {
 		return switch (Objects.requireNonNullElse(place.symbol(), "")) {
 			case "Drinking Water" -> WATER;
 			// at a gas station cyclists get something to eat

@@ -1,9 +1,9 @@
-package de.wegelust.gpx;
+package de.wegelust.importing;
 
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxImportService.ImportResult;
-import de.wegelust.gpx.GpxImportService.ImportType;
+import de.wegelust.importing.ImportService.ImportResult;
+import de.wegelust.importing.ImportService.ImportType;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.routing.Bike;
@@ -36,7 +36,7 @@ class ImportLimitsTest {
 	private static final Route ROUTE = new Route(List.of(new Coordinate(8, 49), new Coordinate(8, 49.1)), 1, 0, List.of(0.0, 1.0), List.of(0.0), List.of());
 
 	@Autowired
-	private GpxImportService service;
+	private ImportService service;
 	@Autowired
 	private TourRepository tours;
 	@Autowired

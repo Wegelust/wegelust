@@ -1,10 +1,10 @@
 package de.wegelust.web;
 
-import de.wegelust.gpx.GpxException;
-import de.wegelust.gpx.StorageFullException;
 import de.wegelust.poi.PoiException;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.search.SearchQueueFullException;
+import de.wegelust.storage.StorageFullException;
+import de.wegelust.track.UnreadableFileException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -29,7 +29,7 @@ class ApiExceptionHandler {
 	}
 
 	@ExceptionHandler
-	ProblemDetail handle(GpxException e) {
+	ProblemDetail handle(UnreadableFileException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
 			"Das ist keine lesbare GPX- oder FIT-Datei, oder sie enthält keine Strecke.");
 	}

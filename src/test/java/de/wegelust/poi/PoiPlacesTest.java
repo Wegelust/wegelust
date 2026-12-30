@@ -1,8 +1,7 @@
-package de.wegelust.gpx;
+package de.wegelust.poi;
 
 import de.wegelust.geo.Coordinate;
-import de.wegelust.poi.PoiType;
-import de.wegelust.poi.RememberedPoi;
+import de.wegelust.track.TrackPlace;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -29,8 +28,8 @@ class PoiPlacesTest {
 		Coordinate position = new Coordinate(8, 49);
 
 		assertThat(PoiPlaces.toPois(List.of(
-			new GpxPlace("Zelten", "Am See", "Campground", "javascript:alert(1)", position),
-			new GpxPlace("Gipfel", null, "Summit", null, position)))).containsExactly(
+			new TrackPlace("Zelten", "Am See", "Campground", "javascript:alert(1)", position),
+			new TrackPlace("Gipfel", null, "Summit", null, position)))).containsExactly(
 			new RememberedPoi("gpx/1", PoiType.CAMP_SITE, "Zelten", null, null, 8, 49),
 			new RememberedPoi("gpx/2", PoiType.OTHER, "Gipfel", null, null, 8, 49));
 	}
@@ -39,7 +38,7 @@ class PoiPlacesTest {
 	@Test
 	void recognizesOldNames() {
 		Coordinate position = new Coordinate(8, 49);
-		assertThat(PoiPlaces.toPois(List.of(new GpxPlace("Ort", "Ort, Mo-Fr", "Flag, Blue", null, position))))
+		assertThat(PoiPlaces.toPois(List.of(new TrackPlace("Ort", "Ort, Mo-Fr", "Flag, Blue", null, position))))
 			.containsExactly(new RememberedPoi("gpx/1", PoiType.OTHER, null, "Mo-Fr", null, 8, 49));
 	}
 }

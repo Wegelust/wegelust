@@ -1,10 +1,10 @@
 package de.wegelust.web;
 
-import de.wegelust.gpx.StorageFullException;
 import de.wegelust.picture.PictureException;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
 import de.wegelust.recording.RecordingRepository;
+import de.wegelust.storage.StorageFullException;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.user.SignedInUser;
 import org.springframework.http.CacheControl;

@@ -1,10 +1,11 @@
-package de.wegelust.gpx;
+package de.wegelust.importing;
 
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.fit.FitFiles;
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxImportService.ImportResult;
-import de.wegelust.gpx.GpxImportService.ImportType;
+import de.wegelust.gpx.Gpx;
+import de.wegelust.importing.ImportService.ImportResult;
+import de.wegelust.importing.ImportService.ImportType;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingSummary;
 import de.wegelust.routing.Bike;
@@ -36,7 +37,7 @@ class SameRideImportTest {
 	private static final Instant START = Instant.parse("2026-05-01T10:00:00Z");
 
 	@Autowired
-	private GpxImportService service;
+	private ImportService service;
 	@Autowired
 	private RecordingRepository recordings;
 	@Autowired

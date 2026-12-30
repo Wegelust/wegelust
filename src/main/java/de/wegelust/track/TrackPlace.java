@@ -1,4 +1,4 @@
-package de.wegelust.gpx;
+package de.wegelust.track;
 
 import de.wegelust.geo.Coordinate;
 import org.jspecify.annotations.Nullable;
@@ -9,6 +9,6 @@ import org.jspecify.annotations.Nullable;
  * @param symbol  name of a symbol, Wegelust writes those that Garmin devices know
  * @param website link of the place, files may contain anything here
  */
-public record GpxPlace(@Nullable String name, @Nullable String description, @Nullable String symbol,
+public record TrackPlace(@Nullable String name, @Nullable String description, @Nullable String symbol,
 					   @Nullable String website, Coordinate position) {
 }

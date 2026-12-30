@@ -378,7 +378,7 @@ class WebIntegrationTest {
 				.file(new MockMultipartFile("files", "broken.gpx", null, "broken".getBytes())).param("types", "RIDDEN,RIDDEN,RIDDEN,RIDDEN").param("bikes", "ROAD,ROAD,ROAD,ROAD"))
 			.andExpect(redirectedUrl("/aufzeichnungen"))
 			.andExpect(flash().attribute("importResult",
-				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(), List.of(1L, 2L), 1, 0, List.of("broken.gpx"), List.of())));
+				new de.wegelust.importing.ImportService.ImportResult(List.of(), List.of(1L, 2L), 1, 0, List.of("broken.gpx"), List.of())));
 
 		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("Fr., 01.05.")))
 			.andExpect(content().string(containsString("Mai 2026")))
@@ -573,7 +573,7 @@ class WebIntegrationTest {
 				.param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(redirectedUrl("/touren"))
 			.andExpect(flash().attribute("importResult",
-				new de.wegelust.gpx.GpxImportService.ImportResult(List.of(1L), List.of(1L), 0, 0, List.of(), List.of())));
+				new de.wegelust.importing.ImportService.ImportResult(List.of(1L), List.of(1L), 0, 0, List.of(), List.of())));
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED,RIDDEN").param("bikes", "ROAD,ROAD"))
 			.andExpect(status().isBadRequest());
 	}

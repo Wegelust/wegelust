@@ -7,9 +7,8 @@ import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.Slope;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.StorageUsage;
 import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.importing.ImportService;
 import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
@@ -29,11 +28,12 @@ import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchQueue;
-import de.wegelust.settings.Remembered;
 import de.wegelust.settings.MapSettings;
+import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
+import de.wegelust.storage.StorageUsage;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
 import de.wegelust.surface.SurfaceQueue;
@@ -106,7 +106,7 @@ class ApiController {
 	private final TripService trips;
 	private final SettingsRepository settings;
 	private final RememberedRepository remembered;
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final SearchQueue searches;
 	private final StorageUsage storage;
 	private final RouteFollower follower;
@@ -115,7 +115,7 @@ class ApiController {
 	ApiController(RouteService routes, TourRepository tours, TourOverviewService overview,
 				  RecordingRepository recordings, HeatmapService heatmap, PoiService pois,
 				  SuggestionService suggestions, TripService trips, SettingsRepository settings,
-				  RememberedRepository remembered, GpxImportService importService, SearchQueue searches,
+				  RememberedRepository remembered, ImportService importService, SearchQueue searches,
 				  StorageUsage storage, RouteFollower follower, SurfaceQueue surfaces) {
 		this.routes = routes;
 		this.tours = tours;
@@ -292,7 +292,7 @@ class ApiController {
 	/** Shows a file like a planned route before it is imported. Nothing is stored. */
 	@PostMapping("/import/preview")
 	ImportPreviewResponse previewImport(@AuthenticationPrincipal SignedInUser user, @RequestParam MultipartFile file) {
-		GpxImportService.Preview preview = importService.preview(file);
+		ImportService.Preview preview = importService.preview(file);
 		List<Coordinate> line = preview.coordinates();
 		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.bike(), preview.pois(),
 			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));
@@ -474,7 +474,7 @@ class ApiController {
 						 List<double[]> original) {
 	}
 
-	record ImportPreviewResponse(int trackCount, String name, GpxImportService.ImportType type, @Nullable Bike bike,
+	record ImportPreviewResponse(int trackCount, String name, ImportService.ImportType type, @Nullable Bike bike,
 								 List<RememberedPoi> pois, List<double[]> coordinates, double distanceMeters,
 								 double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs) {
 	}

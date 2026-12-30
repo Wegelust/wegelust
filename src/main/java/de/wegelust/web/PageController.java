@@ -6,13 +6,12 @@ import de.wegelust.analysis.RideTimes;
 import de.wegelust.fit.FitCourse;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.GpxImportService.ImportResult;
-import de.wegelust.gpx.GpxImportService.ImportType;
-import de.wegelust.gpx.GpxPlace;
-import de.wegelust.gpx.PoiPlaces;
+import de.wegelust.importing.ImportService;
+import de.wegelust.importing.ImportService.ImportResult;
+import de.wegelust.importing.ImportService.ImportType;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
+import de.wegelust.poi.PoiPlaces;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.region.RegionService;
@@ -25,6 +24,7 @@ import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
+import de.wegelust.track.TrackPlace;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -60,7 +60,7 @@ class PageController {
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
 	private final TourOverviewService overview;
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final SettingsRepository settings;
 	private final RegionService regions;
 	private final RoutingData routingData;
@@ -68,7 +68,7 @@ class PageController {
 	private final PictureService pictures;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
-				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
+				   TourOverviewService overview, ImportService importService, SettingsRepository settings,
 				   RegionService regions, RoutingData routingData, MapPage page,
 				   PictureService pictures) {
 		this.properties = properties;
@@ -126,7 +126,7 @@ class PageController {
 			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(user, tour), Instant.now()));
 	}
 
-	static List<GpxPlace> places(Tour tour) {
+	static List<TrackPlace> places(Tour tour) {
 		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
 	}
 
@@ -136,12 +136,12 @@ class PageController {
 	}
 
 	/** Where a trip of several days stays overnight, so that a navigation device can show it. */
-	private static Stream<GpxPlace> lodgings(Tour tour) {
+	private static Stream<TrackPlace> lodgings(Tour tour) {
 		return tour.days().stream().filter(day -> day.nights() > 0).map(day -> {
 			Waypoint waypoint = tour.waypoints().get(day.waypoint());
 			return tour.waypointPois().stream().filter(poi -> poi.id().equals(waypoint.poiId())).findFirst()
 				.map(PoiPlaces::toPlace)
-				.orElseGet(() -> new GpxPlace(waypoint.label() == null ? "Übernachtung" : waypoint.label(), null, "Lodging",
+				.orElseGet(() -> new TrackPlace(waypoint.label() == null ? "Übernachtung" : waypoint.label(), null, "Lodging",
 					null, waypoint.toCoordinate()));
 		});
 	}
@@ -184,7 +184,7 @@ class PageController {
 		Tour tour = find(user, id);
 		model.addAttribute("tour", tour);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
-		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
+		model.addAttribute("nights", lodgings(tour).map(TrackPlace::name).toList());
 		Settings rules = settings.get(user.id());
 		model.addAttribute("speed", speed(user, tour));
 		addClimbs(tour.coordinates(), rules, model);

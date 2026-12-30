@@ -1,8 +1,7 @@
-package de.wegelust.gpx;
+package de.wegelust.poi;
 
 import de.wegelust.geo.Coordinate;
-import de.wegelust.poi.PoiType;
-import de.wegelust.poi.RememberedPoi;
+import de.wegelust.track.TrackPlace;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Arrays;
@@ -20,9 +19,9 @@ public final class PoiPlaces {
 	private PoiPlaces() {
 	}
 
-	public static GpxPlace toPlace(RememberedPoi poi) {
+	public static TrackPlace toPlace(RememberedPoi poi) {
 		String label = label(poi.type());
-		return new GpxPlace(poi.name() == null ? label : poi.name(),
+		return new TrackPlace(poi.name() == null ? label : poi.name(),
 			poi.openingHours() == null ? label : label + ", " + poi.openingHours(), symbolOf(poi.type()), poi.website(),
 			new Coordinate(poi.lon(), poi.lat()));
 	}
@@ -40,12 +39,12 @@ public final class PoiPlaces {
 		};
 	}
 
-	public static List<RememberedPoi> toPois(List<GpxPlace> places) {
+	public static List<RememberedPoi> toPois(List<TrackPlace> places) {
 		return IntStream.range(0, places.size()).mapToObj(i -> toPoi("gpx/" + (i + 1), places.get(i))).toList();
 	}
 
 	/** Files of Wegelust start with the type, which is more precise than the symbol. Null for other files. */
-	private static @Nullable PoiType described(GpxPlace place) {
+	private static @Nullable PoiType described(TrackPlace place) {
 		String description = place.description() == null ? "" : place.description();
 		return Arrays.stream(PoiType.values())
 			.filter(type -> description.equals(label(type)) || description.startsWith(label(type) + ", "))
@@ -54,7 +53,7 @@ public final class PoiPlaces {
 			.orElse(description.equals(OLD_OTHER) || description.startsWith(OLD_OTHER + ", ") ? PoiType.OTHER : null);
 	}
 
-	private static RememberedPoi toPoi(String id, GpxPlace place) {
+	private static RememberedPoi toPoi(String id, TrackPlace place) {
 		String description = place.description() == null ? "" : place.description();
 		PoiType described = described(place);
 		PoiType type = described == null ? typeOf(place.symbol()) : described;

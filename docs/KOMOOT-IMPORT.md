@@ -43,7 +43,7 @@ Noch offen: die Nutzungsbedingungen von Komoot. komootgpx nutzt eine interne Sch
 
 ### Schritt 1: Dateien von Komoot richtig erkennen
 
-- [x] Mit Link auf eine Tour von Komoot entscheidet „ (Completed)“ im Namen über gefahren oder geplant, sonst wie bisher die Zeiten. Das betrifft `GpxImportService.preview` und `import-files.js`.
+- [x] Mit Link auf eine Tour von Komoot entscheidet „ (Completed)“ im Namen über gefahren oder geplant, sonst wie bisher die Zeiten. Das betrifft `ImportService.preview` und `import-files.js`.
 - [x] „ (Completed)“ nicht in den Namen übernehmen
 - [x] „Sonstiger POI“ statt „Ort“. Ältere GPX-Dateien von Wegelust mit „Ort“ werden weiter erkannt.
 - [x] Tests mit gekürzten Dateien ohne Namen, IDs und Texte echter Nutzer

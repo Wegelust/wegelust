@@ -1,7 +1,7 @@
 package de.wegelust.fit;
 
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxTrack;
+import de.wegelust.track.Track;
 import org.jspecify.annotations.Nullable;
 
 import java.nio.BufferUnderflowException;
@@ -18,7 +18,7 @@ import java.util.List;
  * @param track  without a name, the files do not contain any. Points without a position are left out.
  * @param gravel whether the device was set to gravel
  */
-public record FitActivity(GpxTrack track, boolean gravel) {
+public record FitActivity(Track track, boolean gravel) {
 
 	/** FIT counts the seconds since 1989-12-31T00:00:00Z. */
 	private static final long EPOCH = 631_065_600;
@@ -94,7 +94,7 @@ public record FitActivity(GpxTrack track, boolean gravel) {
 			if (!activity) {
 				throw new IllegalArgumentException("Not a recorded activity");
 			}
-			return new FitActivity(new GpxTrack(null, coordinates, times), gravel);
+			return new FitActivity(new Track(null, coordinates, times), gravel);
 		}
 
 		private Definition readDefinition(boolean withDeveloperFields) {

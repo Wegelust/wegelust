@@ -1,7 +1,7 @@
 package de.wegelust.web;
 
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.GpxImportService.Stored;
+import de.wegelust.importing.ImportService;
+import de.wegelust.importing.ImportService.Stored;
 import de.wegelust.recording.RecordingSources;
 import de.wegelust.recording.RecordingSources.Source;
 import de.wegelust.routing.Bike;
@@ -30,10 +30,10 @@ class RidesController {
 	private static final int MAX_BYTES = 25 * 1024 * 1024;
 	private static final int MAX_ID_LENGTH = 100;
 
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final RecordingSources sources;
 
-	RidesController(GpxImportService importService, RecordingSources sources) {
+	RidesController(ImportService importService, RecordingSources sources) {
 		this.importService = importService;
 		this.sources = sources;
 	}
@@ -66,7 +66,7 @@ class RidesController {
 	record Known(Set<String> ids) {
 	}
 
-	/** @param outcome one of {@link GpxImportService.Outcome}, or KNOWN if this ride has already been sent */
+	/** @param outcome one of {@link ImportService.Outcome}, or KNOWN if this ride has already been sent */
 	record Result(String outcome) {
 	}
 }
