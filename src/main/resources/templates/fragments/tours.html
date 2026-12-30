@@ -47,8 +47,7 @@
 	<div class="group">
 		<p class="hint" th:if="${#lists.isEmpty(tours)}">Noch keine Tour geplant. <a th:href="@{/}">Plane eine Route</a> oder <a th:href="@{/import}">importiere GPX-Dateien</a>.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(tours)}">
-			<li class="tour-list__item" th:each="tour : ${tours}" th:data-path="@{/touren/{id}(id=${tour.id})}"
-				th:with="rides=${#lists.size(ridesByTour.getOrDefault(tour.id, {}))}">
+			<li class="tour-list__item" th:each="tour : ${tours}" th:data-path="@{/touren/{id}(id=${tour.id})}">
 				<a class="tour-list__name" th:href="@{/touren/{id}(id=${tour.id})}" th:text="${tour.name}"></a>
 				<span class="tour-list__distance" th:text="${@format.kilometers(tour.distanceMeters)}"></span>
 				<span class="tour-list__detail">
@@ -56,7 +55,8 @@
 					<span th:text="${@format.bike(tour.bike)}"></span>
 					<span th:if="${tour.mode.name() == 'IMPORTED'}">Importiert</span>
 					<span th:text="${@format.ascent(tour.ascentMeters)}"></span>
-					<span th:if="${rides > 0}" th:text="${rides + '× gefahren'}"></span>
+					<!--/* known as soon as the lines are loaded */-->
+					<span data-rides hidden></span>
 				</span>
 			</li>
 		</ul>
@@ -90,6 +90,25 @@
 		<span th:text="${@format.ascent(ride.ascentMeters)}"></span>
 	</span>
 </li>
+
+<!--/* loaded after the page of a tour or a ride */-->
+<details th:fragment="rides" class="group disclosure">
+	<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
+	<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
+	<ul class="tour-list" th:unless="${#lists.isEmpty(rides)}">
+		<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
+	</ul>
+</details>
+
+<details th:fragment="plans" class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
+	<summary class="group__title group__bar">Geplant als</summary>
+	<ul class="tour-list">
+		<li class="tour-list__item" th:each="plan : ${plans}" th:data-path="@{/touren/{id}(id=${plan.id})}">
+			<a class="tour-list__name" th:href="@{/touren/{id}(id=${plan.id})}" th:text="${plan.name}"></a>
+			<span class="tour-list__distance" th:text="${@format.kilometers(plan.distanceMeters)}"></span>
+		</li>
+	</ul>
+</details>
 
 <article class="tour-detail" th:fragment="tour" aria-labelledby="tour-name">
 	<header class="group tour-head">
@@ -146,12 +165,9 @@
 	</details>
 	<details th:replace="~{:: climbs}"></details>
 	<th:block th:replace="~{:: pictures(${'/touren/' + tour.id})}"></th:block>
-	<details class="group disclosure">
-		<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
-		<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
-		<ul class="tour-list" th:unless="${#lists.isEmpty(rides)}">
-			<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
-		</ul>
+	<details class="group disclosure" th:data-related="@{/touren/{id}/fahrten(id=${tour.id})}">
+		<summary class="group__title group__bar">Fahrten</summary>
+		<p class="hint" role="status">Wird geladen …</p>
 	</details>
 	<footer class="group tour-foot">
 		<button class="button" type="button" th:data-garmin-course="@{/touren/{id}/fit(id=${tour.id})}" th:data-name="${tour.name}">Auf Garmin-Gerät kopieren</button>
@@ -217,15 +233,8 @@
 
 	<th:block th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></th:block>
 
-	<details class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
-		<summary class="group__title group__bar">Geplant als</summary>
-		<ul class="tour-list">
-			<li class="tour-list__item" th:each="plan : ${plans}" th:data-path="@{/touren/{id}(id=${plan.id})}">
-				<a class="tour-list__name" th:href="@{/touren/{id}(id=${plan.id})}" th:text="${plan.name}"></a>
-				<span class="tour-list__distance" th:text="${@format.kilometers(plan.distanceMeters)}"></span>
-			</li>
-		</ul>
-	</details>
+	<!--/* stays hidden if there are none */-->
+	<details class="group disclosure" th:data-related="@{/aufzeichnungen/{id}/touren(id=${recording.id})}" hidden></details>
 
 	<footer class="group tour-foot">
 		<a th:replace="~{:: plan(${'/aufzeichnungen/' + recording.id})}"></a>

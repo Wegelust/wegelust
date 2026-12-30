@@ -12,6 +12,7 @@ import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,12 +34,15 @@ public class TourRepository {
 	private final PoiRepository pois;
 	private final CoordinateJson coordinateJson;
 	private final JsonMapper mapper;
+	private final ApplicationEventPublisher events;
 
-	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson, JsonMapper mapper) {
+	TourRepository(JdbcClient jdbc, PoiRepository pois, CoordinateJson coordinateJson, JsonMapper mapper,
+				   ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.pois = pois;
 		this.coordinateJson = coordinateJson;
 		this.mapper = mapper;
+		this.events = events;
 	}
 
 	public List<TourSummary> findAll(long userId) {
@@ -121,7 +125,7 @@ public class TourRepository {
 		pois.save(userId, remembered);
 		pois.save(userId, waypointPois);
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
-		return jdbc.sql("""
+		long id = jdbc.sql("""
 				insert into tour (user_id, name, mode, bike, profile, waypoints, pois, coordinates, distance_meters, ascent_meters,
 				  max_day_distance_meters, max_day_ascent_meters, speed, days)
 				values (:userId, :name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :distance,
@@ -143,6 +147,8 @@ public class TourRepository {
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.query(Long.class)
 			.single();
+		events.publishEvent(new ToursChanged(userId));
+		return id;
 	}
 
 	/**
@@ -181,6 +187,7 @@ public class TourRepository {
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
 			.update();
 		pois.deleteUnused(userId);
+		events.publishEvent(new ToursChanged(userId));
 	}
 
 	public void rename(long userId, long id, String name) {
@@ -222,6 +229,7 @@ public class TourRepository {
 			.optional();
 		if (id.isPresent()) {
 			pois.save(userId, remembered);
+			events.publishEvent(new ToursChanged(userId));
 		}
 		return id;
 	}
@@ -239,6 +247,7 @@ public class TourRepository {
 			.param("ascent", ascent)
 			.param("hash", hash)
 			.update();
+		events.publishEvent(new ToursChanged(userId));
 	}
 
 	public Optional<Long> findImported(long userId, String hash) {
@@ -254,6 +263,7 @@ public class TourRepository {
 		pois.lock(userId);
 		jdbc.sql("delete from tour where user_id = :userId and id = :id").param("userId", userId).param("id", id).update();
 		pois.deleteUnused(userId);
+		events.publishEvent(new ToursChanged(userId));
 	}
 
 	/** @param remembered the ids of the remembered places, which the tour does not contain yet */

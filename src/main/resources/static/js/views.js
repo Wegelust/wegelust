@@ -547,6 +547,37 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showTours(target, navigation, animate) {
 		showLines();
 		select(target, navigation, animate);
+		showRelated();
+	}
+
+	/** The rides of a tour, or the tours that a ride followed. They take longer than the rest of the page. */
+	async function showRelated() {
+		const placeholder = panels.tours.querySelector("[data-related]");
+		if (!placeholder) {
+			return;
+		}
+		try {
+			const response = await call(placeholder.dataset.related, { cache: "no-store" });
+			if (!response.ok) {
+				throw new Error("Das hat nicht geklappt.");
+			}
+			const page = new DOMParser().parseFromString(await response.text(), "text/html");
+			const element = page.querySelector("details");
+			// without an element there are none
+			if (element) {
+				const hadFocus = placeholder.contains(document.activeElement);
+				element.open = placeholder.open;
+				placeholder.replaceWith(element);
+				if (hadFocus) {
+					element.querySelector("summary").focus({ preventScroll: true });
+				}
+			}
+		} catch (error) {
+			const hint = placeholder.querySelector(".hint");
+			if (hint) {
+				hint.textContent = error.message;
+			}
+		}
 	}
 
 	async function showLines() {

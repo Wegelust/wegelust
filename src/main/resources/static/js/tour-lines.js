@@ -9,6 +9,7 @@ const NOTE_MILLIS = 300;
 
 const toLine = (paths) => ({ id, properties, geometry }) => ({
 	id, name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
+	rides: properties.rides,
 });
 /** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
 const KINDS = {
@@ -136,6 +137,18 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		document.body.style.setProperty("--color-route", color);
 	}
 
+	/** The list of planned tours appears before it is known how often they have been ridden. */
+	function showRides() {
+		items().forEach((item) => {
+			const element = item.querySelector("[data-rides]");
+			const rides = element && lineOf(item.dataset.path)?.rides;
+			if (rides > 0) {
+				element.textContent = `${rides}× gefahren`;
+				element.hidden = false;
+			}
+		});
+	}
+
 	function showActive() {
 		const line = activeLine();
 		routeMap.setSelectedTour(line?.id ?? null, Boolean(selected ?? preview));
@@ -229,6 +242,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 					data = loaded;
 					lines = data.features.map(KINDS[kind].toLine);
 					showActive();
+					showRides();
 				}
 			} finally {
 				// otherwise others are already being loaded

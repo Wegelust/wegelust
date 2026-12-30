@@ -373,6 +373,41 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void tellsWhichRidesFollowedATour() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("plan.gpx", "")).param("types", "PLANNED").param("bikes", "ROAD"));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].properties.rides").value(0));
+		mvc.perform(get("/touren/1/fahrten")).andExpect(content().string(containsString("Noch nicht gefahren.")));
+
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z")).param("types", "RIDDEN").param("bikes", "ROAD"));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].properties.rides").value(1));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-related=\"/touren/1/fahrten\"")));
+		mvc.perform(get("/touren/1/fahrten")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("Fahrten (1)")))
+			.andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")))
+			.andExpect(content().string(not(containsString("<html"))));
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("data-related=\"/aufzeichnungen/1/touren\"")));
+		mvc.perform(get("/aufzeichnungen/1/touren")).andExpect(content().string(containsString("data-path=\"/touren/1\"")));
+
+		mvc.perform(post("/touren/1/delete"));
+		mvc.perform(get("/aufzeichnungen/1/touren")).andExpect(status().isOk())
+			.andExpect(content().string(not(containsString("<details"))));
+		mvc.perform(get("/touren/1/fahrten")).andExpect(status().isNotFound());
+	}
+
+	@Test
+	void linesFollowChangesOfTours() throws Exception {
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features", hasSize(0)));
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].geometry.coordinates", hasSize(2)));
+		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "ROUND_TRIP")));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].geometry.coordinates", hasSize(3)));
+		mvc.perform(post("/touren/1/details").param("name", "Neu"));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].properties.name").value("Neu"));
+		mvc.perform(post("/touren/1/delete"));
+		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features", hasSize(0)));
+	}
+
+	@Test
 	void heatmapCanBeLimitedToABike() throws Exception {
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
 			.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).param("types", "RIDDEN,RIDDEN").param("bikes", "ROAD,GRAVEL"));
