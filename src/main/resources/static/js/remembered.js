@@ -1,6 +1,6 @@
 import { saveRemembered } from "./api.js";
 
-/** What the user has chosen last: `map`, `start` of round trips and the form of a `trip`. */
+/** What the user has chosen last: `map` and the form of a `trip`. */
 export const remembered = JSON.parse(document.body.dataset.remembered);
 /** One after the other, so that an older choice never replaces a newer one. */
 let saving = Promise.resolve();

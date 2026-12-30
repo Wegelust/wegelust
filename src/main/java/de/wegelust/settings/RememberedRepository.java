@@ -38,7 +38,6 @@ public class RememberedRepository {
 					rs.getInt("cycle_routes_opacity"), rs.getBoolean("hillshading"), rs.getInt("hillshading_opacity"),
 					rs.getBoolean("contours"), rs.getInt("contours_opacity"),
 					Heatmap.valueOf(rs.getString("heatmap"))),
-				place(rs, "round_trip_start"),
 				trip))
 			.single();
 	}
@@ -58,14 +57,6 @@ public class RememberedRepository {
 			.param("contours", map.contours())
 			.param("contoursOpacity", map.contoursOpacity())
 			.param("heatmap", map.heatmap().name())
-			.update();
-	}
-
-	public void updateStart(long userId, Place start) {
-		jdbc.sql("update settings set round_trip_start_lon = :lon, round_trip_start_lat = :lat where user_id = :userId")
-			.param("userId", userId)
-			.param("lon", start.lon())
-			.param("lat", start.lat())
 			.update();
 	}
 

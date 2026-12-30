@@ -284,8 +284,9 @@ class AccessTest {
 		mvc.perform(put("/api/settings").with(user(ben)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
 			{"pauseMinutes": 9, "climbMinLengthMeters": 800, "climbMinGradientPercent": 4, "roadSpeed": 30, "gravelSpeed": 20}"""))
 			.andExpect(status().isOk());
-		mvc.perform(put("/api/remembered/start").with(user(ben)).with(csrf()).contentType(MediaType.APPLICATION_JSON)
-			.content("{\"lon\": 9, \"lat\": 50}")).andExpect(status().isOk());
+		mvc.perform(put("/api/remembered/map").with(user(ben)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
+			{"baseMap": "SATELLITE", "cycleRoutes": true, "cycleRoutesOpacity": 80, "hillshading": false,
+			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "heatmap": "GRAVEL"}""")).andExpect(status().isOk());
 		assertThat(settings.get(ben.id()).pauseMinutes()).isEqualTo(9);
 		assertThat(settings.get(anna.id())).isEqualTo(Settings.DEFAULTS);
 		assertThat(remembered.get(anna.id())).isNotEqualTo(remembered.get(ben.id()));

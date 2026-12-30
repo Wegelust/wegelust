@@ -297,12 +297,6 @@ class ApiController {
 		return request;
 	}
 
-	@PutMapping("/remembered/start")
-	Remembered.Place rememberStart(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.Place request) {
-		remembered.updateStart(user.id(), request);
-		return request;
-	}
-
 	@PutMapping("/remembered/trip")
 	Remembered.TripForm rememberTrip(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.TripForm request) {
 		remembered.updateTrip(user.id(), request);

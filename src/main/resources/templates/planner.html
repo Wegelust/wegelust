@@ -315,10 +315,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			</p>
 		</div>
 		<div class="permission__content" data-permission="prompt">
-			<p class="hint">Damit bringt dich der Knopf unter dem Zoom zu deinem Ort. Der Browser fragt dich, ob Wegelust deinen Standort nutzen darf. Wegelust speichert ihn nicht.</p>
+			<p class="hint">Damit bringt dich der Knopf unter dem Zoom zu deinem Ort. Der Browser fragt dich, ob Wegelust deinen Standort nutzen darf. Touren und Runden können dann auch dort beginnen. Wegelust speichert ihn nur, wenn du eine Tour von dort speicherst.</p>
 			<button class="button button--outline" id="location-allow" type="button">Standort erlauben</button>
 		</div>
-		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. Wegelust speichert deinen Standort nicht.</p>
+		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. „Auf gut Glück“ beginnt dort, solange du keinen anderen Start setzt. Wegelust speichert deinen Standort nur, wenn du eine Tour von dort speicherst.</p>
 		<div class="permission__content" data-permission="denied" hidden>
 			<p class="hint">Der Browser hat sich dein Nein gemerkt. Nur dort lässt es sich ändern:</p>
 			<ol class="steps" data-browser="chrome" hidden>
@@ -562,6 +562,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 
 	<section class="group" id="suggestions" hidden aria-label="Runde vorschlagen lassen">
 		<p class="hint" id="suggestion-start"></p>
+		<ol class="stops" id="suggestion-places"></ol>
 		<form id="suggestion-form" class="suggestions__form">
 			<div class="measure">
 				<label class="measure__label" for="suggestion-distance">Länge</label>

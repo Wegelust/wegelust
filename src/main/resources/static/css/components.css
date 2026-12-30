@@ -1089,6 +1089,29 @@ a.switch__option {
 	color: var(--color-route);
 }
 
+/* a start or destination that is not set yet */
+.stop--missing {
+	color: var(--color-text-muted);
+}
+
+.stop--missing .stop__symbol {
+	box-shadow: inset 0 0 0 2px var(--color-line);
+	background: none;
+	color: inherit;
+}
+
+.stop__locate {
+	display: flex;
+	grid-column: 4 / -1;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.stop__locate svg {
+	width: 1.125rem;
+	height: 1.125rem;
+}
+
 .stop__name {
 	overflow: hidden;
 	height: 100%;
@@ -1256,18 +1279,23 @@ a.switch__option {
 	margin-left: calc(-1 * var(--space-2));
 }
 
-.trip__place {
-	grid-template-columns: 1.5rem minmax(0, 1fr) 2rem;
+/* there is nothing to sort */
+:is(#suggestion-places, #trip-places) .stop {
+	grid-template-columns: 1.5rem minmax(0, 1fr) auto;
 	margin-inline: var(--space-2);
 	height: 2.125rem;
 }
 
-.trip__place .stop__symbol {
+:is(#suggestion-places, #trip-places) .stop > * {
 	grid-column: auto;
 }
 
-.trip__place .stop__name {
+:is(#suggestion-places, #trip-places) .stop__name {
 	line-height: 2.125rem;
+}
+
+:is(#suggestion-places, #trip-places) .stop__locate {
+	margin-right: calc(-1 * var(--space-2));
 }
 
 .trip__lodging, .trip__progress, .trip__problem {

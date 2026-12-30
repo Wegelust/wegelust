@@ -1,7 +1,8 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
+import { REMOVE_ICON } from "./icons.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
-import { remember, remembered } from "./remembered.js";
+import { createMissingPlace } from "./place-rows.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
@@ -28,16 +29,17 @@ function describeSupplyProblem({ partly, reason }) {
 }
 
 /**
- * Suggests round trips and connects their lines on the map with the list in the panel. Hovering one side emphasizes the
- * other one. Clicking either selects a round trip, the others step back. `onApply` receives the one that should be refined,
- * and the supplies that were asked for or null.
+ * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
+ * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
+ * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
  */
-export function createSuggestions(routeMap, bikeProfile, onApply) {
+export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 	const { map } = routeMap;
 	const section = document.querySelector("#suggestions");
 	const form = document.querySelector("#suggestion-form");
 	const button = form.querySelector("[type=submit]");
 	const hint = document.querySelector("#suggestion-start");
+	const placeList = document.querySelector("#suggestion-places");
 	const status = document.querySelector("#suggestion-status");
 	const list = document.querySelector("#suggestion-list");
 	const supply = form.elements.supply;
@@ -46,7 +48,9 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 	const supplyLabel = routeMap.createLabel();
 
 	let active = false;
-	let start = remembered.start && { ...remembered.start, label: null, poiId: null };
+	let start = null;
+	/** While the browser looks for the location, to start there. */
+	let locating = false;
 	let marker = null;
 	let suggestions = [];
 	/** Indexes of the round trip below the pointer or with the focus, and of the chosen one. */
@@ -168,10 +172,56 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		return stopped;
 	}
 
+	function createStart() {
+		const item = element("li", "stop", "");
+		const remove = element("button", "icon-button", "");
+		remove.innerHTML = REMOVE_ICON;
+		remove.type = "button";
+		remove.setAttribute("aria-label", "Start entfernen");
+		remove.addEventListener("click", () => {
+			start = null;
+			clear();
+			renderStart();
+		});
+		item.append(element("span", "stop__symbol", "S"),
+			element("span", "stop__name", location.isHere(start) ? "Mein Standort" : "Start"), remove);
+		return item;
+	}
+
+	/** Starts at the location if the browser does not have to ask for it, or else at the given place, if any. */
+	async function chooseStart(otherwise) {
+		if (locating) {
+			return;
+		}
+		let position = null;
+		if (await location.isAllowed()) {
+			locating = true;
+			renderStart();
+			position = await location.findStart();
+			locating = false;
+		}
+		// the user may have been faster
+		if (!start) {
+			const place = position ? { lon: position.lng, lat: position.lat } : otherwise;
+			start = place ? { lon: place.lon, lat: place.lat, label: null, poiId: null } : null;
+			if (active && position && !routeMap.isVisible([position.lng, position.lat])) {
+				routeMap.focus([position.lng, position.lat]);
+			}
+		}
+		renderStart();
+	}
+
 	function renderStart() {
 		marker?.remove();
 		marker = null;
 		showHint();
+		placeList.replaceChildren(start ? createStart() : locating
+			? createMissingPlace("S", "Standort wird gesucht …")
+			: createMissingPlace("S", "Start", {
+				locate: location.locateStart,
+				// it may have been set on the map in the meantime
+				onLocated: (position) => start ?? setStart(position),
+			}));
 		if (!active || !start) {
 			return;
 		}
@@ -186,7 +236,6 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 	async function setStart({ lng, lat }) {
 		const searchAgain = keepsStart();
 		start = { lon: lng, lat, label: null, poiId: null };
-		remember("start", { lon: lng, lat });
 		const stopped = clear();
 		renderStart();
 		if (searchAgain) {
@@ -386,8 +435,10 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 			}
 			active = newActive;
 			section.hidden = !active;
-			start ??= defaultStart ? { ...defaultStart, label: null, poiId: null } : null;
 			renderStart();
+			if (active && !start) {
+				chooseStart(defaultStart);
+			}
 			drawLines();
 			showSearch();
 		},

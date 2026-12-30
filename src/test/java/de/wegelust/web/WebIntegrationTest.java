@@ -565,12 +565,10 @@ class WebIntegrationTest {
 		remember("map", """
 			{"baseMap": "SATELLITE", "cycleRoutes": true, "cycleRoutesOpacity": 80, "hillshading": false,
 			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "heatmap": "GRAVEL"}""");
-		remember("start", "{\"lon\": 8.5, \"lat\": 49.5}");
 		remember("trip", trip);
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, false, 45, true, 10, Remembered.Heatmap.GRAVEL),
-			new Remembered.Place(8.5, 49.5),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
@@ -584,8 +582,6 @@ class WebIntegrationTest {
 
 	@Test
 	void rejectsInvalidValuesToRemember() throws Exception {
-		mvc.perform(put("/api/remembered/start").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 200, \"lat\": 0}"))
-			.andExpect(status().isBadRequest());
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("{\"baseMap\": \"MOON\"}"))
 			.andExpect(status().isBadRequest());
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("""

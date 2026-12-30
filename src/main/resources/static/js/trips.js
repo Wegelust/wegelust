@@ -3,6 +3,7 @@ import { formatAscent, formatKilometers } from "./format.js";
 import { REMOVE_ICON } from "./icons.js";
 import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
+import { createMissingPlace } from "./place-rows.js";
 import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -37,7 +38,7 @@ const kilometers = (meters) => `${Math.round(meters / 1000).toLocaleString("de-D
  * `onApply` receives the variant that should be refined and what was asked for. `onReturn` is called to go back to the trip
  * that has already been planned.
  */
-export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
+export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn }) {
 	const { map } = routeMap;
 	const section = document.querySelector("#trip");
 	const form = document.querySelector("#trip-form");
@@ -89,7 +90,9 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 
 	/** The places can also be set while there are mistakes in the form, then its last valid values stay. */
 	function store() {
-		remember("trip", { ...places, ...(form.checkValidity() ? readForm() : {}) });
+		// the location of the user is not stored
+		const start = places.start && location.isHere(places.start) ? null : places.start;
+		remember("trip", { ...places, start, ...(form.checkValidity() ? readForm() : {}) });
 	}
 
 	function readForm() {
@@ -149,15 +152,23 @@ export function createTrips(routeMap, bikeProfile, { onApply, onReturn }) {
 	function renderPlaces() {
 		markers.forEach((marker) => marker.remove());
 		markers = [];
-		placeList.replaceChildren(...PLACES.filter(([key]) => places[key]).map(([key, symbol, name]) => {
-			const item = element("li", "stop trip__place");
+		placeList.replaceChildren(...PLACES.map(([key, symbol, name]) => {
+			if (!places[key]) {
+				return createMissingPlace(symbol, name, key === "start" ? {
+					locate: location.locateStart,
+					// it may have been set on the map in the meantime
+					onLocated: (position) => places.start ?? setPlace("start", position),
+				} : {});
+			}
+			const item = element("li", "stop");
 			const remove = element("button", "icon-button");
 			remove.innerHTML = REMOVE_ICON;
 			remove.type = "button";
 			remove.disabled = search !== null;
 			remove.setAttribute("aria-label", `${name} entfernen`);
 			remove.addEventListener("click", () => setPlace(key, null));
-			item.append(element("span", "stop__symbol", symbol), element("span", "stop__name", name), remove);
+			item.append(element("span", "stop__symbol", symbol),
+				element("span", "stop__name", key === "start" && location.isHere(places.start) ? "Mein Standort" : name), remove);
 			return item;
 		}));
 		if (!active) {
