@@ -56,7 +56,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Geplante Routen speichern, auflisten, bearbeiten und löschen
 - [x] GPX-Export für Garmin
-- [x] „Garmin Sync“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Wegelust auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
+- [x] „Auf Garmin-Gerät kopieren“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Wegelust auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - [x] GPX-Import mit mehreren Dateien, Auswahl geplant oder gefahren, Erkennung von Duplikaten
 - Importierte Planungen behalten ihren Verlauf und haben keine Wegpunkte. Sie lassen sich umbenennen, aber nicht umplanen.
 
@@ -143,7 +143,7 @@ Schritt 5: Touren unterscheiden
 - [x] Anstiege und steilste Stelle, auch für Pläne. Auswahl zeigt sie auf der Karte und im Höhenprofil.
 - [x] Einstellungen: ab wann ein Stopp eine Pause und eine Steigung ein Anstieg ist. Berechnet wird beim Anzeigen, deshalb gelten sie auch für vorhandene Touren.
 - [x] Einstellungen aufgeteilt in „Karte“ (Bedienung, wirkt sofort), „Touren“ (Pausen, Anstiege, Geschwindigkeit), „Fahrrad und Zubehör“ (noch ohne Inhalt) und „Hilfe“, jeweils mit eigener Seite. Sie öffnet sich neben den Einstellungen, in schmalen Fenstern darüber, und schließt mit Esc.
-- [x] Hilfe in den Einstellungen: Commit und dessen Datum als Version, und wie „Garmin Sync“ funktioniert. Hash und Datum sind Parameter des Maven-Builds, beim Entwickeln gilt `HEAD`.
+- [x] Hilfe in den Einstellungen: Commit und dessen Datum als Version, wie das Kopieren auf ein Garmin-Gerät funktioniert und wie Touren importiert werden. Hash und Datum sind Parameter des Maven-Builds, beim Entwickeln gilt `HEAD`.
 - [x] Import schlägt pro Datei gefahren oder geplant vor, erkannt an den Zeiten. Die Originaldatei bleibt gespeichert.
 - [x] Eine GPX-Datei lässt sich jederzeit in das Fenster ziehen. Sie erscheint als Vorschau wie eine geplante Route, mit Steigungen, Höhenprofil und den Orten aus der Datei, und wird als gefahren oder geplant gespeichert. Mehrere Dateien oder Strecken landen ohne Vorschau in der Importliste.
 - [x] Fahrten und Pläne sind verknüpft, wenn sie sich gegenseitig zu 80 % abdecken. Eine Fahrt lässt sich als Plan übernehmen.

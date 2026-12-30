@@ -319,11 +319,11 @@ class GarminTest {
 		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
 		garmin.setKey(anna, KEY, null);
 		mvc.perform(get("/einstellungen/dienste").with(user(user)))
-			.andExpect(content().string(containsString("Mit diesem Key noch nichts geholt")));
+			.andExpect(content().string(containsString("Mit diesem Key noch nichts importiert")));
 
 		fetch();
 		mvc.perform(get("/einstellungen/dienste").with(user(user)))
-			.andExpect(content().string(containsString("Zuletzt geholt am ")));
+			.andExpect(content().string(containsString("Zuletzt importiert am ")));
 	}
 
 	@Test

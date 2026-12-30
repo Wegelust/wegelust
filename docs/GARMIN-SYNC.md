@@ -19,7 +19,7 @@ Die Angaben sind so gekennzeichnet:
 
 ## Was gebaut ist
 
-Der Knopf „Garmin Sync“ in der Ansicht einer geplanten Tour.
+Der Knopf „Auf Garmin-Gerät kopieren“ in der Ansicht einer geplanten Tour.
 
 | Teil | Aufgabe |
 |---|---|
@@ -31,7 +31,7 @@ Der Knopf „Garmin Sync“ in der Ansicht einer geplanten Tour.
 Ablauf:
 
 1. Edge per Kabel anschließen und warten, bis das Laufwerk `GARMIN` erscheint.
-2. „Garmin Sync“ klicken. Beim ersten Mal das Laufwerk `GARMIN` auswählen, danach merkt es sich der Browser. Er kann aber erneut um Erlaubnis fragen.
+2. „Auf Garmin-Gerät kopieren“ klicken. Beim ersten Mal das Laufwerk `GARMIN` auswählen, danach merkt es sich der Browser. Er kann aber erneut um Erlaubnis fragen.
 3. Wegelust kopiert die Datei nach `Garmin/NewFiles`.
 4. Laufwerk auswerfen, Kabel abziehen. Der Edge übernimmt die Datei, sie steht dann unter Navigation → Strecken.
 
@@ -145,6 +145,6 @@ Der [Antrag für Starter](https://www.garmin.com/en-US/forms/StarterGarminConnec
 
 ## Nächste Schritte
 
-1. „Garmin Sync“ mit dem echten Edge am Kabel testen und die offenen Punkte oben ergänzen.
+1. „Auf Garmin-Gerät kopieren“ mit dem echten Edge am Kabel testen und die offenen Punkte oben ergänzen.
 2. Handy wieder mit dem Edge koppeln.
 3. Am Handy ausprobieren, ob Garmin Connect eine FIT- oder GPX-Datei über „Teilen“ annimmt.

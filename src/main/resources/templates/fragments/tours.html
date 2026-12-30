@@ -245,7 +245,7 @@
 <footer class="group manage" th:fragment="manage(path, name, bike, question)">
 	<div class="manage__export" th:with="planned=${#strings.startsWith(path, '/touren/')}">
 		<a class="button button--outline" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
-		<button class="button" type="button" th:if="${planned}" th:data-garmin-course="@{${path + '/fit'}}" th:data-name="${name}">Garmin Sync</button>
+		<button class="button" type="button" th:if="${planned}" th:data-garmin-course="@{${path + '/fit'}}" th:data-name="${name}">Auf Garmin-Gerät kopieren</button>
 		<p class="message manage__garmin" role="status" th:if="${planned}" hidden></p>
 	</div>
 	<details class="manage__rename">

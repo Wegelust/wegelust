@@ -18,7 +18,7 @@
 							<strong>API-Key</strong>
 							<p class="hint" th:if="${garmin.expiresOn == null}" th:text="${'Eingetragen am ' + @format.date(garmin.createdAt)}"></p>
 							<p class="hint" th:if="${garmin.expiresOn != null}" th:text="${(garminExpired ? 'Abgelaufen am ' : 'Gültig bis ') + @format.date(garmin.expiresOn)}"></p>
-							<p class="hint" th:text="${garmin.lastFetchedAt == null ? 'Mit diesem Key noch nichts geholt' : 'Zuletzt geholt am ' + @format.dateTime(garmin.lastFetchedAt)}"></p>
+							<p class="hint" th:text="${garmin.lastFetchedAt == null ? 'Mit diesem Key noch nichts importiert' : 'Zuletzt importiert am ' + @format.dateTime(garmin.lastFetchedAt)}"></p>
 						</div>
 						<form method="post" th:action="@{/einstellungen/dienste/garmin/entfernen}">
 							<button class="button button--quiet button--danger" type="submit">Entfernen</button>
@@ -26,10 +26,10 @@
 					</li>
 				</ul>
 				<p th:if="${garminExpired}">Entferne ihn, dann kannst du einen neuen eintragen.</p>
-				<p th:unless="${garminExpired}">Neue Fahrten holst du unter <a th:href="@{/import}">Import</a>. Für einen neuen API-Key entferne zuerst diesen.</p>
+				<p th:unless="${garminExpired}">Neue Fahrten importierst du unter <a th:href="@{/import}">Import</a>. Für einen neuen API-Key entferne zuerst diesen.</p>
 			</th:block>
 			<th:block th:if="${garmin == null}">
-				<p>Mit einem API-Key holt Wegelust deine Radfahrten aus Garmin Connect, aber nur, wenn du es startest. Gespeichert wird er verschlüsselt.</p>
+				<p>Mit einem API-Key kann Wegelust deine Radfahrten aus Garmin Connect importieren. Den <a th:href="@{/import}">Import</a> startest du jedes Mal selbst.</p>
 				<ol class="steps">
 					<li>In <a href="https://connect.garmin.com/app/settings/personalApiToken" target="_blank" rel="noopener">Garmin Connect</a> einen API-Key anlegen. Er wird dort nur einmal angezeigt.</li>
 					<li>Ihn hier eintragen. Ist er abgelaufen, legst du dort einen neuen an.</li>

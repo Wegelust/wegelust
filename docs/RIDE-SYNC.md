@@ -1,6 +1,6 @@
 # Fahrten übernehmen
 
-Wie gefahrene Strecken von Garmin, Apple Watch und anderen Geräten nach Wegelust kommen. Den umgekehrten Weg, Touren auf den Garmin, beschreibt [GARMIN-SYNC.md](GARMIN-SYNC.md).
+Wie gefahrene Strecken von Garmin, Apple Watch und anderen Geräten nach Wegelust kommen. Den umgekehrten Weg, Touren auf das Garmin-Gerät, beschreibt [GARMIN-SYNC.md](GARMIN-SYNC.md).
 Stand: 29.12.2026. Gebaut sind der Import von FIT-Dateien, die Erkennung doppelter Fahrten und der Abruf von Garmin. Für die Apple Watch gibt es einen Eingang und eine erste App. Die Schnittstelle von Garmin ist mit einem echten Key getestet, der Abruf in Wegelust bisher nur gegen einen nachgebauten Server.
 
 Die Angaben sind so gekennzeichnet:
@@ -17,7 +17,7 @@ Die Angaben sind so gekennzeichnet:
 | Komoot | Keine Option | Vorgabe |
 | Garmin | Abruf über die Personal API. Der Nutzer aktiviert ihn und trägt seinen API-Key in Wegelust ein. | Kein Antrag bei Garmin nötig (**berichtet**) |
 | Start des Abrufs | Von Hand: Der Nutzer öffnet Wegelust und startet ihn dort. Kein Zeitplan im Hintergrund. | Vorgabe |
-| Ort des Abrufs | Eigener Block „Fahrten von Garmin holen“ auf der Importseite, neben dem Upload | Beides bringt Fahrten nach Wegelust. „Garmin Sync“ heißt schon der Knopf für den umgekehrten Weg. |
+| Ort des Abrufs | Eigener Block „Aus Garmin Connect importieren“ auf der Importseite, neben dem Upload | Beides bringt Fahrten nach Wegelust. „Auf Garmin-Gerät kopieren“ heißt der Knopf für den umgekehrten Weg. |
 | Herkunft | Wegelust speichert zu jeder Fahrt die Quelle und deren ID der Aktivität, siehe [Herkunft einer Fahrt](#herkunft-einer-fahrt) | Bekannte und gelöschte Fahrten erkennen |
 | Ort des API-Keys | Neue Seite „Verbundene Dienste“ in den Einstellungen, darin ein Block „Garmin“ | Später können andere Dienste dazukommen |
 | Dauer | Erst zählen, dann laden. So lässt sich die Dauer vorhersagen. | Vorgabe |
@@ -40,7 +40,7 @@ Der **erste Abruf** holt alle alten Radfahrten:
 - Das Speicherlimit des Nutzers gilt auch hier. Ist es erreicht, hält der Abruf an und sagt das.
 - Die Erkennung [doppelter Fahrten](#doppelte-fahrten) gilt ebenso, auch gegen schon importierte GPX-Dateien.
 
-### Block „Fahrten von Garmin holen“
+### Block „Aus Garmin Connect importieren“
 
 | Zustand | Anzeige |
 |---|---|
@@ -205,6 +205,6 @@ Die Grenzen (die Hälfte, 1 km, 10 %) sind Startwerte und an echten Fahrten zu p
 
 1. ~~Mit einem echten Key die offenen Fragen zu Garmin klären~~ erledigt, siehe [Messung](#messung)
 2. ~~FIT-Dateien lesen und doppelte Fahrten erkennen~~ erledigt, auch für den Upload von Hand
-3. ~~Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Fahrten von Garmin holen“~~ erledigt, der erste Abruf mit einem echten Key steht aus
+3. ~~Seite „Verbundene Dienste“ mit dem API-Key, danach der Block „Aus Garmin Connect importieren“~~ erledigt, der erste Abruf mit einem echten Key steht aus
 4. ~~Eingang mit Token, danach eine erste App für das iPhone~~ erledigt, auf einem iPhone mit kostenloser Apple-ID getestet. Das Senden im Hintergrund ist dort noch zu prüfen.
 5. Entscheiden, ob die eigene App bleibt oder Health Auto Export sie ersetzt

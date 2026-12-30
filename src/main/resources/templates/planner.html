@@ -61,8 +61,8 @@
 			<button class="button" type="submit">Importieren</button>
 		</form>
 		<section class="group" id="garmin-rides" aria-labelledby="garmin-rides-title" th:if="${garminAvailable && !user.isDemo()}">
-			<h2 class="group__title" id="garmin-rides-title">Fahrten von Garmin holen</h2>
-			<p class="hint" data-garmin="hint">Holt alle Radfahrten aus Garmin Connect, die noch nicht in Wegelust sind.</p>
+			<h2 class="group__title" id="garmin-rides-title">Aus Garmin Connect importieren</h2>
+			<p class="hint" data-garmin="hint">Importiert alle Radfahrten, die noch nicht in Wegelust sind.</p>
 			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste}">API-Key eintragen</a></p>
 			<div class="trip__progress" data-garmin="progress" hidden>
 				<p role="status" data-garmin="progress-text"></p>
@@ -70,7 +70,7 @@
 			</div>
 			<p class="message" role="status" data-garmin="result" hidden></p>
 			<div class="message message--error" role="alert" data-garmin="problem" hidden></div>
-			<button class="button" type="button" data-garmin="start" disabled>Fahrten holen</button>
+			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
 		</section>
 	</div>
@@ -273,16 +273,28 @@
 	</header>
 	<p class="message message--error" id="help-error" role="alert" hidden></p>
 	<details class="group disclosure">
-		<summary class="group__title group__bar">Garmin Sync</summary>
-		<p>Kopiert eine geplante Tour auf einen Garmin, mit vorgemerkten Orten und Übernachtungen.</p>
-		<p><strong>Geht bisher nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
+		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
+		<p>Damit du eine geplante Tour mit dem Gerät nachfahren kannst. Vorgemerkte Orte und Übernachtungen kommen mit.</p>
+		<p><strong>Geht nur am Computer mit USB-Kabel.</strong> Vom Smartphone aus oder kabellos geht es noch nicht.</p>
 		<ol class="steps">
-			<li>Garmin mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
-			<li>Geplante Tour öffnen und auf „Garmin Sync“ klicken.</li>
+			<li>Gerät mit dem Kabel anschließen und warten, bis das Laufwerk GARMIN erscheint.</li>
+			<li>Geplante Tour öffnen und auf „Auf Garmin-Gerät kopieren“ klicken.</li>
 			<li>Beim ersten Mal das Laufwerk GARMIN auswählen und den Zugriff erlauben.</li>
-			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach unter Navigation → Strecken.</li>
+			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach auf dem Gerät unter Navigation → Strecken.</li>
 		</ol>
-		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.</p>
+		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
+	</details>
+	<details class="group disclosure" th:unless="${user.isDemo()}">
+		<summary class="group__title group__bar">Touren importieren</summary>
+		<p>Damit deine Fahrten in Wegelust stehen. Ist dieselbe Fahrt schon da, kommt sie nicht doppelt dazu.</p>
+		<th:block th:if="${garminAvailable}">
+			<h3 class="field__label">Aus Garmin Connect</h3>
+			<p>Verbinde Wegelust einmal mit Garmin Connect, das geht unter <a th:href="@{/einstellungen/dienste}">Verbundene Dienste</a>. Neue Fahrten kommen nicht von allein, den <a th:href="@{/import}">Import</a> startest du nach einer Fahrt selbst.</p>
+		</th:block>
+		<h3 class="field__label">Von der Apple Watch</h3>
+		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste}">Verbundene Dienste</a>.</p>
+		<h3 class="field__label">Aus einer Datei</h3>
+		<p>GPX, FIT oder ZIP aus Garmin Connect unter <a th:href="@{/import}">Import</a> auswählen oder in das Fenster ziehen. Das geht auch mit geplanten Touren.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>
