@@ -359,10 +359,10 @@ class GarminTest {
 			.andReturn().getResponse().getContentAsString();
 		if (warning == null) {
 			assertThat(page).doesNotContain("title=\"Der API-Key ");
-			assertThat(settings).doesNotContain("title=\"Garmin: ");
+			assertThat(settings).doesNotContain("title=\"Garmin: ").doesNotContain("site-header__dot");
 		} else {
 			assertThat(page).containsOnlyOnce("title=\"Der API-Key " + warning + "\"").contains("aria-label=\"Der API-Key " + warning + "\"");
-			assertThat(settings).containsOnlyOnce("title=\"Garmin: Der API-Key " + warning + "\"");
+			assertThat(settings).containsOnlyOnce("title=\"Garmin: Der API-Key " + warning + "\"").contains("site-header__dot");
 		}
 	}
 
