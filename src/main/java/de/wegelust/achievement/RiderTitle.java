@@ -33,9 +33,10 @@ public record RiderTitle(String name, String reason) {
 	static RiderTitle of(List<RecordingSummary> all, Map<Long, Double> newMeters, OffsetDateTime now) {
 		OffsetDateTime yearAgo = now.minusYears(1);
 		List<RecordingSummary> recent = all.stream().filter(ride -> ride.startedAt() != null && ride.startedAt().isAfter(yearAgo)).toList();
-		List<RecordingSummary> rides = recent.size() < FEW_RIDES ? all : recent;
+		boolean lastYear = recent.size() >= FEW_RIDES;
+		List<RecordingSummary> rides = lastYear ? recent : all;
 		if (rides.size() < FEW_RIDES) {
-			return new RiderTitle("Frisch verliebte Wegeseele", "Deine ersten Fahrten sind da. Mit jeder weiteren lernt Wegelust dich besser kennen.");
+			return new RiderTitle("Frisch verliebte Wegeseele", "Du und dein Rad: Das ist erst der Anfang.");
 		}
 		double distance = rides.stream().mapToDouble(RecordingSummary::distanceMeters).sum();
 		double ascent = rides.stream().mapToDouble(RecordingSummary::ascentMeters).sum();
@@ -49,13 +50,14 @@ public record RiderTitle(String name, String reason) {
 			case MTB -> "Waldseele";
 			case TOURING -> "Reiseseele";
 		};
-		String where = share < MOSTLY ? "Auf vielen Untergründen zu Hause" : Math.round(share * 100) + " % deiner Kilometer " + switch (bike) {
-			case ROAD -> "auf dem Rennrad";
-			case GRAVEL -> "auf dem Gravelbike";
-			case MTB -> "auf dem Mountainbike";
-			case TOURING -> "auf dem Tourenrad";
+		String bikes = share < MOSTLY ? "deine Räder" : switch (bike) {
+			case ROAD -> "dein Rennrad";
+			case GRAVEL -> "dein Gravelbike";
+			case MTB -> "dein Mountainbike";
+			case TOURING -> "dein Tourenrad";
 		};
-		return new RiderTitle(trait.adjective + " " + soul, where + ", " + trait.reason + ".");
+		return new RiderTitle(trait.adjective + " " + soul,
+			"Du und " + bikes + ": " + (lastYear ? "ein Jahr voller " + trait.yearFullOf : trait.soMuch) + ".");
 	}
 
 	private static double distance(List<RecordingSummary> rides, Bike bike) {
@@ -66,20 +68,21 @@ public record RiderTitle(String name, String reason) {
 		double ascentPerKilometer = distance == 0 ? 0 : ascent / distance * 1000;
 		double news = distance == 0 ? 0 : newMeters / distance;
 		if (ascentPerKilometer >= HILLY) {
-			return new Trait("Bergverliebte", "am liebsten bergauf");
+			return new Trait("Bergverliebte", "Berge", "so viele Berge");
 		}
 		if (news >= CURIOUS) {
-			return new Trait("Neugierige", "am liebsten auf neuen Wegen");
+			return new Trait("Neugierige", "neuer Wege", "so viele neue Wege");
 		}
 		if (ascentPerKilometer < FLAT) {
-			return new Trait("Windverliebte", "am liebsten im Flachen");
+			return new Trait("Windverliebte", "Weite", "so viel Weite");
 		}
 		if (news <= LOYAL) {
-			return new Trait("Heimatverliebte", "am liebsten auf vertrauten Wegen");
+			return new Trait("Heimatverliebte", "Lieblingsrunden", "so viele Lieblingsrunden");
 		}
-		return new Trait("Vergnügte", "mal vertraut und mal neu");
+		return new Trait("Vergnügte", "Abwechslung", "so viel Abwechslung");
 	}
 
-	private record Trait(String adjective, String reason) {
+	/** @param soMuch if the rides are from more than a year */
+	private record Trait(String adjective, String yearFullOf, String soMuch) {
 	}
 }
