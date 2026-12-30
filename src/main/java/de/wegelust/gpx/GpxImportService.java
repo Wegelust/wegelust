@@ -6,7 +6,6 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.NewRecording;
-import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingRepository.Overlap;
 import de.wegelust.recording.RecordingSources;
@@ -322,12 +321,6 @@ public class GpxImportService {
 			return "Fahrt vom " + DAY.format(startedAt.atZone(timeZone));
 		}
 		return name.codePointCount(0, name.length()) <= MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, MAX_NAME_LENGTH));
-	}
-
-	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
-	public long planFrom(long userId, Recording recording) {
-		storage.check(userId);
-		return storeTour(userId, recording.name(), recording.bike(), List.of(), recording.coordinates()).id();
 	}
 
 	private Stored storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Coordinate> line) {

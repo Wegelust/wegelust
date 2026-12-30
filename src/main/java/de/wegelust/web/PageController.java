@@ -100,6 +100,18 @@ class PageController {
 		return find(user, id).mode() == RouteMode.IMPORTED ? "redirect:/touren/" + id : planner(user, model);
 	}
 
+	/** A new route along an imported one. */
+	@GetMapping("/touren/{id}/planen")
+	String planFromTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
+		return find(user, id).mode() == RouteMode.IMPORTED ? planner(user, model) : "redirect:/touren/" + id;
+	}
+
+	@GetMapping("/aufzeichnungen/{id}/planen")
+	String planFromRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
+		findRecording(user, id);
+		return planner(user, model);
+	}
+
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
@@ -317,11 +329,6 @@ class PageController {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		return name.strip();
-	}
-
-	@PostMapping("/aufzeichnungen/{id}/plan")
-	String planFromRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		return "redirect:/touren/" + importService.planFrom(user.id(), findRecording(user, id));
 	}
 
 	@PostMapping("/touren/{id}/delete")

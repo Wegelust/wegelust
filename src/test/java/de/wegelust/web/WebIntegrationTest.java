@@ -45,6 +45,7 @@ import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.greaterThan;
@@ -469,18 +470,37 @@ class WebIntegrationTest {
 	}
 
 	@Test
-	void ridesCanBeRenamedAndBecomeAPlan() throws Exception {
+	void aNewRouteCanFollowARide() throws Exception {
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
 			.param("types", "RIDDEN").param("bikes", "ROAD"));
-		mvc.perform(post("/aufzeichnungen/1/details").param("name", "Hausberg").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/1"));
+		mvc.perform(post("/aufzeichnungen/1/details").param("name", "Hausberg").param("bike", "TOURING")).andExpect(redirectedUrl("/aufzeichnungen/1"));
 
-		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
-		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("href=\"/aufzeichnungen/1/planen\"")));
+		mvc.perform(get("/aufzeichnungen/1/planen")).andExpect(content().string(containsString("data-view=\"planner\"")));
+		mvc.perform(post("/api/recordings/1/draft")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.name").value("Hausberg"))
+			.andExpect(jsonPath("$.mode").value("A_TO_B"))
+			.andExpect(jsonPath("$.profile").value("GRAVEL_FAST"))
+			.andExpect(jsonPath("$.waypoints", hasSize(greaterThan(1))))
+			.andExpect(jsonPath("$.original", hasSize(greaterThan(1))));
+		// nothing is stored before the user does that
+		mvc.perform(get("/api/tours/1")).andExpect(status().isNotFound());
+	}
 
-		mvc.perform(get("/touren")).andExpect(content().string(containsString("Hausberg")))
-			.andExpect(content().string(containsString("1× gefahren")));
-		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")));
-		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("Geplant als")));
+	@Test
+	void aNewRouteCanFollowAnImportedOne() throws Exception {
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "GRAVEL"));
+
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("href=\"/touren/1/planen\"")));
+		mvc.perform(get("/touren/1/planen")).andExpect(content().string(containsString("data-view=\"planner\"")));
+		mvc.perform(post("/api/tours/1/draft")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.name").value(endsWith(" (neu)")))
+			.andExpect(jsonPath("$.profile").value("GRAVEL_FAST"));
+
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
+		mvc.perform(get("/touren/2")).andExpect(content().string(not(containsString("/planen"))));
+		mvc.perform(get("/touren/2/planen")).andExpect(redirectedUrl("/touren/2"));
+		mvc.perform(post("/api/tours/2/draft")).andExpect(status().isBadRequest());
 	}
 
 	@Test
