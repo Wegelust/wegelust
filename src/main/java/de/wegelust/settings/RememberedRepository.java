@@ -2,6 +2,7 @@ package de.wegelust.settings;
 
 import de.wegelust.poi.PoiType;
 import de.wegelust.routing.DayLimits;
+import de.wegelust.settings.Remembered.AchievementChoice;
 import de.wegelust.settings.Remembered.BaseMap;
 import de.wegelust.settings.Remembered.Heatmap;
 import de.wegelust.settings.Remembered.MapChoice;
@@ -38,7 +39,7 @@ public class RememberedRepository {
 					rs.getInt("cycle_routes_opacity"), rs.getBoolean("hillshading"), rs.getInt("hillshading_opacity"),
 					rs.getBoolean("contours"), rs.getInt("contours_opacity"), rs.getBoolean("terrain"),
 					Heatmap.valueOf(rs.getString("heatmap"))),
-				trip))
+				trip, new AchievementChoice(rs.getBoolean("animation"))))
 			.single();
 	}
 
@@ -58,6 +59,13 @@ public class RememberedRepository {
 			.param("contoursOpacity", map.contoursOpacity())
 			.param("terrain", map.terrain())
 			.param("heatmap", map.heatmap().name())
+			.update();
+	}
+
+	public void updateAchievements(long userId, AchievementChoice achievements) {
+		jdbc.sql("update settings set animation = :animation where user_id = :userId")
+			.param("userId", userId)
+			.param("animation", achievements.animation())
 			.update();
 	}
 

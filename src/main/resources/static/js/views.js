@@ -1,3 +1,4 @@
+import { setupAchievements } from "./achievements.js";
 import "./administration.js";
 import { call, previewImport } from "./api.js";
 import { setupFileDrop } from "./file-drop.js";
@@ -44,6 +45,10 @@ const ACCOUNT = "/konto";
 const KOMOOT_TOURS = "/import/komoot/touren";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
+/** Covers the list of the ridden tours. */
+const ACHIEVEMENTS = "/erfolge";
+/** What the panel of the tours contains for a path. */
+const contentPath = ({ path, achievements }) => (achievements ? LISTS.ridden : path);
 
 /**
  * The view that belongs to a path, or null if it is not one of the views. The planner may have the `id` of the tour
@@ -52,6 +57,9 @@ const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 function parse(path) {
 	if (VIEWS[path]) {
 		return { path, view: VIEWS[path], id: null };
+	}
+	if (path === ACHIEVEMENTS) {
+		return { path, view: "tours", id: null, kind: "ridden", selected: false, achievements: true };
 	}
 	const edited = path.match(/^\/touren\/(\d+)\/bearbeiten$/);
 	if (edited) {
@@ -72,7 +80,7 @@ function parse(path) {
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged: onRecordingsChanged }) {
 	const panels = {
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
@@ -106,13 +114,14 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const komootBlock = document.querySelector("#komoot-import");
 	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], document.querySelector("#komoot-map"),
 		{ onRead: showKomootTours, onImported: somethingImported });
+	const achievements = setupAchievements(panels.tours, document.querySelector("#map"));
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
 	// a form that was sent without this script has its own address
 	let current = parse(location.pathname) ?? { path: location.pathname, view: document.body.dataset.view, id: null };
 	/** What the panel of the tours contains. */
-	let content = current.view === "tours" ? current.path : null;
+	let content = current.view === "tours" ? contentPath(current) : null;
 	/** The paths of the only rides in the list, after their common line has been clicked. Null for all. */
 	let group = null;
 	/** Search, group and scroll position of the lists, to find them unchanged after looking at a tour. */
@@ -122,6 +131,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	let savedId = null;
 	/** Counts navigations, to ignore answers that belong to a previous one. */
 	let navigations = 0;
+
+	function recordingsChanged() {
+		achievements.forget();
+		onRecordingsChanged();
+	}
 
 	function somethingImported() {
 		// what is new has to be visible
@@ -147,13 +161,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		element.hidden = !message;
 	}
 
+	function showTitle() {
+		document.title = current.achievements ? "Deine Erfolge" : TITLES[document.body.dataset.view];
+	}
+
 	function show(view) {
 		const previous = document.body.dataset.view;
 		const visible = (name) => name === view || name === PARENTS[view];
 		const hadFocus = Object.entries(panels)
 			.some(([name, panel]) => !visible(name) && panel.contains(document.activeElement));
 		document.body.dataset.view = view;
-		document.title = TITLES[view];
+		showTitle();
 		Object.entries(panels).forEach(([name, panel]) => {
 			panel.hidden = !visible(name);
 		});
@@ -237,6 +255,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const element = document.querySelector("#tours-skeleton").content.firstElementChild.cloneNode(true);
 		[...element.querySelectorAll(".switch__option")].find((option) => option.getAttribute("href") === path).setAttribute("aria-current", "page");
 		element.querySelector("#tour-search").disabled = true;
+		if (path !== LISTS.ridden) {
+			element.querySelector("[data-ridden]").remove();
+		}
 		showContent({ path: null, element });
 		panels.tours.scrollTop = 0;
 	}
@@ -334,6 +355,16 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const previous = current;
 		current = target;
 		showImport(null);
+		if (target.view === "tours" && toursVisible() && content === contentPath(target)
+			&& Boolean(previous.achievements) !== Boolean(target.achievements)) {
+			// only what covers the list changes
+			showTitle();
+			achievements.toggle(Boolean(target.achievements));
+			return;
+		}
+		if (!target.achievements) {
+			achievements.toggle(false, { animate: false });
+		}
 		if (PAGE_CONTENTS[target.view]) {
 			// the page appears together with its content
 			const next = loaded ?? await loadPage(target.view, target.path);
@@ -378,7 +409,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		showError(errorMessage, "");
 		const wasVisible = toursVisible();
-		if (!loaded && !target.selected && target.path !== content) {
+		if (!loaded && !target.selected && contentPath(target) !== content) {
 			if (!wasVisible) {
 				planner.close();
 			}
@@ -387,11 +418,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				lines.hide();
 				showTour(null);
 			}
-			showSkeleton(target);
+			showSkeleton({ path: contentPath(target) });
 			show("tours");
 		}
 		// the panel of a single tour appears together with its content
-		const next = loaded ?? await load(target.path);
+		const next = loaded ?? await load(contentPath(target));
 		if (navigation !== navigations) {
 			return;
 		}
@@ -545,6 +576,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	}
 
 	function showTours(target, navigation, animate) {
+		achievements.update();
+		achievements.toggle(Boolean(target.achievements), { animate: false });
 		showLines();
 		select(target, navigation, animate);
 		showRelated();
@@ -714,7 +747,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]") || !toursVisible() || event.target.matches("input")) {
 			return;
 		}
-		if (!current.selected) {
+		if (current.achievements) {
+			navigate(parse(LISTS.ridden), true);
+		} else if (!current.selected) {
 			lines.closePreview();
 		} else if (!deselectPlace()) {
 			navigate(parse(LISTS[current.kind]), true);

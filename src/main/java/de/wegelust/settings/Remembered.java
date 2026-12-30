@@ -13,7 +13,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 /** What the user has chosen last, to start with it the next time. */
-public record Remembered(MapChoice map, TripForm trip) {
+public record Remembered(MapChoice map, TripForm trip, AchievementChoice achievements) {
 
 	public enum BaseMap {
 		STANDARD, SATELLITE
@@ -29,6 +29,10 @@ public record Remembered(MapChoice map, TripForm trip) {
 							boolean hillshading, @Min(10) @Max(100) int hillshadingOpacity,
 							boolean contours, @Min(10) @Max(100) int contoursOpacity, boolean terrain,
 							@NotNull Heatmap heatmap) {
+	}
+
+	/** @param animation whether the heart moves */
+	public record AchievementChoice(@NotNull Boolean animation) {
 	}
 
 	public record Place(@DecimalMin("-180") @DecimalMax("180") double lon, @DecimalMin("-90") @DecimalMax("90") double lat) {

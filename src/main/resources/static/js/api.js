@@ -64,6 +64,7 @@ export const updateMapSettings = (settings) => send("PUT", "/api/settings/map", 
 export const saveRemembered = (part, values) => request(`/api/remembered/${part}`, {
 	method: "PUT", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify(values),
 });
+export const loadAchievements = () => request("/api/achievements");
 export function previewImport(file) {
 	const body = new FormData();
 	body.append("file", file);
