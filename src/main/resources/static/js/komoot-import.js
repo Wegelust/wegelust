@@ -132,7 +132,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 		const chosen = document.createElement("input");
 		chosen.type = "checkbox";
 		// what has been deleted here only comes back if that is wanted
-		chosen.checked = !known?.deleted;
+		chosen.checked = !known?.deleted && tour.bike !== null;
 		label.append(chosen, ` ${tour.name}`);
 		const detail = document.createElement("span");
 		detail.className = "hint";
@@ -147,21 +147,23 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			detail.textContent = [
 				tour.distanceMeters !== null && formatKilometers(tour.distanceMeters),
 				tour.ascentMeters !== null && formatAscent(tour.ascentMeters),
+				tour.bike === null && "keine Radtour",
 				speed && `Ø ${formatSpeed(speed)}`,
 				tour.pictures.length > 0 && count(tour.pictures.length, "Bild", "Bilder"),
 				known && (known.deleted ? "in Wegelust gelöscht" : "schon importiert"),
 			].filter(Boolean).join(", ");
 		};
 		showDetail(null);
+		const bike = tour.bike ?? "ROAD";
 		const switches = document.createElement("div");
 		switches.className = "import-files__choices";
 		switches.append(
 			choiceOf(`${tour.name}: Art`, option(`komoot-type-${tour.id}`, "RIDDEN", "Gefahren", tour.type === "RIDDEN"),
 				option(`komoot-type-${tour.id}`, "PLANNED", "Geplant", tour.type === "PLANNED")),
-			choiceOf(`${tour.name}: Rad`, option(`komoot-bike-${tour.id}`, "ROAD", "Rennrad", true),
-				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", false),
-				option(`komoot-bike-${tour.id}`, "MTB", "MTB", false),
-				option(`komoot-bike-${tour.id}`, "TOURING", "Tour", false)));
+			choiceOf(`${tour.name}: Rad`, option(`komoot-bike-${tour.id}`, "ROAD", "Rennrad", bike === "ROAD"),
+				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", bike === "GRAVEL"),
+				option(`komoot-bike-${tour.id}`, "MTB", "MTB", bike === "MTB"),
+				option(`komoot-bike-${tour.id}`, "TOURING", "Tour", bike === "TOURING")));
 		item.append(label, detail, shape, switches);
 		const showShape = (line) => {
 			shape.innerHTML = `<svg viewBox="0 0 ${SHAPE.width} ${SHAPE.height}" aria-hidden="true"><path/></svg>`;
@@ -258,6 +260,11 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			const ridden = tours.filter(({ type }) => type === "RIDDEN").length;
 			find("found").textContent = `${ridden} gefahren, ${tours.length - ridden} geplant.${content.others > 0
 				? ` ${count(content.others, "andere GPX-Datei wird", "andere GPX-Dateien werden")} übergangen.` : ""}`;
+			const withoutBike = tours.filter(({ bike }) => bike === null).length;
+			find("bikes").textContent = tours.every(({ bike }) => bike === undefined)
+				? "Welches Rad es war, steht nur in der Tourenliste aus der Anleitung, und die fehlt hier. Auch Wanderungen können dabei sein. Wähle ab, was du nicht brauchst."
+				: `Das Rad kommt aus der Tourenliste von Komoot.${withoutBike > 0
+					? ` ${count(withoutBike, "Tour ohne Rad ist", "Touren ohne Rad sind")} abgewählt.` : ""} Ändere, was nicht stimmt.`;
 			["result", "decisions", "problem"].forEach((name) => showMessage(name));
 			find("again").hidden = true;
 			find("selection").hidden = false;
@@ -359,7 +366,9 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 		bar.max = chosen.length;
 		let problem = null;
 		try {
-			for (const [index, tour] of chosen.entries()) {
+			// Komoot may have the same ride twice, and the first one decides about the bike. Touring is often only its default.
+			const ordered = chosen.toSorted((a, b) => (a.chosenBike() === "TOURING") - (b.chosenBike() === "TOURING"));
+			for (const [index, tour] of ordered.entries()) {
 				bar.value = index;
 				showState("Import läuft", `${index + 1} von ${chosen.length}`);
 				find("progress-text").textContent = `${index + 1} von ${chosen.length}: ${tour.name}`;
@@ -409,7 +418,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 	find("again").addEventListener("click", showFolder);
 	list.addEventListener("change", showCount);
 	page.addEventListener("click", ({ target }) => {
-		const { komootSelect, komootBike } = target.dataset;
+		const { komootSelect } = target.dataset;
 		const tour = tours.find(({ shape }) => shape.contains(target));
 		if (tour && tour === shown) {
 			closeMap();
@@ -421,11 +430,6 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 				chosen.checked = komootSelect === "all";
 			});
 			showCount();
-		}
-		if (komootBike) {
-			list.querySelectorAll(`[type=radio][value="${komootBike}"]:not(:disabled)`).forEach((input) => {
-				input.checked = true;
-			});
 		}
 	});
 	mapPanel.querySelector("[data-komoot-map=close]").addEventListener("click", closeMap);
