@@ -67,7 +67,7 @@ class TrailLoopsTest {
 
 	private LoopSearch.Result search(double distance, List<TrailRun> trails) {
 		Criteria criteria = new Criteria(START, BikeProfile.MTB_MEDIUM, new Criteria.Target(distance, 5_000), null, Criteria.Ways.ANY, null);
-		return new LoopSearch(routes, RiddenWays.of(List.of()), criteria, trails, 6, 60, () -> false, new Random(1)).run(LONG, LONG, 1);
+		return new LoopSearch(routes, RiddenWays.of(List.of()), criteria, trails, 6, 60, _ -> 0, () -> false, new Random(1)).run(LONG, LONG, 1);
 	}
 
 	private static boolean leadsDown(Candidate candidate, TrailRun trail) {

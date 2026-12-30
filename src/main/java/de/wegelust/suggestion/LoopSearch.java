@@ -23,6 +23,7 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.ToDoubleFunction;
 import java.util.random.RandomGenerator;
 
 /**
@@ -49,8 +50,8 @@ class LoopSearch {
 	/** They have many legs in common, so more of them can be calculated in the same time. */
 	private static final int TRAILS_CANDIDATES_FACTOR = 3;
 	private static final int MAX_FAILURES_WITHOUT_RESULT = 12;
-	private static final Comparator<Candidate> BEST_FIRST =
-		Comparator.comparing(Candidate::fits).reversed().thenComparingDouble(Candidate::cost);
+	private static final Comparator<Rated> BEST_FIRST =
+		Comparator.comparing((Rated rated) -> rated.candidate.fits()).reversed().thenComparingDouble(Rated::cost);
 
 	private final RouteService routes;
 	private final RiddenWays riddenWays;
@@ -59,16 +60,18 @@ class LoopSearch {
 	private final int maxCandidates;
 	private final BooleanSupplier cancelled;
 	private final RandomGenerator random;
+	/** What is added to the cost of a round trip because of the supplies on its way. */
+	private final ToDoubleFunction<Candidate> supplyCost;
 	private final double firstBearing;
 
 	/** For mountain bikes where trails are known, otherwise null. */
 	private final @Nullable TrailLoops trailLoops;
 	/** Of the round trips that lead to known trails. */
 	private final Map<Candidate, TrailLoops.Plan> plans = new IdentityHashMap<>();
-	private final List<Candidate> candidates = new ArrayList<>();
+	private final List<Rated> candidates = new ArrayList<>();
 	/** Where trails begin that others have found on their way, for mountain bikes. */
 	private final Set<Coordinate> trailStarts = new LinkedHashSet<>();
-	private List<Candidate> best = List.of();
+	private List<Rated> best = List.of();
 	private int started;
 	private int failures;
 	private @Nullable RoutingException lastFailure;
@@ -77,12 +80,13 @@ class LoopSearch {
 	private volatile boolean stopped;
 
 	LoopSearch(RouteService routes, RiddenWays riddenWays, Criteria criteria, List<TrailRun> trails, int maxSuggestions, int maxCandidates,
-			   BooleanSupplier cancelled, RandomGenerator random) {
+			   ToDoubleFunction<Candidate> supplyCost, BooleanSupplier cancelled, RandomGenerator random) {
 		this.routes = routes;
 		this.riddenWays = riddenWays;
 		this.criteria = criteria;
 		this.maxSuggestions = maxSuggestions;
 		this.maxCandidates = maxCandidates;
+		this.supplyCost = supplyCost;
 		this.cancelled = cancelled;
 		this.random = random;
 		this.trailLoops = trails.isEmpty() ? null
@@ -124,7 +128,7 @@ class LoopSearch {
 
 	/** Those that match the criteria come first. */
 	private boolean hasMatch() {
-		return !best.isEmpty() && best.getFirst().fits();
+		return !best.isEmpty() && best.getFirst().candidate.fits();
 	}
 
 	void stop() {
@@ -140,7 +144,8 @@ class LoopSearch {
 			throw lastFailure != null ? lastFailure : RoutingException.noRoute(
 				"In der verfügbaren Zeit wurde keine Runde fertig. Versuche es mit einer kürzeren Strecke.");
 		}
-		return new Result(best.stream().map(this::simplify).toList(), candidates.size(), best.stream().anyMatch(plans::containsKey));
+		List<Candidate> found = best.stream().map(Rated::candidate).toList();
+		return new Result(found.stream().map(this::simplify).toList(), candidates.size(), found.stream().anyMatch(plans::containsKey));
 	}
 
 	/** The same round trip with fewer waypoints, calculated like for planning so that it does not change afterwards. */
@@ -169,7 +174,7 @@ class LoopSearch {
 				stops.add(criteria.start());
 				List<Leg> legs = plan == null ? routes.calculateLegs(stops, criteria.profile(), this::isStopped) : trailLoops.route(stops);
 				Candidate.of(legs, criteria, riddenWays)
-					.ifPresent(candidate -> add(candidate, plan));
+					.ifPresent(candidate -> add(new Rated(candidate, candidate.cost() + supplyCost.applyAsDouble(candidate)), plan));
 			} catch (CancellationException e) {
 				return;
 			} catch (RoutingException e) {
@@ -195,13 +200,13 @@ class LoopSearch {
 		double newProbability = trailLoops == null ? NEW_SHAPE_PROBABILITY : NEW_TRAILS_PROBABILITY;
 		Candidate parent = index < DIRECTIONS || best.isEmpty() || random.nextDouble() < newProbability ? null : chooseParent();
 		return new Next(nextShape(index, parent), parent, parent == null ? null : plans.get(parent),
-			best.stream().map(plans::get).filter(Objects::nonNull).toList());
+			best.stream().map(Rated::candidate).map(plans::get).filter(Objects::nonNull).toList());
 	}
 
 	/** Prefers the better ones at the beginning of the list. */
 	private Candidate chooseParent() {
 		double position = random.nextDouble();
-		return best.get((int) (position * position * best.size()));
+		return best.get((int) (position * position * best.size())).candidate;
 	}
 
 	private LoopShape nextShape(int index, @Nullable Candidate parent) {
@@ -242,11 +247,12 @@ class LoopSearch {
 		return LoopShape.of(waypoints);
 	}
 
-	private synchronized void add(Candidate candidate, TrailLoops.@Nullable Plan plan) {
+	private synchronized void add(Rated rated, TrailLoops.@Nullable Plan plan) {
 		if (stopped) {
 			return;
 		}
-		candidates.add(candidate);
+		Candidate candidate = rated.candidate;
+		candidates.add(rated);
 		if (plan != null) {
 			plans.put(candidate, plan);
 		}
@@ -256,7 +262,7 @@ class LoopSearch {
 			stop();
 		}
 		if (candidates.size() >= DIRECTIONS && best.size() == maxSuggestions
-			&& best.stream().allMatch(suggestion -> suggestion.fits() && suggestion.cost() <= GOOD_COST)) {
+			&& best.stream().allMatch(suggestion -> suggestion.candidate.fits() && suggestion.cost <= GOOD_COST)) {
 			stop();
 		}
 	}
@@ -270,10 +276,10 @@ class LoopSearch {
 	}
 
 	/** The best round trips that are different enough from each other. */
-	private List<Candidate> selectBest() {
-		List<Candidate> selected = new ArrayList<>();
-		for (Candidate candidate : candidates.stream().sorted(BEST_FIRST).toList()) {
-			if (selected.stream().noneMatch(other -> isSimilar(other, candidate))) {
+	private List<Rated> selectBest() {
+		List<Rated> selected = new ArrayList<>();
+		for (Rated candidate : candidates.stream().sorted(BEST_FIRST).toList()) {
+			if (selected.stream().noneMatch(other -> isSimilar(other.candidate, candidate.candidate))) {
 				selected.add(candidate);
 				if (selected.size() == maxSuggestions) {
 					break;
@@ -299,6 +305,10 @@ class LoopSearch {
 	 */
 	private record Next(LoopShape shape, @Nullable Candidate parent, TrailLoops.@Nullable Plan plan,
 						List<TrailLoops.Plan> best) {
+	}
+
+	/** @param cost of the round trip together with that of its supplies */
+	private record Rated(Candidate candidate, double cost) {
 	}
 
 	/** @param withTrails whether any of the best ones was led to known trails */

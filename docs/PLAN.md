@@ -95,7 +95,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Start ist der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst der erste Wegpunkt der Planung oder ein Klick auf die Karte. Gemerkt wird er nicht. In allen vier Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
 - [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
-- [x] Verpflegung regelmäßig oder etwa zur Hälfte, geprüft nur für die besten 6 Runden
+- [x] Verpflegung regelmäßig oder etwa zur Hälfte, Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern

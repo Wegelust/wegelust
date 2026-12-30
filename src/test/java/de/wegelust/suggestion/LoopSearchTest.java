@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.ToDoubleFunction;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -181,10 +182,28 @@ class LoopSearchTest {
 		assertThat(Candidate.of(List.of(toTrail, back), forRoads, RiddenWays.of(List.of())).orElseThrow().trailStarts()).isEmpty();
 	}
 
+	@Test
+	void prefersRoundTripsWithSuppliesOnTheirWay() {
+		// only in the north
+		LoopSearch.Result result = search(LoopSearchTest::straight, null, Criteria.Ways.ANY, RiddenWays.of(List.of()),
+			loop -> isNorthHalfway(loop) ? 0 : 0.5).run(LONG, LONG, 1);
+
+		assertThat(result.best()).hasSize(6).allMatch(LoopSearchTest::isNorthHalfway).allMatch(Candidate::fits);
+	}
+
+	private static boolean isNorthHalfway(Candidate loop) {
+		return loop.coordinates().get(loop.coordinates().size() / 2).lat() > START.lat();
+	}
+
 	private LoopSearch search(RoutingProvider provider, Criteria.Target ascent, Criteria.Ways ways, RiddenWays ridden) {
+		return search(provider, ascent, ways, ridden, _ -> 0);
+	}
+
+	private LoopSearch search(RoutingProvider provider, Criteria.Target ascent, Criteria.Ways ways, RiddenWays ridden,
+							  ToDoubleFunction<Candidate> supplyCost) {
 		shutdown();
 		routes = new RouteService(provider, 4);
-		return new LoopSearch(routes, ridden, criteria(ascent, ways), List.of(), 6, 80, () -> false, new Random(1));
+		return new LoopSearch(routes, ridden, criteria(ascent, ways), List.of(), 6, 80, supplyCost, () -> false, new Random(1));
 	}
 
 	private static Criteria criteria(Criteria.Target ascent, Criteria.Ways ways) {

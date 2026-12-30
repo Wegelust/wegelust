@@ -69,7 +69,7 @@ public class SuggestionService {
 	public Result suggest(long userId, Criteria criteria, Search search) {
 		search.report(SearchStep.ROUND_TRIPS, 0);
 		LoopSearch loops = new LoopSearch(routes, heatmap.riddenWays(userId), criteria, findTrails(criteria), MAX_SUGGESTIONS,
-			properties.suggestions().maxCandidates(), search::isStopped, RandomGenerator.getDefault());
+			properties.suggestions().maxCandidates(), candidate -> estimateSupplyCost(candidate, criteria), search::isStopped, RandomGenerator.getDefault());
 		// each round trip consists of several legs, two at a time are enough to keep all threads busy
 		int parallelism = Math.min(2, properties.brouter().searchParallelism());
 		long startedAt = System.nanoTime();
@@ -212,6 +212,32 @@ public class SuggestionService {
 		return new SupplyResult(longestGap, halfway, gapFits && (halfway || !supply.halfway()), stops);
 	}
 
+	/** Without leading the round trip to its supplies, so that the search can prefer those that have some on their way. */
+	private double estimateSupplyCost(Candidate candidate, Criteria criteria) {
+		Supply wanted = criteria.supply();
+		if (wanted == null) {
+			return 0;
+		}
+		try {
+			List<PoiService.Poi> found = pois.findAlong(candidate.coordinates(), wanted.types(), wanted.maxDistanceMeters(),
+				Integer.MAX_VALUE).pois();
+			return supplyCost(checkSupply(SupplyStops.choose(found, candidate.distance(), wanted), candidate.distance(), wanted),
+				candidate.distance(), wanted);
+		} catch (PoiException e) {
+			// the user is told when the supplies of the best ones are searched
+			return 0;
+		}
+	}
+
+	/** How far the supplies are from what was asked for, 0 is perfect. */
+	private static double supplyCost(SupplyResult supply, double distance, Supply wanted) {
+		double cost = wanted.halfway() && !supply.halfway() ? HALFWAY_COST : 0;
+		if (wanted.maxGapMeters() != null) {
+			cost += Math.max(0, supply.longestGapMeters() - wanted.maxGapMeters()) / distance;
+		}
+		return cost;
+	}
+
 	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden) {
 		Supply wanted = criteria.supply();
 		double cost = candidate.cost();
@@ -223,12 +249,7 @@ public class SuggestionService {
 		}
 		Route route = supplied.route();
 		SupplyResult supply = supplied.supply();
-		if (wanted.maxGapMeters() != null) {
-			cost += Math.max(0, supply.longestGapMeters() - wanted.maxGapMeters()) / route.distanceMeters();
-		}
-		if (wanted.halfway() && !supply.halfway()) {
-			cost += HALFWAY_COST;
-		}
+		cost += supplyCost(supply, route.distanceMeters(), wanted);
 		boolean distanceFits = criteria.distance().fits(route.distanceMeters());
 		boolean ascentFits = criteria.ascent() == null || criteria.ascent().fits(route.ascentMeters());
 		Double riddenShare = candidate.riddenShare() == null ? null : ridden.share(route.coordinates());
