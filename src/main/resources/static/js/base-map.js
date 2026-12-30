@@ -6,6 +6,7 @@ const LAYERS = [
 	{ name: "cycleRoutes", toggle: "#cycle-routes-toggle" },
 	{ name: "hillshading", toggle: "#hillshading-toggle" },
 	{ name: "contours", toggle: "#contours-toggle" },
+	{ name: "terrain", toggle: "#terrain-toggle", opaque: true },
 ];
 
 /** The opacity of a layer is folded out next to its name, and only offered while the layer is shown. */
@@ -110,14 +111,19 @@ export function setupBaseMap(routeMap) {
 		remember("map", { baseMap: chosenMap().toUpperCase() });
 		update();
 	});
-	for (const { name, toggle } of layers) {
+	for (const { name, toggle, opaque } of layers) {
 		toggle.checked = remembered.map[name];
 		toggle.addEventListener("change", () => {
 			remember("map", { [name]: toggle.checked });
 			update();
 		});
-		setupOpacity(routeMap, name, toggle);
+		if (!opaque) {
+			setupOpacity(routeMap, name, toggle);
+		}
 	}
+	// From above the mountains would look flat. Only when switched, otherwise the map keeps the angle it was left with.
+	const terrain = document.querySelector("#terrain-toggle");
+	terrain.addEventListener("change", () => routeMap.tilt(terrain.checked));
 	routeMap.map.on("zoom", updateContoursNote);
 	update();
 }

@@ -70,6 +70,10 @@ const WAYMARKED_TRAILS = `<a href="https://cycling.waymarkedtrails.org">Waymarke
 const MAPTERHORN = '<a href="https://mapterhorn.com/attribution">© Mapterhorn</a>';
 /** More detailed elevation data would show every ditch instead of the hills. */
 const TERRAIN_MAXZOOM = 14;
+/** Mountains in 3D are a bit higher than in reality, otherwise low ones could hardly be seen. */
+const TERRAIN_EXAGGERATION = 1.3;
+/** Angle of the map in degrees when they are switched on. It is also the largest one, so the horizon is never visible. */
+const TERRAIN_PITCH = 60;
 /** Meters between contour lines, by zoom. Few enough to label each of them. Further out they are too dense. */
 const CONTOUR_INTERVALS = { 11: [200], 12: [100], 14: [50] };
 export const CONTOUR_MINZOOM = 11;
@@ -412,7 +416,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	moveMapByScrolling(map, hold, mode);
 	zoomByPinchingInSafari(map);
 	map.on("moveend", () => {
-		localStorage.setItem(VIEW_KEY, JSON.stringify({ center: map.getCenter().toArray(), zoom: map.getZoom() }));
+		localStorage.setItem(VIEW_KEY, JSON.stringify({
+			center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
+		}));
 	});
 
 	/** The layers of the default map. */
@@ -441,10 +447,13 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		} else {
 			satelliteLayers.length = 0;
 		}
-		map.addSource("terrain", {
-			type: "raster-dem", tiles: [terrainUrl], encoding: "terrarium", tileSize: 512, maxzoom: TERRAIN_MAXZOOM,
-			attribution: MAPTERHORN,
-		});
+		// The shaded hills would be less detailed if they shared a source with the mountains in 3D.
+		for (const id of ["terrain", "terrain-3d"]) {
+			map.addSource(id, {
+				type: "raster-dem", tiles: [terrainUrl], encoding: "terrarium", tileSize: 512, maxzoom: TERRAIN_MAXZOOM,
+				attribution: MAPTERHORN,
+			});
+		}
 		map.addLayer({
 			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" }, paint: { ...RELIEF.standard, ...OPACITIES.hillshading.hillshading },
 		}, names);
@@ -746,7 +755,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			mode.scrolling = value;
 		},
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
-		setBaseMap: (name, { cycleRoutes, hillshading, contours }) => ready.then(() => {
+		setBaseMap: (name, { cycleRoutes, hillshading, contours, terrain }) => ready.then(() => {
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
 			satelliteLayers.forEach((layer) => show(layer, satellite));
@@ -772,8 +781,13 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			if (cycleRoutesUrl) {
 				show("cycle-routes", cycleRoutes);
 			}
+			if (terrain !== Boolean(map.getTerrain())) {
+				map.setTerrain(terrain ? { source: "terrain-3d", exaggeration: TERRAIN_EXAGGERATION } : null);
+			}
 			map.setPaintProperty("heatmap", "heatmap-color", heatColor(satellite ? "--color-heat-satellite" : "--color-heat"));
 		}),
+		/** Tilts the map to look at the mountains from the side, or back to look from above. */
+		tilt: (tilted) => ready.then(() => map.easeTo({ pitch: tilted ? TERRAIN_PITCH : 0, duration: 1000 })),
 		/** How opaque one of the layers on top of the map is, from 0 to 1. */
 		setLayerOpacity: (name, opacity) => ready.then(() => {
 			for (const [layer, paint] of Object.entries(OPACITIES[name])) {
