@@ -3,7 +3,6 @@ package de.wegelust.geo;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,40 +25,23 @@ public class SimplifiedLines {
 
 	/** What has to be stored together with the coordinates. */
 	public String write(List<Coordinate> coordinates) {
-		return coordinateJson.write(simplify(coordinates));
-	}
-
-	static List<Coordinate> simplify(List<Coordinate> coordinates) {
-		return Geo.simplify(coordinates, TOLERANCE_METERS, MAX_GAP_METERS).stream()
+		return coordinateJson.write(Geo.simplify(coordinates, TOLERANCE_METERS, MAX_GAP_METERS).stream()
 			.map(point -> new Coordinate(point.lon(), point.lat()))
-			.toList();
+			.toList());
 	}
 
 	/**
-	 * All lines of a user by id. Those that were stored before there were simplified ones are added.
+	 * All lines of a user by id.
 	 *
-	 * @param table with the columns coordinates and simplified
+	 * @param table with the column simplified
 	 */
 	public Map<Long, List<Coordinate>> findAll(String table, long userId) {
 		Map<Long, List<Coordinate>> lines = new LinkedHashMap<>();
-		Map<Long, List<Coordinate>> missing = new HashMap<>();
-		jdbc.sql("select id, simplified, case when simplified is null then coordinates end as coordinates from " + table
-				+ " where user_id = :userId order by id")
+		jdbc.sql("select id, simplified from " + table + " where user_id = :userId order by id")
 			.param("userId", userId)
 			.query(rs -> {
-				long id = rs.getLong("id");
-				String simplified = rs.getString("simplified");
-				if (simplified == null) {
-					missing.put(id, simplify(coordinateJson.read(rs.getString("coordinates"))));
-				}
-				lines.put(id, simplified == null ? missing.get(id) : coordinateJson.read(simplified));
+				lines.put(rs.getLong("id"), coordinateJson.read(rs.getString("simplified")));
 			});
-		// not while reading the rows, that would need a second connection. A line that was changed since then has a new one.
-		missing.forEach((id, line) ->
-			jdbc.sql("update " + table + " set simplified = :simplified::jsonb where id = :id and simplified is null")
-				.param("simplified", coordinateJson.write(line))
-				.param("id", id)
-				.update());
 		return lines;
 	}
 }

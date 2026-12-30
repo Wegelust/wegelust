@@ -395,24 +395,6 @@ class WebIntegrationTest {
 	}
 
 	@Test
-	void addsSimplifiedLinesToToursFromBefore() throws Exception {
-		mvc.perform(multipart("/touren/import").file(gpx("plan.gpx", "")).param("types", "PLANNED").param("bikes", "ROAD"));
-		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z")).param("types", "RIDDEN").param("bikes", "ROAD"));
-		for (String table : List.of("tour", "recording")) {
-			assertThat(jdbc.sql("select count(simplified) from " + table).query(Long.class).single()).isEqualTo(1);
-			jdbc.sql("update " + table + " set simplified = null").update();
-		}
-		events.publishEvent(new RecordingsChanged(USER.id()));
-
-		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features[0].properties.rides").value(1))
-			.andExpect(jsonPath("$.features[0].geometry.coordinates[1][1]").value(49.008));
-		mvc.perform(get("/api/recordings/lines")).andExpect(jsonPath("$.features[0].geometry.coordinates[1][1]").value(49.008));
-		for (String table : List.of("tour", "recording")) {
-			assertThat(jdbc.sql("select count(simplified) from " + table).query(Long.class).single()).isEqualTo(1);
-		}
-	}
-
-	@Test
 	void linesFollowChangesOfTours() throws Exception {
 		mvc.perform(get("/api/tours/lines")).andExpect(jsonPath("$.features", hasSize(0)));
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
