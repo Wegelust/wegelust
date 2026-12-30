@@ -129,7 +129,7 @@ Die Limits sind nicht dokumentiert. Laut Bedingungen darf Garmin sie jederzeit �
 
 Eine Webanwendung kann Apple Health nicht lesen, eine App auf dem iPhone muss die Fahrten schicken. Für den ersten Test gibt es dafür eine eigene App in [`ios/`](../ios/README.md). Auf der Watch ist nichts zu installieren: Apples Trainings-App zeichnet auf, das Workout landet mit seiner Route in Apple Health auf dem iPhone.
 
-1. Der Nutzer erstellt in Wegelust unter „Einstellungen → Verbundene Dienste → Apple Watch“ einen Token.
+1. Der Nutzer erstellt in Wegelust unter „Einstellungen → Verbundene Dienste → Apple“ einen Token.
 2. Er trägt Adresse und Token in der App ein.
 3. Die App zeigt die Radfahrten aus Apple Health und schickt die neuen auf Knopfdruck, oder auf Wunsch [von selbst](../ios/README.md#automatisch-senden): beim Öffnen und, wenn iOS sie weckt, im Hintergrund.
 

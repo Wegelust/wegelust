@@ -49,7 +49,7 @@ struct SettingsView: View {
 				} header: {
 					Text("Token")
 				} footer: {
-					Text("Den Token erstellst du in Wegelust unter „Einstellungen → Verbundene Dienste → Apple Watch“.")
+					Text("Den Token erstellst du in Wegelust unter „Einstellungen → Verbundene Dienste → Apple“.")
 				}
 				Section {
 					Button("Verbindung testen", action: runTest)

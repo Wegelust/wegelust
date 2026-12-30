@@ -141,7 +141,7 @@
 	<a class="forward" th:href="@{/einstellungen/dienste}" th:attrappend="aria-current=${view == 'services' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M8.25 11.75a3.25 3.25 0 0 0 4.6 0l3-3a3.25 3.25 0 0 0-4.6-4.6l-1 1M11.75 8.25a3.25 3.25 0 0 0-4.6 0l-3 3a3.25 3.25 0 0 0 4.6 4.6l1-1"/></svg>
 		<span class="group__title">Verbundene Dienste</span>
-		<span class="hint">Garmin, Apple Watch</span>
+		<span class="hint">Garmin, Apple</span>
 		<span class="forward__state" id="services-state"><th:block th:if="${servicesNotice != null}"><span th:replace="~{fragments/notice :: notice(${servicesNotice})}"></span></th:block></span>
 	</a>
 	<a class="forward" th:href="@{/konto}" th:attrappend="aria-current=${view == 'account' ? 'page' : null}">
@@ -291,8 +291,8 @@
 			<h3 class="field__label">Aus Garmin Connect</h3>
 			<p>Verbinde Wegelust einmal mit Garmin Connect, das geht unter <a th:href="@{/einstellungen/dienste#garmin}">Verbundene Dienste</a>. Neue Fahrten kommen nicht von allein, den <a th:href="@{/import}">Import</a> startest du nach einer Fahrt selbst.</p>
 		</th:block>
-		<h3 class="field__label">Von der Apple Watch</h3>
-		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple-watch}">Verbundene Dienste</a>.</p>
+		<h3 class="field__label">Aus Apple Health</h3>
+		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple}">Verbundene Dienste</a>.</p>
 		<h3 class="field__label">Aus einer Datei</h3>
 		<p>GPX, FIT oder ZIP aus Garmin Connect unter <a th:href="@{/import}">Import</a> auswählen oder in das Fenster ziehen. Das geht auch mit geplanten Touren.</p>
 	</details>
