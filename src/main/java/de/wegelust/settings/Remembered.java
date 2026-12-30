@@ -12,12 +12,8 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
-/**
- * What the user has chosen last, to start with it the next time.
- *
- * @param start where suggested round trips start, null if there was none yet
- */
-public record Remembered(MapChoice map, @Nullable Place start, TripForm trip) {
+/** What the user has chosen last, to start with it the next time. */
+public record Remembered(MapChoice map, TripForm trip) {
 
 	public enum BaseMap {
 		STANDARD, SATELLITE

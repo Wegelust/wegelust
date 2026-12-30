@@ -14,6 +14,7 @@ import { cumulativeDistances, distance, indexAt, part, project } from "./line.js
 import { setupLocation } from "./location.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
+import { createMissingPlace } from "./place-rows.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -151,7 +152,7 @@ createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
-setupLocation(routeMap);
+const myLocation = setupLocation(routeMap);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
@@ -183,7 +184,7 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 /** Whether round trips or trips are looked for, instead of planning a route. */
 const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
-const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply) => {
+const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, (suggestion, supply) => {
 	settings.elements.mode.value = "ROUND_TRIP";
 	const applied = [...suggestion.waypoints];
 	waypoints = applied;
@@ -200,7 +201,7 @@ const suggestions = createSuggestions(routeMap, bikeProfile, (suggestion, supply
 	});
 });
 
-const trips = createTrips(routeMap, bikeProfile, {
+const trips = createTrips(routeMap, bikeProfile, myLocation, {
 	onApply(variant, criteria) {
 		const applied = [...variant.waypoints];
 		waypoints = applied;
@@ -389,7 +390,7 @@ function waypointName(index) {
 		return poi ? nameOf(poi) : label;
 	}
 	if (index === 0) {
-		return "Start";
+		return myLocation.isHere(waypoints[0]) ? "Mein Standort" : "Start";
 	}
 	if (planningTrip()) {
 		return stopName(index);
@@ -404,15 +405,17 @@ function highlightMarkers(index = -1) {
 	});
 }
 
+/** Emphasizes the waypoint and moves the map there. Again ends that, unless the map has been moved away from it. */
 function mark(index) {
 	const waypoint = waypoints[index];
-	marked = marked === waypoint ? null : waypoint;
+	const position = [waypoint.lon, waypoint.lat];
+	marked = marked === waypoint && routeMap.isVisible(position) ? null : waypoint;
 	panel.querySelectorAll("[data-mark-waypoint]").forEach((name) => {
 		name.setAttribute("aria-pressed", waypoints[name.dataset.markWaypoint] === marked);
 	});
 	highlightMarkers(index);
-	if (marked && !routeMap.isVisible([waypoint.lon, waypoint.lat])) {
-		routeMap.focus([waypoint.lon, waypoint.lat]);
+	if (marked) {
+		routeMap.focus(position);
 	}
 }
 
@@ -490,7 +493,13 @@ function renderWaypoints() {
 		return;
 	}
 	const items = waypoints.map((_, index) => createStop(index));
-	if (returnsToStart(mode()) && waypoints.length > 1) {
+	if (waypoints.length === 0) {
+		items.push(createMissingPlace("S", "Start", { locate: myLocation.locateStart, onLocated: startAt }));
+	}
+	if (waypoints.length < 2 && !returnsToStart(mode())) {
+		items.push(createMissingPlace("1", "Ziel"));
+	}
+	if (returnsToStart(mode())) {
 		const back = element("li", "stop stop--return");
 		back.append(element("span", "stop__symbol", "S"), element("span", "stop__name", "Zurück am Start"),
 			element("span", "stop__distance"));
@@ -504,6 +513,13 @@ function renderWaypoints() {
 	hint.textContent = waypoints.length === 0
 		? "Klicke auf die Karte, um den Startpunkt zu setzen."
 		: "Klicke auf die Karte, um den nächsten Wegpunkt zu setzen.";
+}
+
+/** The user may have set the start on the map or done something else, while the browser was looking for the location. */
+function startAt(position) {
+	if (waypoints.length === 0 && !searching() && !saving && views.plannerVisible()) {
+		addWaypoint(position);
+	}
 }
 
 function createStop(index) {
