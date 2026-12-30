@@ -122,7 +122,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		if (selected !== null) {
 			hint.textContent = "Klicke neben die Runden, um die Auswahl aufzuheben.";
 		} else if (keepsStart()) {
-			hint.textContent = "Ziehe den Startpunkt auf der Karte, um ihn zu ändern.";
+			hint.textContent = "Ziehe den Startpunkt auf der Karte, um von dort neue Runden zu suchen.";
 		} else {
 			hint.textContent = start
 				? "Klicke auf die Karte, um den Startpunkt zu ändern."
@@ -149,12 +149,14 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		} while (waiting);
 	}
 
+	/** Resolves when the server has stopped the search. */
 	function clear() {
+		let stopped = Promise.resolve();
 		if (search) {
 			search.abort();
 			search = null;
 			// the server would only finish something nobody waits for
-			stopSearch().catch(() => {});
+			stopped = stopSearch().catch(() => {});
 		}
 		showSearch();
 		suggestions = [];
@@ -163,6 +165,7 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		button.disabled = false;
 		highlightOnMap(null);
 		select(null);
+		return stopped;
 	}
 
 	function renderStart() {
@@ -179,11 +182,18 @@ export function createSuggestions(routeMap, bikeProfile, onApply) {
 		marker.on("dragend", () => setStart(marker.getLngLat().wrap()));
 	}
 
-	function setStart({ lng, lat }) {
+	/** Replaces round trips from the previous start by new ones. */
+	async function setStart({ lng, lat }) {
+		const searchAgain = keepsStart();
 		start = { lon: lng, lat, label: null, poiId: null };
 		remember("start", { lon: lng, lat });
-		clear();
+		const stopped = clear();
 		renderStart();
+		if (searchAgain) {
+			// otherwise it could stop the new search
+			await stopped;
+			form.requestSubmit();
+		}
 	}
 
 	function details(suggestion, criteria) {
