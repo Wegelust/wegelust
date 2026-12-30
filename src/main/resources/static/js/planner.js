@@ -9,8 +9,9 @@ import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
+import { createInsertionPreview } from "./insertion-preview.js";
 import { createLineLabels } from "./line-labels.js";
-import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
+import { cumulativeDistances, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
@@ -22,7 +23,7 @@ import { createRoutePreview } from "./route-preview.js";
 import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
-import { insertionIndex, returnsToStart, stopsAround } from "./stops.js";
+import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -44,6 +45,7 @@ const historyButtons = $("#history");
 const undoButton = $("#undo");
 const redoButton = $("#redo");
 const resetButton = $("#reset");
+const clickModes = $("#click-mode");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
@@ -144,6 +146,14 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 	},
 	onCancel: removePreview,
 });
+const insertionPreview = createInsertionPreview(routeMap, (position) => {
+	// otherwise a click would only deselect the place, press the handle or do something else
+	if (!views.plannerVisible() || searching() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
+		return null;
+	}
+	const index = clickedIndex(position);
+	return stopsAround({ waypoints: waypoints.toSpliced(index, 0, unnamedWaypoint(position)), mode: mode() }, index);
+});
 // while planning the handle already follows the pointer
 createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place) => {
 	showPosition(place?.lngLat ?? null);
@@ -186,6 +196,7 @@ const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && c
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, (suggestion, supply) => {
 	settings.elements.mode.value = "ROUND_TRIP";
+	clickMode("insert").checked = true;
 	const applied = [...suggestion.waypoints];
 	waypoints = applied;
 	suggestion.supply?.stops.forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
@@ -247,10 +258,11 @@ function coveredByControls() {
 	const chartTop = chart.hidden ? map.bottom : chart.offsetTop;
 	// on small screens the panel is at the bottom and as wide as the map
 	const below = panel.width > map.width / 2;
+	const bottom = clickModes.hidden ? chartTop : Math.min(chartTop, clickModes.getBoundingClientRect().top);
 	return {
 		top: $("#navigation").getBoundingClientRect().bottom - map.top,
 		right: 0,
-		bottom: map.bottom - (below ? Math.min(panel.top, chartTop) : chartTop),
+		bottom: map.bottom - (below ? Math.min(panel.top, bottom) : bottom),
 		left: below ? 0 : panel.right - map.left,
 	};
 }
@@ -1000,6 +1012,8 @@ async function updateRoute() {
 	const current = new AbortController();
 	calculation = current;
 	routeHandle.hide();
+	insertionPreview.hide();
+	showClickModes();
 	showError("");
 	showSaveError("");
 	panel.dataset.loading = "";
@@ -1047,14 +1061,24 @@ async function updateRoute() {
 
 const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null, poiId: null });
 
-function addWaypoint(position) {
-	const waypoint = unnamedWaypoint(position);
-	if (planningTrip() && waypoints.length > 1) {
-		// a trip already has a destination
-		waypoints.splice(poiIndex(waypoint), 0, waypoint);
-	} else {
-		waypoints.push(waypoint);
+const clickMode = (value) => clickModes.querySelector(`[value="${value}"]`);
+
+/** Whether a click on the map extends the route instead of inserting a waypoint into it. A trip already has a destination. */
+const extending = () => !planningTrip() && clickMode("extend").checked;
+
+/** The choice only makes a difference once there is something to insert a waypoint into. */
+function showClickModes() {
+	if (waypoints.length < 2) {
+		clickMode("extend").checked = true;
 	}
+	clickModes.hidden = searching() || planningTrip() || waypoints.length < 2;
+}
+
+/** Where a click on the map adds a waypoint. */
+const clickedIndex = ({ lng, lat }) => (extending() ? waypoints.length : cheapestIndex(stops(), editableRoute(), [lng, lat]));
+
+function addWaypoint(position) {
+	waypoints.splice(clickedIndex(position), 0, unnamedWaypoint(position));
 	waypointsChanged();
 }
 
@@ -1069,25 +1093,6 @@ function insertWaypoint(waypoint, distanceFromStart) {
 	waypointsChanged();
 }
 
-/** Between the two waypoints where a straight way through the position is the shortest detour. */
-function insertionIndexWithoutRoute(position) {
-	const places = waypoints.map(({ lon, lat }) => [lon, lat]);
-	if (returnsToStart(mode()) && places.length > 1) {
-		places.push(places[0]);
-	}
-	let index = places.length;
-	let shortest = Infinity;
-	for (let i = 1; i < places.length; i++) {
-		const [before, after] = [places[i - 1], places[i]];
-		const detour = distance(before, position) + distance(position, after) - distance(before, after);
-		if (detour < shortest) {
-			shortest = detour;
-			index = i;
-		}
-	}
-	return index;
-}
-
 /** While the route is saved or loaded a change would be lost. */
 const canChangePois = () => views.plannerVisible() && !saving && !panel.inert;
 
@@ -1096,7 +1101,7 @@ function poiIndex({ lon, lat }) {
 	const current = editableRoute();
 	return current
 		? insertionIndex(stops(), current, project([lon, lat], current).distanceFromStart)
-		: insertionIndexWithoutRoute([lon, lat]);
+		: cheapestIndex(stops(), null, [lon, lat]);
 }
 
 /** The place becomes a waypoint, so it does not have to be remembered any longer. */
@@ -1174,6 +1179,24 @@ document.addEventListener("keydown", (event) => {
 	} else {
 		undo();
 	}
+});
+
+clickModes.addEventListener("change", () => insertionPreview.refresh());
+// otherwise the next key, for example Escape, would show the focus on it. A click with the keyboard has no detail.
+clickModes.addEventListener("click", ({ target, detail }) => detail > 0 && target.blur());
+// the dashed line shows at once what a click does now
+document.addEventListener("keydown", (event) => {
+	if (event.key !== "Escape" || event.defaultPrevented || clickModes.hidden || saving || routeMap.isMarkerHeld()
+		|| event.target.matches("input:not([type=radio])") || document.querySelector("dialog[open], :popover-open, .is-sorting")) {
+		return;
+	}
+	event.preventDefault();
+	const chosen = clickMode(extending() ? "insert" : "extend");
+	chosen.checked = true;
+	if (clickModes.contains(document.activeElement)) {
+		chosen.focus();
+	}
+	insertionPreview.refresh();
 });
 
 makeSortable(waypointList, ".stop--sortable", moveWaypoint);
@@ -1282,6 +1305,8 @@ async function open(id, source = null) {
 	if (tour) {
 		settings.elements.mode.value = tour.mode;
 		selectBikeProfile(tour.profile);
+		// it is already complete
+		clickMode("insert").checked = true;
 	} else {
 		// browsers may restore the previous choice when the page is reloaded
 		showProfileChoice();

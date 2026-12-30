@@ -904,6 +904,13 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<a class="button button--outline map-popover__action" th:href="@{/einstellungen/karte}">So geht’s</a>
 	</div>
 </div>
+<fieldset class="click-mode switch" id="click-mode" hidden>
+	<legend class="visually-hidden">Ein Klick auf die Karte</legend>
+	<div class="switch__options">
+		<label class="switch__option" title="Ein Klick auf die Karte verlängert die Route (Esc wechselt)"><input type="radio" name="click-mode" value="extend" checked><span>Anhängen</span></label>
+		<label class="switch__option" title="Ein Klick auf die Karte fügt einen Wegpunkt dazwischen ein (Esc wechselt)"><input type="radio" name="click-mode" value="insert"><span>Einfügen</span></label>
+	</div>
+</fieldset>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
 
 <div class="file-drop" id="file-drop" hidden><p class="file-drop__text">Dateien oder Komoot-Ordner hier ablegen</p></div>
