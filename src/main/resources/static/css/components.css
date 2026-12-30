@@ -856,6 +856,17 @@ a.switch__option {
 	scroll-padding-top: calc(var(--subpanel-head-height) + 3.5rem);
 }
 
+/* what to do with the content, stays visible while that is scrolled */
+.subpanel__foot {
+	position: sticky;
+	bottom: 0;
+	z-index: 3;
+	display: grid;
+	padding: var(--space-3) var(--space-4);
+	border-top: 1px solid var(--color-line);
+	background: var(--color-surface);
+}
+
 /* Next to the panel it would cover the box for the map. It covers the panel instead, whose title and icons stay visible. */
 @media (48rem < width <= 68.25rem) {
 	.subpanel {
@@ -2689,6 +2700,18 @@ button.line-label {
 	max-height: 40dvh;
 	padding: 3px;
 	list-style: none;
+}
+
+/* the page is scrolled instead */
+.subpanel .import-files__list {
+	overflow: visible;
+	max-height: none;
+}
+
+.import-files__choices {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-2);
 }
 
 .import-files__item {

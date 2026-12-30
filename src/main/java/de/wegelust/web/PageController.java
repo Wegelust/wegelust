@@ -248,6 +248,12 @@ class PageController {
 		return user.isDemo() ? "redirect:/import" : page.show("komoot-export", user, model);
 	}
 
+	/** Only the browser knows the tours in the folder, and forgets them when the page is loaded again. */
+	@GetMapping("/import/komoot/touren")
+	String komootTours() {
+		return "redirect:/import";
+	}
+
 	@GetMapping("/einstellungen")
 	String settings(@AuthenticationPrincipal SignedInUser user, Model model) {
 		return page.show("settings", user, model);

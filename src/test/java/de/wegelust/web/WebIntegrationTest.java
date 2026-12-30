@@ -586,6 +586,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/import/komoot")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"komoot-export\"")))
 			.andExpect(content().string(containsString("href=\"/import/komoot\" aria-current=\"page\"")));
+		mvc.perform(get("/import/komoot/touren")).andExpect(redirectedUrl("/import"));
 	}
 
 	@Test
