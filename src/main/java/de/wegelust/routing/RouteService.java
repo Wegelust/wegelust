@@ -4,6 +4,7 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.WegelustProperties;
 import jakarta.annotation.PreDestroy;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -109,6 +110,23 @@ public class RouteService {
 	 */
 	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled) {
 		return calculateLegs(stops, profile, cancelled, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join()));
+	}
+
+	/** Routes between each pair of stops, for a search. Null where there is no way. */
+	List<RoutingProvider.@Nullable Leg> findLegs(List<List<Coordinate>> pairs, BikeProfile profile) {
+		List<CompletableFuture<RoutingProvider.@Nullable Leg>> futures = pairs.stream()
+			.map(pair -> CompletableFuture.<RoutingProvider.@Nullable Leg>supplyAsync(() -> {
+				try {
+					return provider.route(pair.getFirst(), pair.getLast(), profile);
+				} catch (RoutingException e) {
+					if (e.isServiceUnavailable()) {
+						throw e;
+					}
+					return null;
+				}
+			}, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())))
+			.toList();
+		return futures.stream().map(RouteService::join).toList();
 	}
 
 	/**

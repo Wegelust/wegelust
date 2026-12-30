@@ -160,6 +160,7 @@
 	<footer class="group tour-foot">
 		<button class="button" type="button" th:data-garmin-course="@{/touren/{id}/fit(id=${tour.id})}" th:data-name="${tour.name}">Auf Garmin-Gerät kopieren</button>
 		<p class="message" role="status" data-garmin-message hidden></p>
+		<th:block th:if="${tour.mode.name() == 'IMPORTED'}"><a th:replace="~{:: plan(${'/touren/' + tour.id})}"></a></th:block>
 	</footer>
 </article>
 
@@ -236,12 +237,9 @@
 		</ul>
 	</details>
 
-	<form class="group tour-foot" method="post" th:action="@{/aufzeichnungen/{id}/plan(id=${recording.id})}" th:if="${#lists.isEmpty(plans)}">
-		<button class="button button--quiet tour-foot__plan" type="submit">
-			<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2"/><circle cx="15" cy="5" r="2"/><path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></svg>
-			Als Plan übernehmen
-		</button>
-	</form>
+	<footer class="group tour-foot">
+		<a th:replace="~{:: plan(${'/aufzeichnungen/' + recording.id})}"></a>
+	</footer>
 </article>
 
 <th:block th:fragment="pictures(path)" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
@@ -322,6 +320,12 @@
 		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.75 4.25 3 3L7 16H4v-3zM10.75 6.25l3 3"/></svg>
 	</button>
 </th:block>
+
+<!--/* what is finished stays as it is, but can be the start of something new */-->
+<a class="button button--quiet tour-foot__plan" th:fragment="plan(path)" th:href="@{${path + '/planen'}}">
+	<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2"/><circle cx="15" cy="5" r="2"/><path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></svg>
+	Neue Tour daraus planen
+</a>
 
 <!--/* the bike is null if it can not be changed */-->
 <th:block th:fragment="edit(path, name, bike, question)">

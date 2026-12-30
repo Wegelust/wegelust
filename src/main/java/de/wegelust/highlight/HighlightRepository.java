@@ -337,19 +337,6 @@ public class HighlightRepository {
 		}
 	}
 
-	/** The highlights of a ride, for a plan that is made from it. */
-	@Transactional
-	public void copyToTour(long userId, long recordingId, long tourId) {
-		pois.lock(userId);
-		jdbc.sql("""
-				insert into tour_highlight (tour_id, highlight_id)
-				select t.id, h.highlight_id from tour t, recording r join recording_highlight h on h.recording_id = r.id
-				where t.user_id = :userId and t.id = :tourId and r.user_id = :userId and r.id = :recordingId
-				  and h.highlight_id is not null
-				on conflict do nothing""")
-			.param("userId", userId).param("tourId", tourId).param("recordingId", recordingId).update();
-	}
-
 	/** Recognizes it by its position. The user may have changed the rest. */
 	private long findOrCreate(long userId, Highlight highlight) {
 		return jdbc.sql("""

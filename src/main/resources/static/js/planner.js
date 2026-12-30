@@ -1,4 +1,4 @@
-import { calculateRoute, createTour, loadTour, updateTour } from "./api.js";
+import { calculateRoute, createDraft, createTour, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
@@ -58,6 +58,8 @@ let waypointPois = new Map();
 let route = null;
 /** Whether the route is a file that has not been imported yet. */
 let previewingImport = false;
+/** The line that a new route has been made from, if there is one. */
+let original = [];
 let markers = [];
 /** The named waypoints in the elevation profile by their index. */
 let stopPlaces = {};
@@ -281,6 +283,7 @@ function modeChanged() {
 	});
 	$("#stops").hidden = searching() || planningTrip();
 	$("#trip-days").hidden = !planningTrip();
+	showOriginal();
 	showHistory();
 	return waypointsChanged();
 }
@@ -737,6 +740,15 @@ function showImport(file) {
 		markClimbs();
 		routeMap.fit(route.coordinates, { animate: true });
 	}
+}
+
+/** Where the route takes the same way it covers this line. */
+function showOriginal() {
+	const visible = original.length > 0 && !searching();
+	routeMap.setOriginal(visible ? original : []);
+	$("#original").hidden = !visible;
+	$("#original-text").textContent = visible
+		? "Die graue Linie ist die ursprüngliche Strecke. Wo du sie siehst, verläuft die neue Route anders." : "";
 }
 
 /** Shows the route that is being planned. */
@@ -1216,8 +1228,11 @@ saveForm.addEventListener("submit", async (event) => {
 	}
 });
 
-/** Opens a saved tour, or starts a new route if there is no id. The settings stay for a new route. */
-async function open(id) {
+/**
+ * Opens a saved tour, or starts a new route if there is no id. It may follow a `source`, the path of an imported tour or
+ * a ride. Otherwise the settings stay for a new route.
+ */
+async function open(id, source = null) {
 	const opening = ++openings;
 	calculation?.abort();
 	held = null;
@@ -1232,13 +1247,23 @@ async function open(id) {
 	limits = null;
 	ownSpeed = null;
 	selectedDay = null;
+	original = [];
+	showOriginal();
 	steps.start(routeState());
 	let tour = null;
 	let problem = "";
-	if (id) {
+	if (id || source) {
 		panel.inert = true;
+		if (source) {
+			// takes some seconds
+			showRoute(null);
+			renderWaypoints();
+			showError("");
+			$("#original").hidden = false;
+			$("#original-text").textContent = "Die Route wird entlang der Strecke berechnet …";
+		}
 		try {
-			tour = await loadTour(id);
+			tour = await (source ? createDraft(source) : loadTour(id));
 		} catch (error) {
 			problem = error.message;
 		}
@@ -1248,11 +1273,12 @@ async function open(id) {
 	}
 	panel.inert = false;
 	tourId = tour ? id : null;
+	original = tour?.original ?? [];
 	waypoints = tour?.waypoints ?? [];
 	pois = [...(tour?.pois ?? []), ...(tour?.highlights ?? []).map(storedPoi)];
 	waypointPois = poisById(tour?.waypointPois);
 	saveForm.elements.name.value = tour?.name ?? "";
-	$("#cancel").href = tour ? `/touren/${id}` : "/touren";
+	$("#cancel").href = source ?? (tour ? `/touren/${id}` : "/touren");
 	limits = tour?.limits ?? null;
 	ownSpeed = tour?.speed ?? null;
 	choosingTrip = !tour;
@@ -1266,7 +1292,9 @@ async function open(id) {
 	steps.start(routeState());
 	modeChanged();
 	savedState = tour && editorState();
-	if (tour) {
+	if (source && tour) {
+		routeMap.fit(original);
+	} else if (tour) {
 		showRoute(tour);
 		showDistances();
 		routeMap.fit(tour.coordinates);
@@ -1279,6 +1307,8 @@ function close() {
 	openings++;
 	panel.inert = false;
 	tourId = null;
+	original = [];
+	showOriginal();
 	waypoints = [];
 	pois = [];
 	marked = null;

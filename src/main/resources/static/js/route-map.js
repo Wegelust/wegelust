@@ -489,7 +489,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		if (cycleRoutesUrl) {
 			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		}
-		for (const source of ["heatmap", "tours", "suggestions", "supplies", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "sections", "highlight", "gaps"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -563,6 +563,14 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			map.addLayer({ id, type: "line", source: id, layout, paint: { "line-gradient": invisible, "line-width": 3 } });
 		});
 		// below the route, so that only what differs from it is visible
+		map.addLayer({
+			id: "original-outline", type: "line", source: "original", layout,
+			paint: { "line-color": "#ffffff", "line-width": lineWidth(...PLANNED_WIDTH.outline) },
+		});
+		map.addLayer({
+			id: "original", type: "line", source: "original", layout,
+			paint: { "line-color": token("--color-text-muted"), "line-width": lineWidth(...PLANNED_WIDTH.line) },
+		});
 		const detoursLayout = { "line-join": "round", "line-sort-key": ["to-number", highlighted] };
 		const detourOpacity = ["case", highlighted, 1, PREVIEW_OPACITY];
 		map.addLayer({
@@ -741,6 +749,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			})))),
 		metersPerPixel: () => EQUATOR * Math.cos((map.getCenter().lat * Math.PI) / 180) / (WORLD_SIZE * 2 ** map.getZoom()),
 		/** The way through a waypoint that is still held. */
+		/** The line that a new route has been made from. */
+		setOriginal: (coordinates) => setData("original", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** The ways through remembered places in parts, each with its coordinates and whether it is highlighted. */
 		setDetours: (detours) => setData("detours", collection(detours

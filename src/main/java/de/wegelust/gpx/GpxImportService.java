@@ -332,14 +332,6 @@ public class GpxImportService {
 		return name.codePointCount(0, name.length()) <= MAX_NAME_LENGTH ? name : name.substring(0, name.offsetByCodePoints(0, MAX_NAME_LENGTH));
 	}
 
-	/** Makes a plan from a ride, to ride it again. If there already is one, that is the result. */
-	public long planFrom(long userId, Recording recording) {
-		storage.check(userId);
-		long id = storeTour(userId, recording.name(), recording.bike(), List.of(), List.of(), recording.coordinates()).id();
-		highlights.copyToTour(userId, recording.id(), id);
-		return id;
-	}
-
 	private Stored storeTour(long userId, String name, Bike bike, List<RememberedPoi> pois, List<Highlight> recommended,
 							 List<Coordinate> line) {
 		String hash = hash(line, null);

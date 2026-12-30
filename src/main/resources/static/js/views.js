@@ -49,7 +49,7 @@ const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
 /**
  * The view that belongs to a path, or null if it is not one of the views. The planner may have the `id` of the tour
- * to edit. Tours have the `kind` of their list, and `selected` tells whether the path is one of them.
+ * to edit, or the `source` that a new route follows. Tours have the `kind` of their list, and `selected` tells whether the path is one of them.
  */
 function parse(path) {
 	if (VIEWS[path]) {
@@ -58,6 +58,10 @@ function parse(path) {
 	const edited = path.match(/^\/touren\/(\d+)\/bearbeiten$/);
 	if (edited) {
 		return { path, view: "planner", id: edited[1] };
+	}
+	const source = path.match(/^((?:\/touren|\/aufzeichnungen)\/\d+)\/planen$/);
+	if (source) {
+		return { path, view: "planner", id: null, source: source[1] };
 	}
 	const match = path.match(/^(\/touren|\/aufzeichnungen)(\/\d+)?$/);
 	return match && {
@@ -342,7 +346,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			showTour(null);
 			if (target.view === "planner") {
 				show("planner");
-				planner.open(target.id);
+				planner.open(target.id, target.source);
 				return;
 			}
 			planner.close();

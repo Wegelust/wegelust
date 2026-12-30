@@ -59,6 +59,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] „Auf Garmin-Gerät kopieren“ kopiert eine Tour als FIT-Strecke in den Ordner `Garmin/NewFiles` eines per Kabel angeschlossenen Geräts. Der Browser schreibt selbst auf das Laufwerk, deshalb geht das auch, wenn Wegelust auf einem Server läuft. Vorgemerkte Orte und Übernachtungen sind als Streckenpunkte dabei. Einzelheiten stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - [x] GPX-Import mit mehreren Dateien, Auswahl geplant oder gefahren, Erkennung von Duplikaten
 - Importierte Planungen behalten ihren Verlauf und haben keine Wegpunkte. Sie lassen sich umbenennen, aber nicht umplanen.
+- [x] „Neue Tour daraus planen“ öffnet den Planer mit einer Route entlang einer importierten Strecke oder einer Fahrt, um sie zu ändern. Wegelust sucht dafür Wegpunkte, mit denen die berechnete Route der Strecke folgt. Wo das nicht geht, zum Beispiel weil ein Weg in der Karte fehlt, verläuft sie anders, und die ursprüngliche Strecke ist grau zu sehen. Das Original bleibt, wie es ist, und gespeichert wird erst mit „Speichern“.
 
 ### Phase 3: Heatmap
 

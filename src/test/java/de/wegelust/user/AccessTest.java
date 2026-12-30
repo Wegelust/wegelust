@@ -325,8 +325,6 @@ class AccessTest {
 		jdbc.sql("update recording set gpx = :gpx").param("gpx", randomBytes(21_000)).update();
 		mvc.perform(post("/api/tours").with(user(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(TOUR))
 			.andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.detail").value(containsString("voll")));
-		mvc.perform(post("/aufzeichnungen/" + recording + "/plan").with(user(anna)).with(csrf()))
-			.andExpect(status().isUnprocessableContent());
 		assertThat(tours.findAll(anna.id())).hasSize(1);
 	}
 
