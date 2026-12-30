@@ -168,17 +168,19 @@ class ApiController {
 			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
 	}
 
-	/** The simplified lines of all tours, those on top have the highest order. */
+	/** The simplified lines of all tours and how often they have been ridden, those on top have the highest order. */
 	@GetMapping("/tours/lines")
 	Map<String, Object> tourLines(@AuthenticationPrincipal SignedInUser user) {
 		List<TourOverviewService.Line> lines = overview.lines(user.id());
+		Map<Long, List<Long>> rides = overview.ridesByTour(user.id());
 		Map<Long, String> names = tours.findAll(user.id()).stream().collect(toMap(TourSummary::id, TourSummary::name));
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
 				"id", lines.get(order).id(),
 				"properties", Map.of("color", lines.get(order).color(), "order", order,
-					"name", names.getOrDefault(lines.get(order).id(), "")),
+					"name", names.getOrDefault(lines.get(order).id(), ""),
+					"rides", rides.getOrDefault(lines.get(order).id(), List.of()).size()),
 				"geometry", lineString(lines.get(order).coordinates())))
 			.toList();
 		return Map.of("type", "FeatureCollection", "features", features);

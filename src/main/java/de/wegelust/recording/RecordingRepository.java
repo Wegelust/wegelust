@@ -204,7 +204,7 @@ public class RecordingRepository {
 	public void changeBike(long userId, long id, Bike bike) {
 		jdbc.sql("update recording set bike = :bike where user_id = :userId and id = :id")
 			.param("userId", userId).param("id", id).param("bike", bike.name()).update();
-		events.publishEvent(new RecordingsChanged(userId));
+		events.publishEvent(new RecordingsChanged(userId, false));
 	}
 
 	public void delete(long userId, long id) {

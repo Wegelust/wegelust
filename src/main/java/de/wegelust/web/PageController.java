@@ -170,7 +170,6 @@ class PageController {
 	@GetMapping("/touren")
 	String tours(@AuthenticationPrincipal SignedInUser user, Model model) {
 		model.addAttribute("tours", tours.findAll(user.id()));
-		model.addAttribute("ridesByTour", overview.ridesByTour(user.id()));
 		return toursPage("planned", user, model);
 	}
 
@@ -183,15 +182,22 @@ class PageController {
 	@GetMapping("/touren/{id}")
 	String tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
 		Tour tour = find(user, id);
-		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
 		model.addAttribute("tour", tour);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
-		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
 		Settings rules = settings.get(user.id());
 		model.addAttribute("speed", speed(user, tour));
 		addClimbs(tour.coordinates(), rules, model);
 		return toursPage("tour", user, model);
+	}
+
+	/** The rides along a tour. The page loads them afterwards, because all lines may have to be compared for that. */
+	@GetMapping("/touren/{id}/fahrten")
+	String ridesOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
+		find(user, id);
+		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
+		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
+		return "fragments/tours :: rides";
 	}
 
 	@GetMapping("/aufzeichnungen/{id}")
@@ -203,12 +209,19 @@ class PageController {
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
 			.map(times -> RideView.of(times, recording.distanceMeters(), Duration.ofMinutes(rules.pauseMinutes())))
 			.orElse(null));
+		addClimbs(recording.coordinates(), rules, model);
+		return toursPage("recording", user, model);
+	}
+
+	/** The tours that a ride followed, loaded afterwards like the rides of a tour. */
+	@GetMapping("/aufzeichnungen/{id}/touren")
+	String toursOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
+		findRecording(user, id);
 		Map<Long, List<Long>> rides = overview.ridesByTour(user.id());
 		model.addAttribute("plans", tours.findAll(user.id()).stream()
 			.filter(tour -> rides.getOrDefault(tour.id(), List.of()).contains(id))
 			.toList());
-		addClimbs(recording.coordinates(), rules, model);
-		return toursPage("recording", user, model);
+		return "fragments/tours :: plans";
 	}
 
 	private static void addClimbs(List<Coordinate> line, Settings rules, Model model) {

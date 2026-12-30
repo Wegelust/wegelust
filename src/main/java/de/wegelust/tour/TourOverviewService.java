@@ -6,8 +6,8 @@ import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.user.UserCache;
 import org.jspecify.annotations.Nullable;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -16,6 +16,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 /**
@@ -30,25 +31,36 @@ public class TourOverviewService {
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
-	private final UserCache<Lines> cache = new UserCache<>(Lines::new);
+	private final UserCache<Lazy<Overview>> overviews = new UserCache<>(userId -> new Lazy<>(() -> calculateOverview(userId)));
+	/** Kept apart, because they stay the same when a tour changes. */
+	private final UserCache<Lazy<List<RideLine>>> rideLines = new UserCache<>(userId -> new Lazy<>(() -> calculateRideLines(userId)));
 
 	TourOverviewService(TourRepository tours, RecordingRepository recordings) {
 		this.tours = tours;
 		this.recordings = recordings;
 	}
 
-	@EventListener
+	/** Not before the commit, otherwise somebody asking in the meantime would keep the old lines. */
+	@TransactionalEventListener(fallbackExecution = true)
+	void on(ToursChanged event) {
+		overviews.forget(event.userId());
+	}
+
+	@TransactionalEventListener(fallbackExecution = true)
 	void on(RecordingsChanged event) {
-		cache.forget(event.userId());
+		if (event.lines()) {
+			overviews.forget(event.userId());
+			rideLines.forget(event.userId());
+		}
 	}
 
 	public List<Line> lines(long userId) {
-		return cache.get(userId).overview().lines;
+		return overviews.get(userId).get().lines;
 	}
 
 	/** One line for all rides along the same way, because only the one on top would be visible. */
 	public List<RideLine> rideLines(long userId) {
-		return cache.get(userId).rideLines();
+		return rideLines.get(userId).get();
 	}
 
 	/** @param rides lines by id. The first ride of a way represents it, so colors stay when one is added. */
@@ -80,7 +92,7 @@ public class TourOverviewService {
 
 	/** The rides that followed a tour, by the id of the tour. Tours that have not been ridden are missing. */
 	public Map<Long, List<Long>> ridesByTour(long userId) {
-		return cache.get(userId).overview().rides;
+		return overviews.get(userId).get().rides;
 	}
 
 	/** A ride belongs to a tour if both cover each other. Passing a short tour on a long ride is not enough. */
@@ -144,35 +156,35 @@ public class TourOverviewService {
 	public record RideLine(Line line, List<Long> rides) {
 	}
 
-	/** Those of one user. */
-	private final class Lines {
+	private Overview calculateOverview(long userId) {
+		Map<Long, List<Coordinate>> lines = tours.findAllCoordinates(userId);
+		Map<Long, ComparableLine> rides = comparable(recordings.findAllCoordinates(userId));
+		return new Overview(calculate(lines, rides.values()), match(comparable(lines), rides));
+	}
 
-		private final long userId;
-		private @Nullable Overview overview;
-		private @Nullable List<RideLine> rideLines;
+	private List<RideLine> calculateRideLines(long userId) {
+		return groupRides(recordings.findAllCoordinates(userId));
+	}
 
-		private Lines(long userId) {
-			this.userId = userId;
+	/** Calculated by the first one asking, others wait for it. */
+	private static final class Lazy<T> {
+
+		private final Supplier<T> calculation;
+		private @Nullable T value;
+
+		private Lazy(Supplier<T> calculation) {
+			this.calculation = calculation;
 		}
 
-		private synchronized Overview overview() {
-			Map<Long, List<Coordinate>> current = tours.findAllCoordinates(userId);
-			if (overview == null || !current.equals(overview.tours)) {
-				Map<Long, ComparableLine> rides = comparable(recordings.findAllCoordinates(userId));
-				overview = new Overview(current, calculate(current, rides.values()), match(comparable(current), rides));
+		private synchronized T get() {
+			if (value == null) {
+				value = calculation.get();
 			}
-			return overview;
-		}
-
-		private synchronized List<RideLine> rideLines() {
-			if (rideLines == null) {
-				rideLines = groupRides(recordings.findAllCoordinates(userId));
-			}
-			return rideLines;
+			return value;
 		}
 	}
 
-	private record Overview(Map<Long, List<Coordinate>> tours, List<Line> lines, Map<Long, List<Long>> rides) {
+	private record Overview(List<Line> lines, Map<Long, List<Long>> rides) {
 	}
 
 	private static final class Candidate {
