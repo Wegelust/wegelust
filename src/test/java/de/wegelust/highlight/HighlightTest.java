@@ -346,7 +346,7 @@ class HighlightTest {
 		performAs(ben, delete("/api/highlights/1")).andExpect(status().isNotFound());
 		performAs(ben, post("/api/highlights/1/decision?decision=GONE")).andExpect(status().isNotFound());
 		performAs(ben, delete("/api/highlights/1/pictures/1")).andExpect(status().isNotFound());
-		performAs(ben, post("/bilder/1/delete")).andExpect(status().isNotFound());
+		performAs(ben, post("/bilder/delete?picture=1")).andExpect(status().isNotFound());
 
 		share(false);
 		shared(ben).andExpect(jsonPath("$.highlights", hasSize(0)));

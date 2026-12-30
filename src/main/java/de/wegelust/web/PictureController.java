@@ -25,6 +25,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Pictures of tours and recordings. */
 @Controller
@@ -91,8 +92,13 @@ class PictureController {
 		return "redirect:" + owner.path();
 	}
 
-	@PostMapping("/bilder/{id}/delete")
-	String delete(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		return "redirect:" + pictures.delete(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).path();
+	/** Those that are already gone do not prevent the others. */
+	@PostMapping("/bilder/delete")
+	String delete(@AuthenticationPrincipal SignedInUser user, @RequestParam("picture") List<Long> ids) {
+		List<PictureOwner> owners = ids.stream().map(id -> pictures.delete(user.id(), id)).flatMap(Optional::stream).toList();
+		if (owners.isEmpty()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		return "redirect:" + owners.getFirst().path();
 	}
 }

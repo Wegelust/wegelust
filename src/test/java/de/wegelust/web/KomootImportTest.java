@@ -229,12 +229,27 @@ class KomootImportTest {
 		send(komoot(1, "Albtal", 8, ""), "PLANNED", false);
 		byte[] photo = Photos.plain(30, 20, "jpeg");
 		sendPicture(1, photo);
-		mvc.perform(post("/bilder/1/delete").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/bilder/delete?picture=1").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/touren/1"));
 		sendPicture(1, photo);
 
 		show("/bilder/1").andExpect(status().isNotFound());
 		show("/touren/1").andExpect(content().string(not(containsString("data-picture=\"/bilder"))));
 		assertThat(jdbc.sql("select content is null and thumbnail is null from picture").query(Boolean.class).single()).isTrue();
+	}
+
+	@Test
+	void deletesSeveralPictures() throws Exception {
+		send(komoot(1, "Albtal", 8, ""), "PLANNED", false);
+		for (int width : List.of(30, 40, 50)) {
+			sendPicture(1, Photos.plain(width, 20, "jpeg"));
+		}
+		show("/touren/1").andExpect(content().string(containsString("Bilder (3)")));
+
+		// one is already gone
+		mvc.perform(post("/bilder/delete?picture=9&picture=1&picture=3").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/touren/1"));
+		show("/touren/1").andExpect(content().string(containsString("Bilder (1)")))
+			.andExpect(content().string(containsString("data-picture=\"/bilder/2\"")));
+		mvc.perform(post("/bilder/delete?picture=1").with(user(anna)).with(csrf())).andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -251,7 +266,7 @@ class KomootImportTest {
 			mvc.perform(get(path).with(user(ben))).andExpect(status().isNotFound());
 			mvc.perform(get(path)).andExpect(status().is3xxRedirection());
 		}
-		mvc.perform(post("/bilder/1/delete").with(user(ben)).with(csrf())).andExpect(status().isNotFound());
+		mvc.perform(post("/bilder/delete?picture=1").with(user(ben)).with(csrf())).andExpect(status().isNotFound());
 		mvc.perform(multipart("/touren/1/bilder").file(new MockMultipartFile("files", "a.jpg", null, Photos.plain(30, 20, "jpeg")))
 			.with(user(ben)).with(csrf())).andExpect(status().isNotFound());
 		mvc.perform(multipart("/api/import/komoot/1/pictures").file(new MockMultipartFile("file", "a.jpg", null, Photos.plain(30, 20, "jpeg")))
