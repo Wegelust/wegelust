@@ -48,6 +48,9 @@ const SCROLL_LINE = 40;
 /** Of the part of the route that is about to be replaced, and of the preview that replaces it or leads to a remembered place. */
 const FADED_OPACITY = 0.3;
 const PREVIEW_OPACITY = 0.6;
+/** Of a line while something is calculated for it, and how long it takes to get there, in milliseconds. */
+const PULSE_OPACITY = 0.35;
+const PULSE_DURATION = 800;
 /** Of the other lines behind a selected tour. */
 const DIMMED_OPACITY = 0.35;
 /** How long the ridden ways take to appear and to disappear, in milliseconds. */
@@ -680,6 +683,31 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	}
 
 	/** When the data of the default map was exported, as year, month and day. Null if its address does not tell. */
+	let pulse = null;
+
+	function pulseOriginal(pulsing) {
+		clearInterval(pulse);
+		pulse = null;
+		const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+		let faint = false;
+		const fade = (opacity) => ready.then(() => ["original-outline", "original"].forEach((layer) => {
+			map.setPaintProperty(layer, "line-opacity-transition", { duration: PULSE_DURATION, delay: 0 });
+			map.setPaintProperty(layer, "line-opacity", opacity);
+		}));
+		const next = () => {
+			faint = !faint;
+			fade(faint ? PULSE_OPACITY : 1);
+		};
+		if (!pulsing) {
+			fade(1);
+		} else if (calm) {
+			fade(PREVIEW_OPACITY);
+		} else {
+			next();
+			pulse = setInterval(next, PULSE_DURATION);
+		}
+	}
+
 	async function dataDate() {
 		await ready;
 		const tiles = () => map.getSource("openmaptiles")?.tiles;
@@ -749,8 +777,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			})))),
 		metersPerPixel: () => EQUATOR * Math.cos((map.getCenter().lat * Math.PI) / 180) / (WORLD_SIZE * 2 ** map.getZoom()),
 		/** The way through a waypoint that is still held. */
-		/** The line that a new route has been made from. */
-		setOriginal: (coordinates) => setData("original", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		/** The line that a new route is made from. It pulses as long as that is calculated. */
+		setOriginal(coordinates, pulsing) {
+			setData("original", collection(coordinates.length > 1 ? [line(coordinates)] : []));
+			pulseOriginal(pulsing && coordinates.length > 1);
+		},
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** The ways through remembered places in parts, each with its coordinates and whether it is highlighted. */
 		setDetours: (detours) => setData("detours", collection(detours
