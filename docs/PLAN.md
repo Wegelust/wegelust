@@ -39,6 +39,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Wegpunkte setzen, verschieben und löschen
 - [x] Wegpunkte einfügen, indem die Route an einer beliebigen Stelle gezogen wird
 - [x] Eine gestrichelte Linie am Mauszeiger zeigt vor dem Klick, mit welchen Wegpunkten der neue verbunden wird
+- [x] Umschalter unten auf der Karte: „Anhängen“ verlängert die Route mit jedem Klick, „Einfügen“ setzt den Wegpunkt dorthin, wo der Umweg am kleinsten ist. Neue Routen beginnen mit Anhängen, gespeicherte Touren mit Einfügen. Esc wechselt zwischen beiden. Bei Mehrtagestouren fügt ein Klick immer ein.
 - [x] Beim Ziehen zeigt eine gedimmte Vorschau die neue Route. Nur die Abschnitte vor und nach dem Wegpunkt werden dafür berechnet.
 - [x] Die Karte bewegt sich mit, wenn ein Wegpunkt an ihrem Rand gehalten wird
 - [x] Scrollen zoomt die Karte. Unter „Einstellungen → Karte“ lässt sich wählen, dass es sie verschiebt (mit Shift horizontal), zum Beispiel um mit der Maus einen Wegpunkt zu halten und mit dem Touchpad die Karte zu bewegen. Strg/Cmd + Mausrad und Pinch zoomen immer. Maus und Touchpad verhalten sich gleich, weil Browser sie nicht unterscheiden.

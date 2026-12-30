@@ -6,6 +6,8 @@
 export function createInsertionPreview(routeMap, stopsAt) {
 	const { map } = routeMap;
 	let visible = false;
+	/** Where the pointer has been last. */
+	let pointer = null;
 	/** The next frame, because the pointer may move several times until then. */
 	let frame = null;
 
@@ -35,10 +37,19 @@ export function createInsertionPreview(routeMap, stopsAt) {
 			return;
 		}
 		cancelAnimationFrame(frame);
-		frame = requestAnimationFrame(() => update(lngLat.wrap()));
+		pointer = lngLat.wrap();
+		frame = requestAnimationFrame(() => update(pointer));
 	});
 	map.on("movestart", hide);
 	map.getCanvasContainer().addEventListener("mouseleave", hide);
 
-	return { hide };
+	return {
+		hide,
+		/** Has to be called when a click has another effect than before. */
+		refresh() {
+			if (visible) {
+				update(pointer);
+			}
+		},
+	};
 }
