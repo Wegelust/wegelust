@@ -49,8 +49,8 @@
 			</th:block>
 		</th:block>
 	</details>
-	<details class="group disclosure" id="apple-watch" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
-		<summary class="group__title group__bar">Apple Watch</summary>
+	<details class="group disclosure" id="apple" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
+		<summary class="group__title group__bar">Apple</summary>
 		<p>Die Wegelust-App auf dem iPhone schickt deine Radfahrten aus Apple Health. Dafür braucht sie einen Token.</p>
 		<th:block th:if="${newUploadToken != null}">
 			<p>Trage beides in der App ein. Der Token wird nur dieses eine Mal angezeigt.</p>

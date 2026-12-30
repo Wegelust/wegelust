@@ -37,7 +37,7 @@ Die ID deines Teams steht nach Schritt 5 in `project.pbxproj` hinter `DEVELOPMEN
 1. Beim ersten Start fragt das iPhone nach dem Zugriff auf Health. Erlaube beide Themen: Trainings und Trainingsstrecken. iOS 27 fragt danach, wie weit zurück die Daten gehen dürfen. Für alte Fahrten „Alle Dateneinträge“ wählen, sonst fehlt alles, was älter als 30 Tage ist.
 2. „Server und Token eintragen“ antippen:
    - **Adresse:** z. B. `https://wegelust.example.org`. Läuft Wegelust auf deinem Mac, dessen Adresse im WLAN, z. B. `http://192.168.1.20:8080`. `localhost` wäre das iPhone selbst. Wegelust ist normalerweise nur auf dem Mac erreichbar, starte es für den Test mit der Umgebungsvariable `SERVER_ADDRESS=0.0.0.0`. Dann kommt jeder im selben WLAN bis zur Anmeldung, und der Token geht unverschlüsselt durchs WLAN. Nimm sie danach wieder heraus.
-   - **Token:** erstellst du in Wegelust unter „Einstellungen → Verbundene Dienste → Apple Watch“. Die App speichert ihn im Schlüsselbund und zeigt ihn nicht wieder an.
+   - **Token:** erstellst du in Wegelust unter „Einstellungen → Verbundene Dienste → Apple“. Die App speichert ihn im Schlüsselbund und zeigt ihn nicht wieder an.
 3. „Verbindung testen“, dann „Speichern“. Bei einem Server im WLAN fragt das iPhone, ob Wegelust Geräte im lokalen Netzwerk finden darf. Das musst du erlauben. Schlägt der erste Versuch dabei fehl, noch einmal testen (**ungeprüft**).
 
 `http` geht nur im eigenen Netz, sonst ginge der Token ungeschützt durchs Internet.

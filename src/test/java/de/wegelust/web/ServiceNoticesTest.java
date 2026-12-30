@@ -18,7 +18,7 @@ class ServiceNoticesTest {
 		notices.put("Garmin", new Notice(false, "Läuft bald ab"));
 		assertThat(ServiceNotices.summarize(notices)).contains(new Notice(false, "Garmin: Läuft bald ab"));
 
-		notices.put("Apple Watch", new Notice(true, "Geht nicht mehr"));
-		assertThat(ServiceNotices.summarize(notices)).contains(new Notice(true, "Garmin: Läuft bald ab. Apple Watch: Geht nicht mehr"));
+		notices.put("Apple", new Notice(true, "Geht nicht mehr"));
+		assertThat(ServiceNotices.summarize(notices)).contains(new Notice(true, "Garmin: Läuft bald ab. Apple: Geht nicht mehr"));
 	}
 }
