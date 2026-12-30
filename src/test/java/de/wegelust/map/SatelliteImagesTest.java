@@ -2,15 +2,20 @@ package de.wegelust.map;
 
 import com.sun.net.httpserver.HttpServer;
 import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.user.Role;
+import de.wegelust.user.SignedInUser;
+import de.wegelust.user.UserRepository;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -19,8 +24,12 @@ import java.time.LocalDate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = "wegelust.base-url=https://wegelust.example")
+@AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class SatelliteImagesTest {
 
@@ -32,6 +41,10 @@ class SatelliteImagesTest {
 	private SatelliteImages satellite;
 	@Autowired
 	private JdbcClient jdbc;
+	@Autowired
+	private UserRepository users;
+	@Autowired
+	private MockMvc mvc;
 
 	/** Answers like Esri. */
 	@DynamicPropertySource
@@ -94,5 +107,24 @@ class SatelliteImagesTest {
 		jdbc.sql("update map_key set expires_on = current_date - 2").update();
 		assertThat(satellite.warning()).hasValueSatisfying(warning -> assertThat(warning).contains("abgelaufen"));
 		assertThat(satellite.url()).isEmpty();
+	}
+
+	@Test
+	void onlyAdminsSeeInTheNavigationThatTheKeyExpires() throws Exception {
+		long id = users.insert("map-admin", "", Role.ADMIN);
+		try {
+			satellite.setKey(KEY, TODAY.plusDays(300));
+			assertThat(settingsPage(id, Role.ADMIN)).doesNotContain("site-header__dot");
+			satellite.setKey(KEY, TODAY.plusDays(20));
+			assertThat(settingsPage(id, Role.ADMIN)).contains("site-header__dot", ">Hinweis<");
+			assertThat(settingsPage(id, Role.USER)).doesNotContain("site-header__dot", ">Hinweis<");
+		} finally {
+			jdbc.sql("delete from app_user where id = :id").param("id", id).update();
+		}
+	}
+
+	private String settingsPage(long id, Role role) throws Exception {
+		return mvc.perform(get("/einstellungen").with(user(new SignedInUser(id, "map-admin", role, false, null))))
+			.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 	}
 }

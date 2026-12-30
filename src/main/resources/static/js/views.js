@@ -30,6 +30,8 @@ const PARENTS = {
 const PAGE_CONTENTS = {
 	help: "#help-data", services: "#services-content", account: "#account-content", administration: "#administration-content",
 };
+/** Where it is said that something in the settings needs attention. */
+const NOTICES = ["#settings-notice", "#services-state", "#administration-state"];
 const SETTINGS = "/einstellungen";
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
@@ -162,11 +164,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
-			// a new key also changes what the settings say about the services
-			const state = page.querySelector("#services-state");
-			if (state) {
-				document.querySelector("#services-state").replaceWith(state);
-			}
+			// a new key also changes what is said outside of its page
+			NOTICES.forEach((selector) => {
+				const notice = page.querySelector(selector);
+				if (notice) {
+					document.querySelector(selector)?.replaceWith(notice);
+				}
+			});
 			return {
 				url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content),
 				satelliteUrl: page.body.dataset.satelliteUrl,
