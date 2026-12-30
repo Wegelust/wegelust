@@ -105,8 +105,12 @@ public final class Geo {
 		return lengthSquared == 0 ? 0 : Math.clamp(-(ax * dx + ay * dy) / lengthSquared, 0, 1);
 	}
 
-	/** Douglas-Peucker: drops points that deviate less than the tolerance from the simplified line. */
-	public static List<Coordinate> simplify(List<Coordinate> line, double toleranceMeters) {
+	/**
+	 * Douglas-Peucker: drops points that deviate less than the tolerance from the simplified line.
+	 *
+	 * @param maxGapMeters points that are left are not further apart, unless they were before
+	 */
+	public static List<Coordinate> simplify(List<Coordinate> line, double toleranceMeters, double maxGapMeters) {
 		if (line.size() < 3) {
 			return List.copyOf(line);
 		}
@@ -134,7 +138,21 @@ public final class Geo {
 				ranges.push(new int[]{index, range[1]});
 			}
 		}
+		fillGaps(line, keep, maxGapMeters);
 		return keep.stream().mapToObj(line::get).toList();
+	}
+
+	private static void fillGaps(List<Coordinate> line, BitSet keep, double maxGapMeters) {
+		int last = 0;
+		for (int i = 1; i < line.size(); i++) {
+			if (last < i - 1 && distance(line.get(last), line.get(i)) > maxGapMeters) {
+				last = i - 1;
+				keep.set(last);
+			}
+			if (keep.get(i)) {
+				last = i;
+			}
+		}
 	}
 
 	public record Projection(double distance, double along) {

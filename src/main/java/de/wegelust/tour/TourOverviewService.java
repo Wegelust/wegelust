@@ -27,7 +27,6 @@ import java.util.stream.IntStream;
 public class TourOverviewService {
 
 	static final int COLORS = 4;
-	private static final double TOLERANCE_METERS = 5;
 
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
@@ -109,7 +108,7 @@ public class TourOverviewService {
 	/** @param tours lines by id. Tours only influence the color of those that follow, so colors stay when one is added. */
 	static List<Line> calculate(Map<Long, List<Coordinate>> tours, Collection<ComparableLine> rides) {
 		List<Candidate> candidates = tours.entrySet().stream()
-			.map(tour -> new Candidate(tour.getKey(), Geo.simplify(tour.getValue(), TOLERANCE_METERS)))
+			.map(tour -> new Candidate(tour.getKey(), tour.getValue()))
 			.toList();
 		for (ComparableLine ride : rides) {
 			candidates.stream()
@@ -157,13 +156,13 @@ public class TourOverviewService {
 	}
 
 	private Overview calculateOverview(long userId) {
-		Map<Long, List<Coordinate>> lines = tours.findAllCoordinates(userId);
-		Map<Long, ComparableLine> rides = comparable(recordings.findAllCoordinates(userId));
+		Map<Long, List<Coordinate>> lines = tours.findAllSimplified(userId);
+		Map<Long, ComparableLine> rides = comparable(recordings.findAllSimplified(userId));
 		return new Overview(calculate(lines, rides.values()), match(comparable(lines), rides));
 	}
 
 	private List<RideLine> calculateRideLines(long userId) {
-		return groupRides(recordings.findAllCoordinates(userId));
+		return groupRides(recordings.findAllSimplified(userId));
 	}
 
 	/** Calculated by the first one asking, others wait for it. */

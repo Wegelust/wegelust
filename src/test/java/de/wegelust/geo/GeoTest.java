@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -54,8 +55,25 @@ class GeoTest {
 		Coordinate corner = new Coordinate(8, 49.02);
 		Coordinate end = new Coordinate(8.02, 49.02);
 
-		assertThat(Geo.simplify(List.of(start, new Coordinate(8.00001, 49.01), corner, end), 20))
+		assertThat(Geo.simplify(List.of(start, new Coordinate(8.00001, 49.01), corner, end), 20, 10_000))
 			.containsExactly(start, corner, end);
+	}
+
+	@Test
+	void simplifiedLineHasNoLargeGaps() {
+		// about 111 m apart
+		List<Coordinate> straight = IntStream.rangeClosed(0, 20).mapToObj(i -> new Coordinate(8, 49 + i * 0.001)).toList();
+
+		assertThat(Geo.simplify(straight, 5, 10_000)).containsExactly(straight.getFirst(), straight.getLast());
+		assertThat(Geo.simplify(straight, 5, 500)).containsExactly(straight.get(0), straight.get(4), straight.get(8),
+			straight.get(12), straight.get(16), straight.get(20));
+	}
+
+	@Test
+	void simplifyingKeepsJumps() {
+		List<Coordinate> jump = List.of(new Coordinate(8, 49), new Coordinate(8, 49.0001), new Coordinate(8, 49.1));
+
+		assertThat(Geo.simplify(jump, 5, 500)).isEqualTo(jump);
 	}
 
 	private static List<Coordinate> elevations(double... elevations) {
