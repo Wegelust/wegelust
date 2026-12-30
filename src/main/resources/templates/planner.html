@@ -89,26 +89,13 @@
 					<span class="field__label">Ordner mit den Touren</span>
 					<input class="field__input" type="file" webkitdirectory data-komoot="folder">
 				</label>
-				<div class="import-files" data-komoot="tours" hidden>
-					<p class="hint"><span role="status" data-komoot="found"></span> Komoot verrät nicht, welches Rad es war, und exportiert auch Wanderungen. Wähle ab, was du nicht brauchst.</p>
-					<div class="import-files__all">
-						<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
-						<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>
-						<button class="button button--quiet" type="button" data-komoot-bike="ROAD">Alle Rennrad</button>
-						<button class="button button--quiet" type="button" data-komoot-bike="GRAVEL">Alle Gravel</button>
-					</div>
-					<ul class="import-files__list" data-komoot="list"></ul>
-					<button class="button" type="button" data-komoot="start" disabled>Importieren</button>
-				</div>
 			</fieldset>
-			<div class="trip__progress" data-komoot="progress" hidden>
-				<p role="status" data-komoot="progress-text"></p>
-				<progress class="trip__progress-bar" data-komoot="bar" aria-label="Fortschritt"></progress>
-				<button class="button button--quiet" type="button" data-komoot="stop">Abbrechen</button>
-			</div>
-			<p class="message" role="status" data-komoot="result" hidden></p>
-			<div class="message import-files" data-komoot="decisions" hidden></div>
-			<div class="message message--error" role="alert" data-komoot="problem" hidden></div>
+			<div class="message message--error" role="alert" data-komoot="folder-problem" hidden></div>
+			<a class="forward" th:href="@{/import/komoot/touren}" data-komoot="link" hidden>
+				<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 1.2 1.2L6.5 4M3 10l1.2 1.2L6.5 9M3 15l1.2 1.2L6.5 14M9.5 5.25H17M9.5 10.25H17M9.5 15.25H17"/></svg>
+				<span class="group__title" data-komoot="state"></span>
+				<span class="hint" data-komoot="state-detail"></span>
+			</a>
 		</details>
 	</div>
 	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
@@ -162,6 +149,41 @@ uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
 			<li>Wähle beim Import unter „Ordner mit den Touren“ den Ordner <code>komoot</code> aus. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
 		</ol>
 		<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit demselben Befehl.</p>
+	</div>
+</section>
+
+<!--/* Only the browser knows the folder, so this page is never open at first. */-->
+<section class="planner__panel subpanel" id="komoot-tours" tabindex="-1" aria-labelledby="komoot-tours-title" hidden>
+	<header class="subpanel__head">
+		<h2 class="group__title" id="komoot-tours-title">Touren aus dem Ordner</h2>
+		<a class="icon-button" th:href="@{/import}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<div class="group">
+		<p class="message" role="status" data-komoot="result" hidden></p>
+		<div class="message import-files" data-komoot="decisions" hidden></div>
+		<div class="message message--error" role="alert" data-komoot="problem" hidden></div>
+		<button class="button button--outline" type="button" data-komoot="again" hidden>Weitere Touren auswählen</button>
+		<fieldset class="import-files" data-komoot="selection">
+			<legend class="visually-hidden">Welche Touren, und welches Rad gehört dazu?</legend>
+			<p class="hint"><span role="status" data-komoot="found"></span> Komoot verrät nicht, welches Rad es war, und exportiert auch Wanderungen. Wähle ab, was du nicht brauchst.</p>
+			<div class="import-files__all">
+				<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
+				<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>
+				<button class="button button--quiet" type="button" data-komoot-bike="ROAD">Alle Rennrad</button>
+				<button class="button button--quiet" type="button" data-komoot-bike="GRAVEL">Alle Gravel</button>
+			</div>
+			<ul class="import-files__list" data-komoot="list"></ul>
+		</fieldset>
+	</div>
+	<div class="subpanel__foot" data-komoot="foot">
+		<button class="button" type="button" data-komoot="start" disabled>Importieren</button>
+		<div class="trip__progress" data-komoot="progress" hidden>
+			<p role="status" data-komoot="progress-text"></p>
+			<progress class="trip__progress-bar" data-komoot="bar" aria-label="Fortschritt"></progress>
+			<button class="button button--quiet" type="button" data-komoot="stop">Abbrechen</button>
+		</div>
 	</div>
 </section>
 

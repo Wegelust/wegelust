@@ -12,19 +12,21 @@ import { isEnded } from "./sign-in.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
-	planner: "Route planen", tours: "Touren", import: "Dateien importieren", "komoot-export": "Touren aus Komoot exportieren", settings: "Einstellungen",
+	planner: "Route planen", tours: "Touren", import: "Dateien importieren", "komoot-export": "Touren aus Komoot exportieren",
+	"komoot-tours": "Touren aus Komoot importieren", settings: "Einstellungen",
 	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
-	"/": "planner", "/import": "import", "/import/komoot": "komoot-export", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
+	"/": "planner", "/import": "import", "/import/komoot": "komoot-export", "/import/komoot/touren": "komoot-tours",
+	"/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
 	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = {
-	"komoot-export": "import",
+	"komoot-export": "import", "komoot-tours": "import",
 	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
 	services: "settings", account: "settings", administration: "settings",
 };
@@ -37,6 +39,7 @@ const NOTICES = ["#settings-notice", "#services-state", "#administration-state"]
 /** Where a page leads to when it is closed. */
 const PARENT_PATHS = { import: "/import", settings: "/einstellungen" };
 const ACCOUNT = "/konto";
+const KOMOOT_TOURS = "/import/komoot/touren";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
 
@@ -69,6 +72,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
 		"komoot-export": document.querySelector("#komoot-export"),
+		"komoot-tours": document.querySelector("#komoot-tours"),
 		settings: document.querySelector("#preferences"),
 		"map-settings": document.querySelector("#map-settings"),
 		"tour-settings": document.querySelector("#tour-settings"),
@@ -94,9 +98,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const garminBlock = document.querySelector("#garmin-rides");
 	const garminRides = garminBlock && setupGarminRides(garminBlock, somethingImported);
 	const komootBlock = document.querySelector("#komoot-import");
-	if (komootBlock) {
-		setupKomootImport(komootBlock, somethingImported);
-	}
+	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], { onRead: showKomootTours, onImported: somethingImported });
 	const preferences = setupPreferences();
 	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
 
@@ -119,6 +121,16 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		Object.values(LISTS).forEach((list) => delete listStates[list]);
 		lines.forgetRecordings();
 		recordingsChanged();
+	}
+
+	/** Not if something else has been opened while the folder was read. */
+	function showKomootTours(available) {
+		const importVisible = current.view === "import" || PARENTS[current.view] === "import";
+		if (available && importVisible && current.view !== "komoot-tours") {
+			navigate(parse(KOMOOT_TOURS), true);
+		} else if (!available && current.view === "komoot-tours") {
+			navigate(parse(PARENT_PATHS.import), true);
+		}
 	}
 
 	const unsaved = () => current.view === "planner" && planner.hasUnsavedChanges();
@@ -292,6 +304,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 
 	/** With `loaded` the panel of the tours has already been loaded. */
 	async function open(target, loaded = null) {
+		if (target.view === "komoot-tours" && !komootImport?.hasTours()) {
+			// the folder is gone, for example after going back
+			history.replaceState(null, "", PARENT_PATHS.import);
+			target = parse(PARENT_PATHS.import);
+		}
 		const navigation = ++navigations;
 		rememberList();
 		current = target;
@@ -328,7 +345,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			closeImportPreview();
 			// the link of the page has to be visible
-			openSection(target.view === "komoot-export" ? "komoot-import" : target.section);
+			openSection(PARENTS[target.view] === "import" ? "komoot-import" : target.section);
 			show(target.view);
 			if (target.files) {
 				showFiles(target.files, navigation);

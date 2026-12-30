@@ -55,13 +55,18 @@ const count = (number, one, many) => (number === 1 ? `1 ${one}` : `${number} ${m
 
 /**
  * Imports a folder that komootgpx has exported. The browser reads it and sends one tour after the other, so nothing has to be
- * repeated after an interruption. `onImported` is called when something new has arrived.
+ * repeated after an interruption. The folder is chosen in `block`, its tours are shown in `page`.
+ *
+ * `onRead` is told whether there are tours to show after a folder has been read. `onImported` is called when something new
+ * has arrived.
  */
-export function setupKomootImport(block, onImported) {
-	const find = (name) => block.querySelector(`[data-komoot="${name}"]`);
+export function setupKomootImport(block, page, { onRead, onImported }) {
+	const find = (name) => block.querySelector(`[data-komoot="${name}"]`) ?? page.querySelector(`[data-komoot="${name}"]`);
 	const folder = find("folder");
 	const list = find("list");
 	const start = find("start");
+	/** What is in the folder. */
+	let files = [];
 	let tours = [];
 	let running = null;
 	/** Counts choices, to ignore a folder that has been replaced while it was read. */
@@ -78,6 +83,15 @@ export function setupKomootImport(block, onImported) {
 		const number = selected().length;
 		start.textContent = number === 0 ? "Importieren" : `${count(number, "Tour", "Touren")} importieren`;
 		start.disabled = number === 0 || Boolean(running);
+		if (!running && !find("selection").hidden) {
+			showState("Touren auswählen", `${number} von ${tours.length} ausgewählt`);
+		}
+	}
+
+	/** The link to the page tells what is going on there. */
+	function showState(title, detail) {
+		find("state").textContent = title;
+		find("state-detail").textContent = detail;
 	}
 
 	function createItem(tour, known) {
@@ -97,11 +111,14 @@ export function setupKomootImport(block, onImported) {
 			tour.pictures.length > 0 && count(tour.pictures.length, "Bild", "Bilder"),
 			known && (known.deleted ? "in Wegelust gelöscht" : "schon importiert"),
 		].filter(Boolean).join(", ");
-		item.append(label, detail,
+		const switches = document.createElement("div");
+		switches.className = "import-files__choices";
+		switches.append(
 			choiceOf(`${tour.name}: Art`, option(`komoot-type-${tour.id}`, "RIDDEN", "Gefahren", tour.type === "RIDDEN"),
 				option(`komoot-type-${tour.id}`, "PLANNED", "Geplant", tour.type === "PLANNED")),
 			choiceOf(`${tour.name}: Rad`, option(`komoot-bike-${tour.id}`, "ROAD", "Rennrad", true),
 				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", false)));
+		item.append(label, detail, switches);
 		// what was already known cannot be changed by another import
 		item.querySelectorAll("[type=radio]").forEach((input) => {
 			input.disabled = Boolean(known && !known.deleted);
@@ -112,16 +129,7 @@ export function setupKomootImport(block, onImported) {
 
 	async function showFolder() {
 		const current = ++choices;
-		tours = [];
-		list.replaceChildren();
-		find("tours").hidden = true;
-		showMessage("problem");
-		showMessage("result");
-		showCount();
-		const files = [...folder.files];
-		if (files.length === 0) {
-			return;
-		}
+		showMessage("folder-problem");
 		try {
 			const [content, response] = await Promise.all([readKomootFolder(files), call(URL, { cache: "no-store" })]);
 			if (!response.ok) {
@@ -132,19 +140,27 @@ export function setupKomootImport(block, onImported) {
 				return;
 			}
 			if (content.tours.length === 0) {
-				showMessage("problem", "In diesem Ordner ist keine Tour, die mit komootgpx exportiert wurde.");
-				return;
+				throw new Error("In diesem Ordner ist keine Tour, die mit komootgpx exportiert wurde.");
 			}
 			tours = content.tours.map((tour) => createItem(tour, known.get(tour.id)));
 			list.replaceChildren(...tours.map(({ item }) => item));
 			const ridden = tours.filter(({ type }) => type === "RIDDEN").length;
 			find("found").textContent = `${ridden} gefahren, ${tours.length - ridden} geplant.${content.others > 0
 				? ` ${count(content.others, "andere GPX-Datei wird", "andere GPX-Dateien werden")} übergangen.` : ""}`;
-			find("tours").hidden = false;
+			["result", "decisions", "problem"].forEach((name) => showMessage(name));
+			find("again").hidden = true;
+			find("selection").hidden = false;
+			find("foot").hidden = false;
+			find("link").hidden = false;
 			showCount();
+			page.scrollTop = 0;
+			onRead(true);
 		} catch (error) {
 			if (current === choices) {
-				showMessage("problem", error.message);
+				tours = [];
+				find("link").hidden = true;
+				showMessage("folder-problem", error.message);
+				onRead(false);
 			}
 		}
 	}
@@ -213,6 +229,8 @@ export function setupKomootImport(block, onImported) {
 			return;
 		}
 		running = new AbortController();
+		// a folder that is still being read would replace what is imported
+		choices++;
 		const { signal } = running;
 		const summary = Object.fromEntries(["NEW", "REPLACED", "DUPLICATE", "KNOWN", "CHANGED", "DELETED", "UNREADABLE", "pictures", "badPictures"]
 			.map((name) => [name, []]));
@@ -220,6 +238,10 @@ export function setupKomootImport(block, onImported) {
 		showMessage("result");
 		showMessage("decisions");
 		find("choice").disabled = true;
+		find("selection").disabled = true;
+		find("again").hidden = true;
+		find("foot").hidden = false;
+		start.hidden = true;
 		find("progress").hidden = false;
 		showCount();
 		const bar = find("bar");
@@ -228,6 +250,7 @@ export function setupKomootImport(block, onImported) {
 		try {
 			for (const [index, tour] of chosen.entries()) {
 				bar.value = index;
+				showState("Import läuft", `${index + 1} von ${chosen.length}`);
 				find("progress-text").textContent = `${index + 1} von ${chosen.length}: ${tour.name}`;
 				// it was selected although it had been deleted here
 				await importTour(tour, force || tour.deleted, summary, signal);
@@ -239,19 +262,39 @@ export function setupKomootImport(block, onImported) {
 		running = null;
 		find("progress").hidden = true;
 		find("choice").disabled = false;
+		find("selection").disabled = false;
+		start.hidden = false;
+		// after an interruption the rest can be imported from here
+		find("selection").hidden = !stopped;
+		find("foot").hidden = !stopped;
+		find("again").hidden = stopped;
 		const unreadable = showSummary(summary, stopped);
 		if (problem || unreadable.length > 0) {
 			showMessage("problem", ...(problem ? [problem, " "] : []), ...unreadable);
 		}
 		showCount();
+		const changed = summary.CHANGED.length;
+		const imported = summary.NEW.length + summary.REPLACED.length;
+		showState(stopped ? "Import unterbrochen" : "Import fertig",
+			changed > 0 ? `${count(changed, "Tour hat", "Touren haben")} in Komoot eine neue Strecke`
+				: imported > 0 ? `${count(imported, "Tour", "Touren")} importiert` : "Nichts Neues");
+		page.scrollTop = 0;
 		if (summary.NEW.length + summary.REPLACED.length + summary.DUPLICATE.length + summary.pictures.length > 0) {
 			onImported();
 		}
 	}
 
-	folder.addEventListener("change", showFolder);
+	folder.addEventListener("change", () => {
+		// cancelling the dialog keeps what is there
+		if (folder.files.length > 0) {
+			files = [...folder.files];
+			showFolder();
+		}
+	});
+	// what is there has changed
+	find("again").addEventListener("click", showFolder);
 	list.addEventListener("change", showCount);
-	block.addEventListener("click", ({ target }) => {
+	page.addEventListener("click", ({ target }) => {
 		const { komootSelect, komootBike } = target.dataset;
 		if (komootSelect) {
 			tours.forEach(({ chosen }) => {
@@ -272,4 +315,8 @@ export function setupKomootImport(block, onImported) {
 			event.preventDefault();
 		}
 	});
+
+	return {
+		hasTours: () => tours.length > 0,
+	};
 }
