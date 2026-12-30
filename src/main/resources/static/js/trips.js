@@ -1,9 +1,8 @@
 import { findTrips, loadSearchProgress, stopSearch } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
-import { REMOVE_ICON } from "./icons.js";
 import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
-import { createMissingPlace } from "./place-rows.js";
+import { createMissingPlace, createPlace } from "./place-rows.js";
 import { remember, remembered } from "./remembered.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -152,6 +151,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 	function renderPlaces() {
 		markers.forEach((marker) => marker.remove());
 		markers = [];
+		const pins = new Map();
 		placeList.replaceChildren(...PLACES.map(([key, symbol, name]) => {
 			if (!places[key]) {
 				return createMissingPlace(symbol, name, key === "start" ? {
@@ -160,16 +160,13 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 					onLocated: (position) => places.start ?? setPlace("start", position),
 				} : {});
 			}
-			const item = element("li", "stop");
-			const remove = element("button", "icon-button");
-			remove.innerHTML = REMOVE_ICON;
-			remove.type = "button";
-			remove.disabled = search !== null;
-			remove.setAttribute("aria-label", `${name} entfernen`);
-			remove.addEventListener("click", () => setPlace(key, null));
-			item.append(element("span", "stop__symbol", symbol),
-				element("span", "stop__name", key === "start" && location.isHere(places.start) ? "Mein Standort" : name), remove);
-			return item;
+			return createPlace(symbol, name, {
+				title: key === "start" && location.isHere(places.start) ? "Mein Standort" : name,
+				canRemove: search === null,
+				onShow: () => routeMap.focus([places[key].lon, places[key].lat]),
+				onHover: (hovered) => pins.get(key)?.classList.toggle("marker--highlighted", hovered),
+				onRemove: () => setPlace(key, null),
+			});
 		}));
 		if (!active) {
 			return;
@@ -177,6 +174,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		markers = PLACES.filter(([key]) => places[key]).map(([key, symbol, name]) => {
 			const pin = element("div", "marker", symbol);
 			pin.title = name;
+			pins.set(key, pin);
 			pin.addEventListener("click", (event) => event.stopPropagation());
 			const marker = routeMap.addMarker(pin, [places[key].lon, places[key].lat], { draggable: search === null });
 			marker.on("dragend", () => setPlace(key, marker.getLngLat().wrap()));

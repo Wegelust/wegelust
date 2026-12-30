@@ -1,10 +1,33 @@
-import { LOCATION_ICON } from "./icons.js";
+import { LOCATION_ICON, REMOVE_ICON } from "./icons.js";
 
 function element(name, className, text = "") {
 	const result = document.createElement(name);
 	result.className = className;
 	result.textContent = text;
 	return result;
+}
+
+/** The row of a start or destination, in a list of stops. A click on its name shows it on the map. `onHover` tells whether to emphasize it there. */
+export function createPlace(symbol, name, { title = name, canRemove = true, onShow, onHover, onRemove }) {
+	const item = element("li", "stop");
+	const label = element("button", "stop__name", title);
+	label.type = "button";
+	label.title = "Auf der Karte zeigen";
+	label.addEventListener("click", onShow);
+	const remove = element("button", "icon-button");
+	remove.innerHTML = REMOVE_ICON;
+	remove.type = "button";
+	remove.disabled = !canRemove;
+	remove.setAttribute("aria-label", `${name} entfernen`);
+	remove.addEventListener("click", onRemove);
+	for (const event of ["mouseenter", "focusin"]) {
+		item.addEventListener(event, () => onHover(true));
+	}
+	for (const event of ["mouseleave", "focusout"]) {
+		item.addEventListener(event, () => onHover(false));
+	}
+	item.append(element("span", "stop__symbol", symbol), label, remove);
+	return item;
 }
 
 /**

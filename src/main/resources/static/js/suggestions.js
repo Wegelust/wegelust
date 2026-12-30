@@ -1,8 +1,7 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
 import { formatAscent, formatKilometers } from "./format.js";
-import { REMOVE_ICON } from "./icons.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
-import { createMissingPlace } from "./place-rows.js";
+import { createMissingPlace, createPlace } from "./place-rows.js";
 import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
@@ -172,21 +171,16 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		return stopped;
 	}
 
-	function createStart() {
-		const item = element("li", "stop", "");
-		const remove = element("button", "icon-button", "");
-		remove.innerHTML = REMOVE_ICON;
-		remove.type = "button";
-		remove.setAttribute("aria-label", "Start entfernen");
-		remove.addEventListener("click", () => {
+	const createStart = () => createPlace("S", "Start", {
+		title: location.isHere(start) ? "Mein Standort" : "Start",
+		onShow: () => routeMap.focus([start.lon, start.lat]),
+		onHover: (hovered) => marker?.getElement().classList.toggle("marker--highlighted", hovered),
+		onRemove() {
 			start = null;
 			clear();
 			renderStart();
-		});
-		item.append(element("span", "stop__symbol", "S"),
-			element("span", "stop__name", location.isHere(start) ? "Mein Standort" : "Start"), remove);
-		return item;
-	}
+		},
+	});
 
 	/** Starts at the location if the browser does not have to ask for it, or else at the given place, if any. */
 	async function chooseStart(otherwise) {

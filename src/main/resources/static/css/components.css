@@ -1028,7 +1028,7 @@ a.switch__option {
 	-webkit-user-select: none;
 }
 
-.stop--sortable:hover, .stop:focus-within {
+.stop:not(.stop--missing, .stop--return):hover, .stop:not(.stop--missing):focus-within {
 	background: var(--color-ground);
 }
 
@@ -1279,23 +1279,18 @@ a.switch__option {
 	margin-left: calc(-1 * var(--space-2));
 }
 
-/* there is nothing to sort */
+/* like the waypoints, but there is nothing to sort */
 :is(#suggestion-places, #trip-places) .stop {
 	grid-template-columns: 1.5rem minmax(0, 1fr) auto;
-	margin-inline: var(--space-2);
-	height: 2.125rem;
+	padding-left: var(--space-2);
 }
 
 :is(#suggestion-places, #trip-places) .stop > * {
 	grid-column: auto;
 }
 
-:is(#suggestion-places, #trip-places) .stop__name {
-	line-height: 2.125rem;
-}
-
-:is(#suggestion-places, #trip-places) .stop__locate {
-	margin-right: calc(-1 * var(--space-2));
+:is(#suggestion-places, #trip-places) button.stop__name {
+	cursor: pointer;
 }
 
 .trip__lodging, .trip__progress, .trip__problem {

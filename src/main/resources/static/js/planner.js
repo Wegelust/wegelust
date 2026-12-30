@@ -405,15 +405,17 @@ function highlightMarkers(index = -1) {
 	});
 }
 
+/** Emphasizes the waypoint and moves the map there. Again ends that, unless the map has been moved away from it. */
 function mark(index) {
 	const waypoint = waypoints[index];
-	marked = marked === waypoint ? null : waypoint;
+	const position = [waypoint.lon, waypoint.lat];
+	marked = marked === waypoint && routeMap.isVisible(position) ? null : waypoint;
 	panel.querySelectorAll("[data-mark-waypoint]").forEach((name) => {
 		name.setAttribute("aria-pressed", waypoints[name.dataset.markWaypoint] === marked);
 	});
 	highlightMarkers(index);
-	if (marked && !routeMap.isVisible([waypoint.lon, waypoint.lat])) {
-		routeMap.focus([waypoint.lon, waypoint.lat]);
+	if (marked) {
+		routeMap.focus(position);
 	}
 }
 
