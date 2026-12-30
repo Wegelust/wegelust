@@ -8,14 +8,16 @@ function move(dialog, small, closing) {
 	}
 	dialog.getAnimations({ subtree: true }).forEach((animation) => animation.finish());
 	const [from, to] = [small, dialog].map((element) => element.getBoundingClientRect());
-	const x = from.x + from.width / 2 - to.x - to.width / 2;
-	const y = from.y + from.height / 2 - to.y - to.height / 2;
+	// without a position and with the pictures in the panel folded there is no place to go to
+	const isVisible = from.width > 0;
+	const x = isVisible ? from.x + from.width / 2 - to.x - to.width / 2 : 0;
+	const y = isVisible ? from.y + from.height / 2 - to.y - to.height / 2 : 0;
 	const timing = closing
 		? { duration: SHRINK_MS, easing: "ease-in", direction: "reverse", fill: "both" }
 		: { duration: GROW_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" };
 	const animations = [
 		dialog.animate([
-			{ translate: `${x}px ${y}px`, scale: from.width / to.width, opacity: 0 },
+			{ translate: `${x}px ${y}px`, scale: isVisible ? from.width / to.width : 1, opacity: 0 },
 			{ translate: "0 0", scale: 1, opacity: 1 },
 		], timing),
 		dialog.animate([{ opacity: 0 }, { opacity: 1 }], { ...timing, pseudoElement: "::backdrop" }),

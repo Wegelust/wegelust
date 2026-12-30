@@ -38,6 +38,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -246,7 +247,8 @@ class KomootImportTest {
 		show("/touren/1").andExpect(content().string(containsString("Bilder (3)")));
 
 		// one is already gone
-		mvc.perform(post("/bilder/delete?picture=9&picture=1&picture=3").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/bilder/delete?picture=9&picture=1&picture=3").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/touren/1"))
+			.andExpect(flash().attribute("picturesChanged", true));
 		show("/touren/1").andExpect(content().string(containsString("Bilder (1)")))
 			.andExpect(content().string(containsString("data-picture=\"/bilder/2\"")));
 		mvc.perform(post("/bilder/delete?picture=1").with(user(anna)).with(csrf())).andExpect(status().isNotFound());

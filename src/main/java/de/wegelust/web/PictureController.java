@@ -89,16 +89,19 @@ class PictureController {
 		}
 		redirect.addFlashAttribute("failedPictures", failed);
 		redirect.addFlashAttribute("picturesFull", full);
+		redirect.addFlashAttribute("picturesChanged", true);
 		return "redirect:" + owner.path();
 	}
 
 	/** Those that are already gone do not prevent the others. */
 	@PostMapping("/bilder/delete")
-	String delete(@AuthenticationPrincipal SignedInUser user, @RequestParam("picture") List<Long> ids) {
+	String delete(@AuthenticationPrincipal SignedInUser user, @RequestParam("picture") List<Long> ids,
+				  RedirectAttributes redirect) {
 		List<PictureOwner> owners = ids.stream().map(id -> pictures.delete(user.id(), id)).flatMap(Optional::stream).toList();
 		if (owners.isEmpty()) {
 			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
 		}
+		redirect.addFlashAttribute("picturesChanged", true);
 		return "redirect:" + owners.getFirst().path();
 	}
 }
