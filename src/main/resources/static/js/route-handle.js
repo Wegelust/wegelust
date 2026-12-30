@@ -127,5 +127,5 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, 
 	map.on("movestart", hideUnlessHeld);
 	map.getCanvasContainer().addEventListener("mouseleave", hideUnlessHeld);
 
-	return { hide };
+	return { hide, isVisible: () => marker !== null };
 }

@@ -9,6 +9,7 @@ import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
 import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
+import { createInsertionPreview } from "./insertion-preview.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
@@ -143,6 +144,14 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 		});
 	},
 	onCancel: removePreview,
+});
+const insertionPreview = createInsertionPreview(routeMap, (position) => {
+	// otherwise a click would only deselect the place, press the handle or do something else
+	if (!views.plannerVisible() || searching() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
+		return null;
+	}
+	const index = clickedIndex(position);
+	return stopsAround({ waypoints: waypoints.toSpliced(index, 0, unnamedWaypoint(position)), mode: mode() }, index);
 });
 // while planning the handle already follows the pointer
 createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place) => {
@@ -1000,6 +1009,7 @@ async function updateRoute() {
 	const current = new AbortController();
 	calculation = current;
 	routeHandle.hide();
+	insertionPreview.hide();
 	showError("");
 	showSaveError("");
 	panel.dataset.loading = "";
@@ -1047,14 +1057,11 @@ async function updateRoute() {
 
 const unnamedWaypoint = ({ lng, lat }) => ({ lon: lng, lat, label: null, poiId: null });
 
+/** Where a click on the map adds a waypoint. */
+const clickedIndex = ({ lng, lat }) => (planningTrip() && waypoints.length > 1 ? poiIndex({ lon: lng, lat }) : waypoints.length);
+
 function addWaypoint(position) {
-	const waypoint = unnamedWaypoint(position);
-	if (planningTrip() && waypoints.length > 1) {
-		// a trip already has a destination
-		waypoints.splice(poiIndex(waypoint), 0, waypoint);
-	} else {
-		waypoints.push(waypoint);
-	}
+	waypoints.splice(clickedIndex(position), 0, unnamedWaypoint(position));
 	waypointsChanged();
 }
 
