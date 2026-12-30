@@ -32,8 +32,7 @@ export async function call(url, options = {}) {
 	return response;
 }
 
-async function request(url, options = {}) {
-	const response = await call(url, options);
+async function answer(response) {
 	if (!response.ok) {
 		const problem = await response.json().catch(() => ({}));
 		const useDetail = [409, 422, 503].includes(response.status) && problem.detail;
@@ -41,6 +40,8 @@ async function request(url, options = {}) {
 	}
 	return response.json();
 }
+
+const request = async (url, options = {}) => answer(await call(url, options));
 
 const send = (method, url, body, signal) =>
 	request(url, { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -53,8 +54,26 @@ export const createDraft = (path) =>
 /** The path is that of a tour or a ride. They are null as long as they still have to be found. */
 export const loadSurfaces = (path) =>
 	request(`${path.replace("/touren", "/api/tours").replace("/aufzeichnungen", "/api/recordings")}/surfaces`);
-export const loadTourLines = () => request("/api/tours/lines");
-export const loadRecordingLines = () => request("/api/recordings/lines");
+
+/** The lines of all tours are large, so they are kept and only sent again after they have changed. */
+function keptLines(url) {
+	let kept = null;
+	return {
+		/** Those of the last time, null if there are none. They may be outdated. */
+		known: () => kept?.data ?? null,
+		/** The same object as before if nothing has changed. */
+		async load() {
+			const response = await call(url, { cache: "no-store", headers: kept ? { "If-None-Match": kept.tag } : {} });
+			if (response.status !== 304) {
+				const data = await answer(response);
+				kept = { tag: response.headers.get("ETag"), data };
+			}
+			return kept.data;
+		},
+	};
+}
+export const tourLines = keptLines("/api/tours/lines");
+export const recordingLines = keptLines("/api/recordings/lines");
 export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);

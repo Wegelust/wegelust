@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SortedMap;
 import java.util.stream.Stream;
 
 @Repository
@@ -110,6 +111,11 @@ public class TourRepository {
 	/** The lines of all tours by id, with few points. */
 	public Map<Long, List<Coordinate>> findAllSimplified(long userId) {
 		return simplifiedLines.findAll("tour", userId);
+	}
+
+	/** Tells which lines have changed, by id. */
+	public SortedMap<Long, String> findLineHashes(long userId) {
+		return simplifiedLines.findHashes("tour", userId);
 	}
 
 	@Transactional

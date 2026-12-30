@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -50,8 +51,11 @@ class RecordingApiController {
 
 	/** The simplified lines of all rides, only one for those along the same way. The newest ride comes first. */
 	@GetMapping("/recordings/lines")
-	Map<String, Object> recordingLines(@AuthenticationPrincipal SignedInUser user) {
+	@Nullable Map<String, Object> recordingLines(@AuthenticationPrincipal SignedInUser user, WebRequest request) {
 		List<RecordingSummary> summaries = recordings.findAll(user.id());
+		if (LineJson.isKnown(request, overview.revision(user.id()), summaries)) {
+			return null;
+		}
 		List<TourOverviewService.RideLine> lines = overview.rideLines(user.id());
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> {
