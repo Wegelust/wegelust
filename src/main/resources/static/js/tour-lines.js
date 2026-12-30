@@ -4,6 +4,8 @@ import { ROUTE_COLOR, TOUR_COLORS } from "./route-map.js";
 const TOUR = /^\/touren\/(\d+)$/;
 /** Tours without a line on the map are loaded when the pointer rests on one, not for all it passes. */
 const REST_MILLIS = 80;
+/** Usually the lines are there before, then a note would only flicker. */
+const NOTE_MILLIS = 300;
 
 const toLine = (paths) => ({ id, properties, geometry }) => ({
 	id, name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
@@ -25,6 +27,7 @@ const KINDS = {
 export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	const { map } = routeMap;
 	const label = routeMap.createLabel();
+	const note = document.querySelector("#tours-loading");
 	const recordings = new Map();
 	let visible = false;
 	let data = null;
@@ -37,6 +40,9 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	let fromMap = false;
 	let loading = 0;
 	let rest = null;
+	/** Whether loading the lines takes long enough to tell. */
+	let slow = false;
+	let noteTimer = null;
 
 	const items = () => [...panel.querySelectorAll("[data-path]")];
 	const lineOf = (path) => lines.find(({ paths }) => paths.includes(path));
@@ -55,6 +61,23 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			recording.catch(() => recordings.delete(path));
 		}
 		return recordings.get(path);
+	}
+
+	/** A selected tour is shown without the others, so nobody waits for them. */
+	function showNote() {
+		note.hidden = !slow || Boolean(selected);
+	}
+
+	function setLoading(isLoading) {
+		clearTimeout(noteTimer);
+		slow = false;
+		showNote();
+		if (isLoading) {
+			noteTimer = setTimeout(() => {
+				slow = true;
+				showNote();
+			}, NOTE_MILLIS);
+		}
 	}
 
 	function drawHighlight(path) {
@@ -193,16 +216,25 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			visible = true;
 			highlight(null);
 			const current = ++loading;
-			const loaded = await KINDS[kind].load();
-			if (current === loading) {
-				data = loaded;
-				lines = data.features.map(KINDS[kind].toLine);
-				showActive();
+			setLoading(true);
+			try {
+				const loaded = await KINDS[kind].load();
+				if (current === loading) {
+					data = loaded;
+					lines = data.features.map(KINDS[kind].toLine);
+					showActive();
+				}
+			} finally {
+				// otherwise others are already being loaded
+				if (current === loading) {
+					setLoading(false);
+				}
 			}
 		},
 		hide() {
 			visible = false;
 			loading++;
+			setLoading(false);
 			highlight(null);
 			data = null;
 			lines = [];
@@ -211,6 +243,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		},
 		setSelected(path) {
 			selected = path;
+			showNote();
 			setPreview(null);
 		},
 		closePreview,

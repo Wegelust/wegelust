@@ -610,6 +610,50 @@ a.switch__option {
 	box-shadow: var(--shadow-floating);
 }
 
+/* map-loading: at the bottom of the map, next to the panel and above the attribution */
+.map-loading {
+	position: absolute;
+	right: var(--gap);
+	bottom: calc(var(--gap) + var(--space-6));
+	left: calc(2 * var(--gap) + var(--panel-width));
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	width: fit-content;
+	margin-inline: auto;
+	padding: var(--space-2) var(--space-4);
+	border-radius: var(--radius-control);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+	font-size: var(--font-size-s);
+	pointer-events: none;
+}
+
+.map-loading[hidden] {
+	display: none;
+}
+
+.map-loading::before {
+	content: "";
+	width: 0.875rem;
+	height: 0.875rem;
+	border: 2px solid var(--color-line);
+	border-top-color: var(--color-sign);
+	border-radius: 50%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.map-loading::before {
+		animation: map-loading-turn 0.9s linear infinite;
+	}
+}
+
+@keyframes map-loading-turn {
+	to {
+		rotate: 1turn;
+	}
+}
+
 /* route-history: a row between the navigation and the panel, only while there is something to undo or redo */
 .route-history {
 	position: absolute;
