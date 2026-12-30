@@ -6,6 +6,7 @@ import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { remember, remembered } from "./remembered.js";
+import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
 
 const PROGRESS_MILLIS = 1000;
@@ -32,7 +33,6 @@ const kilometers = (meters) => `${Math.round(meters / 1000).toLocaleString("de-D
  * that has already been planned.
  */
 export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn }) {
-	const { map } = routeMap;
 	const section = document.querySelector("#trip");
 	const form = document.querySelector("#trip-form");
 	const placeList = document.querySelector("#trip-places");
@@ -47,13 +47,14 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 	const resultBox = document.querySelector("#trip-result");
 	const resultTitle = document.querySelector("#trip-result-title");
 	const resultNote = document.querySelector("#trip-note");
-	const list = document.querySelector("#trip-variants");
 	const problemBox = document.querySelector("#trip-problem");
 	const returnButton = document.querySelector("#trip-return");
 	const showVariants = document.querySelector("#trip-show-variants");
 	const animation = createSearchAnimation(routeMap);
 	const labels = createLineLabels(routeMap);
-	const placeLabel = routeMap.createLabel();
+	const results = createResultList(routeMap, document.querySelector("#trip-variants"), {
+		isActive: () => active, draw, onSelect: drawLabels,
+	});
 
 	let active = false;
 	let canReturn = false;
@@ -63,8 +64,6 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 	let markers = [];
 	let result = null;
 	let criteria = null;
-	let highlighted = null;
-	let selected = null;
 	let search = null;
 
 	const variants = () => result?.variants ?? [];
@@ -182,17 +181,14 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		clear();
 	}
 
-	const order = (index) => (index === highlighted ? 2 : index === selected ? 1 : -index);
-
 	function draw() {
 		const shown = active ? variants() : [];
-		const isDimmed = (index) => selected !== null && index !== highlighted && index !== selected;
 		routeMap.setSuggestions(shown.map(({ color, dashed, coordinates }, index) => ({
-			coordinates, color, dashed, order: order(index),
-			highlighted: index === highlighted || index === selected, dimmed: isDimmed(index),
+			coordinates, color, dashed, order: results.order(index),
+			highlighted: results.isEmphasized(index), dimmed: results.isDimmed(index),
 		})));
 		// those of all variants would cover the map
-		routeMap.setSupplies(shown.flatMap(({ color, places: stops }, index) => (index !== (highlighted ?? selected) ? []
+		routeMap.setSupplies(shown.flatMap(({ color, places: stops }, index) => (index !== results.current() ? []
 			: stops.map((poi) => ({
 				lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color,
 				order: isLodging(poi) ? 3 : 2, dimmed: false,
@@ -201,28 +197,8 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 
 	function drawLabels() {
 		labels.show(!active ? [] : variants().map(({ name, color, textColor, coordinates }, index) => ({
-			coordinates, color, textColor, text: name, strong: index === selected, onClick: () => select(index),
+			coordinates, color, textColor, text: name, strong: index === results.selected(), onClick: () => results.select(index),
 		})));
-	}
-
-	function highlight(index) {
-		if (index !== highlighted) {
-			highlighted = index;
-			[...list.children].forEach((item, i) => item.classList.toggle("is-highlighted", i === index));
-			draw();
-		}
-	}
-
-	function select(index) {
-		selected = index;
-		[...list.children].forEach((item, i) => {
-			item.classList.toggle("is-selected", i === index);
-			item.querySelector(".suggestions__choose").setAttribute("aria-pressed", i === index);
-			item.querySelector(".suggestions__apply").hidden = i !== index;
-		});
-		list.children[index]?.scrollIntoView({ block: "nearest" });
-		draw();
-		drawLabels();
 	}
 
 	/** Forgets the variants, and ends a calculation that is still running. */
@@ -235,15 +211,12 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		}
 		result = null;
 		editing = false;
-		list.replaceChildren();
 		problemBox.replaceChildren();
 		showMessage("");
-		showPlace(null);
-		highlighted = null;
 		showSearch();
 		renderPlaces();
 		showView();
-		select(null);
+		results.clear();
 	}
 
 	/** The largest value of a day, and how much that is above the limit. */
@@ -282,33 +255,15 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		resultNote.textContent = notes.join(" ");
 		resultNote.hidden = notes.length === 0;
 		resultNote.classList.toggle("message--error", Boolean(result.supplyProblem));
-		list.replaceChildren(...variants().map((variant, index) => {
-			const { name, color, dashed } = variant;
-			const item = element("li", "suggestions__item");
-			item.style.setProperty("--suggestion-color", color);
-			const choose = element("button", "suggestions__choose");
-			choose.type = "button";
-			choose.setAttribute("aria-pressed", false);
-			choose.append(
-				element("strong", `trip__goal${dashed ? " trip__goal--direct" : ""}`, name),
+		results.show(variants().map((variant) => ({
+			color: variant.color,
+			title: [
+				element("strong", `trip__goal${variant.dashed ? " trip__goal--direct" : ""}`, variant.name),
 				element("span", "suggestions__figures trip__figures", `${kilometers(variant.distanceMeters)}, ${formatAscent(variant.ascentMeters)}`),
-				...details(variant).map(([text, deviates]) =>
-					element("span", `suggestions__detail${deviates ? " suggestions__detail--deviates" : ""}`, text)),
-			);
-			choose.addEventListener("click", () => select(index === selected ? null : index));
-			const apply = element("button", "button suggestions__apply", "Zum Planen übernehmen");
-			apply.type = "button";
-			apply.hidden = true;
-			apply.addEventListener("click", () => onApply(variant, criteria));
-			for (const event of ["mouseenter", "focusin"]) {
-				item.addEventListener(event, () => highlight(index));
-			}
-			for (const event of ["mouseleave", "focusout"]) {
-				item.addEventListener(event, () => highlight(null));
-			}
-			item.append(choose, apply);
-			return item;
-		}));
+			],
+			details: details(variant),
+			onApply: () => onApply(variant, criteria),
+		})));
 	}
 
 	function renderProblem() {
@@ -450,34 +405,6 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 	supply.addEventListener("change", showSupplyOptions);
 	form.addEventListener("input", showRidingDays);
 
-	function showPlace(place) {
-		if (place) {
-			placeLabel.setLngLat(place.lngLat).setText(place.title).addTo(map);
-		} else {
-			placeLabel.remove();
-		}
-	}
-
-	const variantAt = (point, place = routeMap.supplyAt(point)) => place?.index ?? routeMap.suggestionAt(point);
-
-	map.on("mousemove", ({ point, originalEvent }) => {
-		if (active && variants().length > 0 && !originalEvent.buttons && !map.isMoving()) {
-			const place = routeMap.supplyAt(point);
-			const index = variantAt(point, place);
-			showPlace(place);
-			map.getCanvas().style.cursor = index === null ? "" : "pointer";
-			highlight(index);
-		}
-	});
-	for (const event of ["mouseout", "movestart"]) {
-		map.on(event, () => {
-			if (active) {
-				showPlace(null);
-				highlight(null);
-			}
-		});
-	}
-
 	restore();
 	showSupplyOptions();
 	showRidingDays();
@@ -486,9 +413,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		/** The variants are kept while hidden, unless the trip starts or ends somewhere else. */
 		setActive(newActive, { start, destination, planned = false } = {}) {
 			if (active && !newActive) {
-				showPlace(null);
-				highlight(null);
-				map.getCanvas().style.cursor = "";
+				results.endHover();
 			}
 			active = newActive;
 			canReturn = planned;
@@ -511,11 +436,11 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 			if (search) {
 				return;
 			}
-			const index = variantAt(point);
+			const index = results.at(point);
 			if (index !== null) {
-				select(index);
-			} else if (selected !== null) {
-				select(null);
+				results.select(index);
+			} else if (results.selected() !== null) {
+				results.select(null);
 			} else {
 				const missing = PLACES.find(([key]) => !places[key]);
 				if (missing) {
