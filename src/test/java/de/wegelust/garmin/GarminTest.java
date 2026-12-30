@@ -330,7 +330,8 @@ class GarminTest {
 	void aNewKeyCanBeEnteredAfterRemovingTheOldOne() throws Exception {
 		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
 		String field = "name=\"key\"";
-		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(containsString(field)));
+		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(containsString(field)))
+			.andExpect(content().string(containsString("Auf eigene Verantwortung")));
 
 		garmin.setKey(anna, KEY, LocalDate.now().plusDays(1));
 		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(not(containsString(field))))

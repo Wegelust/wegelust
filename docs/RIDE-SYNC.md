@@ -86,6 +86,7 @@ Die zusätzlichen Bedingungen der Personal API erlauben den Key nur für Anwendu
 
 - Der eigene Key des Betreibers dürfte gedeckt sein.
 - Tragen andere Nutzer ihren Key ein, verstößt das nach unserem Verständnis gegen die Bedingungen. Garmin kann den Key sperren.
+- Wer einen Key einträgt, liest deshalb vorher, dass das auf eigene Verantwortung geschieht. Erlaubt ist es damit nicht.
 - Das ist vorerst zurückgestellt und **vor der Freigabe für andere Nutzer zu klären**. Auswege: Starter-Zugang beantragen, oder ein Skript, das jeder selbst betreibt und das nur die Dateien an Wegelust schickt.
 
 ### Schnittstelle
