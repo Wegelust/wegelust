@@ -345,17 +345,25 @@ function createPoiPin(poi, index, stops = waypoints, isTrip = planningTrip()) {
 		pin.dataset.badge = `${stops[index].nights}×`;
 	}
 	pin.classList.toggle("marker--night", isTrip && isNight(stops, index));
+	pin.setAttribute("aria-label", `${titleOf(poi)}, ${stopName(index, stops, isTrip)}`);
+	return pin;
+}
+
+/** The pin can be pressed with the pointer or the keyboard. */
+function makePressable(pin, onPress) {
 	pin.tabIndex = 0;
 	pin.setAttribute("role", "button");
-	pin.setAttribute("aria-label", `${titleOf(poi)}, ${stopName(index, stops, isTrip)}`);
-	pin.addEventListener("click", () => poiSearch.toggleInfo(poi));
+	pin.addEventListener("click", (event) => {
+		// it must neither deselect what it has just selected nor add a waypoint
+		event.stopPropagation();
+		onPress();
+	});
 	pin.addEventListener("keydown", (event) => {
 		if (event.key === "Enter" || event.key === " ") {
 			event.preventDefault();
-			poiSearch.toggleInfo(poi);
+			onPress();
 		}
 	});
-	return pin;
 }
 
 /** Shows the places a saved tour leads to on the map. Null removes them. */
@@ -368,8 +376,7 @@ function showTourStops(tour) {
 		if (poi) {
 			const pin = createPoiPin(poi, index, tour.waypoints, tour.mode === "MULTI_DAY");
 			pin.title = titleOf(poi);
-			// the click must not deselect what it has just selected
-			pin.addEventListener("click", (event) => event.stopPropagation());
+			makePressable(pin, () => poiSearch.toggleInfo(poi));
 			tourStops.set(index, { poi, marker: routeMap.addMarker(pin, [lon, lat]) });
 		}
 	});
@@ -419,6 +426,22 @@ function removeWaypoint(index) {
 	waypointsChanged();
 }
 
+/** Opens the popup of a waypoint, where it can be removed, or closes that. */
+function toggleWaypoint(index) {
+	const night = planningTrip() && isNight(waypoints, index);
+	const meters = index > 0 ? route?.waypointDistances?.[index] : undefined;
+	poiSearch.toggleWaypoint(waypoints[index], {
+		poi: waypointPois.get(waypoints[index].poiId),
+		name: waypointName(index),
+		details: [
+			meters !== undefined && `Nach ${formatKilometers(meters)}`,
+			night && "Ohne diese Übernachtung werden die beiden Tage einer.",
+		].filter(Boolean),
+		// a trip keeps its start and destination, as in the panel
+		onRemove: planningTrip() && (index === 0 || index === waypoints.length - 1) ? null : () => canChangePois() && removeWaypoint(index),
+	});
+}
+
 /** The pin of a waypoint while planning. Those that only lead the route of a trip are small. */
 function createWaypointPin(index) {
 	const poi = waypointPois.get(waypoints[index].poiId);
@@ -430,6 +453,7 @@ function createWaypointPin(index) {
 }
 
 function renderWaypoints() {
+	poiSearch.closeWaypoint();
 	markers.forEach((marker) => marker.remove());
 	markers = [];
 	if (searching()) {
@@ -438,7 +462,7 @@ function renderWaypoints() {
 	markers = waypoints.map((waypoint, index) => {
 		const pin = createWaypointPin(index);
 		pin.title = waypointName(index);
-		pin.addEventListener("click", (event) => event.stopPropagation());
+		makePressable(pin, () => toggleWaypoint(index));
 		const marker = routeMap.addMarker(pin, [waypoint.lon, waypoint.lat], { draggable: true });
 		// a moved waypoint is no longer the named place, but the trip still stays there
 		const movedWaypoint = () => ({ ...unnamedWaypoint(marker.getLngLat().wrap()), ...(waypoint.nights && { nights: waypoint.nights }) });

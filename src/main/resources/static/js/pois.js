@@ -96,7 +96,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	let detours = new Map();
 	/** The markers by the id of their place. A place can be found and remembered, but has only one marker. */
 	const markers = new Map();
-	/** The only open popup, with the id of its place. */
+	/** The only open popup, with the id of its place. That of a waypoint has the waypoint, and an id only if that is a place. */
 	let opened = null;
 	/** The id of the place below the pointer. */
 	let hovered = null;
@@ -161,11 +161,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	function openPopup(poi, withActions = !readOnly.includes(poi)) {
-		closePopup();
-		const { label } = TYPES[poi.type];
+	/** What is known about the place. */
+	function describe(poi) {
 		const content = element("div", "poi-popup");
-		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", label));
+		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", TYPES[poi.type].label));
 		if (poi.openingHours) {
 			content.append(element("span", "", poi.openingHours));
 		}
@@ -178,16 +177,44 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			link.append(element("span", "visually-hidden", " (öffnet in neuem Tab)"));
 			content.append(link);
 		}
-		const rememberButton = withActions ? addActions(content, poi) : null;
+		return content;
+	}
 
-		const popup = routeMap.openPopup(content, [poi.lon, poi.lat]);
-		opened = { id: poi.id, popup, rememberButton };
+	function showPopup(content, lngLat, state) {
+		const popup = routeMap.openPopup(content, lngLat);
+		opened = { ...state, popup };
 		popup.on("close", () => {
 			opened = null;
 			showEmphasis();
 		});
 		showRememberButton();
 		showEmphasis();
+	}
+
+	function openPopup(poi, withActions = !readOnly.includes(poi)) {
+		closePopup();
+		const content = describe(poi);
+		const rememberButton = withActions ? addActions(content, poi) : null;
+		showPopup(content, [poi.lon, poi.lat], { id: poi.id, rememberButton });
+	}
+
+	function openWaypoint(waypoint, { poi, name, details, onRemove }) {
+		closePopup();
+		const content = poi ? describe(poi) : element("div", "poi-popup");
+		if (!poi) {
+			content.append(element("strong", "poi-popup__name", name));
+		}
+		content.append(...details.map((detail) => element("span", "", detail)));
+		if (onRemove) {
+			const remove = element("button", "button button--outline button--danger", "Entfernen");
+			remove.type = "button";
+			remove.addEventListener("click", () => {
+				closePopup();
+				onRemove();
+			});
+			content.append(remove);
+		}
+		showPopup(content, [waypoint.lon, waypoint.lat], { id: poi?.id, waypoint });
 	}
 
 	/** Returns the button to remember the place. */
@@ -291,7 +318,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			}
 			markers.get(id).getElement().classList.toggle("marker--remembered", rememberedState(poi) === true);
 		});
-		if (opened && !places.has(opened.id)) {
+		if (opened && !opened.waypoint && !places.has(opened.id)) {
 			closePopup();
 		}
 		// what has been removed does not tell that the pointer has left it
@@ -459,7 +486,17 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		toggle: (id) => select(visiblePlaces().get(id)),
 		/** Tells about a place the route leads to, or stops that. */
 		toggleInfo: (poi) => (opened?.id === poi.id ? closePopup() : openPopup(poi, false)),
-		/** Returns whether a place was selected. */
+		/**
+		 * Tells about a waypoint of the planned route, or stops that. `poi` is the place it leads to, if there is one, and
+		 * `details` are further lines. Without `onRemove` it has to stay. The popup must be closed when the waypoints change.
+		 */
+		toggleWaypoint: (waypoint, options) => (opened?.waypoint === waypoint ? closePopup() : openWaypoint(waypoint, options)),
+		closeWaypoint() {
+			if (opened?.waypoint) {
+				closePopup();
+			}
+		},
+		/** Returns whether a place or waypoint was selected. */
 		deselect() {
 			const selected = opened !== null;
 			closePopup();
