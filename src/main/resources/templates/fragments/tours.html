@@ -308,8 +308,8 @@
 	<form class="manage__delete" method="post" th:action="@{${path + '/delete'}}" th:data-confirm="${question}">
 		<button class="button button--quiet button--danger" type="submit">Löschen</button>
 	</form>
-	<form class="manage__bike" method="post" th:action="@{${path + '/bike'}}" th:if="${bike != null}"
-		  th:with="other=${bike.name() == 'ROAD' ? 'GRAVEL' : 'ROAD'}">
+	<form class="manage__bike" method="post" th:action="@{${path + '/bike'}}" th:each="other : ${ {'ROAD', 'GRAVEL'} }"
+		  th:if="${bike != null and bike.name() != other}">
 		<input type="hidden" name="bike" th:value="${other}">
 		<button class="button button--quiet" type="submit" th:text="${other == 'ROAD' ? 'Rad in Rennrad ändern' : 'Rad in Gravel ändern'}"></button>
 	</form>

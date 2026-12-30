@@ -159,7 +159,8 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			choiceOf(`${tour.name}: Art`, option(`komoot-type-${tour.id}`, "RIDDEN", "Gefahren", tour.type === "RIDDEN"),
 				option(`komoot-type-${tour.id}`, "PLANNED", "Geplant", tour.type === "PLANNED")),
 			choiceOf(`${tour.name}: Rad`, option(`komoot-bike-${tour.id}`, "ROAD", "Rennrad", true),
-				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", false)));
+				option(`komoot-bike-${tour.id}`, "GRAVEL", "Gravel", false),
+				option(`komoot-bike-${tour.id}`, "TOURING", "Tour", false)));
 		item.append(label, detail, shape, switches);
 		const showShape = (line) => {
 			shape.innerHTML = `<svg viewBox="0 0 ${SHAPE.width} ${SHAPE.height}" aria-hidden="true"><path/></svg>`;
