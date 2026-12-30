@@ -20,7 +20,7 @@ function describeProgress({ state, total, done, secondsLeft }) {
 	}
 	return done === 0
 		? `${rides(total)}, das dauert ${describeRest(secondsLeft)}.`
-		: `${done} von ${total} Fahrten geholt, noch ${describeRest(secondsLeft)}.`;
+		: `${done} von ${total} Fahrten importiert, noch ${describeRest(secondsLeft)}.`;
 }
 
 function describeResult({ state, imported, replaced, duplicates }) {
@@ -29,7 +29,7 @@ function describeResult({ state, imported, replaced, duplicates }) {
 		replaced > 0 && `${replaced} durch die bessere Aufzeichnung ersetzt`,
 		duplicates > 0 && `${duplicates} schon vorhanden`,
 	].filter(Boolean);
-	const start = { DONE: "Fertig", STOPPED: "Abgebrochen", FAILED: "Bis dahin geholt" }[state];
+	const start = { DONE: "Fertig", STOPPED: "Abgebrochen", FAILED: "Bis dahin importiert" }[state];
 	return `${start}: ${parts.length > 0 ? parts.join(", ") : "keine neuen Fahrten"}.`;
 }
 
@@ -71,8 +71,8 @@ export function setupGarminRides(block, onImported) {
 		lastFetched = lastFetchedAt;
 		find("connect").hidden = connected;
 		find("hint").textContent = lastFetchedAt
-			? `Holt alle Radfahrten aus Garmin Connect, die noch nicht in Wegelust sind. Zuletzt am ${lastFetchedAt}.`
-			: "Holt alle Radfahrten aus Garmin Connect, die noch nicht in Wegelust sind. Beim ersten Mal kann das einige Minuten dauern.";
+			? `Importiert alle Radfahrten, die noch nicht in Wegelust sind. Zuletzt am ${lastFetchedAt}.`
+			: "Importiert alle Radfahrten, die noch nicht in Wegelust sind. Beim ersten Mal kann das einige Minuten dauern.";
 		start.disabled = !connected;
 		start.hidden = running;
 		stop.hidden = !running;

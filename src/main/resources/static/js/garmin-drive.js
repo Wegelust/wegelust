@@ -61,7 +61,7 @@ async function rememberedNewFiles() {
 		return drive && await findNewFiles(drive);
 	} catch (error) {
 		if (error.name === "NotFoundError") {
-			throw new Error("Der Garmin ist nicht angeschlossen. Nach dem Einstecken dauert es einen Moment, bis das Laufwerk erscheint.");
+			throw new Error("Das Garmin-Gerät ist nicht angeschlossen. Nach dem Einstecken dauert es einen Moment, bis das Laufwerk erscheint.");
 		}
 		throw error;
 	}
@@ -79,7 +79,7 @@ export async function openGarmin() {
 	const drive = await window.showDirectoryPicker({ id: "garmin", mode: "readwrite" });
 	const newFiles = await findNewFiles(drive);
 	if (!newFiles) {
-		throw new Error("Das ist kein Garmin. Bitte das Laufwerk GARMIN auswählen.");
+		throw new Error("Das ist kein Garmin-Gerät. Bitte das Laufwerk GARMIN auswählen.");
 	}
 	await withStore("readwrite", (store) => store.put(drive, KEY));
 	return newFiles;

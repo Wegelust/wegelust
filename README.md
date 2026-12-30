@@ -17,13 +17,13 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Import von GPX Tracks
   - Übernahme von z. B. Komoot Daten
 - Import gefahrener Strecken als FIT-Datei, auch als ZIP aus Garmin Connect
-- „Fahrten von Garmin holen“ lädt neue Radfahrten aus Garmin Connect, mit einem eigenen API-Key
+- „Aus Garmin Connect importieren“ lädt neue Radfahrten aus Garmin Connect, mit einem eigenen API-Key
   - nur wenn `WEGELUST_GARMIN_ENCRYPTION_KEY` gesetzt ist, siehe [RIDE-SYNC.md](docs/RIDE-SYNC.md#umgang-mit-dem-key)
 - Fahrten der Apple Watch kommen über eine [App für das iPhone](ios/README.md), bisher nur zum Testen
   - dieselbe Fahrt aus mehreren Quellen erscheint nur einmal
 - Export von GPX Tracks
   - zum Übertragen auf das Garmin Navi 
-- „Garmin Sync“ kopiert eine Tour als FIT-Strecke auf einen Garmin, der per Kabel angeschlossen ist
+- „Auf Garmin-Gerät kopieren“ kopiert eine Tour als FIT-Strecke auf ein Gerät, das per Kabel angeschlossen ist
   - nur mit Chrome und verwandten Browsern, andere laden die Datei herunter
   - beim ersten Mal das Laufwerk `GARMIN` auswählen, danach merkt es sich der Browser
 

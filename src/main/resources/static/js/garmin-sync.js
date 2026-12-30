@@ -29,8 +29,8 @@ export function setupGarminSync(panel) {
 		const url = button.dataset.garminCourse;
 		if (!drivesSupported()) {
 			location.assign(url);
-			show("Dieser Browser kann nicht auf den Garmin schreiben, Chrome schon. Die Datei wird stattdessen heruntergeladen. "
-				+ "Sie gehört auf dem Garmin in den Ordner Garmin/NewFiles.");
+			show("Dieser Browser kann nicht auf das Gerät schreiben, Chrome schon. Die Datei wird stattdessen heruntergeladen. "
+				+ "Sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.");
 			return;
 		}
 		running = true;
@@ -39,12 +39,12 @@ export function setupGarminSync(panel) {
 		try {
 			const directory = await openGarmin();
 			await copyTo(directory, fileNameOf(button.dataset), await loadCourse(url));
-			show("Kopiert. Jetzt den Garmin auswerfen und das Kabel abziehen, danach steht die Tour unter Navigation → Strecken.");
+			show("Kopiert. Jetzt das Gerät auswerfen und das Kabel abziehen, danach steht die Tour unter Navigation → Strecken.");
 		} catch (error) {
 			// the user has closed the choice of the drive
 			if (error.name !== "AbortError") {
 				console.error(error);
-				show(error instanceof DOMException ? "Auf den Garmin lässt sich nicht schreiben. Ist er noch angeschlossen?" : error.message, true);
+				show(error instanceof DOMException ? "Auf das Gerät lässt sich nicht schreiben. Ist es noch angeschlossen?" : error.message, true);
 			}
 		} finally {
 			running = false;
