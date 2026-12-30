@@ -197,7 +197,10 @@ export function setupKomootImport(block, onImported) {
 		].filter(Boolean);
 		showMessage("result", `${stopped ? "Bis dahin" : "Fertig"}: ${parts.length > 0 ? parts.join(", ") : "nichts Neues"}.`);
 		const decisions = [
-			summary.CHANGED.length > 0 && decision("In Komoot geändert, hier noch auf dem alten Stand:", "Änderungen übernehmen", summary.CHANGED),
+			summary.CHANGED.length > 0 && decision(summary.CHANGED.length === 1
+				? "Diese Tour hat in Komoot inzwischen eine andere Strecke. In Wegelust ist noch die alte:"
+				: "Diese Touren haben in Komoot inzwischen eine andere Strecke. In Wegelust ist noch die alte:",
+				summary.CHANGED.length === 1 ? "Neue Strecke übernehmen" : "Neue Strecken übernehmen", summary.CHANGED),
 			summary.DELETED.length > 0 && decision("In Wegelust gelöscht:", "Wieder importieren", summary.DELETED),
 		].filter(Boolean);
 		showMessage("decisions", ...decisions);
