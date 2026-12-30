@@ -23,6 +23,11 @@
 		<button class="button" type="submit">Anmelden</button>
 		<p class="hint">Passwort vergessen? Wer dich eingeladen hat, kann dir einen Link für ein neues geben.</p>
 	</form>
+	<form class="entry__form entry__form--more" method="post" th:action="@{/anmelden}" th:each="account : ${devAccounts}">
+		<input type="hidden" name="username" th:value="${account.username}">
+		<input type="hidden" name="password" th:value="${account.password}">
+		<button class="button button--outline" type="submit" th:text="${account.label}"></button>
+	</form>
 	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
 </main>
 </body>
