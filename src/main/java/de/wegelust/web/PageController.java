@@ -3,7 +3,7 @@ package de.wegelust.web;
 import de.wegelust.WegelustProperties;
 import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.RideTimes;
-import de.wegelust.fit.FitCourse;
+import de.wegelust.export.TourExport;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.importing.ImportService;
@@ -12,20 +12,17 @@ import de.wegelust.importing.ImportService.ImportType;
 import de.wegelust.importing.Upload;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
-import de.wegelust.poi.PoiPlaces;
 import de.wegelust.recording.Recording;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.region.RegionService;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RoutingData;
-import de.wegelust.routing.Waypoint;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
-import de.wegelust.track.TrackPlace;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -53,7 +50,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
 @Controller
 class PageController {
@@ -117,7 +113,7 @@ class PageController {
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
-		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(), places(tour)));
+		return download(tour.name(), TourExport.toGpx(tour));
 	}
 
 	/** A course for Garmin devices. */
@@ -125,27 +121,12 @@ class PageController {
 	ResponseEntity<byte[]> exportCourse(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
 		Tour tour = find(user, id);
 		return download(tour.name(), ".fit", "application/vnd.ant.fit",
-			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(user, tour), Instant.now()));
-	}
-
-	static List<TrackPlace> places(Tour tour) {
-		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
+			TourExport.toFit(tour, speed(user, tour), Instant.now()));
 	}
 
 	/** The usual one of the bike, unless the tour has its own. */
 	private double speed(SignedInUser user, Tour tour) {
 		return tour.speed() == null ? settings.get(user.id()).speed(tour.bike()) : tour.speed();
-	}
-
-	/** Where a trip of several days stays overnight, so that a navigation device can show it. */
-	private static Stream<TrackPlace> lodgings(Tour tour) {
-		return tour.days().stream().filter(day -> day.nights() > 0).map(day -> {
-			Waypoint waypoint = tour.waypoints().get(day.waypoint());
-			return tour.waypointPois().stream().filter(poi -> poi.id().equals(waypoint.poiId())).findFirst()
-				.map(PoiPlaces::toPlace)
-				.orElseGet(() -> new TrackPlace(waypoint.label() == null ? "Übernachtung" : waypoint.label(), null, "Lodging",
-					null, waypoint.toCoordinate()));
-		});
 	}
 
 	/** The uploaded file if there is one, because it contains more than Wegelust reads from it. */
@@ -186,7 +167,7 @@ class PageController {
 		Tour tour = find(user, id);
 		model.addAttribute("tour", tour);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
-		model.addAttribute("nights", lodgings(tour).map(TrackPlace::name).toList());
+		model.addAttribute("nights", TourExport.lodgingNames(tour));
 		Settings rules = settings.get(user.id());
 		model.addAttribute("speed", speed(user, tour));
 		addClimbs(tour.coordinates(), rules, model);
