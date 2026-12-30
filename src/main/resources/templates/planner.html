@@ -140,16 +140,16 @@
 	</header>
 	<div class="group">
 		<ol class="steps">
-			<li>Installiere <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a>. Damit startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
-			<li>Öffne ein Terminal und führe diese Befehle nacheinander aus:
-				<pre class="command" tabindex="0" aria-label="Befehle"><code>mkdir komoot
-uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
+			<li><strong>uv installieren.</strong> Mit <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a> startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
+			<li><strong>Liste mit den Radtypen holen.</strong> Daraus erkennt Wegelust Rennrad, Gravel, MTB und Tour und wählt Wanderungen ab. Ohne sie musst du das Rad bei jeder Tour selbst einstellen. Öffne ein Terminal und führe diese Befehle nacheinander aus:
+				<pre class="command" tabindex="0" aria-label="Befehle für die Liste"><code>mkdir komoot
+uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
+				Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.
 			</li>
-			<li>Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.</li>
-			<li>Speichere danach die Liste deiner Touren in demselben Ordner. Nur sie verrät, welches Rad es war. Vielleicht musst du dich dafür noch einmal anmelden.
-				<pre class="command" tabindex="0" aria-label="Befehl für die Liste"><code>uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
+			<li><strong>Touren exportieren.</strong> Bei vielen Touren dauert das eine Weile. Vielleicht musst du dich noch einmal anmelden.
+				<pre class="command" tabindex="0" aria-label="Befehl für den Export"><code>uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
 			</li>
-			<li>Wähle beim Import unter „Ordner mit den Touren“ den Ordner <code>komoot</code> aus, oder ziehe ihn in das Fenster. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
+			<li><strong>Ordner auswählen.</strong> Wähle beim Import unter „Ordner mit den Touren“ den Ordner <code>komoot</code> aus, oder ziehe ihn in das Fenster. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
 		</ol>
 		<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit denselben Befehlen.</p>
 	</div>

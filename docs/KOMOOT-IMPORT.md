@@ -69,8 +69,8 @@ Noch offen: die Nutzungsbedingungen von Komoot. komootgpx nutzt eine interne Sch
 
   ```sh
   mkdir komoot
-  uvx komootgpx@1.6.2 -a -I -i -S -o komoot
   uvx komootgpx@1.6.2 -l | tee komoot/touren.txt
+  uvx komootgpx@1.6.2 -a -I -i -S -o komoot
   ```
 
 - [x] `-S` statt `-s`: `-s` überspringt jede vorhandene Datei, auch wenn die Tour in Komoot geändert wurde.
