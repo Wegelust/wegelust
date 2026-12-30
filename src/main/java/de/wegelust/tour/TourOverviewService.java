@@ -62,6 +62,11 @@ public class TourOverviewService {
 		return upToDate(userId).ways().stream().map(Related::rides).toList();
 	}
 
+	/** Like {@link #ways}, but without comparing lines. Rides that are new or have changed are missing or still in their old way. */
+	public List<List<Long>> knownWays(long userId) {
+		return repository.find(userId).ways().stream().map(Related::rides).toList();
+	}
+
 	/** The rides that followed a tour, by the id of the tour. */
 	public Map<Long, List<Long>> ridesByTour(long userId) {
 		return upToDate(userId).plans().stream().collect(toMap(Related::id, Related::rides));

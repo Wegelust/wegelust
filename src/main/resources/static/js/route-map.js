@@ -694,6 +694,19 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		});
 	});
 
+	/** Which tours are not drawn, although they are part of the data. */
+	const tourFilter = { selected: null, visible: null };
+	function filterTours() {
+		const { selected, visible } = tourFilter;
+		const conditions = [
+			...(selected === null ? [] : [["!=", ["id"], selected]]),
+			...(visible === null ? [] : [["in", ["id"], ["literal", visible]]]),
+		];
+		for (const layer of ["tours-outline", "tours"]) {
+			map.setFilter(layer, conditions.length > 0 ? ["all", ...conditions] : null);
+		}
+	}
+
 	const setData = (source, data) => ready.then(() => map.getSource(source).setData(data));
 
 	/** The rendered line next to the point, or null. On a shared road it is the one with the highest order. */
@@ -870,10 +883,16 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			.filter(({ coordinates }) => coordinates.length > 1)
 			.map(({ coordinates, highlighted }) => ({ ...line(coordinates), properties: { highlighted } })))),
 		setTours: (data) => setData("tours", data ?? collection([])),
+		/** Shows only the tours with these ids, or all with null. */
+		setVisibleTours: (ids) => ready.then(() => {
+			tourFilter.visible = ids;
+			filterTours();
+		}),
 		/** The selected tour is drawn as the route, the others and the heatmap step back behind it. */
 		setSelectedTour: (id, dimmed) => ready.then(() => {
+			tourFilter.selected = id;
+			filterTours();
 			for (const layer of ["tours-outline", "tours"]) {
-				map.setFilter(layer, id === null ? null : ["!=", ["id"], id]);
 				map.setPaintProperty(layer, "line-opacity", dimmed ? DIMMED_OPACITY : 1);
 			}
 			heatmap.dimmed = dimmed;

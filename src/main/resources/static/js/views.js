@@ -233,10 +233,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	}
 
 	const searchInput = () => panels.tours.querySelector("#tour-search");
+	/** The search and the choices next to it, short lists have none. */
+	const filterFields = () => [...panels.tours.querySelectorAll("#tour-search, #tour-year, #tour-bike")];
 
 	function rememberList() {
 		if (Object.values(LISTS).includes(content) && toursVisible()) {
-			listStates[content] = { search: searchInput()?.value ?? "", group, scroll: panels.tours.scrollTop };
+			listStates[content] = { filter: Object.fromEntries(filterFields().map(({ id, value }) => [id, value])), group, scroll: panels.tours.scrollTop };
 		}
 	}
 
@@ -254,9 +256,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showSkeleton({ path }) {
 		const element = document.querySelector("#tours-skeleton").content.firstElementChild.cloneNode(true);
 		[...element.querySelectorAll(".switch__option")].find((option) => option.getAttribute("href") === path).setAttribute("aria-current", "page");
-		element.querySelector("#tour-search").disabled = true;
+		element.querySelectorAll("input, select").forEach((field) => {
+			field.disabled = true;
+		});
 		if (path !== LISTS.ridden) {
-			element.querySelector("[data-ridden]").remove();
+			element.querySelectorAll("[data-ridden]").forEach((part) => part.remove());
 		}
 		showContent({ path: null, element });
 		panels.tours.scrollTop = 0;
@@ -265,9 +269,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	/** Has to be called when the panel is visible, otherwise it can not be scrolled. */
 	function restoreList() {
 		const state = listStates[content];
-		if (searchInput()) {
-			searchInput().value = state?.search ?? "";
-		}
+		filterFields().forEach((field) => {
+			field.value = state?.filter[field.id] ?? "";
+			if (field.selectedIndex === -1) {
+				// the last ride of this year has been deleted
+				field.value = "";
+			}
+		});
 		setGroup(state?.group ?? null);
 		panels.tours.scrollTop = state?.scroll ?? 0;
 	}
@@ -277,7 +285,14 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const existing = [...panels.tours.querySelectorAll("#tours-content [data-path]")].map(({ dataset }) => dataset.path);
 		const left = paths?.filter((path) => existing.includes(path)) ?? [];
 		const bar = panels.tours.querySelector("#tour-group");
+		const hadGroup = Boolean(group);
 		group = bar && left.length > 0 ? left : null;
+		if (group || hadGroup) {
+			// whoever asks for these rides wants to see them, not only how many there are
+			panels.tours.querySelectorAll(".ride-way details").forEach((way) => {
+				way.open = Boolean(group);
+			});
+		}
 		if (bar) {
 			bar.hidden = !group;
 			bar.querySelector("#tour-group-count").textContent = group
@@ -286,14 +301,28 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	}
 
-	/** Hides the tours with other names or of another group, and months without any tour that is left. */
+	/** Hides the tours that do not match the search, the choices or the group, and months without any tour that is left. */
 	function filterList() {
 		const text = (searchInput()?.value ?? "").trim().toLocaleLowerCase("de");
+		const year = panels.tours.querySelector("#tour-year")?.value;
+		const bike = panels.tours.querySelector("#tour-bike")?.value;
 		const items = [...panels.tours.querySelectorAll("[data-path]")];
+		const matching = new Set(items.filter((item) =>
+			item.querySelector(".tour-list__name").textContent.toLocaleLowerCase("de").includes(text)
+			&& (!bike || item.dataset.bike === bike)
+			&& (!year || item.closest("[data-year]")?.dataset.year === year)).map(({ dataset }) => dataset.path));
 		items.forEach((item) => {
-			const name = item.querySelector(".tour-list__name").textContent.toLocaleLowerCase("de");
-			item.hidden = !name.includes(text) || Boolean(group && !group.includes(item.dataset.path));
+			item.hidden = !matching.has(item.dataset.path) || Boolean(group && !group.includes(item.dataset.path));
 		});
+		panels.tours.querySelectorAll(".ride-way").forEach((way) => {
+			const count = way.querySelectorAll("[data-path]:not([hidden])").length;
+			way.hidden = count === 0;
+			// for the duration of the animation
+			way.style.setProperty("--rides", count);
+			way.querySelector(".ride-way__count").textContent = count === 1 ? "1 Fahrt" : `${count} Fahrten`;
+		});
+		// the group is a line that was clicked, the others stay to choose another one
+		lines.setFilter(text || year || bike ? matching : null);
 		panels.tours.querySelectorAll(".ride-month").forEach((month) => {
 			month.hidden = !month.querySelector("[data-path]:not([hidden])");
 		});
@@ -308,15 +337,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		if (paths.length === 0 || !entry()) {
 			return;
 		}
-		if (entry().hidden || paths.length > 1) {
-			if (searchInput()) {
-				searchInput().value = "";
-			}
-			filterList();
-		}
 		if (paths.length > 1) {
 			panels.tours.scrollTop = 0;
 		} else {
+			const way = entry().closest("details");
+			if (way) {
+				way.open = true;
+			}
 			const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 			entry().scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
 		}
@@ -730,7 +757,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 
-	panels.tours.addEventListener("input", ({ target }) => target === searchInput() && filterList());
+	panels.tours.addEventListener("input", ({ target }) => filterFields().includes(target) && filterList());
 	panels.tours.addEventListener("click", ({ target }) => {
 		if (target.closest("#tour-group-clear")) {
 			lines.closePreview();
@@ -828,6 +855,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	});
 
 	if (toursVisible()) {
+		setGroup(null);
 		showTours(current, ++navigations, false);
 	} else {
 		const content = PAGE_CONTENTS[current.view];

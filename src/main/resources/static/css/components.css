@@ -220,6 +220,14 @@
 	background: var(--color-surface);
 }
 
+/* The browser puts its own arrow right at the edge, and ignores the padding. */
+select.field__input {
+	appearance: none;
+	padding-right: calc(1rem + 2 * var(--space-2));
+	background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%231d1a1f' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") right var(--space-2) center / 1rem no-repeat;
+	text-overflow: ellipsis;
+}
+
 /* forward: leads to a page next to the panel. The one of the open page has the shape of a signpost that points to it. */
 .forward {
 	--forward-color: transparent;
@@ -1752,17 +1760,17 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.disclosure > summary::before {
+	.disclosure > summary::before, .ride-way__count::before {
 		transition: rotate 0.12s;
 	}
 
 	/* The box around it grows along. Browsers that cannot animate to an automatic height open it at once. */
 	@supports (interpolate-size: allow-keywords) {
-		.disclosure {
+		.disclosure, .ride-way > details {
 			interpolate-size: allow-keywords;
 		}
 
-		.disclosure::details-content {
+		:is(.disclosure, .ride-way > details)::details-content {
 			height: 0;
 			overflow-y: clip;
 			/* leaves room for the focus ring */
@@ -1770,8 +1778,19 @@ button.day__lodging-name[aria-pressed="true"] {
 			transition: height 0.12s, content-visibility 0.12s allow-discrete;
 		}
 
-		.disclosure[open]::details-content {
+		:is(.disclosure, .ride-way > details)[open]::details-content {
 			height: auto;
+		}
+
+		/* closing is quick, however long the list is */
+		.ride-way > details::details-content {
+			transition-duration: 0.2s;
+		}
+
+		/* The more rides, the longer it takes. A long list would otherwise be beyond the edge of the panel at once. The visible part comes first, so it begins slowly. */
+		.ride-way > details[open]::details-content {
+			transition-duration: min(0.1s + var(--rides, 2) * 0.02s, 0.6s);
+			transition-timing-function: ease-in-out;
 		}
 	}
 }
@@ -2806,7 +2825,7 @@ button.line-label {
 	scroll-margin-top: 6rem;
 }
 
-.tour-list__item:not([hidden]) ~ .tour-list__item {
+.tour-list > :not([hidden]) ~ * {
 	border-top: 1px solid var(--color-line);
 }
 
@@ -2914,6 +2933,45 @@ button.line-label {
 	background: var(--color-sign);
 	color: var(--color-on-sign);
 	font-weight: 600;
+}
+
+.tour-filter__choices {
+	display: flex;
+	gap: var(--space-2);
+}
+
+.tour-filter__choices > * {
+	flex: 1;
+	min-width: 0;
+}
+
+/* ride-way: rides along the same way, their list opens below the entry they share */
+.ride-way summary {
+	cursor: pointer;
+}
+
+.ride-way summary::-webkit-details-marker {
+	display: none;
+}
+
+.ride-way .tour-list {
+	padding-left: var(--space-4);
+	border-top: 1px solid var(--color-line);
+}
+
+.ride-way__count::before {
+	content: "";
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+	margin-right: var(--space-1);
+	background: currentcolor;
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 4 4 4-4 4'/%3E%3C/svg%3E") center / contain no-repeat;
+	vertical-align: -0.125em;
+}
+
+.ride-way [open] .ride-way__count::before {
+	rotate: 90deg;
 }
 
 /* ride-month: the sums line up with the distances below */

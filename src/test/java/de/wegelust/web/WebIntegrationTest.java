@@ -52,6 +52,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
@@ -402,6 +403,12 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.features[0].properties.name").value("Runde"))
 			.andExpect(jsonPath("$.features[0].properties.rides[0]").value(2))
 			.andExpect(jsonPath("$.features[0].properties.rides[1]").value(1));
+		// known since the lines have been asked for
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("2 Fahrten")))
+			.andExpect(content().string(containsString("data-way=\"/aufzeichnungen/2\"")))
+			// not once more on its own
+			.andExpect(content().string(not(matchesPattern("(?s).*data-path=\"/aufzeichnungen/2\".*data-path=\"/aufzeichnungen/2\".*"))))
+			.andExpect(content().string(containsString("data-path=\"/aufzeichnungen/1\"")));
 		mvc.perform(get("/api/recordings/1")).andExpect(jsonPath("$.coordinates[1][2]").value(150));
 		mvc.perform(get("/aufzeichnungen/1")).andExpect(content().string(containsString("enthält keine Zeiten")));
 

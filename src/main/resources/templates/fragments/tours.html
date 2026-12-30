@@ -34,12 +34,22 @@
 	</nav>
 	<input class="field__input" type="search" id="tour-search" autocomplete="off" placeholder="Nach Namen suchen"
 		   aria-label="Nach Namen suchen" th:if="${count > 5}">
+	<div class="tour-filter__choices" th:if="${count > 5}">
+		<select class="field__input" id="tour-year" aria-label="Jahr" autocomplete="off" th:unless="${active == 'planned'}" data-ridden>
+			<option value="">Alle Jahre</option>
+			<option th:each="year : ${filterYears}" th:value="${year}" th:text="${year}"></option>
+		</select>
+		<select class="field__input" id="tour-bike" aria-label="Rad" autocomplete="off">
+			<option value="">Alle Räder</option>
+			<option th:each="bike : ${filterBikes}" th:value="${bike}" th:text="${@format.bike(bike)}"></option>
+		</select>
+	</div>
 	<!--/* rides along the line that was clicked on the map */-->
 	<div class="tour-group" id="tour-group" hidden>
 		<span role="status" id="tour-group-count"></span>
 		<button class="button button--quiet" type="button" id="tour-group-clear">Alle zeigen</button>
 	</div>
-	<p class="hint" id="tour-search-empty" role="status" hidden>Keine Tour mit diesem Namen.</p>
+	<p class="hint" id="tour-search-empty" role="status" hidden>Keine Tour passt zu Suche und Filter.</p>
 </div>
 
 <section th:fragment="planned" aria-label="Geplante Touren">
@@ -47,7 +57,7 @@
 	<div class="group">
 		<p class="hint" th:if="${#lists.isEmpty(tours)}">Noch keine Tour geplant. <a th:href="@{/}">Plane eine Route</a> oder <a th:href="@{/import}">importiere GPX-Dateien</a>.</p>
 		<ul class="tour-list" th:unless="${#lists.isEmpty(tours)}">
-			<li class="tour-list__item" th:each="tour : ${tours}" th:data-path="@{/touren/{id}(id=${tour.id})}">
+			<li class="tour-list__item" th:each="tour : ${tours}" th:data-path="@{/touren/{id}(id=${tour.id})}" th:data-bike="${tour.bike}">
 				<a class="tour-list__name" th:href="@{/touren/{id}(id=${tour.id})}" th:text="${tour.name}"></a>
 				<span class="tour-list__distance" th:text="${@format.kilometers(tour.distanceMeters)}"></span>
 				<span class="tour-list__detail">
@@ -64,18 +74,35 @@
 </section>
 
 <section th:fragment="ridden" aria-label="Gefahrene Touren">
-	<div th:replace="~{:: listHead('ridden', ${#aggregates.sum(months.![#lists.size(rides)]) ?: 0})}"></div>
+	<div th:replace="~{:: listHead('ridden', ${#aggregates.sum(months.![#lists.size(rides())]) ?: 0})}"></div>
 	<div class="group" th:if="${#lists.isEmpty(months)}">
 		<p class="hint">Noch keine Aufzeichnungen. <a th:href="@{/import}">Importiere GPX-Dateien</a>, um gefahrene Strecken zu sehen.</p>
 	</div>
 	<th:block th:unless="${#lists.isEmpty(months)}"><section th:replace="~{:: achievements}"></section></th:block>
-	<section class="group ride-month" th:each="month : ${months}">
+	<section class="group ride-month" th:each="month : ${months}" th:data-year="${month.month?.year}">
 		<div class="ride-month__head">
 			<h2 class="group__title" th:text="${month.month == null ? 'Ohne Datum' : @format.month(month.month)}"></h2>
 			<span class="ride-month__sum" th:text="${@format.kilometers(month.distanceMeters()) + ' · ' + @format.ascent(month.ascentMeters())}"></span>
 		</div>
 		<ul class="tour-list">
-			<th:block th:each="ride : ${month.rides}"><li th:replace="~{:: ride(${ride}, ${ride.name}, false)}"></li></th:block>
+			<th:block th:each="way : ${month.ways}" th:with="newest=${way.rides[0]}, count=${#lists.size(way.rides)}">
+				<th:block th:if="${count == 1}"><li th:replace="~{:: ride(${newest}, ${newest.name}, false)}"></li></th:block>
+				<li class="ride-way" th:if="${count > 1}">
+					<details>
+						<summary class="tour-list__item" th:data-way="@{/aufzeichnungen/{id}(id=${newest.id})}">
+							<span class="tour-list__name" th:text="${way.name()}"></span>
+							<span class="tour-list__distance" th:text="${'je ' + @format.kilometers(way.averageMeters())}"></span>
+							<span class="tour-list__detail">
+								<span class="ride-way__count" th:text="${count + ' Fahrten'}"></span>
+								<span th:if="${newest.startedAt != null}" th:text="${'zuletzt ' + @format.day(newest.startedAt)}"></span>
+							</span>
+						</summary>
+						<ul class="tour-list">
+							<th:block th:each="ride : ${way.rides}"><li th:replace="~{:: ride(${ride}, ${ride.name}, false)}"></li></th:block>
+						</ul>
+					</details>
+				</li>
+			</th:block>
 		</ul>
 	</section>
 </section>
@@ -91,7 +118,7 @@
 	</button>
 </section>
 
-<li class="tour-list__item" th:fragment="ride(ride, title, withYear)" th:data-path="@{/aufzeichnungen/{id}(id=${ride.id})}">
+<li class="tour-list__item" th:fragment="ride(ride, title, withYear)" th:data-path="@{/aufzeichnungen/{id}(id=${ride.id})}" th:data-bike="${ride.bike}">
 	<a class="tour-list__name" th:href="@{/aufzeichnungen/{id}(id=${ride.id})}" th:text="${title}"></a>
 	<span class="tour-list__distance" th:text="${@format.kilometers(ride.distanceMeters)}"></span>
 	<span class="tour-list__detail">
