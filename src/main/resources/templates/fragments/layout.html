@@ -31,7 +31,7 @@
 	<nav class="site-header__nav" aria-label="Hauptnavigation">
 		<a class="site-header__link" th:href="@{/}" data-nav="planner" th:attrappend="aria-current=${active == 'planner' ? 'page' : null}">Planen</a>
 		<a class="site-header__link" th:href="@{/aufzeichnungen}" data-nav="tours" th:attrappend="aria-current=${active == 'tours' || active == 'highlights' ? 'page' : null}">Touren</a>
-		<a class="site-header__link" th:href="@{/import}" data-nav="import" th:attrappend="aria-current=${active == 'import' ? 'page' : null}"
+		<a class="site-header__link" th:href="@{/import}" data-nav="import" th:attrappend="aria-current=${active == 'import' || active == 'komoot-export' ? 'page' : null}"
 		   title="Dateien importieren">Import</a>
 		<a class="site-header__link site-header__settings" th:href="@{/einstellungen}" data-nav="settings" th:attrappend="aria-current=${active == 'settings' || active == 'map-settings' || active == 'tour-settings' || active == 'equipment' || active == 'help' || active == 'services' || active == 'account' || active == 'administration' ? 'page' : null}"
 		   title="Einstellungen" aria-label="Einstellungen" aria-describedby="settings-notice">

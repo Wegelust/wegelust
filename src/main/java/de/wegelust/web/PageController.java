@@ -243,6 +243,11 @@ class PageController {
 		return page.show("import", user, model);
 	}
 
+	@GetMapping("/import/komoot")
+	String komootExport(@AuthenticationPrincipal SignedInUser user, Model model) {
+		return user.isDemo() ? "redirect:/import" : page.show("komoot-export", user, model);
+	}
+
 	@GetMapping("/einstellungen")
 	String settings(@AuthenticationPrincipal SignedInUser user, Model model) {
 		return page.show("settings", user, model);
