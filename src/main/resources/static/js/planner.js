@@ -16,7 +16,7 @@ import { cumulativeDistances, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
 import { moveMarks } from "./marks.js";
 import { createPictures } from "./pictures.js";
-import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
+import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace } from "./place-rows.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
@@ -26,7 +26,7 @@ import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
-import { createSuggestions } from "./suggestions.js";
+import { createSuggestions, suppliesOf } from "./suggestions.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -62,6 +62,8 @@ let waypointPois = new Map();
 let route = null;
 /** The selected round trip of the suggestions, or null. The elevation profile shows it instead of the route. */
 let suggested = null;
+/** The ids of the places that are only remembered as alternatives of the applied round trip. */
+let alternatives = new Set();
 /** Whether the route is a file that has not been imported yet. */
 let previewingImport = false;
 /** The line that a new route has been made from, if there is one. */
@@ -115,7 +117,7 @@ const profile = createElevationProfile($("#profile"), {
 	onHover: (index) => showPosition(index === null ? null : (suggested ?? route).coordinates[index].slice(0, 2)),
 	onHoverPoi(id) {
 		if (suggested) {
-			const poi = suggestedStop(id);
+			const poi = suggestedSupply(id);
 			showPosition(poi && [poi.lon, poi.lat]);
 			return;
 		}
@@ -126,9 +128,9 @@ const profile = createElevationProfile($("#profile"), {
 	},
 	onSelectPoi(id) {
 		if (suggested) {
-			const poi = suggestedStop(id);
+			const poi = suggestedSupply(id);
 			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
-			poiSearch.toggleInfo(poi);
+			toggleSupply(poi);
 			return;
 		}
 		const stop = stopIndex(id);
@@ -221,7 +223,13 @@ function applySuggestion(suggestion, supply) {
 	clickMode("insert").checked = true;
 	const applied = [...suggestion.waypoints];
 	waypoints = applied;
-	suggestion.supply?.stops.forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
+	const supplies = suppliesOf(suggestion);
+	supplies.filter(({ isAlternative }) => !isAlternative).forEach((poi) => waypointPois.set(poi.id, storedPoi(poi)));
+	// those of a round trip that was applied before do not belong to this one, and each place is either a waypoint or remembered
+	const kept = pois.filter(({ id }) => !alternatives.has(id) && !supplies.some((poi) => poi.id === id));
+	const added = supplies.filter(({ isAlternative }) => isAlternative).map(storedPoi);
+	alternatives = new Set(added.map(({ id }) => id));
+	pois = [...kept, ...added];
 	modeChanged().then(() => {
 		// something else may have been opened or changed in the meantime
 		if (!route || searching() || waypoints !== applied) {
@@ -234,8 +242,12 @@ function applySuggestion(suggestion, supply) {
 	});
 }
 
-/** The supply with this id that the selected round trip leads to, or null. */
-const suggestedStop = (id) => suggested.supply?.stops.find((poi) => poi.id === id) ?? null;
+/** The supply of the selected round trip with this id, or null. */
+const suggestedSupply = (id) => suppliesOf(suggested).find((poi) => poi.id === id) ?? null;
+
+function toggleSupply(poi) {
+	poiSearch.toggleInfo(poi, poi.isAlternative ? [`Alternative, ${formatDistanceToRoute(poi)}`] : []);
+}
 
 /** Shows the elevation of a suggested round trip with its supplies, or that of the route again with null. */
 function showSuggestion(suggestion) {
@@ -778,8 +790,9 @@ function showProfile() {
 	const shown = suggested ?? route;
 	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
 	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
-	profile.setStops((suggested?.supply?.stops ?? []).map((poi) => ({
-		id: poi.id, icon: iconOf(poi), label: titleOf(poi), distanceFromStart: poi.distanceFromStart,
+	profile.setStops((suggested ? suppliesOf(suggested) : []).map((poi) => ({
+		id: poi.id, icon: iconOf(poi), label: poi.isAlternative ? `Alternative: ${titleOf(poi)}` : titleOf(poi),
+		distanceFromStart: poi.distanceFromStart, isAlternative: poi.isAlternative,
 	})));
 }
 
@@ -1319,6 +1332,7 @@ async function open(id, source = null) {
 	tourId = null;
 	waypoints = [];
 	pois = [];
+	alternatives = new Set();
 	marked = null;
 	limits = null;
 	ownSpeed = null;
@@ -1481,7 +1495,7 @@ routeMap.map.on("zoomend", () => {
 routeMap.map.on("click", (event) => {
 	const supply = views.plannerVisible() ? suggestions.selectSupply(event.point) : null;
 	if (supply) {
-		poiSearch.toggleInfo(supply);
+		toggleSupply(supply);
 		return;
 	}
 	// the click only deselects the place

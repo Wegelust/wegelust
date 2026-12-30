@@ -47,6 +47,8 @@ public class SuggestionService {
 	private static final int MAX_SUGGESTIONS = 6;
 	private static final double HALFWAY_COST = 0.5;
 	private static final double NOT_CHECKED_COST = 0.5;
+	/** If none of the supplies has an alternative. */
+	private static final double NO_ALTERNATIVES_COST = 0.1;
 
 	private final RouteService routes;
 	private final HeatmapService heatmap;
@@ -160,7 +162,7 @@ public class SuggestionService {
 		if (stops.isEmpty()) {
 			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of(), List.of(),
 				candidate.surfaces()),
-				checkSupply(stops, candidate.distance(), supply));
+				checkSupply(stops, List.of(), candidate.distance(), supply));
 		}
 		try {
 			// the same calculation as for planning, so that the route does not change afterwards
@@ -173,7 +175,11 @@ public class SuggestionService {
 					located.add(stop.at(route.waypointDistances().get(i)));
 				}
 			}
-			return new Supplied(waypoints, route, checkSupply(located, route.distanceMeters(), supply));
+			// the way to the supplies may lead past other places
+			List<PoiService.Poi> nearby = pois.findAlong(route.coordinates(), supply.types(), supply.maxDistanceMeters(),
+				Integer.MAX_VALUE).pois();
+			List<PoiService.Poi> alternatives = SupplyStops.findAlternatives(nearby, located, route.distanceMeters(), supply);
+			return new Supplied(waypoints, route, checkSupply(located, alternatives, route.distanceMeters(), supply));
 		} catch (RoutingException e) {
 			LOG.info("Could not lead a round trip to its supplies: {}", e.getMessage());
 			return null;
@@ -199,7 +205,7 @@ public class SuggestionService {
 	}
 
 	/** @param stops sorted by their distance from the start */
-	static SupplyResult checkSupply(List<PoiService.Poi> stops, double distance, Supply supply) {
+	static SupplyResult checkSupply(List<PoiService.Poi> stops, List<PoiService.Poi> alternatives, double distance, Supply supply) {
 		double previous = 0;
 		double longestGap = 0;
 		for (PoiService.Poi stop : stops) {
@@ -209,7 +215,7 @@ public class SuggestionService {
 		longestGap = Math.max(longestGap, distance - previous);
 		boolean halfway = stops.stream().anyMatch(stop -> SupplyStops.isHalfway(stop.distanceFromStart(), distance));
 		boolean gapFits = supply.maxGapMeters() == null || longestGap <= supply.maxGapMeters();
-		return new SupplyResult(longestGap, halfway, gapFits && (halfway || !supply.halfway()), stops);
+		return new SupplyResult(longestGap, halfway, gapFits && (halfway || !supply.halfway()), stops, alternatives);
 	}
 
 	/** Without leading the round trip to its supplies, so that the search can prefer those that have some on their way. */
@@ -221,8 +227,9 @@ public class SuggestionService {
 		try {
 			List<PoiService.Poi> found = pois.findAlong(candidate.coordinates(), wanted.types(), wanted.maxDistanceMeters(),
 				Integer.MAX_VALUE).pois();
-			return supplyCost(checkSupply(SupplyStops.choose(found, candidate.distance(), wanted), candidate.distance(), wanted),
-				candidate.distance(), wanted);
+			List<PoiService.Poi> stops = SupplyStops.choose(found, candidate.distance(), wanted);
+			List<PoiService.Poi> alternatives = SupplyStops.findAlternatives(found, stops, candidate.distance(), wanted);
+			return supplyCost(checkSupply(stops, alternatives, candidate.distance(), wanted), candidate.distance(), wanted);
 		} catch (PoiException e) {
 			// the user is told when the supplies of the best ones are searched
 			return 0;
@@ -234,6 +241,10 @@ public class SuggestionService {
 		double cost = wanted.halfway() && !supply.halfway() ? HALFWAY_COST : 0;
 		if (wanted.maxGapMeters() != null) {
 			cost += Math.max(0, supply.longestGapMeters() - wanted.maxGapMeters()) / distance;
+		}
+		int stops = supply.stops().size();
+		if (stops > 0) {
+			cost += NO_ALTERNATIVES_COST * (stops - supply.alternatives().size()) / stops;
 		}
 		return cost;
 	}
@@ -306,7 +317,9 @@ public class SuggestionService {
 	 * @param longestGapMeters longest distance without one of the stops
 	 * @param fits             whether everything that was asked for is fulfilled
 	 * @param stops            the supplies the round trip leads to
+	 * @param alternatives     other ones nearby, at most one for each stop. The round trip does not lead to them.
 	 */
-	public record SupplyResult(double longestGapMeters, boolean halfway, boolean fits, List<PoiService.Poi> stops) {
+	public record SupplyResult(double longestGapMeters, boolean halfway, boolean fits, List<PoiService.Poi> stops,
+							   List<PoiService.Poi> alternatives) {
 	}
 }

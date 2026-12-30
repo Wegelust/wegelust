@@ -37,7 +37,7 @@ export const iconOf = (poi) => TYPES[poi.type].icon;
 export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
 /** `distance` tells how far away the place is, or how long the detour. */
 const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
-const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
+export const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
 	const button = element("button", "icon-button");
@@ -183,9 +183,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		showEmphasis();
 	}
 
-	function openPopup(poi, withActions = !readOnly.includes(poi)) {
+	function openPopup(poi, withActions = !readOnly.includes(poi), details = []) {
 		closePopup();
 		const content = describe(poi);
+		content.append(...details.map((detail) => element("span", "", detail)));
 		const rememberButton = withActions ? addActions(content, poi) : null;
 		showPopup(content, [poi.lon, poi.lat], { id: poi.id, rememberButton });
 	}
@@ -476,8 +477,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		hover,
 		/** Selects the place with the id, or ends that. */
 		toggle: (id) => select(visiblePlaces().get(id)),
-		/** Tells about a place the route leads to, or stops that. */
-		toggleInfo: (poi) => (opened?.id === poi.id ? closePopup() : openPopup(poi, false)),
+		/** Tells about a place that cannot be changed, or stops that. `details` are further lines. */
+		toggleInfo: (poi, details = []) => (opened?.id === poi.id ? closePopup() : openPopup(poi, false, details)),
 		/**
 		 * Tells about a waypoint of the planned route, or stops that. `poi` is the place it leads to, if there is one, and
 		 * `details` are further lines. Without `onRemove` it has to stay. The popup must be closed when the waypoints change.

@@ -104,13 +104,17 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, those of the route come first. */
 	function createPins(x, y, top, toMeters) {
 		const taken = [];
+		/** Alternatives are often next to the place they replace, then they are above or below it. */
+		const moved = [];
 		const nights = stops.filter(({ night }) => night);
 		return [...nights, ...stops.filter(({ night }) => !night), ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
-			.map(({ id, icon, label, remembered, isNumber, night, movable, distanceFromStart }) => {
+			.map(({ id, icon, label, remembered, isNumber, isAlternative, night, movable, distanceFromStart }) => {
 				const left = x(distanceFromStart);
-				const isDot = !night && taken.some((other) => Math.abs(other - left) < PIN_WIDTH);
+				const isClose = (other) => Math.abs(other - left) < PIN_WIDTH;
+				const isMoved = Boolean(isAlternative) && taken.some(isClose) && !moved.some(isClose);
+				const isDot = !night && !isMoved && taken.some(isClose);
 				if (!isDot && !night) {
-					taken.push(left);
+					(isMoved ? moved : taken).push(left);
 				}
 				const text = `${label}${remembered ? ", vorgemerkt" : ""}, bei ${formatKilometers(distanceFromStart)}`;
 				const index = indexAt(distances, distanceFromStart);
@@ -119,7 +123,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				pin.className = "profile__poi";
 				pin.classList.toggle("profile__poi--dot", isDot);
 				pin.classList.toggle("profile__poi--remembered", Boolean(remembered));
-				pin.classList.toggle("profile__poi--stop", stops.some((stop) => stop.id === id));
+				pin.classList.toggle("profile__poi--stop", !isAlternative && stops.some((stop) => stop.id === id));
 				pin.classList.toggle("profile__poi--number", Boolean(isNumber));
 				pin.classList.toggle("profile__poi--night", Boolean(night));
 				pin.dataset.id = id;
@@ -129,7 +133,10 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				pin.tabIndex = -1;
 				pin.style.left = `${left}px`;
 				// not below the text at the top
-				pin.style.top = `${night ? NIGHT : Math.max(y(coordinates[index][2]), top + PIN_WIDTH / 2)}px`;
+				const highest = top + PIN_WIDTH / 2;
+				const onLine = Math.max(y(coordinates[index][2]), highest);
+				const next = onLine - PIN_WIDTH < highest ? onLine + PIN_WIDTH : onLine - PIN_WIDTH;
+				pin.style.top = `${night ? NIGHT : isMoved ? next : onLine}px`;
 				pin.addEventListener("pointerenter", () => {
 					moveCrosshair(index, text);
 					onHoverPoi(id);
@@ -386,7 +393,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				render();
 			}
 		},
-		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number, `night` that a trip stays there overnight, and `movable` that this may be changed. They are removed when the route is updated. */
+		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number, `night` that a trip stays there overnight, `movable` that this may be changed, and `isAlternative` that the route does not lead there. They are removed when the route is updated. */
 		setStops(newStops) {
 			if (stops.length > 0 || newStops.length > 0) {
 				stops = newStops;

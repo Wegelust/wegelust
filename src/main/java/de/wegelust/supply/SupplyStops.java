@@ -1,10 +1,13 @@
 package de.wegelust.supply;
 
 import de.wegelust.poi.PoiService.Poi;
+import de.wegelust.poi.PoiType;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /** Chooses the supplies a route should lead to. */
@@ -19,6 +22,9 @@ public class SupplyStops {
 	private static final double LATE_PART = 0.4;
 	/** Keeps the number of waypoints reasonable. */
 	private static final int MAX_STOPS = 50;
+
+	/** Those who planned to eat something there need another place for that. */
+	private static final Set<PoiType> ONLY_WATER = Set.of(PoiType.CEMETERY, PoiType.DRINKING_WATER);
 
 	private SupplyStops() {
 	}
@@ -57,6 +63,47 @@ public class SupplyStops {
 		return Stream.of(fill(pois, 0, middle.distanceFromStart(), maxGap), stops,
 				fill(pois, middle.distanceFromStart(), distance, maxGap))
 			.flatMap(List::stream).toList();
+	}
+
+	/**
+	 * Another place for each stop, in case that is closed or not liked. It does not have to be on the route. If possible the
+	 * supplies are still as wanted with it, otherwise it is the closest one. Stops without any other place have none.
+	 *
+	 * @param pois  sorted by their distance from the start
+	 * @param stops sorted by their distance from the start
+	 * @return sorted by their distance from the start
+	 */
+	public static List<Poi> findAlternatives(List<Poi> pois, List<Poi> stops, double distance, Supply supply) {
+		Set<String> used = new HashSet<>();
+		stops.forEach(stop -> used.add(stop.id()));
+		List<Poi> alternatives = new ArrayList<>();
+		for (int i = 0; i < stops.size(); i++) {
+			Poi stop = stops.get(i);
+			double from = i == 0 ? 0 : stops.get(i - 1).distanceFromStart();
+			double to = i == stops.size() - 1 ? distance : stops.get(i + 1).distanceFromStart();
+			pois.stream()
+				.filter(poi -> !used.contains(poi.id()))
+				.min(Comparator.comparing((Poi poi) -> !canReplace(stop, poi, from, to, distance, supply))
+					.thenComparing(poi -> ONLY_WATER.contains(poi.type()) && !ONLY_WATER.contains(stop.type()))
+					.thenComparingDouble(poi -> Math.abs(poi.distanceFromStart() - stop.distanceFromStart()) + 2 * poi.distanceToRoute()))
+				.ifPresent(alternative -> {
+					used.add(alternative.id());
+					alternatives.add(alternative);
+				});
+		}
+		return alternatives.stream().sorted(Comparator.comparingDouble(Poi::distanceFromStart)).toList();
+	}
+
+	/** Whether the supplies are as good as before with the other place instead of the stop between two others. */
+	private static boolean canReplace(Poi stop, Poi poi, double from, double to, double distance, Supply supply) {
+		double position = poi.distanceFromStart();
+		if (position < from || position > to
+			|| supply.halfway() && isHalfway(stop.distanceFromStart(), distance) && !isHalfway(position, distance)) {
+			return false;
+		}
+		return supply.maxGapMeters() == null
+			|| position - from <= Math.max(supply.maxGapMeters(), stop.distanceFromStart() - from)
+			&& to - position <= Math.max(supply.maxGapMeters(), to - stop.distanceFromStart());
 	}
 
 	/** The stops that are necessary between two positions. */

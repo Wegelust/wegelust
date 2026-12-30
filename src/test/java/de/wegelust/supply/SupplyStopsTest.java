@@ -47,6 +47,42 @@ class SupplyStopsTest {
 			.containsExactly(50_000.0, 68_000.0, 85_000.0);
 	}
 
+	@Test
+	void findsAnAlternativeForEachStop() {
+		Poi middle = poi(50_000, 0);
+		Supply halfway = new Supply(Set.of(PoiType.BAKERY), 500, null, true);
+
+		// closer to the stop, but far from the route
+		assertThat(alternatives(halfway, List.of(middle), middle, poi(50_100, 450), poi(50_500, 100))).containsExactly(50_500.0);
+		// one that still is in the middle comes first
+		assertThat(alternatives(halfway, List.of(poi(59_000, 0)), poi(41_000, 0), poi(59_000, 0), poi(61_000, 0))).containsExactly(41_000.0);
+		assertThat(alternatives(halfway, List.of(middle), poi(10_000, 0), middle)).containsExactly(10_000.0);
+		assertThat(alternatives(halfway, List.of(middle), middle)).isEmpty();
+	}
+
+	@Test
+	void doesNotReplaceFoodByWater() {
+		Supply halfway = new Supply(Set.of(PoiType.BAKERY, PoiType.CEMETERY), 500, null, true);
+		Poi bakery = poi(50_000, 0);
+		Poi cemetery = new Poi("node/1", PoiType.CEMETERY, null, null, null, 8, 49, false, 0, 50_100);
+
+		assertThat(alternatives(halfway, List.of(bakery), bakery, cemetery, poi(55_000, 0))).containsExactly(55_000.0);
+		assertThat(alternatives(halfway, List.of(cemetery), bakery, cemetery, poi(55_000, 0))).containsExactly(50_000.0);
+	}
+
+	@Test
+	void alternativesKeepTheGapsAcceptable() {
+		Supply regular = new Supply(Set.of(PoiType.BAKERY), 500, 40_000, false);
+		List<Poi> stops = List.of(poi(38_000, 0), poi(70_000, 0));
+
+		assertThat(alternatives(regular, stops, poi(33_000, 0), stops.get(0), poi(41_000, 0), poi(69_000, 0), stops.get(1)))
+			.containsExactly(33_000.0, 69_000.0);
+	}
+
+	private static List<Double> alternatives(Supply supply, List<Poi> stops, Poi... pois) {
+		return SupplyStops.findAlternatives(List.of(pois), stops, DISTANCE, supply).stream().map(Poi::distanceFromStart).toList();
+	}
+
 	private static void assertGapsAtMost(double maxGap, List<Double> stops) {
 		double previous = 0;
 		for (double stop : stops) {

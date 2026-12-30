@@ -1,5 +1,5 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
-import { SUGGESTION_COLORS } from "./colors.js";
+import { SUGGESTION_COLORS, token } from "./colors.js";
 import { element } from "./dom.js";
 import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
@@ -12,6 +12,13 @@ import { createSurfacesPreview, showSurfaces, showTrails, trailsOf } from "./sur
 
 const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
+
+/** The supplies of a round trip and their alternatives, which it does not lead to. */
+export const suppliesOf = ({ supply }) => (supply
+	? [...supply.stops, ...supply.alternatives.map((poi) => ({ ...poi, isAlternative: true }))] : []);
+
+/** Alternatives look like the remembered places they become. */
+const ALTERNATIVE_COLOR = token("--color-sign");
 
 /** Tells whether the round trips lead to supplies nevertheless. */
 function describeSupplyProblem({ partly, reason }) {
@@ -93,10 +100,13 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 			coordinates, color: SUGGESTION_COLORS[index], order: results.order(index),
 			highlighted: results.isEmphasized(index), dimmed: results.isDimmed(index),
 		})) : []);
-		routeMap.setSupplies(active ? suggestions.flatMap(({ supply: result }, index) =>
-			(result?.stops ?? []).map((poi) => ({
-				id: poi.id, lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color: SUGGESTION_COLORS[index],
-				order: results.order(index), dimmed: results.isDimmed(index),
+		routeMap.setSupplies(active ? suggestions.flatMap((suggestion, index) => suppliesOf(suggestion)
+			// those of all round trips would cover the map
+			.filter(({ isAlternative }) => !isAlternative || index === results.selected()).map((poi) => ({
+				id: poi.id, lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: poi.isAlternative ? `Alternative: ${titleOf(poi)}` : titleOf(poi),
+				index, color: poi.isAlternative ? ALTERNATIVE_COLOR : SUGGESTION_COLORS[index],
+				// where there is little space the supply is more important
+				order: results.order(index) - (poi.isAlternative ? 0.5 : 0), dimmed: results.isDimmed(index),
 			}))) : []);
 	}
 
@@ -252,7 +262,10 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 		}
 		if (criteria.supply) {
 			if (suggestion.supply) {
-				const { longestGapMeters, halfway, fits } = suggestion.supply;
+				const { longestGapMeters, halfway, fits, stops, alternatives } = suggestion.supply;
+				if (stops.length > 0 && alternatives.length === 0) {
+					result.push(["Keine Alternative in der Nähe der Strecke", false]);
+				}
 				if (criteria.supply.halfway && !halfway) {
 					result.push(["Keine Verpflegung etwa zur Hälfte", true]);
 				}
@@ -440,7 +453,7 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 			if (results.selected() !== place.index) {
 				results.select(place.index);
 			}
-			return suggestions[place.index].supply.stops.find(({ id }) => id === place.id);
+			return suppliesOf(suggestions[place.index]).find(({ id }) => id === place.id);
 		},
 		/** The suggestions depend on the kind of bike. */
 		clear,
