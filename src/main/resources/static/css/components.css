@@ -2239,6 +2239,51 @@ button.line-label {
 	color: var(--color-text-muted);
 }
 
+/* layer: a layer of the map, its opacity can be folded out */
+.layer__head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+}
+
+.layer__button {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: 0 0 0 var(--space-2);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	cursor: pointer;
+}
+
+.layer__button:hover {
+	color: var(--color-sign-dark);
+}
+
+.layer__button[aria-expanded="true"] .map-control__chevron {
+	rotate: 180deg;
+}
+
+/* starts below the name of the layer */
+.layer__opacity {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-1) 0 var(--space-1) 1.3125rem;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.layer__slider {
+	flex: 1;
+	min-width: 0;
+	margin: 0;
+	accent-color: var(--color-sign);
+}
+
 /* profile: elevation chart */
 .profile {
 	position: absolute;
