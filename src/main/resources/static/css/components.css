@@ -66,7 +66,7 @@
 	}
 }
 
-/* One line moves to the current page. Browsers without anchors underline the link itself, as above. */
+/* One line moves to the current page, see marks.js. Browsers without anchors underline the link itself, as above. */
 @supports (anchor-scope: --nav-current) {
 	.site-header__link[aria-current] {
 		anchor-name: --nav-current;
@@ -84,12 +84,6 @@
 		height: 2px;
 		background: currentColor;
 		pointer-events: none;
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.site-header__nav::before {
-			transition: right 0.18s ease-out, left 0.18s ease-out;
-		}
 	}
 }
 
@@ -473,7 +467,7 @@ a.switch__option {
 	color: var(--color-sign-dark);
 }
 
-/* One mark behind all options moves to the chosen one. Browsers without anchors mark the option itself, as above. */
+/* One mark behind all options moves to the chosen one, see marks.js. Browsers without anchors mark the option itself, as above. */
 @supports (anchor-scope: --switch-chosen) {
 	.switch__option input:checked + span, .switch__option[aria-current] span {
 		anchor-name: --switch-chosen;
@@ -489,12 +483,6 @@ a.switch__option {
 		border-radius: calc(var(--radius-control) - 1px);
 		box-shadow: 0 0 0 1px var(--color-sign);
 		background: var(--color-surface);
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		.switch__options::before {
-			transition: inset 0.18s ease-out;
-		}
 	}
 }
 
