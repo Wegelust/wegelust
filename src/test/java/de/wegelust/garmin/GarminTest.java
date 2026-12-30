@@ -355,10 +355,14 @@ class GarminTest {
 
 		String page = mvc.perform(get("/einstellungen/dienste").with(user(new SignedInUser(anna, "anna", Role.USER, false, null))))
 			.andReturn().getResponse().getContentAsString();
+		String settings = mvc.perform(get("/einstellungen").with(user(new SignedInUser(anna, "anna", Role.USER, false, null))))
+			.andReturn().getResponse().getContentAsString();
 		if (warning == null) {
 			assertThat(page).doesNotContain("title=\"Der API-Key ");
+			assertThat(settings).doesNotContain("title=\"Garmin: ");
 		} else {
 			assertThat(page).containsOnlyOnce("title=\"Der API-Key " + warning + "\"").contains("aria-label=\"Der API-Key " + warning + "\"");
+			assertThat(settings).containsOnlyOnce("title=\"Garmin: Der API-Key " + warning + "\"");
 		}
 	}
 

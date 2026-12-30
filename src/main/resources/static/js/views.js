@@ -162,6 +162,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				throw new Error("Das hat nicht geklappt. Bitte die Eingaben prüfen.");
 			}
 			const page = new DOMParser().parseFromString(await response.text(), "text/html");
+			// a new key also changes what the settings say about the services
+			const state = page.querySelector("#services-state");
+			if (state) {
+				document.querySelector("#services-state").replaceWith(state);
+			}
 			return {
 				url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content),
 				satelliteUrl: page.body.dataset.satelliteUrl,

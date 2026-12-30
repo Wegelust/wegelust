@@ -4,13 +4,7 @@
 <div id="services-content" th:fragment="services">
 	<details class="group disclosure" th:open="${garminSaved != null or garminRemoved != null or garminError != null}">
 		<summary class="group__title group__bar">Garmin
-			<span class="notice notice--error" th:if="${garminAvailable && garminExpired}" role="img" title="Der API-Key ist abgelaufen" aria-label="Der API-Key ist abgelaufen">
-				<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 5.75v5M10 13.9v.1"/></svg>
-			</span>
-			<span class="notice" th:if="${garminAvailable && garminExpiresInDays != null}" role="img"
-				  th:with="text=${'Der API-Key läuft ' + @format.inDays(garminExpiresInDays) + ' ab'}" th:title="${text}" th:aria-label="${text}">
-				<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3.25 17.25 16H2.75zM10 8v3.75M10 13.9v.1"/></svg>
-			</span>
+			<th:block th:if="${serviceNotices['Garmin'] != null}"><span th:replace="~{fragments/notice :: notice(${serviceNotices['Garmin']})}"></span></th:block>
 		</summary>
 		<p th:if="${user.isDemo()}">Im Testkonto lassen sich keine Dienste verbinden.</p>
 		<p th:if="${!user.isDemo() && !garminAvailable}">Auf diesem Server ist die Verbindung zu Garmin nicht eingerichtet.</p>

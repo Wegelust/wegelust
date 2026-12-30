@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span class="notice" th:fragment="notice(notice)" th:classappend="${notice.error ? 'notice--error' : ''}" role="img" th:title="${notice.text}" th:aria-label="${notice.text}">
+	<svg viewBox="0 0 20 20" aria-hidden="true" th:if="${notice.error}"><circle cx="10" cy="10" r="8"/><path d="M10 5.75v5M10 13.9v.1"/></svg>
+	<svg viewBox="0 0 20 20" aria-hidden="true" th:unless="${notice.error}"><path d="M10 3.25 17.25 16H2.75zM10 8v3.75M10 13.9v.1"/></svg>
+</span>
+</body>
+</html>

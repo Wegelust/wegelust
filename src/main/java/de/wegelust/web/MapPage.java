@@ -12,6 +12,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.Map;
+
 /** Planner, tours, import, settings and their pages are views of the same page, so that the map stays when switching between them. */
 @Component
 class MapPage {
@@ -24,9 +26,11 @@ class MapPage {
 	private final Version version;
 	private final SatelliteImages satellite;
 	private final GarminService garmin;
+	private final ServiceNotices serviceNotices;
 
 	MapPage(WegelustProperties properties, SettingsRepository settings, RememberedRepository remembered, JsonMapper mapper,
-			ImportMap importMap, Version version, SatelliteImages satellite, GarminService garmin) {
+			ImportMap importMap, Version version, SatelliteImages satellite, GarminService garmin,
+			ServiceNotices serviceNotices) {
 		this.properties = properties;
 		this.settings = settings;
 		this.remembered = remembered;
@@ -35,6 +39,7 @@ class MapPage {
 		this.version = version.orHead();
 		this.satellite = satellite;
 		this.garmin = garmin;
+		this.serviceNotices = serviceNotices;
 	}
 
 	/** Returns the name of the template. */
@@ -44,6 +49,9 @@ class MapPage {
 		model.addAttribute("satelliteUrl", satellite.url().orElse(null));
 		model.addAttribute("warning", user.isAdmin() ? satellite.warning().orElse(null) : null);
 		model.addAttribute("garminAvailable", garmin.isAvailable());
+		Map<String, ServiceNotices.Notice> notices = serviceNotices.find(user.id());
+		model.addAttribute("serviceNotices", notices);
+		model.addAttribute("servicesNotice", ServiceNotices.summarize(notices).orElse(null));
 		model.addAttribute("view", view);
 		model.addAttribute("settings", settings.get(user.id()));
 		model.addAttribute("defaults", Settings.DEFAULTS);
