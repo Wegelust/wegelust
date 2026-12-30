@@ -1,5 +1,6 @@
 package de.wegelust.web;
 
+import de.wegelust.garmin.GarminAccount;
 import de.wegelust.garmin.GarminException;
 import de.wegelust.garmin.GarminService;
 import de.wegelust.user.SignedInUser;
@@ -44,7 +45,10 @@ class ServicesController {
 
 	@GetMapping
 	String services(@AuthenticationPrincipal SignedInUser user, Model model) {
-		model.addAttribute("garmin", garmin.account(user.id()).orElse(null));
+		GarminAccount account = garmin.account(user.id()).orElse(null);
+		model.addAttribute("garmin", account);
+		model.addAttribute("garminExpired", account != null && garmin.isExpired(account));
+		model.addAttribute("garminExpiresInDays", account == null ? null : garmin.expiresSoonInDays(account).orElse(null));
 		model.addAttribute("uploadToken", uploadTokens.find(user.id()).orElse(null));
 		return page.show("services", user, model);
 	}
@@ -62,8 +66,9 @@ class ServicesController {
 	}
 
 	@PostMapping("/garmin/entfernen")
-	String removeGarminKey(@AuthenticationPrincipal SignedInUser user) {
+	String removeGarminKey(@AuthenticationPrincipal SignedInUser user, RedirectAttributes redirect) {
 		garmin.removeKey(user.id());
+		redirect.addFlashAttribute("garminRemoved", true);
 		return "redirect:/einstellungen/dienste";
 	}
 

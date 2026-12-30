@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -33,6 +34,7 @@ public class GarminService {
 
 	/** So many downloads in a row that fail are not the fault of single rides. */
 	private static final int MAX_FAILURES = 3;
+	private static final int WARNING_DAYS = 21;
 
 	private final GarminClient client;
 	private final GarminRepository repository;
@@ -75,6 +77,17 @@ public class GarminService {
 		byte[] encrypted = secrets().encrypt(key, owner(userId));
 		client.token(key);
 		repository.saveKey(userId, encrypted, expiresOn);
+	}
+
+	/** According to the date that the user has entered. */
+	public boolean isExpired(GarminAccount account) {
+		return account.expiresOn() != null && account.expiresOn().isBefore(LocalDate.now(clock));
+	}
+
+	/** In how many days it expires, empty if it already has or if there is still enough time. */
+	public Optional<Long> expiresSoonInDays(GarminAccount account) {
+		return Optional.ofNullable(account.expiresOn()).map(date -> ChronoUnit.DAYS.between(LocalDate.now(clock), date))
+			.filter(days -> days >= 0 && days <= WARNING_DAYS);
 	}
 
 	public void removeKey(long userId) {

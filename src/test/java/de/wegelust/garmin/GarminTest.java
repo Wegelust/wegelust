@@ -12,9 +12,12 @@ import de.wegelust.routing.Bike;
 import de.wegelust.user.Role;
 import de.wegelust.user.SignedInUser;
 import de.wegelust.user.UserRepository;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -29,6 +32,7 @@ import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -315,11 +319,47 @@ class GarminTest {
 		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
 		garmin.setKey(anna, KEY, null);
 		mvc.perform(get("/einstellungen/dienste").with(user(user)))
-			.andExpect(content().string(containsString("Noch keine Fahrten geholt")));
+			.andExpect(content().string(containsString("Mit diesem Key noch nichts geholt")));
 
 		fetch();
 		mvc.perform(get("/einstellungen/dienste").with(user(user)))
-			.andExpect(content().string(containsString("Fahrten zuletzt geholt am ")));
+			.andExpect(content().string(containsString("Zuletzt geholt am ")));
+	}
+
+	@Test
+	void aNewKeyCanBeEnteredAfterRemovingTheOldOne() throws Exception {
+		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
+		String field = "name=\"key\"";
+		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(containsString(field)));
+
+		garmin.setKey(anna, KEY, LocalDate.now().plusDays(1));
+		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(not(containsString(field))))
+			.andExpect(content().string(containsString("Gültig bis ")));
+		jdbc.sql("update garmin_account set expires_on = current_date - 2").update();
+		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(not(containsString(field))))
+			.andExpect(content().string(containsString("Abgelaufen am ")));
+
+		mvc.perform(post("/einstellungen/dienste/garmin/entfernen").with(user(user)).with(csrf()))
+			.andExpect(redirectedUrl("/einstellungen/dienste")).andExpect(flash().attribute("garminRemoved", true));
+		mvc.perform(get("/einstellungen/dienste").with(user(user))).andExpect(content().string(containsString(field)));
+	}
+
+	@ParameterizedTest
+	@CsvSource(nullValues = "never", value = {
+		"never, never", "22, never", "21, läuft in 3 Wochen ab", "20, läuft in 20 Tagen ab", "14, läuft in 2 Wochen ab",
+		"7, läuft in 7 Tagen ab", "4, läuft in 4 Tagen ab", "1, läuft morgen ab", "0, läuft heute ab", "-1, ist abgelaufen"})
+	void warnsThreeWeeksBeforeTheKeyExpires(@Nullable Integer days, @Nullable String warning) throws Exception {
+		garmin.setKey(anna, KEY, null);
+		jdbc.sql("update garmin_account set expires_on = :date")
+			.param("date", days == null ? null : LocalDate.now().plusDays(days), Types.DATE).update();
+
+		String page = mvc.perform(get("/einstellungen/dienste").with(user(new SignedInUser(anna, "anna", Role.USER, false, null))))
+			.andReturn().getResponse().getContentAsString();
+		if (warning == null) {
+			assertThat(page).doesNotContain("title=\"Der API-Key ");
+		} else {
+			assertThat(page).containsOnlyOnce("title=\"Der API-Key " + warning + "\"").contains("aria-label=\"Der API-Key " + warning + "\"");
+		}
 	}
 
 	@Test
