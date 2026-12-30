@@ -2,8 +2,8 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div id="services-content" th:fragment="services">
-	<section class="group" aria-labelledby="garmin-title">
-		<h3 class="group__title" id="garmin-title">Garmin</h3>
+	<details class="group disclosure" th:open="${garminSaved != null or garminError != null}">
+		<summary class="group__title group__bar">Garmin</summary>
 		<p th:if="${user.isDemo()}">Im Testkonto lassen sich keine Dienste verbinden.</p>
 		<p th:if="${!user.isDemo() && !garminAvailable}">Auf diesem Server ist die Verbindung zu Garmin nicht eingerichtet.</p>
 		<th:block th:if="${!user.isDemo() && garminAvailable}">
@@ -37,9 +37,9 @@
 				<button class="button" type="submit">Prüfen und speichern</button>
 			</form>
 		</th:block>
-	</section>
-	<section class="group" aria-labelledby="apple-title" th:if="${!user.isDemo()}">
-		<h3 class="group__title" id="apple-title">Apple Watch</h3>
+	</details>
+	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
+		<summary class="group__title group__bar">Apple Watch</summary>
 		<p>Die Wegelust-App auf dem iPhone schickt deine Radfahrten aus Apple Health. Dafür braucht sie einen Token.</p>
 		<th:block th:if="${newUploadToken != null}">
 			<p>Trage beides in der App ein. Der Token wird nur dieses eine Mal angezeigt.</p>
@@ -68,7 +68,7 @@
 			<button class="button" type="submit" th:text="${uploadToken == null ? 'Token erstellen' : 'Neuen Token erstellen'}"></button>
 			<p class="hint" th:if="${uploadToken != null}">Der bisherige gilt dann nicht mehr.</p>
 		</form>
-	</section>
+	</details>
 </div>
 </body>
 </html>
