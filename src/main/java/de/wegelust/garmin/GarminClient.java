@@ -88,14 +88,20 @@ class GarminClient {
 				if (id <= 0) {
 					throw unexpected();
 				}
-				boolean gravel = activity.path("activityType").path("typeKey").asString("").contains("gravel");
-				rides.add(new GarminRide(id, activity.path("activityName").asString(null), gravel ? Bike.GRAVEL : Bike.ROAD,
+				rides.add(new GarminRide(id, activity.path("activityName").asString(null), bike(activity.path("activityType").path("typeKey").asString("")),
 					activity.path("startLatitude").isNumber()));
 			}
 			return rides;
 		} catch (JacksonException e) {
 			throw unexpected();
 		}
+	}
+
+	private static Bike bike(String type) {
+		if (type.contains("gravel")) {
+			return Bike.GRAVEL;
+		}
+		return type.contains("mountain") || type.contains("downhill") || type.contains("mtb") ? Bike.MTB : Bike.ROAD;
 	}
 
 	/** The original file of the device in a ZIP file. */

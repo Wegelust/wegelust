@@ -6,6 +6,7 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Eine Heatmap welche bereits gefahrene Routen kennzeichnet, hilft beim Entdecken der Umgebung.
 - Bilder zu Orten sind schnell auf der Landkarte zu sehen und Touren zugeordnet
 - Supermärkte, Friedhöfe, Bäckerei, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
+- Mit dem MTB lässt sich wählen, wie schwer die Trails sein dürfen, und Karte und Route zeigen ihre Schwierigkeit
 - „Deine Erfolge“ zeigt die eigenen Fahrten als Bergpanorama, mit dem höchsten Punkt, dem längsten Anstieg und einem Titel, der zur Fahrweise passt
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
@@ -150,7 +151,7 @@ docker compose exec app java -jar /app/wegelust.jar passkeys-entfernen BENUTZERN
 
 #### Verpflegung und Übernachtungen
 
-Die Orte kommen aus [OpenStreetMap](https://www.openstreetmap.org/copyright). Wegelust lädt dafür Auszüge von [Geofabrik](https://download.geofabrik.de), sucht mit `osmium` die passenden Orte heraus und speichert sie in der eigenen Datenbank. Eine Suche verlässt den Rechner deshalb nicht.
+Die Orte kommen aus [OpenStreetMap](https://www.openstreetmap.org/copyright). Wegelust lädt dafür Auszüge von [Geofabrik](https://download.geofabrik.de), sucht mit `osmium` die passenden Orte und die Trails für Mountainbikes heraus und speichert sie in der eigenen Datenbank. Eine Suche verlässt den Rechner deshalb nicht.
 
 Beim ersten Start beginnt der Import von selbst:
 
@@ -226,11 +227,11 @@ Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen un
 | Dienst | Wofür | Zugriff |
 |---|---|---|
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) | Daten für Karte, Routen und Orte (ODbL) | über die folgenden Dienste |
-| [OpenFreeMap](https://openfreemap.org) | Standardkarte | Browser |
+| [OpenFreeMap](https://openfreemap.org) | Standardkarte, Ebene „MTB-Trails“ | Browser |
 | [Waymarked Trails](https://cycling.waymarkedtrails.org) | Ebene „Radrouten“ | Browser, wenn eingeblendet |
 | [Mapterhorn](https://mapterhorn.com/attribution) | Höhendaten für „Relief“, „Höhenlinien“ und „3D-Gelände“ | Browser, wenn eingeblendet |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellitenbilder | Browser, wenn eingeschaltet und ausgewählt |
-| [Geofabrik](https://download.geofabrik.de) | Auszüge von OpenStreetMap für Verpflegung und Übernachtung | Server, nur beim Import |
+| [Geofabrik](https://download.geofabrik.de) | Auszüge von OpenStreetMap für Verpflegung, Übernachtung und Trails | Server, nur beim Import |
 | [BRouter](https://brouter.de) | Routenberechnung | läuft lokal, nur die Routingdaten werden geladen |
 
 Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Orte und Routen berechnet Wegelust selbst, dafür verlässt keine Position den Rechner.

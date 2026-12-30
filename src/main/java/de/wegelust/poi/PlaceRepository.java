@@ -1,6 +1,7 @@
 package de.wegelust.poi;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Tile;
 import de.wegelust.poi.PoiProvider.Place;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;

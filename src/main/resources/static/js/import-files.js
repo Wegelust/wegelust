@@ -20,7 +20,10 @@ function isFromDevice(file) {
 /** The bike according to the type of the track, which not every device writes. Otherwise a road bike. */
 export function bikeOf(gpx) {
 	const type = gpx.match(/<(?:\w+:)?type>([^<]*)</)?.[1] ?? "";
-	return /gravel/i.test(type) ? "GRAVEL" : "ROAD";
+	if (/gravel/i.test(type)) {
+		return "GRAVEL";
+	}
+	return /mountain|mtb|downhill/i.test(type) ? "MTB" : "ROAD";
 }
 
 export function option(name, value, text, checked) {
@@ -78,7 +81,8 @@ export function setupImportFiles(form, onSingle) {
 				choiceOf(`${file.name}: Art`, option(`type-${index}`, "RIDDEN", "Gefahren", ridden),
 					option(`type-${index}`, "PLANNED", "Geplant", !ridden)),
 				choiceOf(`${file.name}: Rad`, option(`bike-${index}`, "ROAD", "Rennrad", bike === "ROAD"),
-					option(`bike-${index}`, "GRAVEL", "Gravel", bike === "GRAVEL")));
+					option(`bike-${index}`, "GRAVEL", "Gravel", bike === "GRAVEL"),
+					option(`bike-${index}`, "MTB", "MTB", bike === "MTB")));
 			return item;
 		}));
 		choice.hidden = files.length === 0;

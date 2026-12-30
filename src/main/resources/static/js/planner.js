@@ -27,7 +27,7 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
-import { knownSurfaces, sectionsWith, showSurfaces } from "./surfaces.js";
+import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
 import { createTripDays, nightRange } from "./trip-days.js";
@@ -296,6 +296,7 @@ function showProfileChoice() {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
 	speed.show(ownSpeed);
+	suggestions.setBike(settings.elements.bike.value);
 }
 
 function selectBikeProfile(profile) {
@@ -733,11 +734,13 @@ const FIRST_SURFACES_MILLIS = 1000;
 const MAX_SURFACES_MILLIS = 30_000;
 let surfacesTimer = null;
 
-/** Shows a line on the map with its elevation. */
-function drawRoute(newRoute) {
-	route = newRoute && { ...newRoute, distances: cumulativeDistances(newRoute.coordinates) };
+/** Shows a line on the map with its elevation. How difficult the trails are only matters for a mountain bike. */
+function drawRoute(newRoute, mountainBike = false) {
+	route = newRoute && {
+		...newRoute, distances: cumulativeDistances(newRoute.coordinates), trails: mountainBike ? trailsOf(newRoute) : [],
+	};
 	routeMap.setRoute(route?.coordinates ?? []);
-	profile.update(route?.coordinates ?? [], route?.distances ?? [], knownSurfaces(route));
+	profile.update(route?.coordinates ?? [], route?.distances ?? [], knownSurfaces(route), route?.trails ?? []);
 }
 
 const poisById = (list = []) => new Map(list.map((poi) => [poi.id, poi]));
@@ -814,14 +817,21 @@ function highlightSurface(surface) {
 	routeMap.setSections(sectionsWith(route, surface));
 }
 
+/** Points out the trails of the planned route with this difficulty, or nothing with null. */
+function highlightTrail(trail) {
+	profile.highlightTrail(trail);
+	routeMap.setSections(trailsWith(route, trail));
+}
+
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
-	drawRoute(newRoute);
+	drawRoute(newRoute, settings.elements.bike.value === "MTB");
 	drawSlopes();
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
 	summary.hidden = !route;
 	showSurfaces($("#surfaces"), route, highlightSurface);
+	showTrails($("#trails"), route, highlightTrail);
 	if (!route) {
 		showNights();
 		return;
@@ -1388,7 +1398,8 @@ async function awaitSurfaces(tour, path, delay = FIRST_SURFACES_MILLIS) {
 	// a ride is not loaded again
 	tour.surfaces = surfaces;
 	route.surfaces = surfaces;
-	profile.setSurfaces(knownSurfaces(route));
+	route.trails = $("#tour-trails") ? trailsOf(route) : [];
+	profile.setSurfaces(knownSurfaces(route), route.trails);
 	detail.surfacesFound();
 }
 
@@ -1399,7 +1410,8 @@ const views = setupViews({
 	showTour(tour, animate, path) {
 		clearTimeout(surfacesTimer);
 		detail.show(null);
-		drawRoute(tour);
+		// only there for mountain bikes
+		drawRoute(tour, Boolean($("#tour-trails")));
 		detail.show(route);
 		pictures.show(Boolean(tour));
 		showTourPois(tour);

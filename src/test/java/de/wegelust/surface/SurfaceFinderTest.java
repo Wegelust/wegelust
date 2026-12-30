@@ -8,6 +8,7 @@ import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
 import de.wegelust.routing.Surface;
 import de.wegelust.routing.SurfaceSection;
+import de.wegelust.routing.Trail;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +85,14 @@ class SurfaceFinderTest {
 		assertThat(finder.find(List.of(), BikeProfile.ROAD_QUIET, 1)).isEmpty();
 		assertThat(finder.find(List.of(LINE.getFirst()), BikeProfile.ROAD_QUIET, 1)).isEmpty();
 		assertThat(finder.find(List.of(LINE.getFirst(), LINE.getFirst()), BikeProfile.ROAD_QUIET, 1)).isEmpty();
+	}
+
+	@Test
+	void findsTheDifficultyOfTrails() throws Exception {
+		List<SurfaceSection> sections = find((from, to, _) -> new RoutingProvider.Leg(List.of(from, to), 0,
+			List.of(new SurfaceSection(Surface.SOIL, Trail.S1, 0, Geo.distance(from, to)))));
+
+		assertThat(sections).extracting(SurfaceSection::trail).containsExactly(Trail.S1);
 	}
 
 	private List<SurfaceSection> find(RoutingProvider provider) throws InterruptedException {

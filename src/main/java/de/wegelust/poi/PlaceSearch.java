@@ -1,6 +1,7 @@
 package de.wegelust.poi;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Tile;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

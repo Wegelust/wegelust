@@ -157,7 +157,7 @@ public class SurfaceQueue {
 		}
 		List<SurfaceSection> surfaces;
 		try {
-			surfaces = finder.find(coordinates, BikeProfile.toFollow(line.bike()), 1);
+			surfaces = finder.find(coordinates, BikeProfile.toMatch(line.bike()), 1);
 		} catch (RoutingException e) {
 			throw e;
 		} catch (RuntimeException e) {

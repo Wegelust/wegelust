@@ -22,6 +22,17 @@ function describeSupplyProblem({ partly, reason }) {
 	return result;
 }
 
+/** The usual length of a round trip in kilometers. */
+const DISTANCE = 60;
+const MTB_DISTANCE = 30;
+
+/** Why no round trip leads to trails, for mountain bikes. */
+const MISSING_TRAILS = {
+	NONE_NEARBY: "In der Nähe gibt es keine passenden Trails.",
+	IMPORTING: "Die Trails werden gerade importiert. Danach werden die Vorschläge besser.",
+	NO_DATA: "Für dieses Gebiet kennt Wegelust noch keine Trails. Der Admin kann die Region ergänzen.",
+};
+
 /**
  * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
  * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
@@ -301,6 +312,9 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			if (criteria.ways !== "ANY" && suggestions[0]?.riddenShare === null) {
 				notes.push("Ohne Aufzeichnungen ist nicht bekannt, welche Strecken du schon gefahren bist.");
 			}
+			if (result.missingTrails) {
+				notes.push(MISSING_TRAILS[result.missingTrails]);
+			}
 			if (!result.covered) {
 				notes.push(INCOMPLETE_PLACES);
 			}
@@ -344,6 +358,15 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			}
 			drawLines();
 			showSearch();
+		},
+		/** Round trips with a mountain bike are shorter. What the user has entered stays. */
+		setBike(bike) {
+			const { distance } = form.elements;
+			const usual = distance.value === distance.defaultValue;
+			distance.defaultValue = bike === "MTB" ? MTB_DISTANCE : DISTANCE;
+			if (usual) {
+				distance.value = distance.defaultValue;
+			}
 		},
 		/** Selects the round trip at the point. Next to them it ends the selection. It only sets the start without round trips. */
 		clickMap({ point, lngLat }) {

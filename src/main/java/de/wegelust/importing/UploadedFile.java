@@ -34,10 +34,18 @@ record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bik
 		try {
 			FitActivity activity = FitActivity.read(content);
 			List<Track> tracks = activity.track().coordinates().size() > 1 ? List.of(activity.track()) : List.of();
-			return new UploadedFile(new GpxFile(tracks, List.of(), null), content, true, activity.gravel() ? Bike.GRAVEL : null);
+			return new UploadedFile(new GpxFile(tracks, List.of(), null), content, true, bike(activity.kind()));
 		} catch (IllegalArgumentException e) {
 			throw new UnreadableFileException("Not a readable FIT file", e);
 		}
+	}
+
+	private static @Nullable Bike bike(FitActivity.@Nullable Kind kind) {
+		return switch (kind) {
+			case GRAVEL -> Bike.GRAVEL;
+			case MOUNTAIN -> Bike.MTB;
+			case null -> null;
+		};
 	}
 
 	private static boolean isZip(byte[] content) {

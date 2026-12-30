@@ -46,6 +46,13 @@
 	--color-tour-1: #5b35b5;
 	--color-tour-2: #b04a00;
 	--color-tour-3: #00796b;
+	/* difficulty of trails for mountain bikes, darker the harder they are. Blue would look like water */
+	--color-trail-s0: #35a84a;
+	--color-trail-s1: #f2a900;
+	--color-trail-s2: #d9400b;
+	--color-trail-s3: #8a0f3c;
+	--color-trail-s4: #1d1a1f;
+	--color-trail-unknown: #7a7f86;
 	/* contour lines are brown on printed maps, that is too dark for a satellite image */
 	--color-contour: #8a5424;
 	--color-contour-satellite: #ffe2b8;

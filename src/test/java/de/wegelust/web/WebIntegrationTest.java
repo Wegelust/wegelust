@@ -224,6 +224,16 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void plansWithMountainBike() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON)
+				.content(TOUR.formatted("Königstuhl", "A_TO_B").replaceFirst("\"profile\": *\"\\w+\"", "\"profile\": \"MTB_HARD\"")))
+			.andExpect(status().isOk());
+
+		assertThat(jdbc.sql("select bike from tour").query(String.class).single()).isEqualTo("MTB");
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("· MTB, schwer")));
+	}
+
+	@Test
 	void tellsThatSurfacesOfImportedLinesHaveToBeFound() throws Exception {
 		jdbc.sql("""
 				insert into recording (user_id, name, bike, coordinates, simplified, distance_meters, ascent_meters, content_hash)
@@ -291,7 +301,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.speed").value(nullValue()));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 18 km/h")));
 
-		settings.update(USER.id(), new Settings(5, 500, 3, 25, 20));
+		settings.update(USER.id(), new Settings(5, 500, 3, 25, 20, 13));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("Bei 20 km/h")));
 		assertThat(secondsOfCourse()).isBetween(1996, 2006);
 
@@ -501,7 +511,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("6 min")));
 
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isOk());
+			{"pauseMinutes": 11, "climbMinLengthMeters": 500, "climbMinGradientPercent": 7.5, "roadSpeed": 25, "gravelSpeed": 18, "mtbSpeed": 13}""")).andExpect(status().isOk());
 		mvc.perform(get("/aufzeichnungen/1"))
 			.andExpect(content().string(containsString("Keine Pause ab 11 min.")))
 			.andExpect(content().string(containsString("Kein Anstieg ab 500 m Länge und 7,5 % im Schnitt.")));
@@ -518,7 +528,7 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.climbs", hasSize(1)))
 			.andExpect(jsonPath("$.slopes[0].level").value(1));
 
-		settings.update(USER.id(), new Settings(5, 500, 7.5, 25, 18));
+		settings.update(USER.id(), new Settings(5, 500, 7.5, 25, 18, 13));
 		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route))
 			.andExpect(jsonPath("$.climbs", hasSize(0)));
 	}
@@ -615,7 +625,7 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("data-view=\"tour-settings\"")))
 			.andExpect(content().string(containsString("name=\"pauseMinutes\"")));
 		mvc.perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
-			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18}""")).andExpect(status().isBadRequest());
+			{"pauseMinutes": 0, "climbMinLengthMeters": 500, "climbMinGradientPercent": 3, "roadSpeed": 25, "gravelSpeed": 18, "mtbSpeed": 13}""")).andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -627,14 +637,14 @@ class WebIntegrationTest {
 			 "supplyGapMeters": 30000}""";
 		assertThat(remembered.get(USER.id()).map().hillshadingOpacity()).isEqualTo(50);
 		remember("map", """
-			{"baseMap": "SATELLITE", "cycleRoutes": true, "cycleRoutesOpacity": 80, "hillshading": false,
+			{"baseMap": "SATELLITE", "cycleRoutes": true, "cycleRoutesOpacity": 80, "mtbTrails": true, "mtbTrailsOpacity": 70, "hillshading": false,
 			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "terrain": true, "heatmap": "GRAVEL"}""");
 		remember("trip", trip);
 		assertThat(remembered.get(USER.id()).achievements().animation()).isTrue();
 		remember("achievements", "{\"animation\": false}");
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
-			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
+			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
 			new Remembered.AchievementChoice(false)));
@@ -652,7 +662,7 @@ class WebIntegrationTest {
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("{\"baseMap\": \"MOON\"}"))
 			.andExpect(status().isBadRequest());
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("""
-				{"baseMap": "STANDARD", "cycleRoutes": true, "cycleRoutesOpacity": 100, "hillshading": true,
+				{"baseMap": "STANDARD", "cycleRoutes": true, "cycleRoutesOpacity": 100, "mtbTrails": false, "mtbTrailsOpacity": 100, "hillshading": true,
 				 "hillshadingOpacity": 0, "contours": true, "contoursOpacity": 100, "terrain": false, "heatmap": "OFF"}"""))
 			.andExpect(status().isBadRequest());
 	}
@@ -750,7 +760,7 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString(">Noch keins</span>")))
 			.andExpect(content().string(containsString("Version vom</span> <span>29.07.2026</span>")));
 
-		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18));
+		settings.update(USER.id(), new Settings(5, 500, 3, 28, 18, 13));
 
 		mvc.perform(get("/einstellungen")).andExpect(content().string(containsString(">Angepasst</span>")));
 	}

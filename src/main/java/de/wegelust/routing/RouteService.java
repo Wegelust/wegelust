@@ -25,6 +25,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class RouteService {
@@ -119,7 +120,7 @@ public class RouteService {
 				surfaces.add(new SurfaceSection(Surface.UNKNOWN, start, distance));
 			}
 			leg.surfaces().forEach(section ->
-				surfaces.add(new SurfaceSection(section.surface(), start + section.fromMeters(), start + section.toMeters())));
+				surfaces.add(section.at(start + section.fromMeters(), start + section.toMeters())));
 			ascent += leg.ascentMeters();
 			legAscents.add(leg.ascentMeters());
 			waypointDistances.add(distance);
@@ -136,6 +137,31 @@ public class RouteService {
 	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled) {
 		return urgently(() -> calculateLegs(stops, profile, cancelled,
 			task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())));
+	}
+
+	/**
+	 * The same for a search whose routes have many legs in common.
+	 *
+	 * @param known legs by their two stops. New ones are added, so it has to allow several threads.
+	 */
+	public List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled,
+												   Map<List<Coordinate>, RoutingProvider.Leg> known) {
+		return urgently(() -> {
+			List<CompletableFuture<RoutingProvider.Leg>> futures = new ArrayList<>();
+			for (int i = 1; i < stops.size(); i++) {
+				List<Coordinate> pair = List.of(stops.get(i - 1), stops.get(i));
+				RoutingProvider.Leg leg = known.get(pair);
+				futures.add(leg != null ? CompletableFuture.completedFuture(leg) : CompletableFuture.supplyAsync(() -> {
+					if (cancelled.getAsBoolean()) {
+						throw new CancellationException();
+					}
+					RoutingProvider.Leg found = provider.route(pair.getFirst(), pair.getLast(), profile);
+					known.put(pair, found);
+					return found;
+				}, task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())));
+			}
+			return futures.stream().map(RouteService::join).toList();
+		});
 	}
 
 	/** Routes between each pair of stops, for a search. Null where there is no way. */

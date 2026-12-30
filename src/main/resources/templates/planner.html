@@ -156,6 +156,7 @@
 			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="bikes" value="ROAD" checked><span>Rennrad</span></label>
 				<label class="switch__option"><input type="radio" name="bikes" value="GRAVEL"><span>Gravel</span></label>
+				<label class="switch__option"><input type="radio" name="bikes" value="MTB"><span>MTB</span></label>
 			</div>
 		</fieldset>
 		<div class="import-preview__actions" data-preview="actions">
@@ -415,6 +416,13 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					   th:data-default="${defaults.gravelSpeed.intValue()}">
 				<span class="measure__unit">km/h</span>
 			</div>
+			<div class="measure">
+				<label class="measure__label" for="mtb-speed">MTB</label>
+				<input class="field__input measure__input" id="mtb-speed" type="number" name="mtbSpeed" min="5" max="60" step="0.5" required
+					   autocomplete="off" th:value="${settings.mtbSpeed % 1 == 0 ? settings.mtbSpeed.intValue() : settings.mtbSpeed}"
+					   th:data-default="${defaults.mtbSpeed.intValue()}">
+				<span class="measure__unit">km/h</span>
+			</div>
 		</section>
 		<div class="group">
 			<p class="message" id="preferences-status" role="status" hidden></p>
@@ -561,6 +569,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="bike" value="ROAD" checked><span>Rennrad</span></label>
 				<label class="switch__option"><input type="radio" name="bike" value="GRAVEL"><span>Gravel</span></label>
+				<label class="switch__option"><input type="radio" name="bike" value="MTB"><span>MTB</span></label>
 			</div>
 		</fieldset>
 		<fieldset class="switch switch--row" data-bike="ROAD">
@@ -575,6 +584,14 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<div class="switch__options">
 				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_UNPAVED" checked><span>Mehr Schotter</span></label>
 				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_FAST"><span>Schnell</span></label>
+			</div>
+		</fieldset>
+		<fieldset class="switch switch--row" data-bike="MTB" hidden>
+			<legend class="switch__legend">Trails</legend>
+			<div class="switch__options">
+				<label class="switch__option" title="Trails bis S1"><input type="radio" name="profile-MTB" value="MTB_EASY"><span>Leicht S1</span></label>
+				<label class="switch__option" title="Trails bis S2"><input type="radio" name="profile-MTB" value="MTB_MEDIUM" checked><span>Mittel S2</span></label>
+				<label class="switch__option" title="Trails bis S3"><input type="radio" name="profile-MTB" value="MTB_HARD"><span>Schwer S3</span></label>
 			</div>
 		</fieldset>
 	</form>
@@ -836,6 +853,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<section class="surfaces surfaces--compact" id="surfaces" aria-labelledby="surfaces-title" hidden>
 			<h3 class="surfaces__title" id="surfaces-title">Untergrund</h3>
 		</section>
+		<!--/* filled by the script, for mountain bikes */-->
+		<section class="surfaces surfaces--compact" id="trails" aria-labelledby="trails-title" hidden>
+			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
+		</section>
 		<form id="save" class="save">
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
 			<button class="button" type="submit">Speichern</button>
@@ -906,6 +927,18 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<fieldset class="map-popover__options">
 			<legend class="map-popover__title">Ebenen</legend>
 			<th:block th:if="${map.cycleRoutesEnabled}"><div th:replace="~{fragments/layer :: layer('cycle-routes', 'Radrouten')}"></div></th:block>
+			<div th:replace="~{fragments/layer :: layer('mtb-trails', 'MTB-Trails')}"></div>
+			<div class="trail-legend" id="mtb-trails-legend" hidden>
+				<ul class="trail-legend__list" aria-label="Schwierigkeit der Trails">
+					<li class="trail-legend__item" data-trail="S0">S0</li>
+					<li class="trail-legend__item" data-trail="S1">S1</li>
+					<li class="trail-legend__item" data-trail="S2">S2</li>
+					<li class="trail-legend__item" data-trail="S3">S3</li>
+					<li class="trail-legend__item" data-trail="S4">ab S4</li>
+				</ul>
+				<p class="trail-legend__item trail-legend__item--unknown" data-trail="UNKNOWN">Pfad ohne Angabe</p>
+			</div>
+			<p class="map-popover__note map-popover__note--layer" id="mtb-trails-note" role="status" hidden>Näher heranzoomen</p>
 			<div th:replace="~{fragments/layer :: layer('hillshading', 'Relief')}"></div>
 			<div th:replace="~{fragments/layer :: layer('contours', 'Höhenlinien')}"></div>
 			<p class="map-popover__note map-popover__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
@@ -919,6 +952,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<label class="check"><input type="radio" name="heatmap" value="ALL"> Alle Fahrten</label>
 			<label class="check"><input type="radio" name="heatmap" value="ROAD"> Rennrad</label>
 			<label class="check"><input type="radio" name="heatmap" value="GRAVEL"> Gravel</label>
+			<label class="check"><input type="radio" name="heatmap" value="MTB"> MTB</label>
 		</fieldset>
 		<p class="map-popover__note" id="heatmap-note" role="status" hidden></p>
 	</div>

@@ -1,25 +1,38 @@
 package de.wegelust.routing;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import org.jspecify.annotations.Nullable;
+
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A part of a route with the same surface.
+ * A part of a route with the same surface and difficulty.
  *
+ * @param trail      null if the way is no trail
  * @param fromMeters distance from the start of the route
  * @param toMeters   distance from the start of the route
  */
-public record SurfaceSection(Surface surface, double fromMeters, double toMeters) {
+@JsonInclude(JsonInclude.Include.NON_NULL)
+public record SurfaceSection(Surface surface, @Nullable Trail trail, double fromMeters, double toMeters) {
 
-	/** Joins neighbors with the same surface, and leaves out those without a length. */
+	public SurfaceSection(Surface surface, double fromMeters, double toMeters) {
+		this(surface, null, fromMeters, toMeters);
+	}
+
+	public SurfaceSection at(double fromMeters, double toMeters) {
+		return new SurfaceSection(surface, trail, fromMeters, toMeters);
+	}
+
+	/** Joins neighbors that are the same, and leaves out those without a length. */
 	public static List<SurfaceSection> join(List<SurfaceSection> sections) {
 		List<SurfaceSection> result = new ArrayList<>();
 		for (SurfaceSection section : sections) {
 			if (section.toMeters <= section.fromMeters) {
 				continue;
 			}
-			if (!result.isEmpty() && result.getLast().surface == section.surface) {
-				result.add(new SurfaceSection(section.surface, result.removeLast().fromMeters, section.toMeters));
+			if (!result.isEmpty() && result.getLast().surface == section.surface && result.getLast().trail == section.trail) {
+				result.add(section.at(result.removeLast().fromMeters, section.toMeters));
 			} else {
 				result.add(section);
 			}

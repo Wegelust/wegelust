@@ -3,6 +3,7 @@ package de.wegelust.routing;
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -53,12 +54,21 @@ class BRouterClient implements RoutingProvider {
 				.body(String.class);
 			return parse(body);
 		} catch (RestClientResponseException e) {
-			throw translate(e.getResponseBodyAsString());
+			String error = e.getResponseBodyAsString();
+			// it explains why there is no route, but not that it failed, for example because the profile is missing
+			if (e.getStatusCode().is5xxServerError() && error.isBlank()) {
+				throw unavailable(e);
+			}
+			throw translate(error);
 		} catch (RestClientException e) {
-			LOG.warn("BRouter does not answer: {}", e.getClass().getSimpleName());
-			throw RoutingException.unavailable(
-				"Die Berechnung von Routen ist gerade nicht erreichbar. Versuche es in ein paar Minuten noch einmal.", e);
+			throw unavailable(e);
 		}
+	}
+
+	private static RoutingException unavailable(RestClientException e) {
+		LOG.warn("BRouter does not answer: {}", e.getClass().getSimpleName());
+		return RoutingException.unavailable(
+			"Die Berechnung von Routen ist gerade nicht erreichbar. Versuche es in ein paar Minuten noch einmal.", e);
 	}
 
 	/** Settings of a BRouter profile can be overridden with parameters named profile:setting. */
@@ -68,6 +78,11 @@ class BRouterClient implements RoutingProvider {
 			case ROAD_FAST -> "profile=fastbike";
 			case GRAVEL_UNPAVED -> "profile=gravel&profile:prefer_unpaved_paths=1";
 			case GRAVEL_FAST -> "profile=gravel";
+			// see docker/brouter/wegelust-mtb.brf
+			case MTB_EASY -> "profile=wegelust-mtb&profile:max_scale=1";
+			case MTB_MEDIUM -> "profile=wegelust-mtb&profile:max_scale=2";
+			case MTB_HARD -> "profile=wegelust-mtb&profile:max_scale=3";
+			case MTB_ANY -> "profile=wegelust-mtb&profile:max_scale=6&profile:ignore_rules=1";
 		};
 	}
 
@@ -117,7 +132,7 @@ class BRouterClient implements RoutingProvider {
 				to++;
 			}
 			if (to < distances.length) {
-				sections.add(new SurfaceSection(surface(message.path(tags).asString()), distances[from], distances[to]));
+				sections.add(section(message.path(tags).asString(), distances[from], distances[to]));
 				from = to;
 			}
 		}
@@ -130,11 +145,17 @@ class BRouterClient implements RoutingProvider {
 		return Math.round(coordinate.lon() * 1e6) == lon && Math.round(coordinate.lat() * 1e6) == lat;
 	}
 
-	private static Surface surface(String tags) {
-		return Surface.of(Arrays.stream(tags.split(" "))
-			.filter(tag -> tag.startsWith("surface="))
-			.map(tag -> tag.substring("surface=".length()))
-			.findFirst().orElse(null));
+	private static SurfaceSection section(String tags, double from, double to) {
+		Surface surface = Surface.of(value(tags, "surface"));
+		boolean path = "path".equals(value(tags, "highway")) && !surface.isPaved();
+		return new SurfaceSection(surface, Trail.of(value(tags, "mtb:scale"), path), from, to);
+	}
+
+	private static @Nullable String value(String tags, String key) {
+		return Arrays.stream(tags.split(" "))
+			.filter(tag -> tag.startsWith(key + "="))
+			.map(tag -> tag.substring(key.length() + 1))
+			.findFirst().orElse(null);
 	}
 
 	private static RoutingException translate(String error) {

@@ -214,8 +214,11 @@ public class RecordingRepository {
 			.param("userId", userId).param("id", id).param("name", name).update();
 	}
 
+	/** Mountain bikes use other ways, so their surfaces have to be found again. */
 	public void changeBike(long userId, long id, Bike bike) {
-		jdbc.sql("update recording set bike = :bike where user_id = :userId and id = :id")
+		jdbc.sql("""
+				update recording set bike = :bike, surfaces = case when (bike = 'MTB') = (:bike = 'MTB') then surfaces end
+				where user_id = :userId and id = :id""")
 			.param("userId", userId).param("id", id).param("bike", bike.name()).update();
 		events.publishEvent(new RecordingsChanged(userId, false));
 	}

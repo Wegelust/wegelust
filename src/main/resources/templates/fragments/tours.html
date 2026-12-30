@@ -143,6 +143,9 @@
 				<th:block th:case="'ROAD_FAST'">· Rennrad, schnell</th:block>
 				<th:block th:case="'GRAVEL_UNPAVED'">· Gravel, mehr Schotter</th:block>
 				<th:block th:case="'GRAVEL_FAST'">· Gravel, schnell</th:block>
+				<th:block th:case="'MTB_EASY'">· MTB, leicht</th:block>
+				<th:block th:case="'MTB_MEDIUM'">· MTB, mittel</th:block>
+				<th:block th:case="'MTB_HARD'">· MTB, schwer</th:block>
 			</th:block>
 		</p>
 		<dl class="figures">
@@ -177,6 +180,7 @@
 	</details>
 	<details th:replace="~{:: climbs}"></details>
 	<details th:replace="~{:: surfaces}"></details>
+	<th:block th:if="${tour.bike.name() == 'MTB'}"><details th:replace="~{:: trails}"></details></th:block>
 	<th:block th:replace="~{:: pictures(${'/touren/' + tour.id})}"></th:block>
 	<details class="group disclosure" th:data-related="@{/touren/{id}/fahrten(id=${tour.id})}">
 		<summary class="group__title group__bar">Fahrten</summary>
@@ -244,6 +248,7 @@
 
 	<details th:replace="~{:: climbs}"></details>
 	<details th:replace="~{:: surfaces}"></details>
+	<th:block th:if="${recording.bike.name() == 'MTB'}"><details th:replace="~{:: trails}"></details></th:block>
 
 	<th:block th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></th:block>
 
@@ -331,6 +336,11 @@
 	<p class="hint" data-surfaces-pending hidden>Wegelust sucht noch die passenden Wege. Der Untergrund erscheint hier von selbst.</p>
 </details>
 
+<!--/* filled by the script, for mountain bikes */-->
+<details class="group disclosure" id="tour-trails" th:fragment="trails" hidden>
+	<summary class="group__title group__bar">Trails <span class="hint surfaces__hardest"></span></summary>
+</details>
+
 <th:block th:fragment="actions(path, title)">
 	<a class="icon-button" th:href="@{${path + '/gpx'}}" aria-label="GPX herunterladen" title="GPX herunterladen" data-tour-read>
 		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.75M6.25 9 10 12.75 13.75 9M3.75 16.25h12.5"/></svg>
@@ -356,11 +366,11 @@
 		<fieldset class="switch" th:if="${bike != null}">
 			<legend class="field__label">Rad</legend>
 			<div class="switch__options">
-				<!--/* the others can only be chosen in the import from Komoot */-->
+				<!--/* the last one can only be chosen in the import from Komoot */-->
 				<label class="switch__option" th:each="option : ${ {'ROAD', 'GRAVEL', 'MTB', 'TOURING'} }"
-					   th:if="${option == 'ROAD' or option == 'GRAVEL' or option == bike.name()}">
+					   th:if="${option != 'TOURING' or option == bike.name()}">
 					<input type="radio" name="bike" autocomplete="off" th:value="${option}" th:checked="${option == bike.name()}">
-					<span th:text="${option == 'ROAD' ? 'Rennrad' : option == 'GRAVEL' ? 'Gravel' : @format.bike(bike)}"></span>
+					<span th:text="${option == 'ROAD' ? 'Rennrad' : option == 'GRAVEL' ? 'Gravel' : option == 'MTB' ? 'MTB' : 'Tour'}"></span>
 				</label>
 			</div>
 		</fieldset>

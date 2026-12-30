@@ -5,6 +5,7 @@ import de.wegelust.geo.Geo;
 import de.wegelust.geo.Grid;
 import de.wegelust.geo.Grid.Cell;
 import de.wegelust.heatmap.RiddenWays;
+import de.wegelust.routing.Bike;
 import de.wegelust.routing.DeadEnds;
 import de.wegelust.routing.RoutingProvider.Leg;
 import org.jspecify.annotations.Nullable;
@@ -23,15 +24,22 @@ import java.util.Set;
  * @param waypointDistances where they are along the round trip, in meters from the start
  * @param cells       where it leads along, to compare it with others
  * @param riddenShare part that has been ridden before, null without any recording
+ * @param trailStarts where trails begin, empty unless it is for a mountain bike
  * @param cost        how far it is from what was asked for, 0 is perfect
  */
 record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, List<Coordinate> coordinates, double distance, double ascent,
-				 Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, double cost) {
+				 Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, List<Coordinate> trailStarts,
+				 double cost) {
 
 	private static final double DISTANCE_WEIGHT = 4;
 	private static final double ASCENT_WEIGHT = 2;
 	private static final double REPEATED_WEIGHT = 1.5;
 	private static final double WAYS_WEIGHT = 0.5;
+	private static final double TRAILS_WEIGHT = 1.5;
+	/** Between several trails of a hill the same way up is fine. */
+	private static final double REPEATED_WITH_MTB_WEIGHT = 0.5;
+	/** More trails than this are hardly possible, because the way up needs other ones. */
+	private static final double MANY_TRAILS = 0.4;
 	/** Small differences to the wanted value still matter a little within the tolerance. */
 	private static final double WITHIN_TOLERANCE_WEIGHT = 0.1;
 	/** Keeps the cost of the ascent reasonable for flat tours. */
@@ -42,7 +50,11 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 	/** @return empty if nothing remains after removing the detours to the waypoints */
 	static Optional<Candidate> of(List<Leg> legs, Criteria criteria, RiddenWays riddenWays) {
 		List<Leg> trimmed = DeadEnds.remove(legs);
-		if (trimmed.stream().anyMatch(leg -> leg.coordinates().size() < 2)) {
+		// without the detour to a waypoint there may be nothing left before it, then it is not needed
+		while (trimmed.size() > 1 && trimmed.stream().anyMatch(leg -> leg.coordinates().size() < 2)) {
+			trimmed = DeadEnds.remove(trimmed.stream().filter(leg -> leg.coordinates().size() >= 2).toList());
+		}
+		if (trimmed.size() < 2) {
 			return Optional.empty();
 		}
 		List<Coordinate> waypoints = new ArrayList<>(List.of(criteria.start()));
@@ -70,8 +82,9 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 		}
 		Double riddenShare = riddenWays.isEmpty() ? null : riddenWays.share(line);
 
+		boolean mountainBike = criteria.profile().bike() == Bike.MTB;
 		double cost = DISTANCE_WEIGHT * deviation(criteria.distance(), distance, 1)
-			+ REPEATED_WEIGHT * repeated / Math.max(1, steps);
+			+ (mountainBike ? REPEATED_WITH_MTB_WEIGHT : REPEATED_WEIGHT) * repeated / Math.max(1, steps);
 		if (criteria.ascent() != null) {
 			cost += ASCENT_WEIGHT * deviation(criteria.ascent(), ascent, MIN_ASCENT);
 		}
@@ -82,8 +95,13 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 				case KNOWN -> 1 - riddenShare;
 			};
 		}
+		Trails trails = mountainBike ? Trails.of(legs, criteria.profile()) : Trails.NONE;
+		if (mountainBike) {
+			cost += TRAILS_WEIGHT * Math.max(0, 1 - trails.share(line) / MANY_TRAILS);
+		}
 		return Optional.of(new Candidate(waypoints, waypointDistances, line, distance, ascent, Set.copyOf(firstVisit.keySet()), riddenShare,
-			criteria.distance().fits(distance), criteria.ascent() == null || criteria.ascent().fits(ascent), cost));
+			criteria.distance().fits(distance), criteria.ascent() == null || criteria.ascent().fits(ascent),
+			trails.starts(), cost));
 	}
 
 	boolean fits() {

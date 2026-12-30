@@ -178,8 +178,12 @@ public class TourRepository {
 			.update();
 	}
 
+	/** Of an imported tour. Mountain bikes use other ways, so its surfaces have to be found again. */
 	public void changeBike(long userId, long id, Bike bike) {
-		jdbc.sql("update tour set bike = :bike, updated_at = now() where user_id = :userId and id = :id")
+		jdbc.sql("""
+				update tour set bike = :bike, updated_at = now(),
+				  surfaces = case when (bike = 'MTB') = (:bike = 'MTB') then surfaces end
+				where user_id = :userId and id = :id and mode = 'IMPORTED'""")
 			.param("userId", userId)
 			.param("id", id)
 			.param("bike", bike.name())

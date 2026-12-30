@@ -8,6 +8,8 @@ export const SUGGESTION_COLORS = [1, 2, 3, 4, 5, 6].map((index) => token(`--colo
 export const SUGGESTION_TEXT_COLORS = ["#ffffff", "#10281c", "#ffffff", "#10281c", "#ffffff", "#10281c"];
 /** Of the lines that are drawn while round trips are calculated. */
 export const SEARCH_COLORS = [1, 2, 3, 4, 5].map((index) => token(`--color-search-${index}`));
+/** For S0 to S3 of trails for mountain bikes, the last one is for all that are harder. */
+export const TRAIL_COLORS = [0, 1, 2, 3, 4].map((level) => token(`--color-trail-s${level}`));
 export const SLOPE_COLORS = [1, 2, 3].map((level) => token(`--color-slope-${level}`));
 /** Without it, the color between flat and the first level would look like the second one. */
 export const SLOPE_START = token("--color-slope-start");

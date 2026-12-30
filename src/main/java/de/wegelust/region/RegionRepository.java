@@ -2,6 +2,7 @@ package de.wegelust.region;
 
 import de.wegelust.poi.PlaceRepository;
 import de.wegelust.region.Region.State;
+import de.wegelust.trail.TrailRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -21,12 +22,15 @@ class RegionRepository {
 
 	private final JdbcClient jdbc;
 	private final PlaceRepository places;
+	private final TrailRepository trails;
 	private final TransactionTemplate transaction;
 	private final ApplicationEventPublisher events;
 
-	RegionRepository(JdbcClient jdbc, PlaceRepository places, TransactionTemplate transaction, ApplicationEventPublisher events) {
+	RegionRepository(JdbcClient jdbc, PlaceRepository places, TrailRepository trails, TransactionTemplate transaction,
+					 ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.places = places;
+		this.trails = trails;
 		this.transaction = transaction;
 		this.events = events;
 	}
@@ -38,6 +42,13 @@ class RegionRepository {
 	/** The outlines of all regions with places, in the format of Osmosis. */
 	List<String> findOutlines() {
 		return jdbc.sql("select outline from region where outline is not null").query(String.class).list();
+	}
+
+	List<Area> findAreas() {
+		return jdbc.sql("""
+				select outline, trail_count is not null as with_trails, state in ('WAITING', 'RUNNING') as importing
+				from region""")
+			.query(Area.class).list();
 	}
 
 	/** Whether this is the first time somebody asks. */
@@ -77,7 +88,7 @@ class RegionRepository {
 			.param("id", id).param("state", state.name()).param("error", error, Types.VARCHAR).update();
 	}
 
-	/** Replaces the places by those that have been collected. Until then the previous ones can be found. */
+	/** Replaces the places and trails by those that have been collected. Until then the previous ones can be found. */
 	void complete(String id, String outline, @Nullable Instant dataFrom) {
 		transaction.executeWithoutResult(_ -> {
 			// the region may have been removed in the meantime, the lock prevents that from now on
@@ -85,12 +96,14 @@ class RegionRepository {
 				return;
 			}
 			int count = places.replace(id);
+			int trailCount = trails.replace(id);
 			jdbc.sql("""
 					update region set state = 'DONE', error = null, imported_at = now(), data_from = :dataFrom,
-					  place_count = :count, outline = :outline where id = :id""")
+					  place_count = :count, trail_count = :trailCount, outline = :outline where id = :id""")
 				.param("id", id)
 				.param("dataFrom", dataFrom == null ? null : dataFrom.atOffset(ZoneOffset.UTC), Types.TIMESTAMP_WITH_TIMEZONE)
 				.param("count", count)
+				.param("trailCount", trailCount)
 				.param("outline", outline)
 				.update();
 		});
@@ -100,5 +113,9 @@ class RegionRepository {
 	void delete(String id) {
 		jdbc.sql("delete from region where id = :id").param("id", id).update();
 		events.publishEvent(new RegionsChanged());
+	}
+
+	/** @param outline null until the first import is complete */
+	record Area(@Nullable String outline, boolean withTrails, boolean importing) {
 	}
 }

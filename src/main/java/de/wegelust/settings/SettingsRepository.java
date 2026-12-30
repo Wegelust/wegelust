@@ -14,7 +14,7 @@ public class SettingsRepository {
 
 	public Settings get(long userId) {
 		return jdbc.sql("""
-				select pause_minutes, climb_min_length_meters, climb_min_gradient_percent, road_speed, gravel_speed
+				select pause_minutes, climb_min_length_meters, climb_min_gradient_percent, road_speed, gravel_speed, mtb_speed
 				from settings where user_id = :userId""")
 			.param("userId", userId)
 			.query(Settings.class)
@@ -24,7 +24,8 @@ public class SettingsRepository {
 	public void update(long userId, Settings settings) {
 		jdbc.sql("""
 				update settings set pause_minutes = :pause, climb_min_length_meters = :length,
-				  climb_min_gradient_percent = :gradient, road_speed = :roadSpeed, gravel_speed = :gravelSpeed
+				  climb_min_gradient_percent = :gradient, road_speed = :roadSpeed, gravel_speed = :gravelSpeed,
+				  mtb_speed = :mtbSpeed
 				where user_id = :userId""")
 			.param("userId", userId)
 			.param("pause", settings.pauseMinutes())
@@ -32,6 +33,7 @@ public class SettingsRepository {
 			.param("gradient", settings.climbMinGradientPercent())
 			.param("roadSpeed", settings.roadSpeed())
 			.param("gravelSpeed", settings.gravelSpeed())
+			.param("mtbSpeed", settings.mtbSpeed())
 			.update();
 	}
 

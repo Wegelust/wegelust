@@ -1,7 +1,7 @@
 import { dayColor, dayParts, dayTextColor } from "./days.js";
 import { createLineLabels } from "./line-labels.js";
 import { indexAt, part } from "./line.js";
-import { sectionsWith, showSurfaces } from "./surfaces.js";
+import { sectionsWith, showSurfaces, showTrails, trailsWith } from "./surfaces.js";
 
 /** Close enough to follow a short climb, but its surroundings stay visible. Longer ones are shown from further away. */
 const PLACE_ZOOM = 14;
@@ -24,6 +24,7 @@ export function createTourDetail(routeMap, profile, panel) {
 	let pinned = null;
 	let hovered = null;
 	let hoveredSurface = null;
+	let hoveredTrail = null;
 
 	const coordinateAt = (meters) => route.coordinates[indexAt(route.distances, meters)].slice(0, 2);
 	const range = ({ dataset }) => ({ from: Number(dataset.from), to: Number(dataset.to) });
@@ -54,7 +55,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		pauses.forEach(({ marker, item }) => marker.getElement().classList.toggle("marker--highlighted", places.includes(item)));
 		// the days have their own colors
 		const emphasized = places.filter(({ dataset }) => !dataset.day);
-		routeMap.setSections([...emphasized.filter(({ dataset }) => dataset.from).map(section), ...sectionsWith(route, hoveredSurface)]);
+		routeMap.setSections([...emphasized.filter(({ dataset }) => dataset.from).map(section), ...sectionsWith(route, hoveredSurface), ...trailsWith(route, hoveredTrail)]);
 		profile.emphasize(emphasized.map((place) => (place.dataset.from ? range(place) : { at: Number(place.dataset.at) })));
 	}
 
@@ -69,6 +70,14 @@ export function createTourDetail(routeMap, profile, panel) {
 		if (surface !== hoveredSurface) {
 			hoveredSurface = surface;
 			profile.highlightSurface(surface);
+			showEmphasis();
+		}
+	}
+
+	function hoverTrail(trail) {
+		if (trail !== hoveredTrail) {
+			hoveredTrail = trail;
+			profile.highlightTrail(trail);
 			showEmphasis();
 		}
 	}
@@ -128,6 +137,12 @@ export function createTourDetail(routeMap, profile, panel) {
 			showSurfaces(surfaces, newRoute, hoverSurface);
 		} else {
 			hoverSurface(null);
+		}
+		const trails = panel.querySelector("#tour-trails");
+		if (trails) {
+			showTrails(trails, newRoute, hoverTrail);
+		} else {
+			hoverTrail(null);
 		}
 	}
 

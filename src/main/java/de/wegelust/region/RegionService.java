@@ -5,6 +5,8 @@ import de.wegelust.poi.PlaceRepository;
 import de.wegelust.poi.PoiProvider.Place;
 import de.wegelust.region.Geofabrik.Extract;
 import de.wegelust.region.Region.State;
+import de.wegelust.trail.TrailRepository;
+import de.wegelust.trail.TrailWay;
 import jakarta.annotation.PreDestroy;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
@@ -29,7 +31,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-/** Imports places from extracts of OpenStreetMap, one region after the other. */
+/** Imports places and trails from extracts of OpenStreetMap, one region after the other. */
 @Service
 public class RegionService {
 
@@ -43,6 +45,7 @@ public class RegionService {
 	private final Osmium osmium;
 	private final RegionRepository regions;
 	private final PlaceRepository places;
+	private final TrailRepository trails;
 	private final PlaceReader reader;
 	private final WegelustProperties.Places properties;
 	private final ExecutorService worker = Executors.newSingleThreadExecutor(
@@ -50,12 +53,13 @@ public class RegionService {
 	private volatile @Nullable Running running;
 	private volatile boolean closed;
 
-	RegionService(Geofabrik geofabrik, Osmium osmium, RegionRepository regions, PlaceRepository places, JsonMapper mapper,
-				  WegelustProperties properties) {
+	RegionService(Geofabrik geofabrik, Osmium osmium, RegionRepository regions, PlaceRepository places,
+				  TrailRepository trails, JsonMapper mapper, WegelustProperties properties) {
 		this.geofabrik = geofabrik;
 		this.osmium = osmium;
 		this.regions = regions;
 		this.places = places;
+		this.trails = trails;
 		this.reader = new PlaceReader(mapper);
 		this.properties = properties.places();
 	}
@@ -167,15 +171,23 @@ public class RegionService {
 
 		current.start(Step.READ);
 		places.clearCollected();
+		trails.clearCollected();
 		List<Place> batch = new ArrayList<>();
+		List<TrailWay> trailBatch = new ArrayList<>();
 		osmium.export(directory, PLACES, feature -> {
 			reader.read(feature).forEach(batch::add);
 			if (batch.size() >= BATCH) {
 				places.collect(batch);
 				batch.clear();
 			}
+			reader.readTrail(feature).ifPresent(trailBatch::add);
+			if (trailBatch.size() >= BATCH) {
+				trails.collect(trailBatch);
+				trailBatch.clear();
+			}
 		}, current::isCancelled);
 		places.collect(batch);
+		trails.collect(trailBatch);
 
 		current.start(Step.STORE);
 		// what was read until it was cancelled is incomplete
@@ -183,6 +195,7 @@ public class RegionService {
 			regions.complete(current.id, outline, dataFrom);
 		}
 		places.clearCollected();
+		trails.clearCollected();
 	}
 
 	private void deleteFiles() {

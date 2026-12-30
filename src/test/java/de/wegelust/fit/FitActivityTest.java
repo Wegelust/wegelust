@@ -24,7 +24,7 @@ class FitActivityTest {
 		assertThat(activity.track().coordinates()).isEqualTo(LINE);
 		assertThat(activity.track().times()).containsExactly(START, START.plusSeconds(5));
 		assertThat(activity.track().name()).isNull();
-		assertThat(activity.gravel()).isFalse();
+		assertThat(activity.kind()).isNull();
 	}
 
 	@Test
@@ -34,7 +34,14 @@ class FitActivityTest {
 
 		assertThat(activity.track().coordinates()).isEqualTo(LINE);
 		assertThat(activity.track().times()).containsExactly(START.plusSeconds(5), START.plusSeconds(15));
-		assertThat(activity.gravel()).isTrue();
+		assertThat(activity.kind()).isEqualTo(FitActivity.Kind.GRAVEL);
+	}
+
+	@Test
+	void recognizesMountainBikes() {
+		for (int subSport : new int[]{8, 9, 47}) {
+			assertThat(FitActivity.read(FitFiles.file(4, subSport, START, 5, List.copyOf(LINE))).kind()).isEqualTo(FitActivity.Kind.MOUNTAIN);
+		}
 	}
 
 	@Test

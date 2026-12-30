@@ -76,6 +76,22 @@ class BRouterClientTest {
 	}
 
 	@Test
+	void readsDifficultyOfTrails() {
+		respond(200, """
+			{"features": [{"properties": {"messages": [
+			  ["Longitude", "Latitude", "Elevation", "Distance", "WayTags"],
+			  ["8000000", "49010000", "100", "1112", "highway=path surface=ground mtb:scale=2-"],
+			  ["8000000", "49020000", "100", "1112", "highway=path surface=ground mtb:scale:uphill=3"],
+			  ["8000000", "49030000", "100", "1112", "highway=path surface=asphalt"],
+			  ["8000000", "49040000", "100", "1112", "highway=track surface=ground mtb:scale=0"],
+			  ["8000000", "49050000", "100", "1112", "highway=track surface=ground mtb:scale=unknown"]]},
+			 "geometry": {"coordinates": [[8, 49], [8, 49.01], [8, 49.02], [8, 49.03], [8, 49.04], [8, 49.05]]}}]}""");
+
+		assertThat(client.route(FROM, TO, BikeProfile.MTB_MEDIUM).surfaces()).extracting(SurfaceSection::trail)
+			.containsExactly(Trail.S2, Trail.UNKNOWN, null, Trail.S0, Trail.UNKNOWN);
+	}
+
+	@Test
 	void prefersUnpavedWaysForGravel() {
 		respond(200, """
 			{"features": [{"properties": {}, "geometry": {"coordinates": [[8.4, 49.0], [8.5, 49.0]]}}]}""");
@@ -85,6 +101,18 @@ class BRouterClientTest {
 
 		client.route(FROM, TO, BikeProfile.GRAVEL_FAST);
 		assertThat(query).endsWith("&profile=gravel");
+	}
+
+	@Test
+	void limitsTheDifficultyOfTrails() {
+		respond(200, """
+			{"features": [{"properties": {}, "geometry": {"coordinates": [[8.4, 49.0], [8.5, 49.0]]}}]}""");
+
+		client.route(FROM, TO, BikeProfile.MTB_EASY);
+		assertThat(query).endsWith("&profile=wegelust-mtb&profile:max_scale=1");
+
+		client.route(FROM, TO, BikeProfile.MTB_ANY);
+		assertThat(query).endsWith("&profile=wegelust-mtb&profile:max_scale=6&profile:ignore_rules=1");
 	}
 
 	@Test
@@ -103,6 +131,15 @@ class BRouterClientTest {
 
 		assertThatExceptionOfType(RoutingException.class)
 			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.GRAVEL_FAST))
+			.matches(RoutingException::isServiceUnavailable);
+	}
+
+	@Test
+	void missingProfileIsNoMissingWay() {
+		respond(500, "");
+
+		assertThatExceptionOfType(RoutingException.class)
+			.isThrownBy(() -> client.route(FROM, TO, BikeProfile.MTB_EASY))
 			.matches(RoutingException::isServiceUnavailable);
 	}
 

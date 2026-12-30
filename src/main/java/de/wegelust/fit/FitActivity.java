@@ -16,9 +16,14 @@ import java.util.List;
  * Reads a ride from a FIT file, the format in which Garmin and other devices record.
  *
  * @param track  without a name, the files do not contain any. Points without a position are left out.
- * @param gravel whether the device was set to gravel
+ * @param kind  null if the device was set to something else
  */
-public record FitActivity(Track track, boolean gravel) {
+public record FitActivity(Track track, @Nullable Kind kind) {
+
+	/** The kinds of rides that a device tells apart from those on a road. */
+	public enum Kind {
+		GRAVEL, MOUNTAIN
+	}
 
 	/** FIT counts the seconds since 1989-12-31T00:00:00Z. */
 	private static final long EPOCH = 631_065_600;
@@ -30,7 +35,10 @@ public record FitActivity(Track track, boolean gravel) {
 	private static final int TIMESTAMP = 253;
 
 	private static final int ACTIVITY_FILE = 4;
+	private static final int MOUNTAIN = 8;
+	private static final int DOWNHILL = 9;
 	private static final int GRAVEL_CYCLING = 46;
+	private static final int E_BIKE_MOUNTAIN = 47;
 	private static final int UNKNOWN_POSITION = 0x7FFFFFFF;
 	private static final long UNKNOWN_UINT32 = 0xFFFFFFFFL;
 	private static final int UNKNOWN_UINT16 = 0xFFFF;
@@ -67,7 +75,7 @@ public record FitActivity(Track track, boolean gravel) {
 		private final List<@Nullable Instant> times = new ArrayList<>();
 		private long lastTimestamp;
 		private boolean activity;
-		private boolean gravel;
+		private @Nullable Kind kind;
 
 		private Reader(byte[] content) {
 			int headerSize = Byte.toUnsignedInt(content[0]);
@@ -94,7 +102,7 @@ public record FitActivity(Track track, boolean gravel) {
 			if (!activity) {
 				throw new IllegalArgumentException("Not a recorded activity");
 			}
-			return new FitActivity(new Track(null, coordinates, times), gravel);
+			return new FitActivity(new Track(null, coordinates, times), kind);
 		}
 
 		private Definition readDefinition(boolean withDeveloperFields) {
@@ -151,7 +159,11 @@ public record FitActivity(Track track, boolean gravel) {
 				} else if (definition.message == FILE_ID && field.number == 0 && field.size == 1) {
 					activity = data.get(position) == ACTIVITY_FILE;
 				} else if (definition.message == SESSION && field.number == 6 && field.size == 1) {
-					gravel |= data.get(position) == GRAVEL_CYCLING;
+					kind = switch (data.get(position)) {
+						case GRAVEL_CYCLING -> Kind.GRAVEL;
+						case MOUNTAIN, DOWNHILL, E_BIKE_MOUNTAIN -> Kind.MOUNTAIN;
+						default -> kind;
+					};
 				}
 				data.position(position + field.size);
 			}

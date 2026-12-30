@@ -9,6 +9,9 @@ import de.wegelust.poi.PoiProvider;
 import de.wegelust.poi.PoiProvider.Place;
 import de.wegelust.poi.PoiType;
 import de.wegelust.region.Region.State;
+import de.wegelust.trail.TrailCoverage;
+import de.wegelust.trail.TrailService;
+import de.wegelust.trail.TrailWay;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +70,10 @@ class RegionServiceTest {
 	private RegionService service;
 	@Autowired
 	private PoiProvider places;
+	@Autowired
+	private TrailService trails;
+	@Autowired
+	private TrailCoverage trailCoverage;
 	@Autowired
 	private PoiCoverage coverage;
 	@Autowired
@@ -198,6 +205,46 @@ class RegionServiceTest {
 		try (var files = Files.list(directory.resolve("work"))) {
 			assertThat(files.map(file -> file.getFileName().toString())).containsExactly("osmium.log");
 		}
+	}
+
+	@Test
+	void importsTrails() throws Exception {
+		String trail = """
+			{"geometry":{"type":"LineString","coordinates":[[8.1,49.15],[8.1000001,49.1512345]]},"properties":{"@type":"way","@id":7,"highway":"path","mtb:scale":"%s","name":"Flow"}}""";
+		extract("north", trail.formatted("2"));
+		extract("south", trail.formatted("2"));
+		request("north", "south");
+
+		Coordinate center = new Coordinate(8.1, 49.15);
+		assertThat(trails.findAround(center, 1000, 2)).singleElement().satisfies(run -> {
+			assertThat(run.ways()).extracting(TrailWay::name).containsExactly("Flow");
+			assertThat(run.line()).containsExactly(center, new Coordinate(8.1000001, 49.1512345));
+		});
+		assertThat(trails.findAround(center, 1000, 1)).isEmpty();
+		assertThat(trails.findAround(center, 100, 2)).isEmpty();
+
+		service.remove("south");
+		extract("north", bakery(1, "Backstube", 8.1));
+		request("north");
+		assertThat(trails.findAround(center, 1000, 2)).isEmpty();
+	}
+
+	@Test
+	void knowsWhereTrailsAreMissing() throws Exception {
+		Coordinate inside = LINE.getFirst();
+		assertThat(trailCoverage.at(inside)).isEqualTo(TrailCoverage.State.MISSING);
+
+		// even if there are none
+		request("north");
+		assertThat(trailCoverage.at(inside)).isEqualTo(TrailCoverage.State.KNOWN);
+		assertThat(trailCoverage.at(new Coordinate(20, 20))).isEqualTo(TrailCoverage.State.MISSING);
+
+		// imported before there were trails
+		jdbc.sql("update region set trail_count = null, state = 'WAITING'").update();
+		assertThat(trailCoverage.at(inside)).isEqualTo(TrailCoverage.State.IMPORTING);
+		assertThat(trailCoverage.at(new Coordinate(20, 20))).isEqualTo(TrailCoverage.State.MISSING);
+		jdbc.sql("update region set state = 'FAILED'").update();
+		assertThat(trailCoverage.at(inside)).isEqualTo(TrailCoverage.State.MISSING);
 	}
 
 	@Test

@@ -4,7 +4,7 @@ package de.wegelust.routing;
 public enum Bike {
 	ROAD,
 	GRAVEL,
-	/** Only for tours from Komoot so far, like the next one. There are no profiles to plan with them. */
 	MTB,
+	/** Only for tours from Komoot so far. There are no profiles to plan with it. */
 	TOURING
 }

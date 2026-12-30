@@ -129,8 +129,8 @@ class KomootImportTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({"TOURING, Tour", "MTB, MTB"})
-	void toursCanHaveABikeThatPlanningDoesNotKnow(String bike, String name) throws Exception {
+	@CsvSource({"TOURING, Tour, false", "MTB, MTB, true"})
+	void toursCanHaveOtherBikes(String bike, String name, boolean alwaysOffered) throws Exception {
 		for (String[] tour : new String[][]{{"Albtal", "PLANNED"}, {"Murgtal (Completed)", "RIDDEN"}}) {
 			mvc.perform(multipart("/api/import/komoot").file(new MockMultipartFile("file", "1.gpx", null, komoot(tour[0].length(), tour[0], 8, "")))
 				.param("type", tour[1]).param("bike", bike).with(user(anna)).with(csrf())).andExpect(status().isOk());
@@ -142,7 +142,7 @@ class KomootImportTest {
 			mvc.perform(post(path + "/details").param("name", "Neu").param("bike", "ROAD").with(user(anna)).with(csrf())).andExpect(redirectedUrl(path));
 			show(path).andExpect(content().string(containsString("· Rennrad")))
 				.andExpect(content().string(containsString("value=\"ROAD\" checked")))
-				.andExpect(content().string(not(containsString("value=\"" + bike + "\""))));
+				.andExpect(content().string(alwaysOffered ? containsString("value=\"" + bike + "\"") : not(containsString("value=\"" + bike + "\""))));
 		}
 		show("/touren/1/fit").andExpect(status().isOk());
 	}

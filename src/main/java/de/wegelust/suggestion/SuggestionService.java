@@ -6,6 +6,7 @@ import de.wegelust.heatmap.HeatmapService;
 import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.poi.PoiException;
 import de.wegelust.poi.PoiService;
+import de.wegelust.routing.Bike;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
@@ -15,6 +16,9 @@ import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
 import de.wegelust.supply.Supply;
 import de.wegelust.supply.SupplyStops;
+import de.wegelust.trail.TrailCoverage;
+import de.wegelust.trail.TrailRun;
+import de.wegelust.trail.TrailService;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -46,19 +50,24 @@ public class SuggestionService {
 	private final RouteService routes;
 	private final HeatmapService heatmap;
 	private final PoiService pois;
+	private final TrailService trails;
+	private final TrailCoverage coverage;
 	private final WegelustProperties properties;
 
-	SuggestionService(RouteService routes, HeatmapService heatmap, PoiService pois, WegelustProperties properties) {
+	SuggestionService(RouteService routes, HeatmapService heatmap, PoiService pois, TrailService trails, TrailCoverage coverage,
+					  WegelustProperties properties) {
 		this.routes = routes;
 		this.heatmap = heatmap;
 		this.pois = pois;
+		this.trails = trails;
+		this.coverage = coverage;
 		this.properties = properties;
 	}
 
 	/** @throws CancellationException if the search has been stopped */
 	public Result suggest(long userId, Criteria criteria, Search search) {
 		search.report(SearchStep.ROUND_TRIPS, 0);
-		LoopSearch loops = new LoopSearch(routes, heatmap.riddenWays(userId), criteria, MAX_SUGGESTIONS,
+		LoopSearch loops = new LoopSearch(routes, heatmap.riddenWays(userId), criteria, findTrails(criteria), MAX_SUGGESTIONS,
 			properties.suggestions().maxCandidates(), search::isStopped, RandomGenerator.getDefault());
 		// each round trip consists of several legs, two at a time are enough to keep all threads busy
 		int parallelism = Math.min(2, properties.brouter().searchParallelism());
@@ -83,7 +92,24 @@ public class SuggestionService {
 			.sorted(Comparator.comparing(Rated::fits).reversed().thenComparingDouble(Rated::cost))
 			.map(Rated::suggestion)
 			.toList(), supplies.problem(),
-			wanted == null || found.best().stream().allMatch(candidate -> pois.covers(candidate.coordinates())));
+			wanted == null || found.best().stream().allMatch(candidate -> pois.covers(candidate.coordinates())),
+			found.withTrails() ? null : explainMissingTrails(criteria));
+	}
+
+	private @Nullable MissingTrails explainMissingTrails(Criteria criteria) {
+		if (criteria.profile().bike() != Bike.MTB) {
+			return null;
+		}
+		return switch (coverage.at(criteria.start())) {
+			case KNOWN -> MissingTrails.NONE_NEARBY;
+			case IMPORTING -> MissingTrails.IMPORTING;
+			case MISSING -> MissingTrails.NO_DATA;
+		};
+	}
+
+	private List<TrailRun> findTrails(Criteria criteria) {
+		return criteria.profile().bike() != Bike.MTB ? List.of()
+			: trails.findAround(criteria.start(), TrailLoops.reach(criteria), Trails.maxLevel(criteria.profile()));
 	}
 
 	/** Elements of the result are null if their search failed or did not finish in time. */
@@ -222,9 +248,17 @@ public class SuggestionService {
 	 * @param calculated    number of round trips the suggestions were chosen from
 	 * @param supplyProblem why supplies are missing, null if there was no problem
 	 * @param covered       whether there is data about supplies everywhere, or they do not matter
+	 * @param missingTrails why no round trip was led to trails, null if one was or if they do not matter
 	 */
 	public record Result(int calculated, List<Suggestion> suggestions, @Nullable SupplyProblem supplyProblem,
-						 boolean covered) {
+						 boolean covered, @Nullable MissingTrails missingTrails) {
+	}
+
+	public enum MissingTrails {
+		NONE_NEARBY,
+		/** The region is being imported. */
+		IMPORTING,
+		NO_DATA
 	}
 
 	/**

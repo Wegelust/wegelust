@@ -1,6 +1,6 @@
 # Umsetzungsplan
 
-Stand: 2026-12-29. Grundlage ist die [README](../README.md).
+Stand: 2026-12-30. Grundlage ist die [README](../README.md).
 
 ## Umfang der ersten Lieferung
 
@@ -50,7 +50,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Untergrund aus OpenStreetMap: als Band unter dem Höhenprofil und als Liste nach Anteil sortiert, beim Planen und unter „Touren“, dort zum Aufklappen nach den Anstiegen. Zugeklappt nennt der Block den größten Anteil, und den zweiten ab 10 %. Zeigt der Mauszeiger auf einen Untergrund in der Liste, sind seine Abschnitte im Band und auf der Karte hervorgehoben. Bei importierten Strecken und Fahrten sucht Wegelust ihn nach dem Import im Hintergrund: Es berechnet die Strecke in Stücken von 1 km nach und übernimmt den Untergrund, wo die Route höchstens 20 m entfernt ist. Alle anderen Berechnungen gehen vor, und wer eine Strecke öffnet, bekommt ihren Untergrund als Nächstes.
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
-- [x] Dauer aus einstellbarer Geschwindigkeit, gespeichert pro Tour. Ohne eigene gilt die des Rads aus den Einstellungen (Standard: Rennrad 25 km/h, Gravel 18 km/h).
+- [x] Dauer aus einstellbarer Geschwindigkeit, gespeichert pro Tour. Ohne eigene gilt die des Rads aus den Einstellungen (Standard: Rennrad 25 km/h, Gravel 18 km/h, MTB 13 km/h).
 - [x] Reihenfolge der Wegpunkte im Menü per Drag and drop oder Tastatur ändern
 - [x] Änderungen rückgängig machen und wiederholen, mit Knöpfen oder Strg/Cmd + Z, sobald es eine Route gibt. Beim Bearbeiten lässt sich die gespeicherte Route wiederherstellen.
 - [x] Verständliche Fehlermeldung, wenn BRouter keine Route findet oder nicht erreichbar ist
@@ -68,8 +68,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 - [x] Gefahrene Tracks als ein- und ausschaltbare Kartenebene
 - [x] Häufig befahrene Abschnitte sind stärker hervorgehoben
-- [x] Eigener Knopf neben den Kartenebenen. Ein Popover wählt alle Fahrten, nur Rennrad, nur Gravel oder keine.
-- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern. „MTB“ und „Tour“ gibt es vorerst nur beim [Import von Komoot](KOMOOT-IMPORT.md).
+- [x] Eigener Knopf neben den Kartenebenen. Ein Popover wählt alle Fahrten, nur Rennrad, nur Gravel, nur MTB oder keine.
+- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern. „Tour“ gibt es nur beim [Import von Komoot](KOMOOT-IMPORT.md).
 
 ### Phase 4: POIs
 
@@ -246,6 +246,70 @@ Fahrten sollen guttun. Deshalb hebt Wegelust hervor, was jemand geschafft hat, o
 - Bewusst nicht dabei: Medaillen, Serien, Höchstgeschwindigkeit und Hinweise, wie viel bis zu einem Ziel fehlt.
 - Berechnet wird nur, wenn Fahrten dazukommen, ersetzt oder gelöscht werden, im Hintergrund und bei vielen Dateien erst nach der letzten. Das Ergebnis steht in der Datenbank und ist Teil der Seite, deshalb sind die Berge sofort zu sehen. Bis neu gerechnet ist, bleibt das alte Bild. Ändert sich die Berechnung selbst, muss die Version in `AchievementRepository` erhöht werden.
 - Die Animation lässt sich anhalten, das merkt sich Wegelust für das Konto.
+
+### MTB (fertig)
+
+Wegelust plant auch für Mountainbikes. Wichtiger als das Tempo ist dabei, wie schwer die Trails sind. Grundlage ist `mtb:scale` aus OpenStreetMap, von S0 (leicht) bis S6.
+
+Entschieden:
+
+- Unter „Wege“ wählt man bei MTB das Können: „Leicht“ (bis S1), „Mittel“ (bis S2) oder „Schwer“ (bis S3).
+
+Vorschläge, die noch geändert werden können:
+
+- „Mittel“ ist der Standard.
+- Bergauf bevorzugt die Route Forstwege, bergab Trails.
+- Wege ohne Angabe gelten als unbekannt, nie als leicht. Die Route darf sie nutzen, zeigt sie aber an.
+- Wege, auf denen Radfahren laut OpenStreetMap verboten ist, sind gesperrt und nicht nur teurer. Das gilt auch für Wege nur für Land- oder Forstwirtschaft, außer sie sind für Räder freigegeben.
+- Ohne eigene Angabe gelten 13 km/h.
+
+Schritt 1: Ebene „MTB-Trails“
+
+- [x] Trails als Linien, gefärbt nach Schwierigkeit, mit Legende und Deckkraft, auf der Standardkarte und auf Satellit. Die Daten stehen als `mtb_scale` schon in den Kacheln von OpenFreeMap, in Stichproben ab Zoom 12.
+- [x] Pfade ohne Angabe neutral darstellen. In Stichproben (Heidelberg, Bad Wildbad, Finale Ligure) hatten bei Zoom 13 und 14 nur etwa 15 bis 55 % der Pfade und Forstwege eine.
+- [x] Auswahl und Deckkraft merken (Migration)
+
+Schritt 2: Mit MTB planen
+
+- [x] Eigenes BRouter-Profil `docker/brouter/wegelust-mtb.brf`. Das mitgelieferte kennt keine Grenze nach Können und nimmt bergauf dieselben Trails wie bergab.
+- [x] Drei Werte in `BikeProfile`, dazu „MTB“ als drittes Rad im Planer
+- [x] Untergrund und Trails von Fahrten und importierten Strecken finden, ohne Grenze der Schwierigkeit. Wer eine Fahrt nachplant, bekommt „Schwer“, über S4 und gesperrte Wege führt die Route also außen herum.
+- [x] Eigene Geschwindigkeit in den Einstellungen (Migration)
+- [x] Heatmap nur mit MTB-Fahrten
+- [x] MTB beim Import und beim Ändern immer anbieten und in GPX, FIT und beim Abruf von Garmin erkennen.
+- [x] Die Stufen stehen in den Knöpfen: „Leicht S1“, „Mittel S2“, „Schwer S3“. Einen Hinweis auf Verbote, die in OpenStreetMap fehlen, gibt es bewusst nicht.
+
+Schritt 3: Schwierigkeit der Route
+
+- [x] `BRouterClient` liest neben dem Untergrund auch `mtb:scale`
+- [x] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
+- [x] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
+
+Schritt 4: Auf gut Glück
+
+- [x] Kürzere Standardlänge für MTB: 30 km. Was man selbst eingetragen hat, bleibt.
+- [x] Trails mit den Orten aus den Auszügen von Geofabrik in die eigene Datenbank importieren (Tabelle `trail`): alle Wege mit `mtb:scale`, auf denen Radfahren nicht verboten ist, ohne Forstwege mit S0. Vorhandene Regionen werden nach dem Update von selbst neu importiert.
+- [x] Runden planen wie jemand, der die Gegend kennt: zu einem Berg mit guten Trails, dort mehrere davon hinunter und dazwischen wieder hinauf, dann heim. Das gilt für MTB immer, ohne Schalter. Je näher ein Trail an der gewählten Stufe liegt, desto mehr zählt er, und solche für Räder zählen zusätzlich mehr.
+- [x] Aus den Teilen in OpenStreetMap ganze Trails zusammensetzen, nach Name und Richtung. Auf jedem liegen so viele Wegpunkte, dass die Route ihm folgt. Unnötige fallen am Ende weg.
+- [x] Sind in der Nähe keine Trails bekannt, zum Beispiel ohne importierte Region, verteilt die Suche ihre Punkte wie bei den anderen Rädern und merkt sich, wo sie unterwegs Trails findet.
+- [x] Führt deshalb keine Runde zu Trails, steht der Grund bei den Vorschlägen: Die Region fehlt, sie wird gerade importiert, oder in der Nähe gibt es keine passenden.
+- [x] Bei „Rundkurs“ und „A nach B“ bleiben die Punkte des Nutzers, wie sie sind. Dazwischen nimmt die Route bergab lieber Trails, am liebsten solche der gewählten Stufe.
+
+Gemessen am 30.12.2026 mit den mitgelieferten Profilen von BRouter 1.7.11, Anteil der Pfade an der Strecke:
+
+| Strecke | `gravel` | `mtb` | `mtb`, `MTB_factor=1` |
+|---|---|---|---|
+| Königstuhl–Heidelberg | 0 % | 42 % | 42 % |
+| Roßkopf–Freiburg | 4 % | 77 % | 77 % |
+| Karlsruhe–Bad Herrenalb | 1 % | 7 % | 23 % |
+
+Für 77 km von Karlsruhe nach Freudenstadt brauchte `mtb` 2,6 s, `gravel` 1,2 s. Das eigene Profil brauchte dafür 1,2 s.
+
+„Auf gut Glück“, 30 km mit „Schwer“ ab Durlach: Die beste Runde fährt den Strommasten-Downhill (S3) und „From DACHS Till Dawn“ (S2) ganz, zusammen rund 11 km auf Trails ab S1. Vorher kam keiner der beiden vor. Ab Bad Herrenalb mit „Mittel“ stieg der Anteil ab S1 im Schnitt von 17 auf 30 %. Die Suche vergleicht 450 Runden in 9 bis 16 Sekunden.
+
+Im Regierungsbezirk Karlsruhe gibt es 5.240 Trails, sie belegen 1,4 MB.
+
+Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und bergauf und bergab ergeben am Königstuhl verschiedene Wege.
 
 ### Später
 

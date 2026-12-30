@@ -10,6 +10,7 @@ import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
 import de.wegelust.routing.Surface;
 import de.wegelust.routing.SurfaceSection;
+import de.wegelust.routing.Trail;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.user.Role;
 import de.wegelust.user.UserRepository;
@@ -142,6 +143,19 @@ class SurfaceQueueTest {
 		recordings.replace(anna, ride, recording(8.1));
 
 		assertThat(tours.findById(anna, tour).orElseThrow().surfaces()).isNull();
+		assertThat(recordings.findById(anna, ride).orElseThrow().surfaces()).isNull();
+	}
+
+	@Test
+	void otherBikeMayNeedNewSurfaces() throws Exception {
+		routesAreMadeOf(Surface.SAND);
+		long ride = ride(anna, 8);
+		repository.findNext(0).ifPresent(line -> repository.save(line, List.of(new SurfaceSection(Surface.SAND, Trail.S2, 0, 100))));
+
+		recordings.changeBike(anna, ride, Bike.TOURING);
+		assertThat(recordings.findById(anna, ride).orElseThrow().surfaces()).extracting(SurfaceSection::trail).containsExactly(Trail.S2);
+
+		recordings.changeBike(anna, ride, Bike.MTB);
 		assertThat(recordings.findById(anna, ride).orElseThrow().surfaces()).isNull();
 	}
 

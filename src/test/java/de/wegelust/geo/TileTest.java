@@ -1,6 +1,5 @@
-package de.wegelust.poi;
+package de.wegelust.geo;
 
-import de.wegelust.geo.Coordinate;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
