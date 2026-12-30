@@ -195,7 +195,15 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 				<button class="button button--quiet" type="button" data-komoot-select="all">Alle auswählen</button>
 				<button class="button button--quiet" type="button" data-komoot-select="none">Keine auswählen</button>
 			</div>
-			<ul class="import-files__list" data-komoot="list"></ul>
+			<details class="disclosure" data-komoot="new">
+				<summary class="group__title group__bar"><span data-komoot="new-title"></span> <span class="hint" data-komoot="new-chosen"></span></summary>
+				<ul class="import-files__list" data-komoot="new-list"></ul>
+			</details>
+			<details class="disclosure" data-komoot="known">
+				<summary class="group__title group__bar"><span data-komoot="known-title"></span> <span class="hint" data-komoot="known-chosen"></span></summary>
+				<p class="hint">Der Import ergänzt bei ihnen nur neue Bilder. Hat sich eine Strecke in Komoot geändert, fragt er nach.</p>
+				<ul class="import-files__list" data-komoot="known-list"></ul>
+			</details>
 		</fieldset>
 	</div>
 	<div class="subpanel__foot" data-komoot="foot">

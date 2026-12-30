@@ -76,6 +76,12 @@ function shapeOf(line) {
 	return path;
 }
 
+/** The tours in two groups. Those that have been deleted here are known as well. */
+const GROUPS = [
+	{ name: "new", title: "Neu", contains: ({ known }) => !known },
+	{ name: "known", title: "Schon bekannt", contains: ({ known }) => known },
+];
+
 const count = (number, one, many) => (number === 1 ? `1 ${one}` : `${number} ${many}`);
 
 /**
@@ -89,7 +95,6 @@ const count = (number, one, many) => (number === 1 ? `1 ${one}` : `${number} ${m
 export function setupKomootImport(block, page, mapPanel, { onRead, onImported }) {
 	const find = (name) => block.querySelector(`[data-komoot="${name}"]`) ?? page.querySelector(`[data-komoot="${name}"]`);
 	const folder = find("folder");
-	const list = find("list");
 	const start = find("start");
 	/** What is in the folder, with paths. */
 	let files = [];
@@ -113,9 +118,24 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 		const number = selected().length;
 		start.textContent = number === 0 ? "Importieren" : `${count(number, "Tour", "Touren")} importieren`;
 		start.disabled = number === 0 || Boolean(running);
+		// also visible while the group is closed
+		GROUPS.forEach(({ name, contains }) => {
+			find(`${name}-chosen`).textContent = `${selected().filter(contains).length} ausgewählt`;
+		});
 		if (!running && !find("selection").hidden) {
 			showState("Touren auswählen", `${number} von ${tours.length} ausgewählt`);
 		}
+	}
+
+	/** What is new comes first and is open. The others would only be in the way, unless there is nothing else. */
+	function showGroups() {
+		GROUPS.forEach(({ name, title, contains }) => {
+			const group = tours.filter(contains);
+			find(name).hidden = group.length === 0;
+			find(name).open = name === "new" || group.length === tours.length;
+			find(`${name}-title`).textContent = `${title} (${group.length})`;
+			find(`${name}-list`).replaceChildren(...group.map(({ item }) => item));
+		});
 	}
 
 	/** The link to the page tells what is going on there. */
@@ -150,7 +170,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 				tour.bike === null && "keine Radtour",
 				speed && `Ø ${formatSpeed(speed)}`,
 				tour.pictures.length > 0 && count(tour.pictures.length, "Bild", "Bilder"),
-				known && (known.deleted ? "in Wegelust gelöscht" : "schon importiert"),
+				known?.deleted && "in Wegelust gelöscht",
 			].filter(Boolean).join(", ");
 		};
 		showDetail(null);
@@ -175,7 +195,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			input.disabled = Boolean(known && !known.deleted);
 		});
 		const valueOf = (kind) => item.querySelector(`[name="komoot-${kind}-${tour.id}"]:checked`).value;
-		return { ...tour, item, chosen, detail, shape, showDetail, showShape, deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
+		return { ...tour, item, chosen, detail, shape, showDetail, showShape, known: Boolean(known), deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
 	}
 
 	/**
@@ -253,7 +273,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			}
 			closeMap();
 			tours = content.tours.map((tour) => createItem(tour, known.get(tour.id)));
-			list.replaceChildren(...tours.map(({ item }) => item));
+			showGroups();
 			observer.disconnect();
 			visible.clear();
 			tours.forEach(({ item }) => observer.observe(item));
@@ -418,7 +438,12 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 	});
 	// what is there has changed
 	find("again").addEventListener("click", showFolder);
-	list.addEventListener("change", showCount);
+	find("selection").addEventListener("change", showCount);
+	GROUPS.forEach(({ name }) => find(name).addEventListener("toggle", ({ target }) => {
+		if (!target.open && target.contains(shown?.item ?? null)) {
+			closeMap();
+		}
+	}));
 	page.addEventListener("click", ({ target }) => {
 		const { komootSelect } = target.dataset;
 		const tour = tours.find(({ shape }) => shape.contains(target));
