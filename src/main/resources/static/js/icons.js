@@ -10,3 +10,6 @@ export const SWAP_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M
 
 export const UP_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 12.5 5-5 5 5"/></svg>`;
 export const DOWN_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg>`;
+
+/** Crosshairs. The line through them is only visible while the location is blocked. */
+export const LOCATION_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="5.25"/><circle cx="10" cy="10" r="1.75" fill="currentColor" stroke="none"/><path d="M10 1.75v3M10 15.25v3M1.75 10h3M15.25 10h3"/><g class="map-button__slash"><path d="m3 3 14 14" stroke="var(--color-surface)" stroke-width="5"/><path d="m3 3 14 14"/></g></svg>`;

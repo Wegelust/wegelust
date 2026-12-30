@@ -2,7 +2,7 @@
 export function setupMapPopover(popover) {
 	popover.addEventListener("toggle", ({ newState }) => {
 		if (newState === "open") {
-			(popover.querySelector("input:checked") ?? popover.querySelector("input")).focus();
+			(popover.querySelector("input:checked") ?? popover.querySelector("input"))?.focus();
 		}
 	});
 	// closes only the popover, not the tour or place behind it as well

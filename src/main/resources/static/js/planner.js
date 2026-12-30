@@ -11,6 +11,7 @@ import { REMOVE_ICON } from "./icons.js";
 import { describeClimb } from "./import-preview.js";
 import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, distance, indexAt, part, project } from "./line.js";
+import { setupLocation } from "./location.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -150,6 +151,7 @@ createRouteHover(routeMap, () => (views.plannerVisible() ? null : route), (place
 setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
+setupLocation(routeMap);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;

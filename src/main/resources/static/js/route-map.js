@@ -897,7 +897,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 			return marker;
 		},
-		/** A button below those for zooming. The result shows or hides it. */
+		/** A button below those for zooming, hidden at first. */
 		addButton(title, icon, onClick) {
 			const container = document.createElement("div");
 			container.className = "maplibregl-ctrl maplibregl-ctrl-group";
@@ -911,8 +911,11 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			button.addEventListener("click", onClick);
 			container.append(button);
 			map.addControl({ onAdd: () => container, onRemove: () => container.remove() }, "top-right");
-			return (visible) => {
-				container.hidden = !visible;
+			return {
+				button,
+				setVisible(visible) {
+					container.hidden = !visible;
+				},
 			};
 		},
 		/** A name next to the pointer. */

@@ -297,6 +297,11 @@
 	font-weight: 600;
 }
 
+.forward__state--blocked {
+	color: var(--color-error);
+	font-weight: 600;
+}
+
 /* what the state is, above it */
 .forward__state-label {
 	display: block;
@@ -320,6 +325,33 @@
 
 .forward:focus-visible {
 	outline-offset: -3px;
+}
+
+/* permission: whether the browser allows something */
+.permission {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+.permission__state {
+	color: var(--color-text-muted);
+	font-weight: 600;
+}
+
+.permission__state--granted {
+	color: var(--color-sign);
+}
+
+.permission__state--denied {
+	color: var(--color-error);
+}
+
+.permission__content {
+	display: grid;
+	gap: var(--space-3);
+	justify-items: start;
 }
 
 /* steps: what to do one after the other */
@@ -1901,6 +1933,32 @@ button.line-label {
 	pointer-events: none;
 }
 
+/* my-location: green, as blue would look like water. Clicks reach the map below. */
+.my-location {
+	width: 1.125rem;
+	height: 1.125rem;
+	border: 3px solid var(--color-surface);
+	border-radius: 50%;
+	background: var(--color-sign);
+	box-shadow: var(--shadow-floating);
+	pointer-events: none;
+}
+
+/* the circle in which the user is, as exact as the browser knows it */
+.my-location::before {
+	content: "";
+	position: absolute;
+	top: 50%;
+	left: 50%;
+	z-index: -1;
+	width: var(--accuracy, 0);
+	height: var(--accuracy, 0);
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--color-sign) 14%, transparent);
+	box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-sign) 40%, transparent);
+	translate: -50% -50%;
+}
+
 .poi-popup {
 	display: grid;
 	gap: var(--space-1);
@@ -2036,6 +2094,22 @@ button.line-label {
 	height: 1.125rem;
 }
 
+.map-button__slash {
+	display: none;
+}
+
+.map-button--location.is-blocked {
+	color: var(--color-text-muted);
+}
+
+.is-blocked .map-button__slash {
+	display: inline;
+}
+
+.map-button--location:disabled svg {
+	opacity: 0.4;
+}
+
 /* map-control: the box next to the zoom buttons, as high as they are */
 .map-control {
 	position: absolute;
@@ -2152,6 +2226,10 @@ button.line-label {
 .map-popover__note {
 	margin-top: var(--space-2);
 	font-size: var(--font-size-s);
+}
+
+.map-popover__action {
+	margin-top: var(--space-2);
 }
 
 /* belongs to the layer above and starts below its name */

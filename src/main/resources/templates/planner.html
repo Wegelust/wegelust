@@ -241,9 +241,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<a class="forward" th:href="@{/einstellungen/karte}" th:attrappend="aria-current=${view == 'map-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 4.75-2 4.5 2L17 3v12l-4.75 2-4.5-2L3 17zM7.75 3v12M12.25 5v12"/></svg>
 		<span class="group__title">Karte</span>
-		<span class="hint">Mausrad und Touchpad</span>
+		<span class="hint">Scrollen, Standort</span>
 		<span class="forward__state" id="map-settings-state" th:classappend="${mapSettings.equals(mapDefaults) ? '' : 'is-changed'}"
 			  th:text="${mapSettings.equals(mapDefaults) ? 'Standard' : 'Angepasst'}"></span>
+		<span class="forward__state forward__state--blocked" id="location-state" hidden><span class="forward__state-label">Standort</span> Gesperrt</span>
 	</a>
 	<a class="forward" th:href="@{/einstellungen/touren}" th:attrappend="aria-current=${view == 'tour-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
@@ -303,6 +304,41 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="hint">Mit dem Mausrad oder zwei Fingern auf dem Touchpad. Mit Strg oder Cmd wird immer gezoomt.</p>
 		<p class="message message--error" id="map-settings-error" role="alert" hidden></p>
 	</form>
+	<!--/* only the browser knows whether it is allowed, so the script shows what applies */-->
+	<section class="group" id="location-settings" aria-labelledby="location-title">
+		<div class="permission">
+			<h3 class="group__title" id="location-title">Standort</h3>
+			<p role="status">
+				<span class="permission__state" data-permission="prompt">Noch nicht erlaubt</span>
+				<span class="permission__state permission__state--granted" data-permission="granted" hidden>Erlaubt</span>
+				<span class="permission__state permission__state--denied" data-permission="denied" hidden>Gesperrt</span>
+			</p>
+		</div>
+		<div class="permission__content" data-permission="prompt">
+			<p class="hint">Damit bringt dich der Knopf unter dem Zoom zu deinem Ort. Der Browser fragt dich, ob Wegelust deinen Standort nutzen darf. Wegelust speichert ihn nicht.</p>
+			<button class="button button--outline" id="location-allow" type="button">Standort erlauben</button>
+		</div>
+		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. Wegelust speichert deinen Standort nicht.</p>
+		<div class="permission__content" data-permission="denied" hidden>
+			<p class="hint">Der Browser hat sich dein Nein gemerkt. Nur dort lässt es sich ändern:</p>
+			<ol class="steps" data-browser="chrome" hidden>
+				<li>Links neben der Adresse auf das Symbol für Website-Informationen klicken</li>
+				<li>„Standort“ einschalten</li>
+			</ol>
+			<ol class="steps" data-browser="safari" hidden>
+				<li>In der Menüleiste „Safari“ und dann „Einstellungen“ öffnen</li>
+				<li>Unter „Websites“ links „Ort“ auswählen</li>
+				<li>Bei der Adresse von Wegelust „Erlauben“ wählen</li>
+			</ol>
+			<ol class="steps" data-browser="firefox" hidden>
+				<li>In der Adressleiste auf das durchgestrichene Standort-Symbol klicken</li>
+				<li>Die Sperre mit dem × entfernen</li>
+				<li>Hier „Standort erlauben“ wählen</li>
+			</ol>
+			<p data-browser="other" hidden>Erlaube den Standort in den Einstellungen deines Browsers für diese Website.</p>
+			<p class="hint">Die Anzeige hier ändert sich dann von selbst. Falls nicht, lade die Seite neu.</p>
+		</div>
+	</section>
 </section>
 
 <section class="planner__panel subpanel" id="tour-settings" tabindex="-1" aria-labelledby="tour-settings-title" th:hidden="${view != 'tour-settings'}">
@@ -860,6 +896,11 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<label class="check"><input type="radio" name="heatmap" value="GRAVEL"> Gravel</label>
 		</fieldset>
 		<p class="map-popover__note" id="heatmap-note" role="status" hidden></p>
+	</div>
+	<div class="map-popover" id="location-problem" role="alert" popover>
+		<p class="map-popover__title" id="location-problem-title"></p>
+		<p class="hint" id="location-problem-text"></p>
+		<a class="button button--outline map-popover__action" th:href="@{/einstellungen/karte}">So geht’s</a>
 	</div>
 </div>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>

@@ -630,6 +630,16 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void settingsOfTheMapExplainHowToAllowTheLocationInEachBrowser() throws Exception {
+		mvc.perform(get("/einstellungen/karte")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("id=\"location-allow\"")))
+			.andExpect(content().string(containsString("data-browser=\"chrome\"")))
+			.andExpect(content().string(containsString("data-browser=\"safari\"")))
+			.andExpect(content().string(containsString("data-browser=\"firefox\"")))
+			.andExpect(content().string(containsString("data-browser=\"other\"")));
+	}
+
+	@Test
 	void settingsShowTheStateOfTheirPages() throws Exception {
 		mvc.perform(get("/einstellungen"))
 			.andExpect(content().string(not(containsString(">Angepasst</span>"))))
