@@ -1,18 +1,18 @@
 import { findTrips, loadSearchProgress, stopSearch } from "./api.js";
+import { SUGGESTION_COLORS, SUGGESTION_TEXT_COLORS } from "./colors.js";
 import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { remember, remembered } from "./remembered.js";
-import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
 const PROGRESS_MILLIS = 1000;
-const DIRECT = { name: "Direkt", color: SUGGESTION_COLORS[0], textColor: "#ffffff", dashed: true };
+const DIRECT = { name: "Direkt", color: SUGGESTION_COLORS[0], textColor: SUGGESTION_TEXT_COLORS[0], dashed: true };
 /** Of the variants that approach the limits, best first. */
-const APPROACHING = [[2, "#ffffff"], [4, "#ffffff"], [1, "#10281c"]].map(([color, textColor], index) => ({
-	name: `Vorschlag ${index + 1}`, color: SUGGESTION_COLORS[color], textColor, dashed: false,
+const APPROACHING = [2, 4, 1].map((color, index) => ({
+	name: `Vorschlag ${index + 1}`, color: SUGGESTION_COLORS[color], textColor: SUGGESTION_TEXT_COLORS[color], dashed: false,
 }));
 /** What the server is doing, and which part of the whole time it takes. */
 const STEPS = {

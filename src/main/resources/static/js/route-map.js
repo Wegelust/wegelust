@@ -1,23 +1,14 @@
 import mlcontour from "maplibre-contour";
 import * as maplibregl from "maplibre-gl";
+import { SEARCH_COLORS, SLOPE_COLORS, SLOPE_START, TOUR_COLORS, token } from "./colors.js";
 
 const VIEW_KEY = "radtour.map-view";
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-export const ROUTE_COLOR = token("--color-route");
-export const TOUR_COLORS = [0, 1, 2, 3].map((index) => token(`--color-tour-${index}`));
-/** One for each round trip the server suggests at most. */
-export const SUGGESTION_COLORS = [1, 2, 3, 4, 5, 6].map((index) => token(`--color-suggestion-${index}`));
-/** Of the lines that are drawn while round trips are calculated. */
-export const SEARCH_COLORS = [1, 2, 3, 4, 5].map((index) => token(`--color-search-${index}`));
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
 const PLANNED_WIDTH = { outline: [5.5, 10], line: [3.5, 6] };
 /** Of the selected day of a trip, in the color of the day. */
 const SELECTED_DAY_OUTLINE = [8, 13];
 /** Thinner when zoomed out, so that tours close to each other do not become a blot. */
 const lineWidth = (country, region) => ["interpolate", ["linear"], ["zoom"], 5, country, 10, region];
-const SLOPE_COLORS = [1, 2, 3].map((level) => token(`--color-slope-${level}`));
-/** Without it, the color between flat and the first level would look like the second one. */
-const SLOPE_START = token("--color-slope-start");
 /** Flat and downhill parts have the color of the route. */
 const slopeColor = (color) => ["interpolate", ["linear"], ["coalesce", ["get", "slope"], 0],
 	0, color, 0.5, SLOPE_START, ...SLOPE_COLORS.flatMap((slope, index) => [index + 1, slope])];

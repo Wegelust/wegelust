@@ -1,5 +1,6 @@
 import * as maplibregl from "maplibre-gl";
-import { ROUTE_COLOR, useGermanNames } from "./route-map.js";
+import { ROUTE_COLOR } from "./colors.js";
+import { useGermanNames } from "./route-map.js";
 
 const PADDING = 32;
 

@@ -1,9 +1,9 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
+import { SUGGESTION_COLORS } from "./colors.js";
 import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
-import { SUGGESTION_COLORS } from "./route-map.js";
 import { createSearchAnimation } from "./search-animation.js";
 
 /** Of the supplies in the description of a round trip. */

@@ -1,5 +1,5 @@
 import { loadRecording, loadRecordingLines, loadTour, loadTourLines } from "./api.js";
-import { ROUTE_COLOR, TOUR_COLORS } from "./route-map.js";
+import { ROUTE_COLOR, TOUR_COLORS } from "./colors.js";
 
 const TOUR = /^\/touren\/(\d+)$/;
 /** Tours without a line on the map are loaded when the pointer rests on one, not for all it passes. */
