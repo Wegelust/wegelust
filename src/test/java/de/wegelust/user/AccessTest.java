@@ -87,9 +87,8 @@ class AccessTest {
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1}]}""";
 
 	/** What the endpoints with an id need to get as far as looking for it. */
-	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/name", "name=Neu",
-		"POST /aufzeichnungen/{id}/name", "name=Neu", "POST /touren/{id}/bike", "bike=GRAVEL",
-		"POST /aufzeichnungen/{id}/bike", "bike=GRAVEL");
+	private static final Map<String, String> PARAMETERS = Map.of("POST /touren/{id}/details", "name=Neu",
+		"POST /aufzeichnungen/{id}/details", "name=Neu&bike=GRAVEL");
 
 	@Autowired
 	private MockMvc mvc;
@@ -245,8 +244,8 @@ class AccessTest {
 			if (parts[0].equals("PUT")) {
 				request.contentType(MediaType.APPLICATION_JSON).content(TOUR);
 			}
-			String parameter = PARAMETERS.get(endpoint);
-			if (parameter != null) {
+			String parameters = PARAMETERS.get(endpoint);
+			for (String parameter : parameters == null ? new String[0] : parameters.split("&")) {
 				request.param(parameter.split("=")[0], parameter.split("=")[1]);
 			}
 			int status = mvc.perform(request).andReturn().getResponse().getStatus();

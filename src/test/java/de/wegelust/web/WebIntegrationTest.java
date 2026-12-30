@@ -382,7 +382,7 @@ class WebIntegrationTest {
 		mvc.perform(get("/api/heatmap?bike=OTHER")).andExpect(status().isBadRequest());
 		mvc.perform(get("/aufzeichnungen/2")).andExpect(content().string(containsString("· Gravel")));
 
-		mvc.perform(post("/aufzeichnungen/2/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/2"));
+		mvc.perform(post("/aufzeichnungen/2/details").param("name", "Runde").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/2"));
 		mvc.perform(get("/api/heatmap?bike=ROAD")).andExpect(jsonPath("$.features[0].properties.level").value(2));
 		mvc.perform(get("/api/heatmap?bike=GRAVEL")).andExpect(jsonPath("$.features", hasSize(0)));
 	}
@@ -394,12 +394,15 @@ class WebIntegrationTest {
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "")).param("types", "PLANNED").param("bikes", "GRAVEL"));
 
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
-		mvc.perform(post("/touren/1/bike").param("bike", "ROAD")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/touren/1/details").param("name", "Runde").param("bike", "ROAD")).andExpect(redirectedUrl("/touren/1"));
 		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("data-bike=\"ROAD\"")));
 
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
 		mvc.perform(get("/touren/2")).andExpect(content().string(containsString("data-bike=\"GRAVEL\"")));
-		mvc.perform(post("/touren/2/bike").param("bike", "ROAD")).andExpect(status().isBadRequest());
+		mvc.perform(post("/touren/2/details").param("name", "Neu").param("bike", "ROAD")).andExpect(status().isBadRequest());
+		mvc.perform(get("/api/tours/2")).andExpect(jsonPath("$.name").value("Albtal"));
+		mvc.perform(post("/touren/2/details").param("name", "Neu")).andExpect(redirectedUrl("/touren/2"));
+		mvc.perform(get("/api/tours/2")).andExpect(jsonPath("$.name").value("Neu"));
 	}
 
 	@Test
@@ -412,8 +415,8 @@ class WebIntegrationTest {
 			.andExpect(status().isBadRequest());
 		mvc.perform(get("/touren/1/bearbeiten")).andExpect(redirectedUrl("/touren/1"));
 
-		mvc.perform(post("/touren/1/name").param("name", " Neu ")).andExpect(redirectedUrl("/touren/1"));
-		mvc.perform(post("/touren/1/name").param("name", " ")).andExpect(status().isBadRequest());
+		mvc.perform(post("/touren/1/details").param("name", " Neu ")).andExpect(redirectedUrl("/touren/1"));
+		mvc.perform(post("/touren/1/details").param("name", " ")).andExpect(status().isBadRequest());
 		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.name").value("Neu"))
 			.andExpect(jsonPath("$.mode").value("IMPORTED"))
 			.andExpect(jsonPath("$.coordinates[1][1]").value(49.008));
@@ -469,7 +472,7 @@ class WebIntegrationTest {
 	void ridesCanBeRenamedAndBecomeAPlan() throws Exception {
 		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
 			.param("types", "RIDDEN").param("bikes", "ROAD"));
-		mvc.perform(post("/aufzeichnungen/1/name").param("name", "Hausberg")).andExpect(redirectedUrl("/aufzeichnungen/1"));
+		mvc.perform(post("/aufzeichnungen/1/details").param("name", "Hausberg").param("bike", "ROAD")).andExpect(redirectedUrl("/aufzeichnungen/1"));
 
 		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));
 		mvc.perform(post("/aufzeichnungen/1/plan")).andExpect(redirectedUrl("/touren/1"));

@@ -10,6 +10,7 @@ import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
 import { isEnded } from "./sign-in.js";
+import { setupTourEdit } from "./tour-edit.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
@@ -660,13 +661,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	});
 
-	// toggle events do not bubble
-	panels.tours.addEventListener("toggle", ({ target }) => {
-		if (target.open && target.matches(".manage__rename")) {
-			target.scrollIntoView({ block: "nearest" });
-			target.querySelector("input").select();
-		}
-	}, true);
+	setupTourEdit(panels.tours);
 
 	/** Sends a form and shows the answer, unless something else has been opened in the meantime. */
 	async function sendForm(form, body, errorElement, replaceHistory) {

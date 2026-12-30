@@ -2516,8 +2516,22 @@ button.line-label {
 }
 
 /* tour-head */
+.tour-head__bar {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-height: 2rem;
+	/* the symbols line up with the content below */
+	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
+}
+
+/* also in the middle if it is a link */
+.tour-head__bar .icon-button:not([hidden]) {
+	display: grid;
+}
+
 .tour-head__back {
-	justify-self: start;
+	margin-right: auto;
 	font-size: var(--font-size-s);
 }
 
@@ -2641,53 +2655,50 @@ button.line-label {
 	color: var(--color-text-muted);
 }
 
-/* manage: what is rarely needed */
-.manage {
-	grid-template-columns: 1fr auto;
-	align-items: start;
-	margin-top: auto;
+/* tour-edit: takes the place of the name */
+.tour-edit:not([hidden]) {
+	display: grid;
+	gap: var(--space-3);
 }
 
-.manage__export {
+.tour-edit .switch {
 	display: grid;
-	grid-column: 1 / -1;
+	gap: var(--space-1);
+}
+
+.tour-edit__actions {
+	display: flex;
+	align-items: center;
 	gap: var(--space-2);
 }
 
-.manage__export > .button {
-	text-align: center;
-}
-
 /* the text lines up with the content above */
-.manage__rename > summary {
-	margin-left: calc(-1 * var(--space-2) - 2px);
-}
-
-.manage__delete {
+.tour-edit__actions > .button--danger {
+	margin-left: auto;
 	margin-right: calc(-1 * var(--space-2) - 2px);
 }
 
-.manage__rename > summary {
-	list-style: none;
+/* tour-foot: at the bottom of the window */
+.tour-foot {
+	margin-top: auto;
 }
 
-.manage__rename > summary::-webkit-details-marker {
-	display: none;
-}
-
-/* the form needs the whole width */
-.manage__rename[open] {
-	grid-column: 1 / -1;
-}
-
-.manage__rename[open] > .save {
-	margin-top: var(--space-2);
-}
-
-/* its text is too long for the row with the others */
-.manage__bike {
-	grid-column: 1 / -1;
+.tour-foot__plan {
+	display: flex;
+	justify-self: start;
+	align-items: center;
+	gap: var(--space-2);
 	margin-left: calc(-1 * var(--space-2) - 2px);
+}
+
+.tour-foot__plan svg {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
 }
 
 /* import-files */

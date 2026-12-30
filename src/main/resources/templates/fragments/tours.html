@@ -93,9 +93,13 @@
 
 <article class="tour-detail" th:fragment="tour" aria-labelledby="tour-name">
 	<header class="group tour-head">
-		<a class="tour-head__back" th:href="@{/touren}">← Geplant</a>
-		<h2 class="tour-head__name" id="tour-name" th:text="${tour.name}"></h2>
-		<p class="hint">
+		<div class="tour-head__bar">
+			<a class="tour-head__back" th:href="@{/touren}">← Geplant</a>
+			<th:block th:replace="~{:: actions(${'/touren/' + tour.id}, ${tour.mode.name() == 'IMPORTED' ? 'Bearbeiten' : 'Name ändern oder löschen'})}"></th:block>
+		</div>
+		<th:block th:replace="~{:: edit(${'/touren/' + tour.id}, ${tour.name}, ${tour.mode.name() == 'IMPORTED' ? tour.bike : null}, 'Diese Tour endgültig löschen?')}"></th:block>
+		<h2 class="tour-head__name" id="tour-name" data-tour-read th:text="${tour.name}"></h2>
+		<p class="hint" data-tour-read>
 			<th:block th:switch="${tour.mode.name()}">
 				<th:block th:case="'ROUND_TRIP'">Rundkurs</th:block>
 				<th:block th:case="'A_TO_B'">Von A nach B</th:block>
@@ -149,14 +153,21 @@
 			<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
 		</ul>
 	</details>
-	<footer th:replace="~{:: manage(${'/touren/' + tour.id}, ${tour.name}, ${tour.mode.name() == 'IMPORTED' ? tour.bike : null}, 'Diese Tour endgültig löschen?')}"></footer>
+	<footer class="group tour-foot">
+		<button class="button" type="button" th:data-garmin-course="@{/touren/{id}/fit(id=${tour.id})}" th:data-name="${tour.name}">Auf Garmin-Gerät kopieren</button>
+		<p class="message" role="status" data-garmin-message hidden></p>
+	</footer>
 </article>
 
 <article class="tour-detail" th:fragment="recording" aria-labelledby="tour-name">
 	<header class="group tour-head">
-		<a class="tour-head__back" th:href="@{/aufzeichnungen}">← Gefahren</a>
-		<h2 class="tour-head__name" id="tour-name" th:text="${recording.name}"></h2>
-		<p class="hint">
+		<div class="tour-head__bar">
+			<a class="tour-head__back" th:href="@{/aufzeichnungen}">← Gefahren</a>
+			<th:block th:replace="~{:: actions(${'/aufzeichnungen/' + recording.id}, 'Bearbeiten')}"></th:block>
+		</div>
+		<th:block th:replace="~{:: edit(${'/aufzeichnungen/' + recording.id}, ${recording.name}, ${recording.bike}, 'Diese Aufzeichnung endgültig löschen?')}"></th:block>
+		<h2 class="tour-head__name" id="tour-name" data-tour-read th:text="${recording.name}"></h2>
+		<p class="hint" data-tour-read>
 			<th:block th:text="${recording.startedAt == null ? 'Ohne Datum' : @format.date(recording.startedAt)}"></th:block>
 			<th:block th:if="${ride != null}" th:text="${'· ' + @format.time(ride.start) + '–' + @format.time(ride.end) + ' Uhr'}"></th:block>
 			<th:block th:text="${'· ' + @format.bike(recording.bike)}"></th:block>
@@ -215,10 +226,12 @@
 		</ul>
 	</details>
 
-	<form class="group" method="post" th:action="@{/aufzeichnungen/{id}/plan(id=${recording.id})}" th:if="${#lists.isEmpty(plans)}">
-		<button class="button button--outline" type="submit">Als Plan übernehmen</button>
+	<form class="group tour-foot" method="post" th:action="@{/aufzeichnungen/{id}/plan(id=${recording.id})}" th:if="${#lists.isEmpty(plans)}">
+		<button class="button button--quiet tour-foot__plan" type="submit">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="15" r="2"/><circle cx="15" cy="5" r="2"/><path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></svg>
+			Als Plan übernehmen
+		</button>
 	</form>
-	<footer th:replace="~{:: manage(${'/aufzeichnungen/' + recording.id}, ${recording.name}, ${recording.bike}, 'Diese Aufzeichnung endgültig löschen?')}"></footer>
 </article>
 
 <th:block th:fragment="pictures(path)" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
@@ -291,28 +304,40 @@
 	</th:block>
 </details>
 
+<th:block th:fragment="actions(path, title)">
+	<a class="icon-button" th:href="@{${path + '/gpx'}}" aria-label="GPX herunterladen" title="GPX herunterladen" data-tour-read>
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.75M6.25 9 10 12.75 13.75 9M3.75 16.25h12.5"/></svg>
+	</a>
+	<button class="icon-button" type="button" th:aria-label="${title}" th:title="${title}" data-tour-edit data-tour-read>
+		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.75 4.25 3 3L7 16H4v-3zM10.75 6.25l3 3"/></svg>
+	</button>
+</th:block>
+
 <!--/* the bike is null if it can not be changed */-->
-<footer class="group manage" th:fragment="manage(path, name, bike, question)">
-	<div class="manage__export" th:with="planned=${#strings.startsWith(path, '/touren/')}">
-		<a class="button button--outline" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
-		<button class="button" type="button" th:if="${planned}" th:data-garmin-course="@{${path + '/fit'}}" th:data-name="${name}">Auf Garmin-Gerät kopieren</button>
-		<p class="message manage__garmin" role="status" th:if="${planned}" hidden></p>
-	</div>
-	<details class="manage__rename">
-		<summary class="button button--quiet">Umbenennen</summary>
-		<form class="save" method="post" th:action="@{${path + '/name'}}">
-			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" aria-label="Name" th:value="${name}">
+<th:block th:fragment="edit(path, name, bike, question)">
+	<form class="tour-edit" id="tour-edit" method="post" th:action="@{${path + '/details'}}" hidden>
+		<label class="field">
+			<span class="field__label">Name</span>
+			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" th:value="${name}">
+		</label>
+		<fieldset class="switch" th:if="${bike != null}">
+			<legend class="field__label">Rad</legend>
+			<div class="switch__options">
+				<!--/* the others can only be chosen in the import from Komoot */-->
+				<label class="switch__option" th:each="option : ${ {'ROAD', 'GRAVEL', 'MTB', 'TOURING'} }"
+					   th:if="${option == 'ROAD' or option == 'GRAVEL' or option == bike.name()}">
+					<input type="radio" name="bike" autocomplete="off" th:value="${option}" th:checked="${option == bike.name()}">
+					<span th:text="${option == 'ROAD' ? 'Rennrad' : option == 'GRAVEL' ? 'Gravel' : @format.bike(bike)}"></span>
+				</label>
+			</div>
+		</fieldset>
+		<div class="tour-edit__actions">
 			<button class="button" type="submit">Speichern</button>
-		</form>
-	</details>
-	<form class="manage__delete" method="post" th:action="@{${path + '/delete'}}" th:data-confirm="${question}">
-		<button class="button button--quiet button--danger" type="submit">Löschen</button>
+			<button class="button button--quiet" type="button" data-tour-edit-cancel>Abbrechen</button>
+			<button class="button button--quiet button--danger" type="submit" form="tour-delete">Löschen</button>
+		</div>
 	</form>
-	<form class="manage__bike" method="post" th:action="@{${path + '/bike'}}" th:each="other : ${ {'ROAD', 'GRAVEL'} }"
-		  th:if="${bike != null and bike.name() != other}">
-		<input type="hidden" name="bike" th:value="${other}">
-		<button class="button button--quiet" type="submit" th:text="${other == 'ROAD' ? 'Rad in Rennrad ändern' : 'Rad in Gravel ändern'}"></button>
-	</form>
-</footer>
+	<form id="tour-delete" method="post" th:action="@{${path + '/delete'}}" th:data-confirm="${question}" hidden></form>
+</th:block>
 </body>
 </html>

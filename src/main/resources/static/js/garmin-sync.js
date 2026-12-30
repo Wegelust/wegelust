@@ -20,7 +20,7 @@ export function setupGarminSync(panel) {
 	let running = false;
 
 	async function sync(button) {
-		const message = button.parentElement.querySelector(".manage__garmin");
+		const message = button.parentElement.querySelector("[data-garmin-message]");
 		const show = (text, failed = false) => {
 			message.textContent = text;
 			message.classList.toggle("message--error", failed);
