@@ -8,6 +8,54 @@ const LAYERS = [
 	{ name: "contours", toggle: "#contours-toggle" },
 ];
 
+/** The opacity of a layer is folded out next to its name, and only offered while the layer is shown. */
+function setupOpacity(routeMap, name, toggle) {
+	const layer = toggle.closest(".layer");
+	const button = layer.querySelector(".layer__button");
+	const value = layer.querySelector(".layer__value");
+	const opacity = layer.querySelector(".layer__opacity");
+	const slider = layer.querySelector(".layer__slider");
+	const key = `${name}Opacity`;
+
+	function expand(expanded) {
+		button.setAttribute("aria-expanded", expanded);
+		opacity.hidden = !expanded;
+		// The tooltip would cover the slider above, and the label next to the slider says the same.
+		if (expanded) {
+			delete button.dataset.tooltip;
+		} else {
+			button.title = "Deckkraft ändern";
+		}
+	}
+
+	function apply() {
+		value.textContent = `${slider.value} %`;
+		slider.setAttribute("aria-valuetext", value.textContent);
+		routeMap.setLayerOpacity(name, slider.valueAsNumber / 100);
+	}
+
+	function updateButton() {
+		button.hidden = !toggle.checked;
+		if (!toggle.checked) {
+			expand(false);
+		}
+	}
+
+	slider.value = remembered.map[key];
+	button.addEventListener("click", () => {
+		expand(opacity.hidden);
+		if (!opacity.hidden) {
+			slider.focus();
+		}
+	});
+	slider.addEventListener("input", apply);
+	// only once the slider is released
+	slider.addEventListener("change", () => remember("map", { [key]: slider.valueAsNumber }));
+	toggle.addEventListener("change", updateButton);
+	apply();
+	updateButton();
+}
+
 /** Lets the user choose the map and the layers on top of it. The choice is remembered. */
 export function setupBaseMap(routeMap) {
 	const choices = document.querySelector("#base-map");
@@ -68,6 +116,7 @@ export function setupBaseMap(routeMap) {
 			remember("map", { [name]: toggle.checked });
 			update();
 		});
+		setupOpacity(routeMap, name, toggle);
 	}
 	routeMap.map.on("zoom", updateContoursNote);
 	update();

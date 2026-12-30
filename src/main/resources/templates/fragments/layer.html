@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* A layer of the map whose opacity can be changed while it is shown. */-->
+<div class="layer" th:fragment="layer(id, name)">
+	<div class="layer__head">
+		<label class="check"><input type="checkbox" th:id="|${id}-toggle|"> [[${name}]]</label>
+		<button class="layer__button" type="button" aria-expanded="false" th:aria-controls="|${id}-opacity|"
+				th:aria-label="|Deckkraft von ${name} ändern|" hidden>
+			<span class="layer__value"></span>
+			<svg class="map-control__chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+		</button>
+	</div>
+	<label class="layer__opacity" th:id="|${id}-opacity|" hidden>
+		Deckkraft
+		<input class="layer__slider" type="range" min="10" max="100" step="5" autocomplete="off" th:aria-label="|Deckkraft von ${name}|">
+	</label>
+</div>
+</body>
+</html>

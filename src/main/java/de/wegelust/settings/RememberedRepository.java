@@ -35,7 +35,9 @@ public class RememberedRepository {
 			.param("userId", userId)
 			.query((rs, _) -> new Remembered(
 				new MapChoice(BaseMap.valueOf(rs.getString("base_map")), rs.getBoolean("cycle_routes"),
-					rs.getBoolean("hillshading"), rs.getBoolean("contours"), Heatmap.valueOf(rs.getString("heatmap"))),
+					rs.getInt("cycle_routes_opacity"), rs.getBoolean("hillshading"), rs.getInt("hillshading_opacity"),
+					rs.getBoolean("contours"), rs.getInt("contours_opacity"),
+					Heatmap.valueOf(rs.getString("heatmap"))),
 				place(rs, "round_trip_start"),
 				trip))
 			.single();
@@ -43,13 +45,18 @@ public class RememberedRepository {
 
 	public void updateMap(long userId, MapChoice map) {
 		jdbc.sql("""
-				update settings set base_map = :baseMap, cycle_routes = :cycleRoutes, hillshading = :hillshading,
-				  contours = :contours, heatmap = :heatmap where user_id = :userId""")
+				update settings set base_map = :baseMap, cycle_routes = :cycleRoutes,
+				  cycle_routes_opacity = :cycleRoutesOpacity, hillshading = :hillshading,
+				  hillshading_opacity = :hillshadingOpacity, contours = :contours,
+				  contours_opacity = :contoursOpacity, heatmap = :heatmap where user_id = :userId""")
 			.param("userId", userId)
 			.param("baseMap", map.baseMap().name())
 			.param("cycleRoutes", map.cycleRoutes())
+			.param("cycleRoutesOpacity", map.cycleRoutesOpacity())
 			.param("hillshading", map.hillshading())
+			.param("hillshadingOpacity", map.hillshadingOpacity())
 			.param("contours", map.contours())
+			.param("contoursOpacity", map.contoursOpacity())
 			.param("heatmap", map.heatmap().name())
 			.update();
 	}

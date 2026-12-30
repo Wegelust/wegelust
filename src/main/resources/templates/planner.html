@@ -881,9 +881,9 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<div class="map-popover" id="layers" popover>
 		<fieldset class="map-popover__options">
 			<legend class="map-popover__title">Ebenen</legend>
-			<label class="check" th:if="${map.cycleRoutesEnabled}"><input type="checkbox" id="cycle-routes-toggle"> Radrouten</label>
-			<label class="check"><input type="checkbox" id="hillshading-toggle"> Relief</label>
-			<label class="check"><input type="checkbox" id="contours-toggle"> Höhenlinien</label>
+			<th:block th:if="${map.cycleRoutesEnabled}"><div th:replace="~{fragments/layer :: layer('cycle-routes', 'Radrouten')}"></div></th:block>
+			<div th:replace="~{fragments/layer :: layer('hillshading', 'Relief')}"></div>
+			<div th:replace="~{fragments/layer :: layer('contours', 'Höhenlinien')}"></div>
 			<p class="map-popover__note map-popover__note--layer" id="contours-note" role="status" hidden>Näher heranzoomen</p>
 		</fieldset>
 	</div>

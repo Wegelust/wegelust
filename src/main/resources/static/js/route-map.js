@@ -144,10 +144,14 @@ const SATELLITE_NAMES = {
 
 /** White slopes suit the pale default map, but would turn a satellite image gray. There they are weaker and in the color of sunlight. */
 const RELIEF = {
-	standard: { "hillshade-exaggeration": 0.6, "hillshade-highlight-color": "#ffffff", "hillshade-shadow-color": "#000000" },
-	satellite: {
-		"hillshade-exaggeration": 0.6, "hillshade-highlight-color": "rgba(255, 244, 214, 0.45)", "hillshade-shadow-color": "#000000",
-	},
+	standard: { "hillshade-highlight-color": "#ffffff", "hillshade-shadow-color": "#000000" },
+	satellite: { "hillshade-highlight-color": "rgba(255, 244, 214, 0.45)", "hillshade-shadow-color": "#000000" },
+};
+/** What makes each layer more or less opaque, with the values for a fully opaque one. MapLibre has no opacity for shaded hills. */
+const OPACITIES = {
+	cycleRoutes: { "cycle-routes": { "raster-opacity": 1 } },
+	hillshading: { hillshading: { "hillshade-exaggeration": 0.6 } },
+	contours: { contours: { "line-opacity": 0.7 }, "contour-labels": { "text-opacity": 1 } },
 };
 
 /** Further out the roads cannot be recognized on a satellite image, and their numbers would belong to nothing. */
@@ -442,7 +446,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			attribution: MAPTERHORN,
 		});
 		map.addLayer({
-			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" }, paint: RELIEF.standard,
+			id: "hillshading", type: "hillshade", source: "terrain", layout: { visibility: "none" }, paint: { ...RELIEF.standard, ...OPACITIES.hillshading.hillshading },
 		}, names);
 		// The borders of the default map are too dark for a satellite image and include those of districts.
 		const borderSource = layers.find((layer) => layer["source-layer"] === "boundary")?.source;
@@ -475,7 +479,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		map.addLayer({
 			id: "contours", type: "line", source: "contours", "source-layer": "contours", minzoom: CONTOUR_MINZOOM,
 			layout: { visibility: "none" },
-			paint: { "line-opacity": 0.7, "line-width": 1.2 },
+			paint: { ...OPACITIES.contours.contours, "line-width": 1.2 },
 		}, names);
 		map.addLayer({
 			id: "contour-labels", type: "symbol", source: "contours", "source-layer": "contours", minzoom: CONTOUR_MINZOOM,
@@ -761,6 +765,12 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				show("cycle-routes", cycleRoutes);
 			}
 			map.setPaintProperty("heatmap", "heatmap-color", heatColor(satellite ? "--color-heat-satellite" : "--color-heat"));
+		}),
+		/** How opaque one of the layers on top of the map is, from 0 to 1. */
+		setLayerOpacity: (name, opacity) => ready.then(() => {
+			for (const [layer, paint] of Object.entries(OPACITIES[name])) {
+				Object.entries(paint).forEach(([property, value]) => map.setPaintProperty(layer, property, value * opacity));
+			}
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/**
