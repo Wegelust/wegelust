@@ -101,8 +101,8 @@
 			</fieldset>
 			<button class="button" type="submit">Importieren</button>
 		</form>
-		<section class="group" id="garmin-rides" aria-labelledby="garmin-rides-title" th:if="${garminAvailable && !user.isDemo()}">
-			<h2 class="group__title" id="garmin-rides-title">Aus Garmin Connect importieren</h2>
+		<details class="group disclosure" id="garmin-rides" th:if="${garminAvailable && !user.isDemo()}">
+			<summary class="group__title group__bar">Garmin Connect</summary>
 			<p class="hint" data-garmin="hint">Importiert alle Radfahrten, die noch nicht in Wegelust sind.</p>
 			<p class="hint" data-garmin="connect" hidden>Dafür braucht Wegelust deinen API-Key von Garmin. <a th:href="@{/einstellungen/dienste#garmin}">API-Key eintragen</a></p>
 			<div class="trip__progress" data-garmin="progress" hidden>
@@ -113,9 +113,9 @@
 			<div class="message message--error" role="alert" data-garmin="problem" hidden></div>
 			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
-		</section>
+		</details>
 		<details class="group disclosure" id="komoot-import" th:if="${!user.isDemo()}" th:open="${view == 'komoot-export'}">
-			<summary class="group__title group__bar">Touren von Komoot holen</summary>
+			<summary class="group__title group__bar">Komoot</summary>
 			<p class="hint">Übernimmt geplante und gefahrene Touren mit Bildern und Highlights. Du exportierst sie zuerst auf deinem Rechner, Wegelust erfährt deine Zugangsdaten nicht.</p>
 			<a class="forward" th:href="@{/import/komoot}" th:attrappend="aria-current=${view == 'komoot-export' ? 'page' : null}">
 				<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/><path d="m6 7.5 2.5 2.5L6 12.5M10.5 12.5H14"/></svg>
