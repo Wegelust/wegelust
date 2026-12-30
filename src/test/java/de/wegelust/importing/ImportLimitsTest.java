@@ -19,8 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -54,8 +54,9 @@ class ImportLimitsTest {
 
 	private ImportResult importTrack(String name, String points) {
 		String gpx = "<gpx><trk><name>" + name + "</name><trkseg>" + points + "</trkseg></trk></gpx>";
-		return service.importFiles(anna, List.of(new MockMultipartFile("files", "a.gpx", null, gpx.getBytes(StandardCharsets.UTF_8))),
-			List.of(ImportType.PLANNED), List.of(Bike.ROAD), null);
+		byte[] content = gpx.getBytes(StandardCharsets.UTF_8);
+		return service.importFiles(anna, List.of(
+			new Upload("a.gpx", content.length, new ByteArrayResource(content), ImportType.PLANNED, Bike.ROAD)), null);
 	}
 
 	/** Lines are divided into short steps to compare them, which would need all of the memory. */

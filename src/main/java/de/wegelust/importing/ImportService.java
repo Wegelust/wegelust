@@ -21,7 +21,6 @@ import de.wegelust.track.Track;
 import de.wegelust.track.UnreadableFileException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
-import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.io.Serializable;
@@ -77,42 +76,34 @@ public class ImportService {
 	/**
 	 * One unreadable file does not prevent the import of the others.
 	 *
-	 * @param types      one for each file
-	 * @param bikes      one for each file
 	 * @param chosenName used instead of the name in the file, null to keep that
 	 */
-	public ImportResult importFiles(long userId, List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
-									@Nullable String chosenName) {
-		if (files.size() != types.size() || files.size() != bikes.size()) {
-			throw new IllegalArgumentException("Every file needs a type and a bike");
-		}
+	public ImportResult importFiles(long userId, List<Upload> files, @Nullable String chosenName) {
 		Lock lock = importing[(int) (userId % importing.length)];
 		lock.lock();
 		try {
-			return importOneByOne(userId, files, types, bikes, chosenName);
+			return importOneByOne(userId, files, chosenName);
 		} finally {
 			lock.unlock();
 		}
 	}
 
-	private ImportResult importOneByOne(long userId, List<MultipartFile> files, List<ImportType> types, List<Bike> bikes,
-										@Nullable String chosenName) {
+	private ImportResult importOneByOne(long userId, List<Upload> files, @Nullable String chosenName) {
 		List<Long> importedTours = new ArrayList<>();
 		List<Long> importedRecordings = new ArrayList<>();
 		int duplicates = 0;
 		int replaced = 0;
 		List<String> failed = new ArrayList<>();
 		List<String> tooMuch = new ArrayList<>();
-		for (int i = 0; i < files.size(); i++) {
-			MultipartFile file = files.get(i);
-			String fileName = fileName(file);
-			if (!storage.fits(userId, file.getSize())) {
+		for (Upload file : files) {
+			String fileName = file.fileName();
+			if (!storage.fits(userId, file.size())) {
 				tooMuch.add(fileName);
 				continue;
 			}
 			UploadedFile upload;
 			try {
-				upload = UploadedFile.read(file.getBytes());
+				upload = UploadedFile.read(file.read());
 			} catch (IOException | UnreadableFileException e) {
 				failed.add(fileName);
 				continue;
@@ -140,8 +131,8 @@ public class ImportService {
 					break;
 				}
 				String name = chosenName == null ? name(gpx, track, fileName) : chosenName;
-				if (types.get(i) == ImportType.PLANNED) {
-					Stored stored = storeTour(userId, name, bikes.get(i), pois, track.coordinates());
+				if (file.type() == ImportType.PLANNED) {
+					Stored stored = storeTour(userId, name, file.bike(), pois, track.coordinates());
 					if (stored.outcome() == Outcome.NEW) {
 						importedTours.add(stored.id());
 					} else {
@@ -150,7 +141,7 @@ public class ImportService {
 					rememberTour(userId, gpx, stored.id(), track);
 					continue;
 				}
-				Stored stored = storeRecording(userId, name, bikes.get(i), track, original, upload.fit());
+				Stored stored = storeRecording(userId, name, file.bike(), track, original, upload.fit());
 				rememberRecording(userId, gpx, stored.id(), track);
 				switch (stored.outcome()) {
 					case NEW -> importedRecordings.add(stored.id());
@@ -294,13 +285,8 @@ public class ImportService {
 	}
 
 	/** What an import of the file would store, without doing so. */
-	public Preview preview(MultipartFile file) {
-		UploadedFile upload;
-		try {
-			upload = UploadedFile.read(file.getBytes());
-		} catch (IOException e) {
-			throw new UnreadableFileException("Not a readable GPX file", e);
-		}
+	public Preview preview(String fileName, byte[] content) {
+		UploadedFile upload = UploadedFile.read(content);
 		GpxFile gpx = upload.gpx();
 		if (gpx.tracks().isEmpty()) {
 			throw new UnreadableFileException("No track in the GPX file");
@@ -310,13 +296,9 @@ public class ImportService {
 		if (Geo.isTooLong(line)) {
 			throw new UnreadableFileException("The track is too long");
 		}
-		return new Preview(gpx.tracks().size(), name(gpx, track, fileName(file)),
+		return new Preview(gpx.tracks().size(), name(gpx, track, fileName),
 			gpx.isRidden(track) ? ImportType.RIDDEN : ImportType.PLANNED, upload.bike(), line, Geo.length(line), Geo.ascent(line),
 			PoiPlaces.toPois(gpx.places()));
-	}
-
-	private static String fileName(MultipartFile file) {
-		return file.getOriginalFilename() == null ? "GPX" : file.getOriginalFilename();
 	}
 
 	private String name(GpxFile gpx, Track track, String fileName) {

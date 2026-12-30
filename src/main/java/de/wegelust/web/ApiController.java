@@ -69,6 +69,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -291,8 +292,10 @@ class ApiController {
 
 	/** Shows a file like a planned route before it is imported. Nothing is stored. */
 	@PostMapping("/import/preview")
-	ImportPreviewResponse previewImport(@AuthenticationPrincipal SignedInUser user, @RequestParam MultipartFile file) {
-		ImportService.Preview preview = importService.preview(file);
+	ImportPreviewResponse previewImport(@AuthenticationPrincipal SignedInUser user, @RequestParam MultipartFile file)
+		throws IOException {
+
+		ImportService.Preview preview = importService.preview(Uploads.fileName(file), file.getBytes());
 		List<Coordinate> line = preview.coordinates();
 		return new ImportPreviewResponse(preview.trackCount(), preview.name(), preview.type(), preview.bike(), preview.pois(),
 			toArrays(line), preview.distanceMeters(), preview.ascentMeters(), steepest(line), slopes(line), climbs(user, line));

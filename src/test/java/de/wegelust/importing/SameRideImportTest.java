@@ -16,8 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockMultipartFile;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -68,8 +68,12 @@ class SameRideImportTest {
 	}
 
 	private ImportResult importRide(String fileName, byte[] content) {
-		return service.importFiles(anna, List.of(new MockMultipartFile("files", fileName, null, content)), List.of(ImportType.RIDDEN),
-			List.of(Bike.ROAD), null);
+		return importRide(anna, fileName, content);
+	}
+
+	private ImportResult importRide(long user, String fileName, byte[] content) {
+		return service.importFiles(user, List.of(
+			new Upload(fileName, content.length, new ByteArrayResource(content), ImportType.RIDDEN, Bike.ROAD)), null);
 	}
 
 	private RecordingSummary onlyRide() {
@@ -167,8 +171,7 @@ class SameRideImportTest {
 
 		// the same ride of somebody else
 		long ben = users.insert("ben", "", Role.USER);
-		service.importFiles(ben, List.of(new MockMultipartFile("files", "1.fit", null, fit(START, 60, 8))), List.of(ImportType.RIDDEN),
-			List.of(Bike.ROAD), null);
+		importRide(ben, "1.fit", fit(START, 60, 8));
 		assertThat(recordings.findAll(ben)).hasSize(1);
 	}
 }

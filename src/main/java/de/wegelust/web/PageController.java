@@ -9,6 +9,7 @@ import de.wegelust.gpx.Gpx;
 import de.wegelust.importing.ImportService;
 import de.wegelust.importing.ImportService.ImportResult;
 import de.wegelust.importing.ImportService.ImportType;
+import de.wegelust.importing.Upload;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
 import de.wegelust.poi.PoiPlaces;
@@ -51,6 +52,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 @Controller
@@ -299,7 +301,10 @@ class PageController {
 		if (files.size() != types.size() || files.size() != bikes.size() || (name != null && files.size() > 1)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		ImportResult result = importService.importFiles(user.id(), files, types, bikes, name == null ? null : validName(name));
+		List<Upload> uploads = IntStream.range(0, files.size())
+			.mapToObj(i -> new Upload(Uploads.fileName(files.get(i)), files.get(i).getSize(), files.get(i), types.get(i), bikes.get(i)))
+			.toList();
+		ImportResult result = importService.importFiles(user.id(), uploads, name == null ? null : validName(name));
 		redirect.addFlashAttribute("importResult", result);
 		boolean ridden = result.tours().isEmpty()
 			&& (!result.recordings().isEmpty() || types.contains(ImportType.RIDDEN));
