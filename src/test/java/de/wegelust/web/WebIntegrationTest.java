@@ -675,6 +675,24 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void listOfRidesContainsTheAchievementsThatAreKnown() throws Exception {
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "ride.gpx", null, RIDE.getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(not(containsString("data-achievements="))));
+
+		mvc.perform(get("/api/achievements")).andExpect(status().isOk());
+
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("data-achievements=\"{&quot;title&quot;")))
+			.andExpect(content().string(not(containsString("data-outdated"))));
+
+		mvc.perform(multipart("/touren/import").file(new MockMultipartFile("files", "other.gpx", null,
+				RIDE.replace("2026-05-01", "2026-05-02").getBytes()))
+			.param("types", "RIDDEN").param("bikes", "ROAD"));
+		mvc.perform(get("/aufzeichnungen")).andExpect(content().string(containsString("data-achievements=")))
+			.andExpect(content().string(containsString("data-outdated=\"true\"")));
+	}
+
+	@Test
 	void settingsLeadToTheirPages() throws Exception {
 		mvc.perform(get("/einstellungen")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"settings\"")))

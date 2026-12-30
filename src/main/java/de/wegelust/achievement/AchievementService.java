@@ -1,5 +1,7 @@
 package de.wegelust.achievement;
 
+import de.wegelust.achievement.AchievementRepository.Calculation;
+import de.wegelust.achievement.AchievementRepository.Stored;
 import de.wegelust.achievement.Achievements.Best;
 import de.wegelust.achievement.Achievements.Kind;
 import de.wegelust.achievement.Achievements.Mountain;
@@ -10,13 +12,8 @@ import de.wegelust.geo.Grid;
 import de.wegelust.geo.Grid.Cell;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingSummary;
-import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.tour.TourOverviewService;
-import de.wegelust.user.UserCache;
-import de.wegelust.user.UserDeleted;
-import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.event.TransactionalEventListener;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -29,7 +26,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Function;
 import java.util.function.ToDoubleFunction;
+import java.util.stream.Stream;
 
 import static java.util.stream.Collectors.toMap;
 
@@ -46,35 +47,69 @@ public class AchievementService {
 
 	private final RecordingRepository recordings;
 	private final TourOverviewService overview;
-	private final UserCache<Lines> cache = new UserCache<>(Lines::new);
+	private final AchievementRepository repository;
+	/** Calculating takes a while, so whoever asks for the same in the meantime waits for the result. */
+	private final Lock[] calculating = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
 
-	AchievementService(RecordingRepository recordings, TourOverviewService overview) {
+	AchievementService(RecordingRepository recordings, TourOverviewService overview, AchievementRepository repository) {
 		this.recordings = recordings;
 		this.overview = overview;
+		this.repository = repository;
 	}
 
-	/** Not before the commit, otherwise somebody asking in the meantime would keep the old values. */
-	@TransactionalEventListener(fallbackExecution = true)
-	void on(RecordingsChanged event) {
-		if (event.lines()) {
-			cache.forget(event.userId());
+	/** Those of all current rides. Takes a while if they have changed and the background has not got to it yet. */
+	public Achievements find(long userId) {
+		return achievements(userId, upToDate(userId));
+	}
+
+	/** What is known without calculating, empty if that has never been done. */
+	public Optional<Known> findKnown(long userId) {
+		return repository.find(userId).map(stored ->
+			new Known(achievements(userId, stored.calculation()), !stored.rides().equals(repository.rides(userId))));
+	}
+
+	/** @param outdated whether rides have been added or removed since then */
+	public record Known(Achievements achievements, boolean outdated) {
+	}
+
+	private Calculation upToDate(long userId) {
+		Lock lock = calculating[(int) (userId % calculating.length)];
+		lock.lock();
+		try {
+			// before reading the lines: if one is added in the meantime, this is outdated and calculated again
+			String rides = repository.rides(userId);
+			return repository.find(userId).filter(stored -> stored.rides().equals(rides)).map(Stored::calculation).orElseGet(() -> {
+				Calculation calculation = calculate(userId);
+				repository.save(userId, new Stored(rides, calculation));
+				return calculation;
+			});
+		} finally {
+			lock.unlock();
 		}
 	}
 
-	@TransactionalEventListener(fallbackExecution = true)
-	void on(UserDeleted event) {
-		cache.forget(event.userId());
+	private Calculation calculate(long userId) {
+		Map<Long, List<Coordinate>> lines = recordings.findAllCoordinates(userId);
+		List<RecordingSummary> summaries = recordings.findAll(userId);
+		Map<Long, RideAnalysis> rides = new HashMap<>();
+		lines.forEach((id, line) -> RideAnalysis.of(line, Geo.length(line)).ifPresent(ride -> rides.put(id, ride)));
+		Map<Long, List<Coordinate>> ridden = new LinkedHashMap<>();
+		summaries.reversed().stream().filter(ride -> lines.containsKey(ride.id()))
+			.forEach(ride -> ridden.put(ride.id(), lines.get(ride.id())));
+		List<List<Long>> ways = overview.rideLines(userId).stream().map(TourOverviewService.RideLine::rides).toList();
+		return new Calculation(mountains(summaries, rides, ways), newMeters(ridden));
 	}
 
-	public Achievements find(long userId) {
-		Analysis analysis = cache.get(userId).analysis();
-		// one may have been added or removed since then
+	/** Names can change at any time, and the title depends on the date. Both are quick to find out. */
+	private Achievements achievements(long userId, Calculation calculation) {
 		List<RecordingSummary> rides = recordings.findAll(userId);
-		List<List<Long>> ways = overview.rideLines(userId).stream().map(TourOverviewService.RideLine::rides).toList();
-		return new Achievements(RiderTitle.of(rides, analysis.newMeters, OffsetDateTime.now()), rides.size(),
+		Map<Long, RecordingSummary> byId = rides.stream().collect(toMap(RecordingSummary::id, Function.identity()));
+		return new Achievements(RiderTitle.of(rides, calculation.newMeters(), OffsetDateTime.now()), rides.size(),
 			rides.stream().mapToDouble(RecordingSummary::distanceMeters).sum(),
 			rides.stream().mapToDouble(RecordingSummary::ascentMeters).sum(),
-			analysis.newMeters.values().stream().mapToDouble(Double::doubleValue).sum(), mountains(rides, analysis.rides, ways));
+			calculation.newMeters().values().stream().mapToDouble(Double::doubleValue).sum(),
+			calculation.mountains().stream().filter(mountain -> byId.containsKey(mountain.id()))
+				.map(mountain -> mountain.withName(byId.get(mountain.id()).name())).toList());
 	}
 
 	/** @param ways the ids of the rides along the same way */
@@ -100,9 +135,14 @@ public class AchievementService {
 				Ride ride = entry.getKey();
 				RecordingSummary summary = ride.summary;
 				return new Mountain(summary.id(), summary.name(), summary.startedAt(), summary.distanceMeters(),
-					ride.analysis.heights(), way(ride, wayByRide).size(), entry.getValue());
+					ride.analysis.heights().stream().map(AchievementService::rounded).toList(), way(ride, wayByRide).size(), entry.getValue());
 			})
 			.toList();
+	}
+
+	/** Nobody would see the difference, and it is part of the page. */
+	private static double rounded(double height) {
+		return Math.round(height * 10) / 10.0;
 	}
 
 	private static List<Long> way(Ride ride, Map<Long, List<Long>> wayByRide) {
@@ -183,36 +223,5 @@ public class AchievementService {
 	}
 
 	private record Ride(RecordingSummary summary, RideAnalysis analysis) {
-	}
-
-	/**
-	 * @param rides     by id, without those that have no elevations
-	 * @param newMeters by id, length of the ways that were new
-	 */
-	private record Analysis(Map<Long, RideAnalysis> rides, Map<Long, Double> newMeters) {
-	}
-
-	/** Those of one user. Reading them takes a while, so that only happens again when they have changed. */
-	private final class Lines {
-
-		private final long userId;
-		private @Nullable Analysis analysis;
-
-		private Lines(long userId) {
-			this.userId = userId;
-		}
-
-		private synchronized Analysis analysis() {
-			if (analysis == null) {
-				Map<Long, List<Coordinate>> lines = recordings.findAllCoordinates(userId);
-				Map<Long, RideAnalysis> rides = new HashMap<>();
-				lines.forEach((id, line) -> RideAnalysis.of(line, Geo.length(line)).ifPresent(ride -> rides.put(id, ride)));
-				Map<Long, List<Coordinate>> ridden = new LinkedHashMap<>();
-				recordings.findAll(userId).reversed().stream().filter(ride -> lines.containsKey(ride.id()))
-					.forEach(ride -> ridden.put(ride.id(), lines.get(ride.id())));
-				analysis = new Analysis(rides, newMeters(ridden));
-			}
-			return analysis;
-		}
 	}
 }

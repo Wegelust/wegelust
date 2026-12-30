@@ -1,5 +1,8 @@
 # Added to the usual configuration in all tests.
 wegelust:
+  achievements:
+    # Tests decide when they are calculated.
+    in-background: false
   surfaces:
     # Tests call it themselves, otherwise it would use the mocks of others.
     in-background: false

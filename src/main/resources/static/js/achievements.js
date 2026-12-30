@@ -171,6 +171,8 @@ export function setupAchievements(tours, background) {
 	/** It is replaced together with the list. */
 	let box = null;
 	let loading = null;
+	/** The achievements that are shown, as they came from the server. */
+	let shownText = null;
 	let mountains = [];
 	let paused = calm.matches || !remembered.achievements.animation;
 	/** From 0, only the box, to 1, only the page. The upper and the left edge can be behind. */
@@ -471,20 +473,32 @@ export function setupAchievements(tours, background) {
 		wake();
 	}
 
-	/** Has to be called when the list has been replaced. */
+	/** Has to be called when the list has been replaced. It contains what the server has calculated before. */
 	async function update() {
 		box = tours.querySelector("#achievements-box");
+		const known = box?.dataset.achievements;
 		if (box) {
 			showBox();
-			// not empty while loading for the first time
-			box.hidden = false;
 			showPaused();
+			if (!known) {
+				// not empty while they are calculated for the first time
+				box.hidden = false;
+			} else if (known !== shownText) {
+				// otherwise the heart goes on where it is
+				shownText = known;
+				show(JSON.parse(known));
+			}
 			fitBox();
 		}
 		if (!box && target === 0 && page.hidden) {
 			return;
 		}
 		wake();
+		if (known && !box.dataset.outdated) {
+			// an answer that is still on its way is not newer
+			loading = null;
+			return;
+		}
 		if (loading) {
 			return;
 		}
@@ -493,6 +507,12 @@ export function setupAchievements(tours, background) {
 		try {
 			const achievements = await request;
 			if (loading === request) {
+				loading = null;
+				shownText = JSON.stringify(achievements);
+				if (box) {
+					box.dataset.achievements = shownText;
+					delete box.dataset.outdated;
+				}
 				show(achievements);
 			}
 		} catch (error) {
@@ -535,7 +555,7 @@ export function setupAchievements(tours, background) {
 	return {
 		toggle,
 		update,
-		/** The next `update` loads them again. */
+		/** Rides have changed, so an answer that is still on its way is outdated. */
 		forget() {
 			loading = null;
 		},
