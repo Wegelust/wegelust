@@ -32,7 +32,7 @@ Geprüft am 29.12.2026 an zwei gefahrenen und zwei geplanten Touren:
 | Zeiten | Auch geplante Touren haben an jedem Punkt eine Zeit, von Komoot berechnet | Nur nach den Zeiten kämen sie als gefahren in die Heatmap |
 | Name | Bei gefahrenen Touren endet er auf „ (Completed)“ | Daran sind sie zu erkennen, danach wird es entfernt |
 | ID der Tour | Im Dateinamen (mit `-I`) und als Link auf `komoot.de/tour/…` | Tour wiedererkennen, Bilder zuordnen |
-| Sportart | Fehlt | Rad in der Vorschau wählen, andere Sportarten abwählen |
+| Sportart | Fehlt im GPX, steht aber in der Tourenliste (`-l`) | Rad daraus vorschlagen: `racebike` ist Rennrad, `mtb_easy` ist Gravel, `mtb` ist MTB, andere Räder sind Tour. Anderes wie `hike` ist abgewählt. Ohne die Liste wählt der Nutzer das Rad. |
 | POIs | Wegpunkte (`wpt`) mit Texten und Links zu Bildern, meist von anderen Nutzern | Nicht übernehmen, wegen Urheberrecht und Datenschutz |
 | Bilder | JPEG in `<ID>_images`, 2048 × 1536, etwa 0,6 MB. Die Position passt auf 4 m zur Strecke. | Nach Position einordnen |
 | Zeit der Bilder | Liegt nach dem Ende der Fahrt, wahrscheinlich die des Hochladens. Im EXIF ohne Zeitzone, es ist UTC. | Nicht verwenden, die Zeit kommt vom nächsten Punkt der Strecke |
@@ -58,9 +58,9 @@ Noch offen: die Nutzungsbedingungen von Komoot. komootgpx nutzt eine interne Sch
 ### Schritt 3: Import von Komoot
 
 - [x] ID der Tour speichern: für Aufzeichnungen als Quelle `KOMOOT` in `recording_source` (siehe [RIDE-SYNC.md](RIDE-SYNC.md#herkunft-einer-fahrt)), für geplante Touren in `tour_source`
-- [x] Ordner auswählen, Vorschau mit Art und Rad, auch für mehrere Touren auf einmal. Einzelne lassen sich abwählen. Als Rad gibt es hier auch „MTB“ und „Tour“, das Planen kennt sie noch nicht. Die Liste steht rechts neben dem Import und zeigt Länge, Höhenmeter und bei Fahrten den Schnitt ohne Pausen, damit sich das Rad leichter zuordnen lässt. Eine Miniatur zeigt die Form der Strecke, ein Klick darauf öffnet sie auf einer Karte daneben.
+- [x] Ordner auswählen, Vorschau mit Art und Rad. Einzelne lassen sich abwählen. Als Rad gibt es hier auch „MTB“ und „Tour“, das Planen kennt sie noch nicht. Die Liste steht rechts neben dem Import und zeigt Länge, Höhenmeter und bei Fahrten den Schnitt ohne Pausen, damit sich das Rad leichter zuordnen lässt. Eine Miniatur zeigt die Form der Strecke, ein Klick darauf öffnet sie auf einer Karte daneben.
 - [x] Der Browser lädt eine Tour nach der anderen hoch, erst das GPX, dann ihre Bilder, mit Fortschritt. Ein abgebrochener Import lässt sich fortsetzen: Den Ordner noch einmal wählen, Bekanntes wird übersprungen.
-- [x] Gibt es die Fahrt schon, z. B. von Garmin, kommen ihre Bilder an die vorhandene Aufzeichnung. Die [Erkennung doppelter Fahrten](RIDE-SYNC.md#doppelte-fahrten) gilt auch hier.
+- [x] Gibt es die Fahrt schon, z. B. von Garmin, kommen ihre Bilder an die vorhandene Aufzeichnung. Die [Erkennung doppelter Fahrten](RIDE-SYNC.md#doppelte-fahrten) gilt auch hier. In Komoot kann dieselbe Fahrt zweimal stehen. Dann bleibt das Rad der ersten, deshalb kommen Touren mit dem Rad „Tour“ zuletzt an die Reihe.
 - [x] In Komoot geänderte und in Wegelust gelöschte Touren kommen nur auf Wunsch neu. Der eigene Name bleibt beim Ersetzen erhalten.
 
 ### Schritt 4: Anleitung in der Anwendung
@@ -70,6 +70,7 @@ Noch offen: die Nutzungsbedingungen von Komoot. komootgpx nutzt eine interne Sch
   ```sh
   mkdir komoot
   uvx komootgpx@1.6.2 -a -I -i -S -o komoot
+  uvx komootgpx@1.6.2 -l | tee komoot/touren.txt
   ```
 
 - [x] `-S` statt `-s`: `-s` überspringt jede vorhandene Datei, auch wenn die Tour in Komoot geändert wurde.
