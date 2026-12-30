@@ -2,7 +2,7 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
 <div id="services-content" th:fragment="services">
-	<details class="group disclosure" th:open="${garminSaved != null or garminRemoved != null or garminError != null}">
+	<details class="group disclosure" id="garmin" th:open="${garminSaved != null or garminRemoved != null or garminError != null}">
 		<summary class="group__title group__bar">Garmin
 			<th:block th:if="${serviceNotices['Garmin'] != null}"><span th:replace="~{fragments/notice :: notice(${serviceNotices['Garmin']})}"></span></th:block>
 		</summary>
@@ -49,7 +49,7 @@
 			</th:block>
 		</th:block>
 	</details>
-	<details class="group disclosure" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
+	<details class="group disclosure" id="apple-watch" th:unless="${user.isDemo()}" th:open="${newUploadToken != null}">
 		<summary class="group__title group__bar">Apple Watch</summary>
 		<p>Die Wegelust-App auf dem iPhone schickt deine Radfahrten aus Apple Health. Dafür braucht sie einen Token.</p>
 		<th:block th:if="${newUploadToken != null}">
