@@ -1,4 +1,4 @@
-import { calculateRoute, createDraft, createTour, loadTour, updateTour } from "./api.js";
+import { calculateRoute, createDraft, createTour, loadRecording, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
@@ -60,6 +60,8 @@ let route = null;
 let previewingImport = false;
 /** The line that a new route has been made from, if there is one. */
 let original = [];
+/** Whether the route along this line is still calculated. */
+let following = false;
 let markers = [];
 /** The named waypoints in the elevation profile by their index. */
 let stopPlaces = {};
@@ -744,11 +746,22 @@ function showImport(file) {
 
 /** Where the route takes the same way it covers this line. */
 function showOriginal() {
-	const visible = original.length > 0 && !searching();
-	routeMap.setOriginal(visible ? original : []);
+	const visible = following || (original.length > 0 && !searching());
+	routeMap.setOriginal(visible ? original : [], following);
 	$("#original").hidden = !visible;
-	$("#original-text").textContent = visible
-		? "Die graue Linie ist die ursprüngliche Strecke. Wo du sie siehst, verläuft die neue Route anders." : "";
+	$("#original-text").textContent = following ? "Die Route wird entlang der Strecke berechnet …"
+		: "Die graue Linie ist die ursprüngliche Strecke. Wo du sie siehst, verläuft die neue Route anders.";
+}
+
+/** Shows the line while the route along it is calculated, which takes some seconds. */
+async function showSource(source, opening) {
+	const id = source.split("/").at(-1);
+	const { coordinates } = await (source.startsWith("/touren/") ? loadTour(id) : loadRecording(id));
+	if (opening === openings && original.length === 0 && following) {
+		original = coordinates;
+		showOriginal();
+		routeMap.fit(original);
+	}
 }
 
 /** Shows the route that is being planned. */
@@ -1248,6 +1261,7 @@ async function open(id, source = null) {
 	ownSpeed = null;
 	selectedDay = null;
 	original = [];
+	following = Boolean(source);
 	showOriginal();
 	steps.start(routeState());
 	let tour = null;
@@ -1255,12 +1269,11 @@ async function open(id, source = null) {
 	if (id || source) {
 		panel.inert = true;
 		if (source) {
-			// takes some seconds
 			showRoute(null);
 			renderWaypoints();
 			showError("");
-			$("#original").hidden = false;
-			$("#original-text").textContent = "Die Route wird entlang der Strecke berechnet …";
+			// if it fails, the calculation tells why
+			showSource(source, opening).catch(() => {});
 		}
 		try {
 			tour = await (source ? createDraft(source) : loadTour(id));
@@ -1273,7 +1286,9 @@ async function open(id, source = null) {
 	}
 	panel.inert = false;
 	tourId = tour ? id : null;
+	const lineVisible = original.length > 0;
 	original = tour?.original ?? [];
+	following &&= Boolean(tour);
 	waypoints = tour?.waypoints ?? [];
 	pois = [...(tour?.pois ?? []), ...(tour?.highlights ?? []).map(storedPoi)];
 	waypointPois = poisById(tour?.waypointPois);
@@ -1290,10 +1305,19 @@ async function open(id, source = null) {
 		showProfileChoice();
 	}
 	steps.start(routeState());
-	modeChanged();
+	const calculated = modeChanged();
 	savedState = tour && editorState();
 	if (source && tour) {
-		routeMap.fit(original);
+		// the map may have been moved since then
+		if (!lineVisible) {
+			routeMap.fit(original);
+		}
+		calculated.then(() => {
+			if (opening === openings) {
+				following = false;
+				showOriginal();
+			}
+		});
 	} else if (tour) {
 		showRoute(tour);
 		showDistances();
@@ -1308,6 +1332,7 @@ function close() {
 	panel.inert = false;
 	tourId = null;
 	original = [];
+	following = false;
 	showOriginal();
 	waypoints = [];
 	pois = [];
