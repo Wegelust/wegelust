@@ -40,6 +40,7 @@ export function setupGarminRides(block, onImported) {
 	const stop = find("stop");
 	let timer = null;
 	let running = false;
+	let lastFetched = null;
 	/** Counts requests, to ignore the answer of an older one. */
 	let requests = 0;
 
@@ -67,6 +68,7 @@ export function setupGarminRides(block, onImported) {
 	function show({ connected, lastFetchedAt, progress }) {
 		const wasRunning = running;
 		running = RUNNING.includes(progress?.state);
+		lastFetched = lastFetchedAt;
 		find("connect").hidden = connected;
 		find("hint").textContent = lastFetchedAt
 			? `Holt alle Radfahrten aus Garmin Connect, die noch nicht in Wegelust sind. Zuletzt am ${lastFetchedAt}.`
@@ -125,7 +127,7 @@ export function setupGarminRides(block, onImported) {
 
 	start.addEventListener("click", () => {
 		// the answer takes up to three seconds, and may already be the result
-		show({ connected: true, progress: { state: "COUNTING" } });
+		show({ connected: true, lastFetchedAt: lastFetched, progress: { state: "COUNTING" } });
 		request("POST");
 	});
 	stop.addEventListener("click", () => {

@@ -311,6 +311,18 @@ class GarminTest {
 	}
 
 	@Test
+	void showsWithTheKeyWhenRidesHaveBeenFetched() throws Exception {
+		SignedInUser user = new SignedInUser(anna, "anna", Role.USER, false, null);
+		garmin.setKey(anna, KEY, null);
+		mvc.perform(get("/einstellungen/dienste").with(user(user)))
+			.andExpect(content().string(containsString("Noch keine Fahrten geholt")));
+
+		fetch();
+		mvc.perform(get("/einstellungen/dienste").with(user(user)))
+			.andExpect(content().string(containsString("Fahrten zuletzt geholt am ")));
+	}
+
+	@Test
 	void aKeyBelongsToOneUser() throws Exception {
 		garmin.setKey(anna, KEY, null);
 		addRide(1, "Albtal", "cycling", ride(1));

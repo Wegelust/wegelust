@@ -14,6 +14,7 @@
 					<div>
 						<strong>API-Key</strong>
 						<p class="hint">Eingetragen am <th:block th:text="${@format.date(garmin.createdAt)}"></th:block><th:block th:if="${garmin.expiresOn != null}" th:text="${', gültig bis ' + @format.date(garmin.expiresOn)}"></th:block></p>
+						<p class="hint" th:text="${garmin.lastFetchedAt == null ? 'Noch keine Fahrten geholt' : 'Fahrten zuletzt geholt am ' + @format.dateTime(garmin.lastFetchedAt)}"></p>
 					</div>
 					<form method="post" th:action="@{/einstellungen/dienste/garmin/entfernen}">
 						<button class="button button--quiet button--danger" type="submit">Entfernen</button>
