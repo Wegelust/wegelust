@@ -15,8 +15,8 @@ import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
-import de.wegelust.suggestion.Criteria;
-import de.wegelust.suggestion.SupplyStops;
+import de.wegelust.supply.Supply;
+import de.wegelust.supply.SupplyStops;
 import de.wegelust.trip.DayPlanner.Plan;
 import de.wegelust.trip.DayPlanner.Window;
 import org.jspecify.annotations.Nullable;
@@ -254,7 +254,7 @@ public class TripService {
 			});
 		}
 
-		private Map<Way, List<Poi>> findSupplies(List<Way> ways, Criteria.Supply supply) {
+		private Map<Way, List<Poi>> findSupplies(List<Way> ways, Supply supply) {
 			if (ways.isEmpty()) {
 				return Map.of();
 			}

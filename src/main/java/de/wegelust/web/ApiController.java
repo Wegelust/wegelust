@@ -36,6 +36,7 @@ import de.wegelust.settings.SettingsRepository;
 import de.wegelust.storage.StorageUsage;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
+import de.wegelust.supply.Supply;
 import de.wegelust.surface.SurfaceQueue;
 import de.wegelust.surface.Surfaces;
 import de.wegelust.tour.Tour;
@@ -355,7 +356,7 @@ class ApiController {
 			request.ascentMeters() == null ? null
 				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
 			request.ways(),
-			supply == null ? null : new Criteria.Supply(supply.types(), supply.maxDistanceMeters(),
+			supply == null ? null : new Supply(supply.types(), supply.maxDistanceMeters(),
 				supply.maxGapMeters(), supply.halfway()));
 		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(),
 			search -> suggestions.suggest(user.id(), criteria, search));
@@ -374,7 +375,7 @@ class ApiController {
 			request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
 			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 			supply == null ? null
-				: new Criteria.Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
+				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
 		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), search -> trips.plan(criteria, search));
 		TripService.Problem problem = result.problem();
 		return new TripResponse(
