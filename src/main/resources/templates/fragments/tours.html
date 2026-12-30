@@ -222,21 +222,30 @@
 </article>
 
 <section class="group" th:fragment="pictures(path)" aria-labelledby="pictures-title" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
-	<h3 class="group__title" id="pictures-title" th:text="${#lists.isEmpty(pictures) ? 'Bilder' : 'Bilder (' + #lists.size(pictures) + ')'}"></h3>
+	<div class="pictures-head">
+		<h3 class="group__title" id="pictures-title" th:text="${#lists.isEmpty(pictures) ? 'Bilder' : 'Bilder (' + #lists.size(pictures) + ')'}"></h3>
+		<button class="button button--quiet" type="button" data-pictures-edit th:unless="${#lists.isEmpty(pictures)}">Bearbeiten</button>
+	</div>
 	<div class="message message--error" role="alert" th:if="${failedPictures != null and !#lists.isEmpty(failedPictures)}">
 		Kein lesbares Bild (JPEG oder PNG):
 		<ul><li th:each="file : ${failedPictures}" th:text="${file}"></li></ul>
 	</div>
 	<p class="message message--error" role="alert" th:if="${picturesFull}">Dein Speicherplatz ist voll. Lösche Touren, Aufzeichnungen oder Bilder, die du nicht mehr brauchst.</p>
-	<ul class="pictures" th:unless="${#lists.isEmpty(pictures)}">
-		<li th:each="picture : ${pictures}" th:with="time=${picture.takenAt == null ? null : @format.dateTime(picture.takenAt)}">
-			<button class="pictures__item" type="button" th:data-picture="@{/bilder/{id}(id=${picture.id})}" th:data-title="${picture.title}"
-					th:data-time="${time}" th:data-width="${picture.width}"
-					th:data-height="${picture.height}" th:data-lon="${picture.lon}" th:data-lat="${picture.lat}">
-				<img th:src="@{/bilder/{id}/klein(id=${picture.id})}" th:alt="${picture.title ?: 'Bild ansehen'}" loading="lazy">
-			</button>
-		</li>
-	</ul>
+	<form class="pictures-form" id="pictures-form" method="post" th:action="@{/bilder/delete}" th:unless="${#lists.isEmpty(pictures)}">
+		<ul class="pictures">
+			<li class="pictures__entry" th:each="picture : ${pictures}" th:with="time=${picture.takenAt == null ? null : @format.dateTime(picture.takenAt)}">
+				<button class="pictures__item" type="button" th:data-picture="@{/bilder/{id}(id=${picture.id})}" th:data-title="${picture.title}"
+						th:data-time="${time}" th:data-width="${picture.width}"
+						th:data-height="${picture.height}" th:data-lon="${picture.lon}" th:data-lat="${picture.lat}">
+					<img th:src="@{/bilder/{id}/klein(id=${picture.id})}" th:alt="${picture.title ?: 'Bild ansehen'}" loading="lazy">
+				</button>
+				<label class="pictures__choice" hidden>
+					<input type="checkbox" name="picture" th:value="${picture.id}" th:aria-label="${(picture.title ?: 'Bild ' + pictureStat.count) + ' löschen'}">
+				</label>
+			</li>
+		</ul>
+		<button class="button button--outline button--danger" type="submit" data-pictures-delete hidden disabled>Bilder löschen</button>
+	</form>
 	<form class="pictures__add" method="post" enctype="multipart/form-data" th:action="@{${path + '/bilder'}}" th:unless="${user.isDemo()}">
 		<label class="field">
 			<span class="field__label">Bilder hinzufügen (JPEG oder PNG)</span>
@@ -250,9 +259,6 @@
 			<p data-picture-text></p>
 			<button class="button button--quiet" type="button" data-picture-step="-1">Zurück</button>
 			<button class="button button--quiet" type="button" data-picture-step="1">Weiter</button>
-			<form method="post" data-picture-delete data-confirm="Dieses Bild endgültig löschen?">
-				<button class="button button--quiet button--danger" type="submit">Löschen</button>
-			</form>
 			<button class="button" type="button" data-picture-close>Schließen</button>
 		</div>
 	</dialog>

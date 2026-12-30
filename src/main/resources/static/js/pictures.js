@@ -48,7 +48,6 @@ export function createPictures(routeMap, panel) {
 		image.style.setProperty("--picture-ratio", item.dataset.width / item.dataset.height);
 		image.alt = title ?? "Bild der Tour";
 		element.querySelector("[data-picture-text]").textContent = [title, time].filter(Boolean).join(", ");
-		element.querySelector("[data-picture-delete]").action = `${picture}/delete`;
 		element.dataset.shown = items().indexOf(item);
 		element.querySelectorAll("[data-picture-step]").forEach((button) => {
 			button.hidden = items().length < 2;
@@ -83,6 +82,35 @@ export function createPictures(routeMap, panel) {
 		open(all[(Number(dialog().dataset.shown) + by + all.length) % all.length]);
 	}
 
+	/** Pictures can only be deleted while they are edited, so that it does not happen by accident. */
+	function edit(editing) {
+		const form = panel.querySelector("#pictures-form");
+		form.reset();
+		form.querySelectorAll(".pictures__choice").forEach((choice) => {
+			choice.hidden = !editing;
+		});
+		// the choice is in front of them
+		items().forEach((item) => {
+			item.inert = editing;
+		});
+		form.querySelector("[data-pictures-delete]").hidden = !editing;
+		panel.querySelector("[data-pictures-edit]").textContent = editing ? "Fertig" : "Bearbeiten";
+		const add = panel.querySelector(".pictures__add");
+		if (add) {
+			add.hidden = editing;
+		}
+		showChosen();
+	}
+
+	function showChosen() {
+		const form = panel.querySelector("#pictures-form");
+		const number = form.querySelectorAll("[name=picture]:checked").length;
+		const button = form.querySelector("[data-pictures-delete]");
+		button.disabled = number === 0;
+		button.textContent = number === 0 ? "Bilder löschen" : number === 1 ? "1 Bild löschen" : `${number} Bilder löschen`;
+		form.dataset.confirm = number === 1 ? "Dieses Bild endgültig löschen?" : `Diese ${number} Bilder endgültig löschen?`;
+	}
+
 	const markerOf = (item) => markers.find((marker) => marker.item === item)?.marker.getElement();
 
 	function emphasize(item, emphasized) {
@@ -93,10 +121,17 @@ export function createPictures(routeMap, panel) {
 		const item = target.closest("[data-picture]");
 		if (item) {
 			open(item, item);
+		} else if (target.closest("[data-pictures-edit]")) {
+			edit(panel.querySelector("[data-pictures-delete]").hidden);
 		} else if (target.closest("[data-picture-step]")) {
 			step(Number(target.closest("[data-picture-step]").dataset.pictureStep));
 		} else if (target.closest("[data-picture-close]") || target === dialog()) {
 			close();
+		}
+	});
+	panel.addEventListener("change", ({ target }) => {
+		if (target.matches("#pictures-form [name=picture]")) {
+			showChosen();
 		}
 	});
 	// the Escape key, this event does not bubble
