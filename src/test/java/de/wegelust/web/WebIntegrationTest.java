@@ -11,6 +11,8 @@ import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
+import de.wegelust.routing.Surface;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
@@ -204,6 +206,21 @@ class WebIntegrationTest {
 			.andExpect(content().string(containsString("data-view=\"import\"")))
 			.andExpect(content().string(containsString("<title>Dateien importieren")))
 			.andExpect(content().string(containsString("action=\"/touren/import\"")));
+	}
+
+	@Test
+	void tellsSurfacesOfRoutesAndTours() throws Exception {
+		doAnswer(call -> new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 0,
+			List.of(new SurfaceSection(Surface.SAND, 0, 5000), new SurfaceSection(Surface.GRASS, 5000, 11_000))))
+			.when(routing).route(any(), any(), any());
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content("""
+				{"mode": "A_TO_B", "profile": "GRAVEL_FAST", "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1}]}"""))
+			.andExpect(jsonPath("$.surfaces[0].surface").value("SAND")).andExpect(jsonPath("$.surfaces[1].toMeters").value(11_000));
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")))
+			.andExpect(status().isOk());
+		mvc.perform(get("/api/tours/1")).andExpect(jsonPath("$.surfaces.length()").value(2))
+			.andExpect(jsonPath("$.surfaces[1].surface").value("GRASS"));
+		mvc.perform(get("/touren/1")).andExpect(content().string(containsString("id=\"tour-surfaces\"")));
 	}
 
 	@Test

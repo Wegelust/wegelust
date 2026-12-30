@@ -3,6 +3,7 @@ package de.wegelust.routing;
 import com.sun.net.httpserver.HttpServer;
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +54,25 @@ class BRouterClientTest {
 		assertThat(leg.coordinates()).containsExactly(
 			new Coordinate(8.403834, 49.006925, 115.0), new Coordinate(8.47582, 49.483901, 122.0));
 		assertThat(query).contains("lonlats=8.403700,49.006900|8.475800,49.483900", "profile=fastbike-lowtraffic");
+	}
+
+	@Test
+	void readsSurfaces() {
+		respond(200, """
+			{"features": [{"properties": {"messages": [
+			  ["Longitude", "Latitude", "Elevation", "Distance", "WayTags"],
+			  ["8000000", "49010000", "100", "1112", "highway=residential surface=asphalt smoothness=good"],
+			  ["8000000", "49020000", "100", "1112", "highway=cycleway cycleway:surface=sett surface=concrete"],
+			  ["8000000", "49030000", "100", "1112", "highway=track cycleway:surface=asphalt"],
+			  ["8000000", "49050000", "100", "2224", "highway=track surface=fine_gravel"]]},
+			 "geometry": {"coordinates": [[8, 49], [8, 49.01], [8, 49.02], [8, 49.03], [8, 49.04], [8, 49.05]]}}]}""");
+
+		RoutingProvider.Leg leg = client.route(FROM, TO, BikeProfile.GRAVEL_FAST);
+
+		assertThat(leg.surfaces()).extracting(SurfaceSection::surface)
+			.containsExactly(Surface.ASPHALT, Surface.UNKNOWN, Surface.FINE_GRAVEL);
+		assertThat(leg.surfaces()).extracting(section -> Math.round(section.toMeters() / 100)).containsExactly(22L, 33L, 56L);
+		assertThat(leg.surfaces().getLast().toMeters()).isEqualTo(Geo.length(leg.coordinates()));
 	}
 
 	@Test

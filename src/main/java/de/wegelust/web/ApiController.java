@@ -24,6 +24,7 @@ import de.wegelust.routing.RouteFollower;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
@@ -134,7 +135,7 @@ class ApiController {
 		Route route = calculate(user, request.waypoints(), request.mode(), request.profile());
 		return new RouteResponse(toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), steepest(route.coordinates()), slopes(route.coordinates()),
-			climbs(user, route.coordinates()));
+			climbs(user, route.coordinates()), route.surfaces());
 	}
 
 	private Route calculate(SignedInUser user, List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
@@ -165,7 +166,8 @@ class ApiController {
 		Tour tour = find(user, id);
 		return new TourResponse(tour.id(), tour.name(), tour.mode(), tour.profile(), tour.waypoints(),
 			tour.pois(), tour.waypointPois(), toArrays(tour.coordinates()), tour.distanceMeters(), tour.ascentMeters(),
-			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed());
+			steepest(tour.coordinates()), slopes(tour.coordinates()), climbs(user, tour.coordinates()), tour.limits(), tour.speed(),
+			tour.surfaces());
 	}
 
 	/** The simplified lines of all tours and how often they have been ridden, those on top have the highest order. */
@@ -431,7 +433,7 @@ class ApiController {
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
 						 List<Double> waypointDistances, List<Double> legAscents, @Nullable Climb steepest, List<Slope> slopes,
-						 List<Climb> climbs) {
+						 List<Climb> climbs, List<SurfaceSection> surfaces) {
 	}
 
 	/**
@@ -449,7 +451,7 @@ class ApiController {
 	record TourResponse(long id, String name, RouteMode mode, @Nullable BikeProfile profile, List<Waypoint> waypoints,
 						List<RememberedPoi> pois, List<RememberedPoi> waypointPois, List<double[]> coordinates,
 						double distanceMeters, double ascentMeters, @Nullable Climb steepest, List<Slope> slopes, List<Climb> climbs,
-						@Nullable DayLimits limits, @Nullable Double speed) {
+						@Nullable DayLimits limits, @Nullable Double speed, List<SurfaceSection> surfaces) {
 	}
 
 	/** @param original the line that the route follows as far as possible */

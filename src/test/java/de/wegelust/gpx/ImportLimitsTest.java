@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Import(TestcontainersConfiguration.class)
 class ImportLimitsTest {
 
-	private static final Route ROUTE = new Route(List.of(new Coordinate(8, 49), new Coordinate(8, 49.1)), 1, 0, List.of(0.0, 1.0), List.of(0.0));
+	private static final Route ROUTE = new Route(List.of(new Coordinate(8, 49), new Coordinate(8, 49.1)), 1, 0, List.of(0.0, 1.0), List.of(0.0), List.of());
 
 	@Autowired
 	private GpxImportService service;

@@ -10,6 +10,7 @@ import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import org.jspecify.annotations.Nullable;
@@ -77,7 +78,9 @@ public class TourRepository {
 						: new DayLimits(rs.getInt("max_day_distance_meters"), rs.getInt("max_day_ascent_meters")),
 					rs.getObject("speed", Double.class),
 					rs.getString("days") == null ? List.of()
-						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class))),
+						: Arrays.asList(mapper.readValue(rs.getString("days"), TripDay[].class)),
+					rs.getString("surfaces") == null ? List.of()
+						: Arrays.asList(mapper.readValue(rs.getString("surfaces"), SurfaceSection[].class))),
 				Arrays.asList(mapper.readValue(rs.getString("pois"), String[].class))))
 			.optional()
 			// not while reading the row, that would need a second connection
@@ -92,7 +95,8 @@ public class TourRepository {
 		return new Tour(tour.id(), tour.name(), tour.mode(), tour.bike(), tour.profile(), tour.waypoints(),
 			row.remembered().stream().map(places::get).filter(Objects::nonNull).toList(),
 			passed.stream().map(places::get).filter(Objects::nonNull).toList(),
-			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.speed(), tour.days());
+			tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), tour.limits(), tour.speed(), tour.days(),
+			tour.surfaces());
 	}
 
 	private String idsOf(List<RememberedPoi> places) {
@@ -123,9 +127,9 @@ public class TourRepository {
 		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
 		long id = jdbc.sql("""
 				insert into tour (user_id, name, mode, bike, profile, waypoints, pois, coordinates, simplified, distance_meters, ascent_meters,
-				  max_day_distance_meters, max_day_ascent_meters, speed, days)
+				  max_day_distance_meters, max_day_ascent_meters, speed, days, surfaces)
 				values (:userId, :name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :simplified::jsonb, :distance,
-				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb)
+				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb, :surfaces::jsonb)
 				returning id""")
 			.param("userId", userId)
 			.param("name", name)
@@ -142,6 +146,7 @@ public class TourRepository {
 			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
 			.param("speed", speed, Types.DOUBLE)
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
+			.param("surfaces", mapper.writeValueAsString(route.surfaces()))
 			.query(Long.class)
 			.single();
 		events.publishEvent(new ToursChanged(userId));
@@ -165,7 +170,7 @@ public class TourRepository {
 				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
 				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, simplified = :simplified::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, speed = :speed, days = :days::jsonb,
-				  updated_at = now()
+				  surfaces = :surfaces::jsonb, updated_at = now()
 				where user_id = :userId and id = :id""")
 			.param("userId", userId)
 			.param("id", id)
@@ -183,6 +188,7 @@ public class TourRepository {
 			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
 			.param("speed", speed, Types.DOUBLE)
 			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
+			.param("surfaces", mapper.writeValueAsString(route.surfaces()))
 			.update();
 		pois.deleteUnused(userId);
 		events.publishEvent(new ToursChanged(userId));

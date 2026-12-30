@@ -25,6 +25,7 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions } from "./suggestions.js";
+import { knownSurfaces, sectionsWith, showSurfaces } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
 import { createTripDays, nightRange } from "./trip-days.js";
@@ -736,7 +737,7 @@ function drawSlopes() {
 function drawRoute(newRoute) {
 	route = newRoute && { ...newRoute, distances: cumulativeDistances(newRoute.coordinates) };
 	routeMap.setRoute(route?.coordinates ?? []);
-	profile.update(route?.coordinates ?? [], route?.distances ?? []);
+	profile.update(route?.coordinates ?? [], route?.distances ?? [], knownSurfaces(route));
 }
 
 const poisById = (list = []) => new Map(list.map((poi) => [poi.id, poi]));
@@ -807,6 +808,12 @@ async function showSource(source, opening) {
 	}
 }
 
+/** Points out where the planned route has this surface, or nothing with null. */
+function highlightSurface(surface) {
+	profile.highlightSurface(surface);
+	routeMap.setSections(sectionsWith(route, surface));
+}
+
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute);
@@ -814,6 +821,7 @@ function showRoute(newRoute) {
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
 	summary.hidden = !route;
+	showSurfaces($("#surfaces"), route, highlightSurface);
 	if (!route) {
 		showNights();
 		return;

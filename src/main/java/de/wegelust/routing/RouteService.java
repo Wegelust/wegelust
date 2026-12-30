@@ -83,6 +83,7 @@ public class RouteService {
 		List<Coordinate> coordinates = new ArrayList<>();
 		List<Double> waypointDistances = new ArrayList<>(List.of(0.0));
 		List<Double> legAscents = new ArrayList<>();
+		List<SurfaceSection> surfaces = new ArrayList<>();
 		double distance = 0;
 		double ascent = 0;
 		for (RoutingProvider.Leg leg : router.apply(stops)) {
@@ -94,12 +95,18 @@ public class RouteService {
 				}
 			}
 			coordinates.addAll(points);
+			double start = distance;
 			distance += Geo.length(leg.coordinates());
+			if (leg.surfaces().isEmpty()) {
+				surfaces.add(new SurfaceSection(Surface.UNKNOWN, start, distance));
+			}
+			leg.surfaces().forEach(section ->
+				surfaces.add(new SurfaceSection(section.surface(), start + section.fromMeters(), start + section.toMeters())));
 			ascent += leg.ascentMeters();
 			legAscents.add(leg.ascentMeters());
 			waypointDistances.add(distance);
 		}
-		return new Route(coordinates, distance, ascent, waypointDistances, legAscents);
+		return new Route(coordinates, distance, ascent, waypointDistances, legAscents, SurfaceSection.join(surfaces));
 	}
 
 	/**

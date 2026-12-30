@@ -102,7 +102,9 @@ def route_of(answer):
     return {"coordinates": rounded(answer["coordinates"]), "distanceMeters": round(answer["distanceMeters"], 1),
             "ascentMeters": round(answer["ascentMeters"], 1),
             "waypointDistances": [round(value, 1) for value in answer["waypointDistances"]],
-            "legAscents": [round(value, 1) for value in answer["legAscents"]]}
+            "legAscents": [round(value, 1) for value in answer["legAscents"]],
+            "surfaces": [{"surface": section["surface"], "fromMeters": round(section["fromMeters"], 1),
+                          "toMeters": round(section["toMeters"], 1)} for section in answer["surfaces"]]}
 
 
 def remembered(place):

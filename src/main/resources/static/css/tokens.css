@@ -17,6 +17,16 @@
 	--color-slope-1: #f5a800;
 	--color-slope-2: #e65c00;
 	--color-slope-3: #6b1200;
+	/* what the ways are made of. Each pair differs, also with color blindness */
+	--color-way-asphalt: #404b55;
+	--color-way-paving-stones: #90a8c7;
+	--color-way-cobblestone: #9752cd;
+	--color-way-fine-gravel: #e2af36;
+	--color-way-coarse-gravel: #a43f04;
+	--color-way-soil: #391005;
+	--color-way-grass: #19a019;
+	--color-way-sand: #f6e2b0;
+	--color-way-unknown: #b9c4be;
 	/* suggested round trips cross each other, so each pair of colors differs, also with color blindness. Blue would look like water */
 	--color-suggestion-1: #c80064;
 	--color-suggestion-2: #fa7d00;

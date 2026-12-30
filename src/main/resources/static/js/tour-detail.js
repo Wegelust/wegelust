@@ -1,6 +1,7 @@
 import { dayColor, dayParts, dayTextColor } from "./days.js";
 import { createLineLabels } from "./line-labels.js";
 import { indexAt, part } from "./line.js";
+import { sectionsWith, showSurfaces } from "./surfaces.js";
 
 /** Close enough to follow a short climb, but its surroundings stay visible. Longer ones are shown from further away. */
 const PLACE_ZOOM = 14;
@@ -10,8 +11,8 @@ const FIT_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke
 </svg>`;
 
 /**
- * Connects the pauses and climbs of the selected tour in the panel with the map and the elevation profile.
- * They are read from the panel, which has them as distances from the start.
+ * Connects the surfaces, pauses and climbs of the selected tour in the panel with the map and the elevation profile.
+ * Pauses and climbs are read from the panel, which has them as distances from the start.
  */
 export function createTourDetail(routeMap, profile, panel) {
 	let route = null;
@@ -22,6 +23,7 @@ export function createTourDetail(routeMap, profile, panel) {
 	/** The place that was clicked stays emphasized until it is clicked again. */
 	let pinned = null;
 	let hovered = null;
+	let hoveredSurface = null;
 
 	const coordinateAt = (meters) => route.coordinates[indexAt(route.distances, meters)].slice(0, 2);
 	const range = ({ dataset }) => ({ from: Number(dataset.from), to: Number(dataset.to) });
@@ -52,13 +54,21 @@ export function createTourDetail(routeMap, profile, panel) {
 		pauses.forEach(({ marker, item }) => marker.getElement().classList.toggle("marker--highlighted", places.includes(item)));
 		// the days have their own colors
 		const emphasized = places.filter(({ dataset }) => !dataset.day);
-		routeMap.setSections(emphasized.filter(({ dataset }) => dataset.from).map(section));
+		routeMap.setSections([...emphasized.filter(({ dataset }) => dataset.from).map(section), ...sectionsWith(route, hoveredSurface)]);
 		profile.emphasize(emphasized.map((place) => (place.dataset.from ? range(place) : { at: Number(place.dataset.at) })));
 	}
 
 	function hover(place) {
 		if (place !== hovered) {
 			hovered = place;
+			showEmphasis();
+		}
+	}
+
+	function hoverSurface(surface) {
+		if (surface !== hoveredSurface) {
+			hoveredSurface = surface;
+			profile.highlightSurface(surface);
 			showEmphasis();
 		}
 	}
@@ -130,6 +140,12 @@ export function createTourDetail(routeMap, profile, panel) {
 			}) : [];
 			showDays();
 			showFitButton(Boolean(route));
+			const surfaces = panel.querySelector("#tour-surfaces");
+			if (surfaces) {
+				showSurfaces(surfaces, route, hoverSurface);
+			} else {
+				hoverSurface(null);
+			}
 			if (!route) {
 				profile.setPlaces([], []);
 				return;

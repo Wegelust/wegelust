@@ -1,6 +1,7 @@
 package de.wegelust.routing;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,25 @@ class RouteServiceTest {
 		assertThat(route.ascentMeters()).isEqualTo(20);
 		assertThat(route.legAscents()).containsExactly(10.0, 10.0);
 		assertThat(route.waypointDistances()).hasSize(3).startsWith(0.0).endsWith(route.distanceMeters());
+	}
+
+	@Test
+	void joinsSurfacesOfLegs() {
+		RouteService surfaces = new RouteService((from, to, _) -> {
+			double length = Geo.distance(from, to);
+			return new RoutingProvider.Leg(List.of(from, to), 0, from.lat() == to.lat() ? List.of()
+				: List.of(new SurfaceSection(Surface.SAND, 0, 1000), new SurfaceSection(Surface.ASPHALT, 1000, length)));
+		}, 4);
+
+		Route route = surfaces.calculate(List.of(A, B, C, B), RouteMode.ROUND_TRIP, BikeProfile.GRAVEL_FAST);
+
+		double leg = route.waypointDistances().get(1);
+		double back = route.waypointDistances().get(3);
+		assertThat(route.surfaces()).containsExactly(
+			new SurfaceSection(Surface.SAND, 0, 1000), new SurfaceSection(Surface.ASPHALT, 1000, leg),
+			new SurfaceSection(Surface.UNKNOWN, leg, back),
+			new SurfaceSection(Surface.SAND, back, back + 1000), new SurfaceSection(Surface.ASPHALT, back + 1000, route.distanceMeters()));
+		surfaces.close();
 	}
 
 	@Test

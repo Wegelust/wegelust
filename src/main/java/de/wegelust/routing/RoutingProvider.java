@@ -9,6 +9,11 @@ public interface RoutingProvider {
 
 	Leg route(Coordinate from, Coordinate to, BikeProfile profile);
 
-	record Leg(List<Coordinate> coordinates, double ascentMeters) {
+	/** @param surfaces of the whole leg, or empty if they are not known */
+	record Leg(List<Coordinate> coordinates, double ascentMeters, List<SurfaceSection> surfaces) {
+
+		public Leg(List<Coordinate> coordinates, double ascentMeters) {
+			this(coordinates, ascentMeters, List.of());
+		}
 	}
 }
