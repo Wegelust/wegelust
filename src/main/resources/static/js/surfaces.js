@@ -21,6 +21,9 @@ export const knownSurfaces = (route) =>
 export const sectionsWith = (route, surface) => knownSurfaces(route).filter((section) => section.surface === surface)
 	.map(({ fromMeters, toMeters }) => part(route, fromMeters, toMeters));
 
+/** Another surface than the longest one is only worth mentioning from this share on. */
+const MIN_SECOND_SHARE = 0.1;
+
 /** How long the route is on each surface. The longest one comes first, the unknown rest last. */
 function sumUp(surfaces) {
 	const meters = new Map();
@@ -41,8 +44,16 @@ function element(name, className, text = "") {
 	return created;
 }
 
+/** The longest surface, and the second one if there is much of it. */
+function shorten(sums, total) {
+	return sums.filter(({ surface }) => surface !== "UNKNOWN").slice(0, 2)
+		.filter(({ length }, index) => index === 0 || length / total >= MIN_SECOND_SHARE)
+		.map(({ surface, length }) => element("span", "surfaces__main", `${formatShare(length / total)} ${NAMES[surface]}`));
+}
+
 /**
- * Lists the surfaces of a route in the container, which is hidden if they are not known. `onHover` receives the surface
+ * Lists the surfaces of a route in the container, which is hidden if they are not known. It may have
+ * an element for the main ones, to show them while the list is closed. `onHover` receives the surface
  * below the pointer, or null.
  */
 export function showSurfaces(container, route, onHover) {
@@ -76,4 +87,5 @@ export function showSurfaces(container, route, onHover) {
 	}
 	container.querySelectorAll(".surfaces__bar, .surfaces__list").forEach((old) => old.remove());
 	container.append(bar, list);
+	container.querySelector(".surfaces__short")?.replaceChildren(...shorten(sums, total));
 }

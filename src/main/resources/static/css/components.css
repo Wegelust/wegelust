@@ -1298,6 +1298,28 @@ a.switch__option {
 	text-align: right;
 }
 
+/* the main surfaces while the list is closed. A second one without enough space wraps into the hidden line below. */
+.surfaces__short {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	overflow: hidden;
+	height: 1lh;
+}
+
+.disclosure[open] > summary > .surfaces__short {
+	display: none;
+}
+
+.surfaces__main {
+	white-space: pre;
+}
+
+.surfaces__main + .surfaces__main::before {
+	content: " · ";
+}
+
 /* while planning there is little space next to the waypoints */
 .surfaces--compact .surfaces__bar, .surfaces--compact .surfaces__length {
 	display: none;
