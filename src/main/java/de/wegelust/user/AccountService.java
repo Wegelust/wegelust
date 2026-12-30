@@ -1,6 +1,5 @@
 package de.wegelust.user;
 
-import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.user.OneTimeLink.Kind;
 import de.wegelust.WegelustProperties;
 import org.springframework.context.ApplicationEventPublisher;
@@ -178,7 +177,7 @@ public class AccountService {
 		checkNotLastAdmin(user);
 		users.delete(userId);
 		sessions.end(user.username(), null);
-		events.publishEvent(new RecordingsChanged(userId));
+		events.publishEvent(new UserDeleted(userId));
 	}
 
 	private void checkNotLastAdmin(User user) {

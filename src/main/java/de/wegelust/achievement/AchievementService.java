@@ -13,6 +13,7 @@ import de.wegelust.recording.RecordingSummary;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.user.UserCache;
+import de.wegelust.user.UserDeleted;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -58,6 +59,11 @@ public class AchievementService {
 		if (event.lines()) {
 			cache.forget(event.userId());
 		}
+	}
+
+	@TransactionalEventListener(fallbackExecution = true)
+	void on(UserDeleted event) {
+		cache.forget(event.userId());
 	}
 
 	public Achievements find(long userId) {

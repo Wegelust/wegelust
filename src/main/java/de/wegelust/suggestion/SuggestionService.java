@@ -13,6 +13,8 @@ import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
+import de.wegelust.supply.Supply;
+import de.wegelust.supply.SupplyStops;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,7 +70,7 @@ public class SuggestionService {
 
 		search.checkStopped();
 		search.report(SearchStep.SUPPLIES, 0);
-		Criteria.Supply wanted = criteria.supply();
+		Supply wanted = criteria.supply();
 		SupplySearch supplies = wanted == null ? new SupplySearch(List.of(), null)
 			: findSupplies(found.best(), criteria, search::isStopped);
 		RiddenWays ridden = heatmap.riddenWays(userId);
@@ -86,7 +88,7 @@ public class SuggestionService {
 
 	/** Elements of the result are null if their search failed or did not finish in time. */
 	private SupplySearch findSupplies(List<Candidate> candidates, Criteria criteria, BooleanSupplier cancelled) {
-		Criteria.Supply supply = criteria.supply();
+		Supply supply = criteria.supply();
 		AtomicReferenceArray<@Nullable Supplied> results = new AtomicReferenceArray<>(candidates.size());
 		AtomicReference<@Nullable String> problem = new AtomicReference<>();
 		CountDownLatch done = new CountDownLatch(1);
@@ -123,7 +125,7 @@ public class SuggestionService {
 
 	/** Leads the round trip to the chosen supplies. */
 	private @Nullable Supplied addSupplies(Candidate candidate, Criteria criteria) {
-		Criteria.Supply supply = criteria.supply();
+		Supply supply = criteria.supply();
 		PoiService.Result found = pois.findAlong(candidate.coordinates(), supply.types(), supply.maxDistanceMeters(),
 			Integer.MAX_VALUE);
 		List<PoiService.Poi> stops = SupplyStops.choose(found.pois(), candidate.distance(), supply);
@@ -158,7 +160,7 @@ public class SuggestionService {
 			while (next < stops.size() && stops.get(next).distanceFromStart() < candidate.waypointDistances().get(i)) {
 				result.add(toWaypoint(stops.get(next++)));
 			}
-			result.add(toWaypoint(candidate.waypoints().get(i)));
+			result.add(Waypoint.of(candidate.waypoints().get(i)));
 		}
 		stops.stream().skip(next).map(SuggestionService::toWaypoint).forEach(result::add);
 		return result;
@@ -168,12 +170,8 @@ public class SuggestionService {
 		return new Waypoint(poi.lon(), poi.lat(), null, poi.id());
 	}
 
-	private static Waypoint toWaypoint(Coordinate point) {
-		return new Waypoint(point.lon(), point.lat(), null, null);
-	}
-
 	/** @param stops sorted by their distance from the start */
-	static SupplyResult checkSupply(List<PoiService.Poi> stops, double distance, Criteria.Supply supply) {
+	static SupplyResult checkSupply(List<PoiService.Poi> stops, double distance, Supply supply) {
 		double previous = 0;
 		double longestGap = 0;
 		for (PoiService.Poi stop : stops) {
@@ -187,10 +185,10 @@ public class SuggestionService {
 	}
 
 	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden) {
-		Criteria.Supply wanted = criteria.supply();
+		Supply wanted = criteria.supply();
 		double cost = candidate.cost();
 		if (supplied == null) {
-			return new Rated(new Suggestion(candidate.waypoints().stream().map(SuggestionService::toWaypoint).toList(),
+			return new Rated(new Suggestion(candidate.waypoints().stream().map(Waypoint::of).toList(),
 				candidate.coordinates(), candidate.distance(), candidate.ascent(), candidate.distanceFits(),
 				candidate.ascentFits(), candidate.riddenShare(), null), candidate.fits(),
 				wanted == null ? cost : cost + NOT_CHECKED_COST);

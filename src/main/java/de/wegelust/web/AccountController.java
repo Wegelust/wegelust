@@ -1,5 +1,6 @@
 package de.wegelust.web;
 
+import de.wegelust.export.TourExport;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.picture.Picture;
@@ -17,8 +18,8 @@ import de.wegelust.user.AccountException;
 import de.wegelust.user.AccountService;
 import de.wegelust.user.Passkeys;
 import de.wegelust.user.PasswordCheck;
-import de.wegelust.user.SignedInUser;
 import de.wegelust.user.SignIn;
+import de.wegelust.user.SignedInUser;
 import de.wegelust.user.User;
 import de.wegelust.user.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
@@ -152,7 +153,7 @@ class AccountController {
 				continue;
 			}
 			String name = "touren/" + fileName(tour.id(), tour.name());
-			write(zip, name + ".gpx", Gpx.write(tour.name(), tour.coordinates(), PageController.places(tour)));
+			write(zip, name + ".gpx", TourExport.toGpx(tour));
 			// GPX does not contain what is needed to go on planning
 			write(zip, name + ".json", mapper.writeValueAsBytes(tour));
 			writePictures(zip, user, name, PictureOwner.tour(tour.id()), tour.coordinates());

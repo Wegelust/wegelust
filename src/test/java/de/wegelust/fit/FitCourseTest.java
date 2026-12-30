@@ -1,7 +1,7 @@
 package de.wegelust.fit;
 
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxPlace;
+import de.wegelust.track.TrackPlace;
 import org.junit.jupiter.api.Test;
 
 import java.nio.ByteBuffer;
@@ -76,8 +76,8 @@ class FitCourseTest {
 		assertPlace(file, 2, 49.075, 3, "Friedhof");
 	}
 
-	private static GpxPlace place(String name, String symbol, double lon, double lat) {
-		return new GpxPlace(name, null, symbol, null, new Coordinate(lon, lat));
+	private static TrackPlace place(String name, String symbol, double lon, double lat) {
+		return new TrackPlace(name, null, symbol, null, new Coordinate(lon, lat));
 	}
 
 	private static void assertPlace(byte[] file, int index, double lat, int type, String name) {

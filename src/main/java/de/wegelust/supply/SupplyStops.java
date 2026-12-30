@@ -1,4 +1,4 @@
-package de.wegelust.suggestion;
+package de.wegelust.supply;
 
 import de.wegelust.poi.PoiService.Poi;
 
@@ -23,7 +23,8 @@ public class SupplyStops {
 	private SupplyStops() {
 	}
 
-	static boolean isHalfway(double position, double distance) {
+	/** Whether the position counts as the middle of the distance. */
+	public static boolean isHalfway(double position, double distance) {
 		return position >= HALFWAY_FROM * distance && position <= HALFWAY_TO * distance;
 	}
 
@@ -34,7 +35,7 @@ public class SupplyStops {
 	 * @param distance length of the round trip
 	 * @return sorted by their distance from the start
 	 */
-	public static List<Poi> choose(List<Poi> pois, double distance, Criteria.Supply supply) {
+	public static List<Poi> choose(List<Poi> pois, double distance, Supply supply) {
 		List<Poi> stops = new ArrayList<>();
 		if (supply.halfway()) {
 			pois.stream()

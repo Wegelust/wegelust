@@ -2,12 +2,12 @@ package de.wegelust.garmin;
 
 import de.wegelust.WegelustProperties;
 import de.wegelust.garmin.GarminException.Reason;
-import de.wegelust.gpx.GpxException;
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.GpxImportService.Stored;
-import de.wegelust.gpx.StorageFullException;
+import de.wegelust.importing.ImportService;
+import de.wegelust.importing.ImportService.Stored;
 import de.wegelust.recording.RecordingSources;
 import de.wegelust.recording.RecordingSources.Source;
+import de.wegelust.storage.StorageFullException;
+import de.wegelust.track.UnreadableFileException;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,13 +43,13 @@ public class GarminService {
 	private final GarminClient client;
 	private final GarminRepository repository;
 	private final RecordingSources sources;
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final Clock clock;
 	private final @Nullable SecretBox secrets;
 	/** The last fetch of each user, also after it has ended. */
 	private final Map<Long, GarminFetch> fetches = new ConcurrentHashMap<>();
 
-	GarminService(GarminClient client, GarminRepository repository, RecordingSources sources, GpxImportService importService,
+	GarminService(GarminClient client, GarminRepository repository, RecordingSources sources, ImportService importService,
 				  WegelustProperties properties) {
 		this.client = client;
 		this.repository = repository;
@@ -175,7 +175,7 @@ public class GarminService {
 				Stored stored = importService.importFromDevice(userId, file, ride.name(), ride.bike());
 				remember(userId, ride, stored.id());
 				fetch.finished(stored.outcome());
-			} catch (GpxException e) {
+			} catch (UnreadableFileException e) {
 				fetch.unreadable(name);
 			} catch (GarminException e) {
 				if (e.reason() != Reason.FAILED || ++failures == MAX_FAILURES) {

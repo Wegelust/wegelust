@@ -1,4 +1,4 @@
-import { SEARCH_COLORS } from "./route-map.js";
+import { SEARCH_COLORS } from "./colors.js";
 
 const EARTH_RADIUS = 6_371_000;
 /** Milliseconds a round trip takes to be drawn and to disappear afterwards, and between the first ones. */

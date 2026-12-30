@@ -112,86 +112,62 @@ public class TourRepository {
 		return simplifiedLines.findAll("tour", userId);
 	}
 
-	/**
-	 * @param waypointPois the places that waypoints refer to
-	 * @param limits       only stored for trips of several days
-	 * @param speed        average in km/h, null for that of the bike
-	 */
 	@Transactional
-	public long insert(long userId, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
-					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
-					   @Nullable Double speed, Route route) {
-		pois.lock(userId);
-		pois.save(userId, remembered);
-		pois.save(userId, waypointPois);
-		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
-		long id = jdbc.sql("""
+	public long insert(long userId, PlannedTour tour) {
+		savePlaces(userId, tour);
+		long id = withValues(jdbc.sql("""
 				insert into tour (user_id, name, mode, bike, profile, waypoints, pois, coordinates, simplified, distance_meters, ascent_meters,
 				  max_day_distance_meters, max_day_ascent_meters, speed, days, surfaces)
 				values (:userId, :name, :mode, :bike, :profile, :waypoints::jsonb, :pois::jsonb, :coordinates::jsonb, :simplified::jsonb, :distance,
 				  :ascent, :maxDayDistance, :maxDayAscent, :speed, :days::jsonb, :surfaces::jsonb)
-				returning id""")
-			.param("userId", userId)
-			.param("name", name)
-			.param("mode", mode.name())
-			.param("bike", profile.bike().name())
-			.param("profile", profile.name())
-			.param("waypoints", mapper.writeValueAsString(waypoints))
-			.param("pois", idsOf(remembered))
-			.param("coordinates", coordinateJson.write(route.coordinates()))
-			.param("simplified", simplifiedLines.write(route.coordinates()))
-			.param("distance", route.distanceMeters())
-			.param("ascent", route.ascentMeters())
-			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
-			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
-			.param("speed", speed, Types.DOUBLE)
-			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
-			.param("surfaces", mapper.writeValueAsString(route.surfaces()))
+				returning id"""), userId, tour)
 			.query(Long.class)
 			.single();
 		events.publishEvent(new ToursChanged(userId));
 		return id;
 	}
 
-	/**
-	 * @param waypointPois the places that waypoints refer to
-	 * @param limits       only stored for trips of several days
-	 * @param speed        average in km/h, null for that of the bike
-	 */
 	@Transactional
-	public void update(long userId, long id, String name, RouteMode mode, BikeProfile profile, List<Waypoint> waypoints,
-					   List<RememberedPoi> remembered, List<RememberedPoi> waypointPois, @Nullable DayLimits limits,
-					   @Nullable Double speed, Route route) {
-		pois.lock(userId);
-		pois.save(userId, remembered);
-		pois.save(userId, waypointPois);
-		DayLimits stored = mode == RouteMode.MULTI_DAY ? limits : null;
-		jdbc.sql("""
+	public void update(long userId, long id, PlannedTour tour) {
+		savePlaces(userId, tour);
+		withValues(jdbc.sql("""
 				update tour set name = :name, mode = :mode, bike = :bike, profile = :profile,
 				  waypoints = :waypoints::jsonb, pois = :pois::jsonb, coordinates = :coordinates::jsonb, simplified = :simplified::jsonb, distance_meters = :distance, ascent_meters = :ascent,
 				  max_day_distance_meters = :maxDayDistance, max_day_ascent_meters = :maxDayAscent, speed = :speed, days = :days::jsonb,
 				  surfaces = :surfaces::jsonb, updated_at = now()
-				where user_id = :userId and id = :id""")
-			.param("userId", userId)
+				where user_id = :userId and id = :id"""), userId, tour)
 			.param("id", id)
-			.param("name", name)
-			.param("mode", mode.name())
-			.param("bike", profile.bike().name())
-			.param("profile", profile.name())
-			.param("waypoints", mapper.writeValueAsString(waypoints))
-			.param("pois", idsOf(remembered))
+			.update();
+		pois.deleteUnused(userId);
+		events.publishEvent(new ToursChanged(userId));
+	}
+
+	private void savePlaces(long userId, PlannedTour tour) {
+		pois.lock(userId);
+		pois.save(userId, tour.pois());
+		pois.save(userId, tour.waypointPois());
+	}
+
+	private JdbcClient.StatementSpec withValues(JdbcClient.StatementSpec statement, long userId, PlannedTour tour) {
+		DayLimits limits = tour.mode() == RouteMode.MULTI_DAY ? tour.limits() : null;
+		Route route = tour.route();
+		return statement
+			.param("userId", userId)
+			.param("name", tour.name())
+			.param("mode", tour.mode().name())
+			.param("bike", tour.profile().bike().name())
+			.param("profile", tour.profile().name())
+			.param("waypoints", mapper.writeValueAsString(tour.waypoints()))
+			.param("pois", idsOf(tour.pois()))
 			.param("coordinates", coordinateJson.write(route.coordinates()))
 			.param("simplified", simplifiedLines.write(route.coordinates()))
 			.param("distance", route.distanceMeters())
 			.param("ascent", route.ascentMeters())
-			.param("maxDayDistance", stored == null ? null : stored.distanceMeters(), Types.INTEGER)
-			.param("maxDayAscent", stored == null ? null : stored.ascentMeters(), Types.INTEGER)
-			.param("speed", speed, Types.DOUBLE)
-			.param("days", daysOf(mode, waypoints, route), Types.VARCHAR)
-			.param("surfaces", mapper.writeValueAsString(route.surfaces()))
-			.update();
-		pois.deleteUnused(userId);
-		events.publishEvent(new ToursChanged(userId));
+			.param("maxDayDistance", limits == null ? null : limits.distanceMeters(), Types.INTEGER)
+			.param("maxDayAscent", limits == null ? null : limits.ascentMeters(), Types.INTEGER)
+			.param("speed", tour.speed(), Types.DOUBLE)
+			.param("days", daysOf(tour.mode(), tour.waypoints(), route), Types.VARCHAR)
+			.param("surfaces", mapper.writeValueAsString(route.surfaces()));
 	}
 
 	public void rename(long userId, long id, String name) {

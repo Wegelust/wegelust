@@ -5,6 +5,7 @@ import de.wegelust.geo.Geo;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.user.UserCache;
+import de.wegelust.user.UserDeleted;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -51,6 +52,12 @@ public class TourOverviewService {
 			overviews.forget(event.userId());
 			rideLines.forget(event.userId());
 		}
+	}
+
+	@TransactionalEventListener(fallbackExecution = true)
+	void on(UserDeleted event) {
+		overviews.forget(event.userId());
+		rideLines.forget(event.userId());
 	}
 
 	public List<Line> lines(long userId) {

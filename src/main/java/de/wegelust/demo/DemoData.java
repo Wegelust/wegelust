@@ -1,16 +1,17 @@
 package de.wegelust.demo;
 
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxImportService;
+import de.wegelust.importing.ImportService;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.BikeProfile;
+import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
-import de.wegelust.routing.DayLimits;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.TourRepository;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,12 +35,12 @@ class DemoData {
 
 	private final JdbcClient jdbc;
 	private final TourRepository tours;
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final ResourcePatternResolver resources;
 	private final JsonMapper mapper;
 	private final ApplicationEventPublisher events;
 
-	DemoData(JdbcClient jdbc, TourRepository tours, GpxImportService importService, ResourcePatternResolver resources,
+	DemoData(JdbcClient jdbc, TourRepository tours, ImportService importService, ResourcePatternResolver resources,
 			 JsonMapper mapper, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.tours = tours;
@@ -61,8 +62,8 @@ class DemoData {
 			// the newest one is on top of the list
 			for (Resource file : files("tours/*.json").reversed()) {
 				Plan plan = mapper.readValue(file.getContentAsByteArray(), Plan.class);
-				tours.insert(userId, plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois, plan.limits,
-					plan.speed, plan.route.toRoute());
+				tours.insert(userId, new PlannedTour(plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois,
+					plan.limits, plan.speed, plan.route.toRoute()));
 			}
 			for (Bike bike : List.of(Bike.ROAD, Bike.GRAVEL)) {
 				for (Resource file : files("rides/" + bike.name().toLowerCase() + "/*.gpx")) {

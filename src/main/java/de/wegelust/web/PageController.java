@@ -3,14 +3,13 @@ package de.wegelust.web;
 import de.wegelust.WegelustProperties;
 import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.RideTimes;
-import de.wegelust.fit.FitCourse;
+import de.wegelust.export.TourExport;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.GpxImportService.ImportResult;
-import de.wegelust.gpx.GpxImportService.ImportType;
-import de.wegelust.gpx.GpxPlace;
-import de.wegelust.gpx.PoiPlaces;
+import de.wegelust.importing.ImportService;
+import de.wegelust.importing.ImportService.ImportResult;
+import de.wegelust.importing.ImportService.ImportType;
+import de.wegelust.importing.Upload;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
 import de.wegelust.recording.Recording;
@@ -19,7 +18,6 @@ import de.wegelust.region.RegionService;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RoutingData;
-import de.wegelust.routing.Waypoint;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.tour.Tour;
@@ -51,7 +49,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
+import java.util.stream.IntStream;
 
 @Controller
 class PageController {
@@ -59,8 +57,9 @@ class PageController {
 	private final WegelustProperties properties;
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
+	private final OwnLines own;
 	private final TourOverviewService overview;
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final SettingsRepository settings;
 	private final RegionService regions;
 	private final RoutingData routingData;
@@ -68,12 +67,13 @@ class PageController {
 	private final PictureService pictures;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
-				   TourOverviewService overview, GpxImportService importService, SettingsRepository settings,
+				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
 				   RegionService regions, RoutingData routingData, MapPage page,
 				   PictureService pictures) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
+		this.own = own;
 		this.overview = overview;
 		this.importService = importService;
 		this.settings = settings;
@@ -97,37 +97,33 @@ class PageController {
 	@GetMapping("/touren/{id}/bearbeiten")
 	String planner(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
 		// an imported route has no waypoints that could be changed
-		return find(user, id).mode() == RouteMode.IMPORTED ? "redirect:/touren/" + id : planner(user, model);
+		return own.tour(user, id).mode() == RouteMode.IMPORTED ? "redirect:/touren/" + id : planner(user, model);
 	}
 
 	/** A new route along an imported one. */
 	@GetMapping("/touren/{id}/planen")
 	String planFromTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		return find(user, id).mode() == RouteMode.IMPORTED ? planner(user, model) : "redirect:/touren/" + id;
+		return own.tour(user, id).mode() == RouteMode.IMPORTED ? planner(user, model) : "redirect:/touren/" + id;
 	}
 
 	@GetMapping("/aufzeichnungen/{id}/planen")
 	String planFromRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		findRecording(user, id);
+		own.recording(user, id);
 		return planner(user, model);
 	}
 
 	@GetMapping("/touren/{id}/gpx")
 	ResponseEntity<byte[]> export(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		Tour tour = find(user, id);
-		return download(tour.name(), Gpx.write(tour.name(), tour.coordinates(), places(tour)));
+		Tour tour = own.tour(user, id);
+		return download(tour.name(), TourExport.toGpx(tour));
 	}
 
 	/** A course for Garmin devices. */
 	@GetMapping("/touren/{id}/fit")
 	ResponseEntity<byte[]> exportCourse(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		Tour tour = find(user, id);
+		Tour tour = own.tour(user, id);
 		return download(tour.name(), ".fit", "application/vnd.ant.fit",
-			FitCourse.write(tour.name(), tour.coordinates(), places(tour), speed(user, tour), Instant.now()));
-	}
-
-	static List<GpxPlace> places(Tour tour) {
-		return Stream.concat(tour.pois().stream().map(PoiPlaces::toPlace), lodgings(tour)).toList();
+			TourExport.toFit(tour, speed(user, tour), Instant.now()));
 	}
 
 	/** The usual one of the bike, unless the tour has its own. */
@@ -135,21 +131,10 @@ class PageController {
 		return tour.speed() == null ? settings.get(user.id()).speed(tour.bike()) : tour.speed();
 	}
 
-	/** Where a trip of several days stays overnight, so that a navigation device can show it. */
-	private static Stream<GpxPlace> lodgings(Tour tour) {
-		return tour.days().stream().filter(day -> day.nights() > 0).map(day -> {
-			Waypoint waypoint = tour.waypoints().get(day.waypoint());
-			return tour.waypointPois().stream().filter(poi -> poi.id().equals(waypoint.poiId())).findFirst()
-				.map(PoiPlaces::toPlace)
-				.orElseGet(() -> new GpxPlace(waypoint.label() == null ? "Übernachtung" : waypoint.label(), null, "Lodging",
-					null, waypoint.toCoordinate()));
-		});
-	}
-
 	/** The uploaded file if there is one, because it contains more than Wegelust reads from it. */
 	@GetMapping("/aufzeichnungen/{id}/gpx")
 	ResponseEntity<byte[]> exportRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		Recording recording = findRecording(user, id);
+		Recording recording = own.recording(user, id);
 		return download(recording.name(), recordings.findGpx(user.id(), id)
 			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
 	}
@@ -181,10 +166,10 @@ class PageController {
 
 	@GetMapping("/touren/{id}")
 	String tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		Tour tour = find(user, id);
+		Tour tour = own.tour(user, id);
 		model.addAttribute("tour", tour);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
-		model.addAttribute("nights", lodgings(tour).map(GpxPlace::name).toList());
+		model.addAttribute("nights", TourExport.lodgingNames(tour));
 		Settings rules = settings.get(user.id());
 		model.addAttribute("speed", speed(user, tour));
 		addClimbs(tour.coordinates(), rules, model);
@@ -201,7 +186,7 @@ class PageController {
 	/** The rides along a tour. The page loads them afterwards, because all lines may have to be compared for that. */
 	@GetMapping("/touren/{id}/fahrten")
 	String ridesOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		find(user, id);
+		own.tour(user, id);
 		List<Long> rides = overview.ridesByTour(user.id()).getOrDefault(id, List.of());
 		model.addAttribute("rides", recordings.findAll(user.id()).stream().filter(ride -> rides.contains(ride.id())).toList());
 		return "fragments/tours :: rides";
@@ -209,7 +194,7 @@ class PageController {
 
 	@GetMapping("/aufzeichnungen/{id}")
 	String recording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		Recording recording = findRecording(user, id);
+		Recording recording = own.recording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
@@ -223,7 +208,7 @@ class PageController {
 	/** The tours that a ride followed, loaded afterwards like the rides of a tour. */
 	@GetMapping("/aufzeichnungen/{id}/touren")
 	String toursOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		findRecording(user, id);
+		own.recording(user, id);
 		Map<Long, List<Long>> rides = overview.ridesByTour(user.id());
 		model.addAttribute("plans", tours.findAll(user.id()).stream()
 			.filter(tour -> rides.getOrDefault(tour.id(), List.of()).contains(id))
@@ -306,7 +291,10 @@ class PageController {
 		if (files.size() != types.size() || files.size() != bikes.size() || (name != null && files.size() > 1)) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		ImportResult result = importService.importFiles(user.id(), files, types, bikes, name == null ? null : validName(name));
+		List<Upload> uploads = IntStream.range(0, files.size())
+			.mapToObj(i -> new Upload(Uploads.fileName(files.get(i)), files.get(i).getSize(), files.get(i), types.get(i), bikes.get(i)))
+			.toList();
+		ImportResult result = importService.importFiles(user.id(), uploads, name == null ? null : validName(name));
 		redirect.addFlashAttribute("importResult", result);
 		boolean ridden = result.tours().isEmpty()
 			&& (!result.recordings().isEmpty() || types.contains(ImportType.RIDDEN));
@@ -320,7 +308,7 @@ class PageController {
 	@PostMapping("/touren/{id}/details")
 	String changeTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 					  @RequestParam(required = false) @Nullable Bike bike) {
-		Tour tour = find(user, id);
+		Tour tour = own.tour(user, id);
 		String newName = validName(name);
 		if (bike != null && tour.mode() != RouteMode.IMPORTED) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -335,7 +323,7 @@ class PageController {
 	@PostMapping("/aufzeichnungen/{id}/details")
 	String changeRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 						   @RequestParam Bike bike) {
-		Recording recording = findRecording(user, id);
+		Recording recording = own.recording(user, id);
 		recordings.rename(user.id(), id, validName(name));
 		// the heatmap has to be drawn again
 		if (bike != recording.bike()) {
@@ -345,7 +333,7 @@ class PageController {
 	}
 
 	private static String validName(String name) {
-		if (name.isBlank() || name.length() > 200) {
+		if (name.isBlank() || name.length() > Tour.MAX_NAME_LENGTH) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
 		return name.strip();
@@ -353,21 +341,13 @@ class PageController {
 
 	@PostMapping("/touren/{id}/delete")
 	String deleteTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		tours.delete(user.id(), find(user, id).id());
+		tours.delete(user.id(), own.tour(user, id).id());
 		return "redirect:/touren";
 	}
 
 	@PostMapping("/aufzeichnungen/{id}/delete")
 	String deleteRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		recordings.delete(user.id(), findRecording(user, id).id());
+		recordings.delete(user.id(), own.recording(user, id).id());
 		return "redirect:/aufzeichnungen";
-	}
-
-	private Recording findRecording(SignedInUser user, long id) {
-		return recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-	}
-
-	private Tour find(SignedInUser user, long id) {
-		return tours.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 }

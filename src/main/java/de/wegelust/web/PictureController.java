@@ -1,11 +1,9 @@
 package de.wegelust.web;
 
-import de.wegelust.gpx.StorageFullException;
 import de.wegelust.picture.PictureException;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
-import de.wegelust.recording.RecordingRepository;
-import de.wegelust.tour.TourRepository;
+import de.wegelust.storage.StorageFullException;
 import de.wegelust.user.SignedInUser;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -32,13 +30,11 @@ import java.util.Optional;
 class PictureController {
 
 	private final PictureService pictures;
-	private final TourRepository tours;
-	private final RecordingRepository recordings;
+	private final OwnLines own;
 
-	PictureController(PictureService pictures, TourRepository tours, RecordingRepository recordings) {
+	PictureController(PictureService pictures, OwnLines own) {
 		this.pictures = pictures;
-		this.tours = tours;
-		this.recordings = recordings;
+		this.own = own;
 	}
 
 	@GetMapping("/bilder/{id}")
@@ -62,14 +58,14 @@ class PictureController {
 	@PostMapping("/touren/{id}/bilder")
 	String addToTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam List<MultipartFile> files,
 					 RedirectAttributes redirect) throws IOException {
-		tours.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		own.tour(user, id);
 		return add(user, PictureOwner.tour(id), files, redirect);
 	}
 
 	@PostMapping("/aufzeichnungen/{id}/bilder")
 	String addToRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam List<MultipartFile> files,
 						  RedirectAttributes redirect) throws IOException {
-		recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+		own.recording(user, id);
 		return add(user, PictureOwner.recording(id), files, redirect);
 	}
 

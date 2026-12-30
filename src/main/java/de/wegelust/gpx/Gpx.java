@@ -1,6 +1,9 @@
 package de.wegelust.gpx;
 
 import de.wegelust.geo.Coordinate;
+import de.wegelust.track.Track;
+import de.wegelust.track.TrackPlace;
+import de.wegelust.track.UnreadableFileException;
 import org.jspecify.annotations.Nullable;
 
 import javax.xml.stream.XMLInputFactory;
@@ -38,8 +41,8 @@ public final class Gpx {
 		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
 		try {
 			XMLStreamReader reader = factory.createXMLStreamReader(input);
-			List<GpxTrack> tracks = new ArrayList<>();
-			List<GpxPlace> places = new ArrayList<>();
+			List<Track> tracks = new ArrayList<>();
+			List<TrackPlace> places = new ArrayList<>();
 			String komootId = null;
 			while (reader.hasNext()) {
 				if (reader.next() == XMLStreamConstants.START_ELEMENT) {
@@ -62,17 +65,17 @@ public final class Gpx {
 			// at Komoot other people have written them
 			return new GpxFile(tracks, komootId == null ? places : List.of(), komootId);
 		} catch (XMLStreamException | IllegalArgumentException e) {
-			throw new GpxException("Not a readable GPX file", e);
+			throw new UnreadableFileException("Not a readable GPX file", e);
 		}
 	}
 
-	private static void addIfUsable(List<GpxTrack> tracks, GpxTrack track) {
+	private static void addIfUsable(List<Track> tracks, Track track) {
 		if (track.coordinates().size() > 1) {
 			tracks.add(track);
 		}
 	}
 
-	private static GpxTrack readTrack(XMLStreamReader reader, String trackElement, String pointElement)
+	private static Track readTrack(XMLStreamReader reader, String trackElement, String pointElement)
 		throws XMLStreamException {
 
 		String name = null;
@@ -117,10 +120,10 @@ public final class Gpx {
 				}
 			}
 		}
-		return new GpxTrack(name, coordinates, times);
+		return new Track(name, coordinates, times);
 	}
 
-	private static GpxPlace readPlace(XMLStreamReader reader) throws XMLStreamException {
+	private static TrackPlace readPlace(XMLStreamReader reader) throws XMLStreamException {
 		double lon = coordinateAttribute(reader, "lon");
 		double lat = coordinateAttribute(reader, "lat");
 		if (!Coordinate.isValid(lon, lat)) {
@@ -148,7 +151,7 @@ public final class Gpx {
 				break;
 			}
 		}
-		return new GpxPlace(name, description, symbol, website, new Coordinate(lon, lat));
+		return new TrackPlace(name, description, symbol, website, new Coordinate(lon, lat));
 	}
 
 	private static double coordinateAttribute(XMLStreamReader reader, String attribute) {
@@ -192,12 +195,12 @@ public final class Gpx {
 	 * Writes a track, which Garmin devices follow exactly instead of calculating their own route.
 	 * The places are not part of it.
 	 */
-	public static byte[] write(String name, List<Coordinate> coordinates, List<GpxPlace> places) {
+	public static byte[] write(String name, List<Coordinate> coordinates, List<TrackPlace> places) {
 		return write(name, coordinates, List.of(), places);
 	}
 
 	/** @param times one for each coordinate, or empty if there are none */
-	public static byte[] write(String name, List<Coordinate> coordinates, List<@Nullable Instant> times, List<GpxPlace> places) {
+	public static byte[] write(String name, List<Coordinate> coordinates, List<@Nullable Instant> times, List<TrackPlace> places) {
 		ByteArrayOutputStream output = new ByteArrayOutputStream();
 		try {
 			XMLStreamWriter writer = XMLOutputFactory.newDefaultFactory()
@@ -208,7 +211,7 @@ public final class Gpx {
 			writer.writeAttribute("version", "1.1");
 			writer.writeAttribute("creator", "Wegelust");
 			// GPX requires them to be before the track
-			for (GpxPlace place : places) {
+			for (TrackPlace place : places) {
 				writePlace(writer, place);
 			}
 			writer.writeStartElement("trk");
@@ -239,7 +242,7 @@ public final class Gpx {
 	}
 
 	/** GPX also defines the order of the elements. */
-	private static void writePlace(XMLStreamWriter writer, GpxPlace place) throws XMLStreamException {
+	private static void writePlace(XMLStreamWriter writer, TrackPlace place) throws XMLStreamException {
 		writer.writeStartElement("wpt");
 		writer.writeAttribute("lat", Double.toString(place.position().lat()));
 		writer.writeAttribute("lon", Double.toString(place.position().lon()));

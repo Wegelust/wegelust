@@ -2,6 +2,7 @@ import { calculateRoute, createDraft, createTour, loadRecording, loadSurfaces, l
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
+import { element } from "./dom.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
 import { setupGarminSync } from "./garmin-sync.js";
@@ -242,13 +243,6 @@ const tripDays = createTripDays($("#trip-days"), tripLodgings, {
 	onMark: mark,
 });
 const dayLabels = createLineLabels(routeMap);
-
-function element(name, className, text = "") {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 /** Pixels on each side of the map that are hidden behind the floating controls. */
 function coveredByControls() {

@@ -1,17 +1,11 @@
 import { describeDays, isNight } from "./days.js";
+import { element } from "./dom.js";
 import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
 import { REMOVE_ICON, SWAP_ICON, UP_ICON, DOWN_ICON } from "./icons.js";
 import { nameOf } from "./pois.js";
 
 /** A day is not made shorter than this. */
 const MIN_DAY = 5000;
-
-function element(name, className, text = "") {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 /** `key` identifies the button, to give the focus back when the list has been rendered again. */
 function button(className, key, onClick, text = "") {

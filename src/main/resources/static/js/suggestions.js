@@ -1,21 +1,16 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
+import { SUGGESTION_COLORS } from "./colors.js";
+import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
-import { SUGGESTION_COLORS } from "./route-map.js";
+import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
 
 /** Of the supplies in the description of a round trip. */
 const MAX_NAMES = 4;
 const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
-
-function element(name, className, text) {
-	const result = document.createElement(name);
-	result.className = className;
-	result.textContent = text;
-	return result;
-}
 
 /** Tells whether the round trips lead to supplies nevertheless. */
 function describeSupplyProblem({ partly, reason }) {
@@ -33,18 +28,18 @@ function describeSupplyProblem({ partly, reason }) {
  * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
  */
 export function createSuggestions(routeMap, bikeProfile, location, onApply) {
-	const { map } = routeMap;
 	const section = document.querySelector("#suggestions");
 	const form = document.querySelector("#suggestion-form");
 	const button = form.querySelector("[type=submit]");
 	const hint = document.querySelector("#suggestion-start");
 	const placeList = document.querySelector("#suggestion-places");
 	const status = document.querySelector("#suggestion-status");
-	const list = document.querySelector("#suggestion-list");
 	const supply = form.elements.supply;
 	const supplyOptions = document.querySelector("#suggestion-supply");
 	const animation = createSearchAnimation(routeMap);
-	const supplyLabel = routeMap.createLabel();
+	const results = createResultList(routeMap, document.querySelector("#suggestion-list"), {
+		isActive: () => active, draw: drawLines, onSelect: showHint,
+	});
 
 	let active = false;
 	let start = null;
@@ -52,9 +47,6 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 	let locating = false;
 	let marker = null;
 	let suggestions = [];
-	/** Indexes of the round trip below the pointer or with the focus, and of the chosen one. */
-	let highlighted = null;
-	let selected = null;
 	let search = null;
 	/** Length of the round trips that are being calculated. */
 	let searchedDistance = 0;
@@ -74,55 +66,23 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		status.hidden = !message;
 	}
 
-	/** The best one is on top of the others, but below the selected and the highlighted one. */
-	function order(index) {
-		if (index === highlighted) {
-			return 2;
-		}
-		return index === selected ? 1 : -index;
-	}
-
 	function drawLines() {
-		routeMap.setSuggestions(active ? suggestions.map(({ coordinates }, index) => {
-			const emphasized = index === highlighted || index === selected;
-			return {
-				coordinates, color: SUGGESTION_COLORS[index], order: order(index),
-				highlighted: emphasized, dimmed: selected !== null && !emphasized,
-			};
-		}) : []);
+		routeMap.setSuggestions(active ? suggestions.map(({ coordinates }, index) => ({
+			coordinates, color: SUGGESTION_COLORS[index], order: results.order(index),
+			highlighted: results.isEmphasized(index), dimmed: results.isDimmed(index),
+		})) : []);
 		routeMap.setSupplies(active ? suggestions.flatMap(({ supply: result }, index) =>
 			(result?.stops ?? []).map((poi) => ({
 				lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color: SUGGESTION_COLORS[index],
-				order: order(index), dimmed: selected !== null && index !== highlighted && index !== selected,
+				order: results.order(index), dimmed: results.isDimmed(index),
 			}))) : []);
-	}
-
-	function highlight(index) {
-		if (index === highlighted) {
-			return;
-		}
-		highlighted = index;
-		[...list.children].forEach((item, i) => item.classList.toggle("is-highlighted", i === index));
-		drawLines();
-	}
-
-	function select(index) {
-		selected = index;
-		[...list.children].forEach((item, i) => {
-			item.classList.toggle("is-selected", i === index);
-			item.querySelector(".suggestions__choose").setAttribute("aria-pressed", i === index);
-			item.querySelector(".suggestions__apply").hidden = i !== index;
-		});
-		list.children[index]?.scrollIntoView({ block: "nearest" });
-		showHint();
-		drawLines();
 	}
 
 	/** They took a while to calculate, so that a click next to them must not discard them. */
 	const keepsStart = () => search !== null || suggestions.length > 0;
 
 	function showHint() {
-		if (selected !== null) {
+		if (results.selected() !== null) {
 			hint.textContent = "Klicke neben die Runden, um die Auswahl aufzuheben.";
 		} else if (keepsStart()) {
 			hint.textContent = "Ziehe den Startpunkt auf der Karte, um von dort neue Runden zu suchen.";
@@ -163,11 +123,9 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		}
 		showSearch();
 		suggestions = [];
-		list.replaceChildren();
 		showStatus("");
 		button.disabled = false;
-		highlightOnMap(null);
-		select(null);
+		results.clear();
 		return stopped;
 	}
 
@@ -272,34 +230,13 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		return result;
 	}
 
-	function render(criteria) {
-		list.replaceChildren(...suggestions.map((suggestion, index) => {
-			const item = element("li", "suggestions__item", "");
-			item.style.setProperty("--suggestion-color", SUGGESTION_COLORS[index]);
-			const choose = element("button", "suggestions__choose", "");
-			choose.type = "button";
-			choose.append(
-				element("span", "suggestions__figures",
-					`${formatKilometers(suggestion.distanceMeters)}, ${formatAscent(suggestion.ascentMeters)}`),
-				...details(suggestion, criteria).map(([text, deviates]) =>
-					element("span", `suggestions__detail${deviates ? " suggestions__detail--deviates" : ""}`, text)),
-			);
-			choose.setAttribute("aria-pressed", false);
-			choose.addEventListener("click", () => select(index === selected ? null : index));
-			const apply = element("button", "button suggestions__apply", "Zum Planen übernehmen");
-			apply.type = "button";
-			apply.hidden = true;
-			apply.addEventListener("click", () => onApply(suggestion, criteria.supply));
-			for (const event of ["mouseenter", "focusin"]) {
-				item.addEventListener(event, () => highlight(index));
-			}
-			for (const event of ["mouseleave", "focusout"]) {
-				item.addEventListener(event, () => highlight(null));
-			}
-			item.append(choose, apply);
-			return item;
-		}));
-	}
+	const createResult = (suggestion, index, criteria) => ({
+		color: SUGGESTION_COLORS[index],
+		title: [element("span", "suggestions__figures",
+			`${formatKilometers(suggestion.distanceMeters)}, ${formatAscent(suggestion.ascentMeters)}`)],
+		details: details(suggestion, criteria),
+		onApply: () => onApply(suggestion, criteria.supply),
+	});
 
 	function readCriteria() {
 		const data = new FormData(form);
@@ -325,34 +262,6 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		supplyOptions.hidden = !supply.checked;
 		// hidden fields must not prevent the form from being submitted
 		supplyOptions.disabled = !supply.checked;
-	}
-
-	/** Tells the name of a supply below the pointer. Null removes it. */
-	function showSupply(place) {
-		if (place) {
-			supplyLabel.setLngLat(place.lngLat).setText(place.title).addTo(map);
-		} else {
-			supplyLabel.remove();
-		}
-	}
-
-	/** The supplies belong to their round trip. */
-	const suggestionAt = (point, place = routeMap.supplyAt(point)) => place?.index ?? routeMap.suggestionAt(point);
-
-	function highlightOnMap(index, place = null) {
-		showSupply(place);
-		map.getCanvas().style.cursor = index === null ? "" : "pointer";
-		highlight(index);
-	}
-
-	map.on("mousemove", ({ point, originalEvent }) => {
-		if (active && suggestions.length > 0 && !originalEvent.buttons && !map.isMoving()) {
-			const place = routeMap.supplyAt(point);
-			highlightOnMap(suggestionAt(point, place), place);
-		}
-	});
-	for (const event of ["mouseout", "movestart"]) {
-		map.on(event, () => active && highlightOnMap(null));
 	}
 
 	supply.addEventListener("change", showSupplyOptions);
@@ -399,7 +308,7 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			if (result.supplyProblem) {
 				status.append(describeSupplyProblem(result.supplyProblem));
 			}
-			render(criteria);
+			results.show(suggestions.map((suggestion, index) => createResult(suggestion, index, criteria)));
 			drawLines();
 			if (active) {
 				routeMap.fit(suggestions.flatMap(({ coordinates }) => coordinates));
@@ -425,7 +334,7 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		/** The suggestions are kept while hidden, so that another one can be chosen later. */
 		setActive(newActive, defaultStart) {
 			if (active) {
-				highlightOnMap(null);
+				results.endHover();
 			}
 			active = newActive;
 			section.hidden = !active;
@@ -438,11 +347,11 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		},
 		/** Selects the round trip at the point. Next to them it ends the selection. It only sets the start without round trips. */
 		clickMap({ point, lngLat }) {
-			const index = suggestionAt(point);
+			const index = results.at(point);
 			if (index !== null) {
-				select(index);
-			} else if (selected !== null) {
-				select(null);
+				results.select(index);
+			} else if (results.selected() !== null) {
+				results.select(null);
 			} else if (!keepsStart()) {
 				setStart(lngLat.wrap());
 			}

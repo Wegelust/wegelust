@@ -4,7 +4,7 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.poi.PoiType;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
-import de.wegelust.suggestion.Criteria;
+import de.wegelust.supply.Supply;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
@@ -17,7 +17,7 @@ import java.util.Set;
  * @param limits   for each day
  */
 public record TripCriteria(Coordinate start, Coordinate destination, BikeProfile profile, int days, int restDays,
-						   DayLimits limits, Lodging lodging, Criteria.@Nullable Supply supply) {
+						   DayLimits limits, Lodging lodging, @Nullable Supply supply) {
 
 	/** Somewhat more than wanted is still acceptable. */
 	static final double TOLERANCE = 1.1;

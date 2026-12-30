@@ -36,6 +36,11 @@ public record Waypoint(
 		this(lon, lat, label, poiId, 0);
 	}
 
+	/** Nothing but a position. */
+	public static Waypoint of(Coordinate position) {
+		return new Waypoint(position.lon(), position.lat(), null, null);
+	}
+
 	public Coordinate toCoordinate() {
 		return new Coordinate(lon, lat);
 	}

@@ -1,7 +1,11 @@
-package de.wegelust.gpx;
+package de.wegelust.importing;
 
 import de.wegelust.fit.FitActivity;
+import de.wegelust.gpx.Gpx;
+import de.wegelust.gpx.GpxFile;
 import de.wegelust.routing.Bike;
+import de.wegelust.track.Track;
+import de.wegelust.track.UnreadableFileException;
 import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
@@ -29,10 +33,10 @@ record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bik
 		}
 		try {
 			FitActivity activity = FitActivity.read(content);
-			List<GpxTrack> tracks = activity.track().coordinates().size() > 1 ? List.of(activity.track()) : List.of();
+			List<Track> tracks = activity.track().coordinates().size() > 1 ? List.of(activity.track()) : List.of();
 			return new UploadedFile(new GpxFile(tracks, List.of(), null), content, true, activity.gravel() ? Bike.GRAVEL : null);
 		} catch (IllegalArgumentException e) {
-			throw new GpxException("Not a readable FIT file", e);
+			throw new UnreadableFileException("Not a readable FIT file", e);
 		}
 	}
 
@@ -50,18 +54,18 @@ record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bik
 					continue;
 				}
 				if (content != null) {
-					throw new GpxException("More than one file in the ZIP file");
+					throw new UnreadableFileException("More than one file in the ZIP file");
 				}
 				content = zip.readNBytes(MAX_UNPACKED_BYTES + 1);
 				if (content.length > MAX_UNPACKED_BYTES) {
-					throw new GpxException("The file in the ZIP file is too large");
+					throw new UnreadableFileException("The file in the ZIP file is too large");
 				}
 			}
 		} catch (IOException | IllegalArgumentException e) {
-			throw new GpxException("Not a readable ZIP file", e);
+			throw new UnreadableFileException("Not a readable ZIP file", e);
 		}
 		if (content == null) {
-			throw new GpxException("No ride in the ZIP file");
+			throw new UnreadableFileException("No ride in the ZIP file");
 		}
 		return content;
 	}

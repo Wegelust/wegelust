@@ -1,4 +1,4 @@
-package de.wegelust.gpx;
+package de.wegelust.storage;
 
 import de.wegelust.WegelustProperties;
 import org.springframework.jdbc.core.simple.JdbcClient;

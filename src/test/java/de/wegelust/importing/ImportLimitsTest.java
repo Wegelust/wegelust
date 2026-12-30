@@ -1,9 +1,9 @@
-package de.wegelust.gpx;
+package de.wegelust.importing;
 
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.geo.Coordinate;
-import de.wegelust.gpx.GpxImportService.ImportResult;
-import de.wegelust.gpx.GpxImportService.ImportType;
+import de.wegelust.importing.ImportService.ImportResult;
+import de.wegelust.importing.ImportService.ImportType;
 import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.routing.Bike;
@@ -11,6 +11,7 @@ import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.Waypoint;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.user.Role;
 import de.wegelust.user.UserRepository;
@@ -19,8 +20,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
-import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -36,7 +37,7 @@ class ImportLimitsTest {
 	private static final Route ROUTE = new Route(List.of(new Coordinate(8, 49), new Coordinate(8, 49.1)), 1, 0, List.of(0.0, 1.0), List.of(0.0), List.of());
 
 	@Autowired
-	private GpxImportService service;
+	private ImportService service;
 	@Autowired
 	private TourRepository tours;
 	@Autowired
@@ -54,8 +55,9 @@ class ImportLimitsTest {
 
 	private ImportResult importTrack(String name, String points) {
 		String gpx = "<gpx><trk><name>" + name + "</name><trkseg>" + points + "</trkseg></trk></gpx>";
-		return service.importFiles(anna, List.of(new MockMultipartFile("files", "a.gpx", null, gpx.getBytes(StandardCharsets.UTF_8))),
-			List.of(ImportType.PLANNED), List.of(Bike.ROAD), null);
+		byte[] content = gpx.getBytes(StandardCharsets.UTF_8);
+		return service.importFiles(anna, List.of(
+			new Upload("a.gpx", content.length, new ByteArrayResource(content), ImportType.PLANNED, Bike.ROAD)), null);
 	}
 
 	/** Lines are divided into short steps to compare them, which would need all of the memory. */
@@ -78,8 +80,8 @@ class ImportLimitsTest {
 	}
 
 	private long tour(List<RememberedPoi> remembered, RememberedPoi night) {
-		return tours.insert(anna, "Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
-			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, night.id())), remembered, List.of(night), null, null, ROUTE);
+		return tours.insert(anna, new PlannedTour("Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
+			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, night.id())), remembered, List.of(night), null, null, ROUTE));
 	}
 
 	@Test
@@ -91,8 +93,8 @@ class ImportLimitsTest {
 		tours.delete(anna, first);
 		assertThat(places()).containsExactlyInAnyOrder("b", "other night");
 
-		tours.update(anna, second, "Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
-			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, null)), List.of(place("c")), List.of(), null, null, ROUTE);
+		tours.update(anna, second, new PlannedTour("Tour", RouteMode.A_TO_B, BikeProfile.ROAD_QUIET,
+			List.of(new Waypoint(8, 49, null, null), new Waypoint(8, 49.1, null, null)), List.of(place("c")), List.of(), null, null, ROUTE));
 		assertThat(places()).containsExactly("c");
 	}
 

@@ -1,4 +1,4 @@
-package de.wegelust.suggestion;
+package de.wegelust.supply;
 
 import de.wegelust.poi.PoiService.Poi;
 import de.wegelust.poi.PoiType;
@@ -57,7 +57,7 @@ class SupplyStopsTest {
 	}
 
 	private static List<Double> choose(Integer maxGapMeters, boolean halfway, Poi... pois) {
-		Criteria.Supply supply = new Criteria.Supply(Set.of(PoiType.BAKERY), 500, maxGapMeters, halfway);
+		Supply supply = new Supply(Set.of(PoiType.BAKERY), 500, maxGapMeters, halfway);
 		return SupplyStops.choose(List.of(pois), DISTANCE, supply).stream().map(Poi::distanceFromStart).toList();
 	}
 

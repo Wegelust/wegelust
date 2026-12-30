@@ -1,3 +1,4 @@
+import { element } from "./dom.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { part } from "./line.js";
 
@@ -35,13 +36,6 @@ function sumUp(surfaces) {
 function formatShare(share) {
 	const percent = Math.round(share * 100);
 	return percent < 1 ? "< 1 %" : `${percent} %`;
-}
-
-function element(name, className, text = "") {
-	const created = document.createElement(name);
-	created.className = className;
-	created.textContent = text;
-	return created;
 }
 
 /** The longest surface, and the second one if there is much of it. */

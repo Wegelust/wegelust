@@ -1,15 +1,13 @@
+import { SUGGESTION_COLORS, SUGGESTION_TEXT_COLORS } from "./colors.js";
 import { cumulativeDistances, part } from "./line.js";
-import { SUGGESTION_COLORS } from "./route-map.js";
 import { blendSlopes } from "./slopes.js";
 
-/** Readable on each of the colors. */
-const TEXT_COLORS = ["#ffffff", "#10281c", "#ffffff", "#10281c", "#ffffff", "#10281c"];
 /** Climbs smaller than this are treated as noise, as on the server. */
 const ASCENT_THRESHOLD = 5;
 
 /** They are repeated on long trips, but consecutive days always differ. */
 export const dayColor = (index) => SUGGESTION_COLORS[index % SUGGESTION_COLORS.length];
-export const dayTextColor = (index) => TEXT_COLORS[index % TEXT_COLORS.length];
+export const dayTextColor = (index) => SUGGESTION_TEXT_COLORS[index % SUGGESTION_TEXT_COLORS.length];
 
 /** Whether the trip stays overnight at the waypoint. At the start and the destination that is not part of it. */
 export const isNight = (waypoints, index) => index > 0 && index < waypoints.length - 1 && waypoints[index].nights > 0;

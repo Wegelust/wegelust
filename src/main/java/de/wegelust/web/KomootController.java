@@ -1,15 +1,15 @@
 package de.wegelust.web;
 
-import de.wegelust.gpx.GpxException;
-import de.wegelust.gpx.GpxImportService;
-import de.wegelust.gpx.GpxImportService.ImportType;
-import de.wegelust.gpx.GpxImportService.KomootImport;
-import de.wegelust.gpx.GpxImportService.KomootTour;
-import de.wegelust.gpx.StorageFullException;
+import de.wegelust.importing.ImportService;
+import de.wegelust.importing.ImportService.ImportType;
+import de.wegelust.importing.ImportService.KomootImport;
+import de.wegelust.importing.ImportService.KomootTour;
 import de.wegelust.picture.PictureException;
 import de.wegelust.picture.PictureOwner;
 import de.wegelust.picture.PictureService;
 import de.wegelust.routing.Bike;
+import de.wegelust.storage.StorageFullException;
+import de.wegelust.track.UnreadableFileException;
 import de.wegelust.user.SignedInUser;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -35,10 +35,10 @@ import java.util.Set;
 @RequestMapping("/api/import/komoot")
 class KomootController {
 
-	private final GpxImportService importService;
+	private final ImportService importService;
 	private final PictureService pictures;
 
-	KomootController(GpxImportService importService, PictureService pictures) {
+	KomootController(ImportService importService, PictureService pictures) {
 		this.importService = importService;
 		this.pictures = pictures;
 	}
@@ -60,7 +60,7 @@ class KomootController {
 			PictureOwner owner = owner(result.type(), result.id());
 			return new Result(result.outcome().name(), owner == null ? null : owner.path(),
 				owner == null ? Set.of() : pictures.findHashes(user.id(), owner));
-		} catch (GpxException e) {
+		} catch (UnreadableFileException e) {
 			return new Result("UNREADABLE", null, Set.of());
 		} catch (StorageFullException e) {
 			return new Result("FULL", null, Set.of());
@@ -97,7 +97,7 @@ class KomootController {
 	}
 
 	/**
-	 * @param outcome  one of {@link GpxImportService.KomootOutcome}, UNREADABLE, or FULL if there is no space left
+	 * @param outcome  one of {@link ImportService.KomootOutcome}, UNREADABLE, or FULL if there is no space left
 	 * @param path     of the page of the tour, null if there is none
 	 * @param pictures SHA-256 of the files that do not have to be sent
 	 */

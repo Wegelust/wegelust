@@ -1,7 +1,7 @@
 package de.wegelust.garmin;
 
 import de.wegelust.garmin.GarminProgress.State;
-import de.wegelust.gpx.GpxImportService.Outcome;
+import de.wegelust.importing.ImportService.Outcome;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Duration;

@@ -3,9 +3,9 @@ package de.wegelust.picture;
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
-import de.wegelust.gpx.StorageFullException;
-import de.wegelust.gpx.StorageUsage;
 import de.wegelust.recording.RecordingRepository;
+import de.wegelust.storage.StorageFullException;
+import de.wegelust.storage.StorageUsage;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
