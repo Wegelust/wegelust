@@ -171,7 +171,7 @@ export function setupAchievements(tours, background) {
 	/** It is replaced together with the list. */
 	let box = null;
 	let loading = null;
-	/** The achievements that are shown, as they came from the server. */
+	/** The achievements that are shown, to notice whether others are the same. Null if none are known yet. */
 	let shownText = null;
 	let mountains = [];
 	let paused = calm.matches || !remembered.achievements.animation;
@@ -416,7 +416,7 @@ export function setupAchievements(tours, background) {
 			if (open) {
 				page.focus({ preventScroll: true });
 			} else if (animate) {
-				box?.querySelector("a").focus({ preventScroll: true });
+				box?.querySelector("a")?.focus({ preventScroll: true });
 			}
 			wake();
 		};
@@ -446,7 +446,8 @@ export function setupAchievements(tours, background) {
 
 	function showBox() {
 		if (box) {
-			box.hidden = mountains.length === 0;
+			// empty while nothing is known yet
+			box.hidden = shownText !== null && mountains.length === 0;
 			drawMountains(box.querySelector(".achievements-scene"), mountains, "achievements-gap-box");
 		}
 	}
@@ -473,20 +474,61 @@ export function setupAchievements(tours, background) {
 		wake();
 	}
 
+	/** Shows achievements from the server. If they are the same as before, the heart goes on where it is. */
+	function showNew(achievements) {
+		const text = JSON.stringify(achievements);
+		if (text !== shownText) {
+			shownText = text;
+			show(achievements);
+		}
+	}
+
+	/** Asks for the current ones, unless their answer is already on its way. */
+	async function load() {
+		if (loading) {
+			return;
+		}
+		const request = loadAchievements();
+		loading = request;
+		try {
+			const achievements = await request;
+			if (loading === request) {
+				loading = null;
+				if (box) {
+					box.dataset.achievements = JSON.stringify(achievements);
+					delete box.dataset.outdated;
+				}
+				showNew(achievements);
+			}
+		} catch (error) {
+			if (loading === request) {
+				loading = null;
+				reason.textContent = error.message;
+			}
+		}
+	}
+
+	/** Has to be called when the list is about to be loaded and its placeholder is visible. The mountains do not wait for the list. */
+	function showPlaceholder() {
+		box = tours.querySelector(".achievements-box");
+		showBox();
+		showPaused();
+		fitBox();
+		wake();
+	}
+
 	/** Has to be called when the list has been replaced. It contains what the server has calculated before. */
-	async function update() {
+	function update() {
 		box = tours.querySelector("#achievements-box");
 		const known = box?.dataset.achievements;
 		if (box) {
 			showBox();
 			showPaused();
-			if (!known) {
+			if (known) {
+				showNew(JSON.parse(known));
+			} else {
 				// not empty while they are calculated for the first time
 				box.hidden = false;
-			} else if (known !== shownText) {
-				// otherwise the heart goes on where it is
-				shownText = known;
-				show(JSON.parse(known));
 			}
 			fitBox();
 		}
@@ -499,28 +541,7 @@ export function setupAchievements(tours, background) {
 			loading = null;
 			return;
 		}
-		if (loading) {
-			return;
-		}
-		const request = loadAchievements();
-		loading = request;
-		try {
-			const achievements = await request;
-			if (loading === request) {
-				loading = null;
-				shownText = JSON.stringify(achievements);
-				if (box) {
-					box.dataset.achievements = shownText;
-					delete box.dataset.outdated;
-				}
-				show(achievements);
-			}
-		} catch (error) {
-			if (loading === request) {
-				loading = null;
-				reason.textContent = error.message;
-			}
-		}
+		load();
 	}
 
 	tours.addEventListener("click", (event) => {
@@ -551,10 +572,15 @@ export function setupAchievements(tours, background) {
 		place();
 	});
 	showPaused();
+	if (!tours.querySelector("#achievements-box")) {
+		// so that they are already there when the list is opened
+		load();
+	}
 
 	return {
 		toggle,
 		update,
+		showPlaceholder,
 		/** Rides have changed, so an answer that is still on its way is outdated. */
 		forget() {
 			loading = null;

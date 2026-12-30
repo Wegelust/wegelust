@@ -420,6 +420,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			showSkeleton({ path: contentPath(target) });
 			show("tours");
+			achievements.showPlaceholder();
 		}
 		// the panel of a single tour appears together with its content
 		const next = loaded ?? await load(contentPath(target));
