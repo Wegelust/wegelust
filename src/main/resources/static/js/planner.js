@@ -60,6 +60,8 @@ let pois = [];
 /** The places that waypoints refer to by their id. Those of removed waypoints stay, because that can be undone. */
 let waypointPois = new Map();
 let route = null;
+/** The selected round trip of the suggestions, or null. The elevation profile shows it instead of the route. */
+let suggested = null;
 /** Whether the route is a file that has not been imported yet. */
 let previewingImport = false;
 /** The line that a new route has been made from, if there is one. */
@@ -110,14 +112,25 @@ function showPosition(lngLat) {
 const profile = createElevationProfile($("#profile"), {
 	onDragNight: dragNight,
 	onMoveNight: dropNight,
-	onHover: (index) => showPosition(index === null ? null : route.coordinates[index].slice(0, 2)),
+	onHover: (index) => showPosition(index === null ? null : (suggested ?? route).coordinates[index].slice(0, 2)),
 	onHoverPoi(id) {
+		if (suggested) {
+			const poi = suggestedStop(id);
+			showPosition(poi && [poi.lon, poi.lat]);
+			return;
+		}
 		const stop = stopIndex(id);
 		highlightMarkers(stop);
 		tourStops.forEach(({ marker }, index) => marker.getElement().classList.toggle("marker--highlighted", index === stop));
 		poiSearch.hover(stop === -1 ? id : null);
 	},
 	onSelectPoi(id) {
+		if (suggested) {
+			const poi = suggestedStop(id);
+			routeMap.focus([poi.lon, poi.lat], Math.max(routeMap.map.getZoom(), 14));
+			poiSearch.toggleInfo(poi);
+			return;
+		}
 		const stop = stopIndex(id);
 		if (stop === -1) {
 			poiSearch.toggle(id);
@@ -198,7 +211,12 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 /** Whether round trips or trips are looked for, instead of planning a route. */
 const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
-const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, (suggestion, supply) => {
+const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, {
+	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
+	isSupplyOpen: (id) => poiSearch.isOpen(id),
+});
+
+function applySuggestion(suggestion, supply) {
 	settings.elements.mode.value = "ROUND_TRIP";
 	clickMode("insert").checked = true;
 	const applied = [...suggestion.waypoints];
@@ -214,7 +232,20 @@ const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, (sugges
 			poiSearch.search("Verpflegung", supply);
 		}
 	});
-});
+}
+
+/** The supply with this id that the selected round trip leads to, or null. */
+const suggestedStop = (id) => suggested.supply?.stops.find((poi) => poi.id === id) ?? null;
+
+/** Shows the elevation of a suggested round trip with its supplies, or that of the route again with null. */
+function showSuggestion(suggestion) {
+	if (suggestion !== suggested) {
+		suggested = suggestion;
+		// it may tell about a supply of the previous one
+		poiSearch.deselect();
+		showProfile();
+	}
+}
 
 const trips = createTrips(routeMap, bikeProfile, myLocation, {
 	onApply(variant, criteria) {
@@ -740,7 +771,16 @@ function drawRoute(newRoute, mountainBike = false) {
 		...newRoute, distances: cumulativeDistances(newRoute.coordinates), trails: mountainBike ? trailsOf(newRoute) : [],
 	};
 	routeMap.setRoute(route?.coordinates ?? []);
-	profile.update(route?.coordinates ?? [], route?.distances ?? [], knownSurfaces(route), route?.trails ?? []);
+	showProfile();
+}
+
+function showProfile() {
+	const shown = suggested ?? route;
+	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
+	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
+	profile.setStops((suggested?.supply?.stops ?? []).map((poi) => ({
+		id: poi.id, icon: iconOf(poi), label: titleOf(poi), distanceFromStart: poi.distanceFromStart,
+	})));
 }
 
 const poisById = (list = []) => new Map(list.map((poi) => [poi.id, poi]));
@@ -811,16 +851,16 @@ async function showSource(source, opening) {
 	}
 }
 
-/** Points out where the planned route has this surface, or nothing with null. */
+/** Points out where the planned route or the selected round trip has this surface, or nothing with null. */
 function highlightSurface(surface) {
 	profile.highlightSurface(surface);
-	routeMap.setSections(sectionsWith(route, surface));
+	routeMap.setSections(sectionsWith(suggested ?? route, surface));
 }
 
-/** Points out the trails of the planned route with this difficulty, or nothing with null. */
+/** Points out the trails of the planned route or the selected round trip with this difficulty, or nothing with null. */
 function highlightTrail(trail) {
 	profile.highlightTrail(trail);
-	routeMap.setSections(trailsWith(route, trail));
+	routeMap.setSections(trailsWith(suggested ?? route, trail));
 }
 
 /** Shows the route that is being planned. */
@@ -1439,6 +1479,11 @@ routeMap.map.on("zoomend", () => {
 });
 
 routeMap.map.on("click", (event) => {
+	const supply = views.plannerVisible() ? suggestions.selectSupply(event.point) : null;
+	if (supply) {
+		poiSearch.toggleInfo(supply);
+		return;
+	}
 	// the click only deselects the place
 	if (poiSearch.deselect()) {
 		return;

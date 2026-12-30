@@ -1391,6 +1391,83 @@ a.switch__option {
 	vertical-align: middle;
 }
 
+/* the elevation, and below it the surfaces along the round trip */
+.suggestions__elevation {
+	height: 2rem;
+	margin-top: var(--space-1);
+}
+
+/* space for the icons of the supplies */
+.suggestions__elevation--marked {
+	position: relative;
+	box-sizing: content-box;
+	padding-top: 1.125rem;
+}
+
+/* a line from the icon to the surfaces */
+.suggestions__mark {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: var(--suggestion-color);
+}
+
+.suggestions__icon {
+	position: absolute;
+	top: 0;
+	left: 50%;
+	display: grid;
+	place-items: center;
+	width: 1.125rem;
+	height: 1.125rem;
+	border: 1.5px solid var(--suggestion-color);
+	border-radius: 50%;
+	background: var(--color-surface);
+	font-size: 0.625rem;
+	line-height: 1;
+	translate: -50%;
+}
+
+.suggestions__elevation svg {
+	display: block;
+	width: 100%;
+	height: 100%;
+}
+
+.suggestions__area {
+	fill: var(--suggestion-color);
+	fill-opacity: 0.12;
+}
+
+.suggestions__line {
+	fill: none;
+	stroke: var(--suggestion-color);
+	stroke-width: 1.5;
+	stroke-linejoin: round;
+	vector-effect: non-scaling-stroke;
+}
+
+.suggestions__surfaces {
+	display: flex;
+	height: 0.375rem;
+	margin-block: 2px var(--space-1);
+}
+
+.suggestions__surface {
+	flex: 0 1 0;
+	background: var(--way-color);
+}
+
+/* the selected round trip lists all of them instead */
+.is-selected .suggestions__main-surfaces, .suggestions__item:not(.is-selected) .suggestions__ways {
+	display: none;
+}
+
+.suggestions__ways {
+	margin: 0 var(--space-2) var(--space-3) var(--space-3);
+}
+
 .suggestions__detail {
 	font-size: var(--font-size-s);
 	color: var(--color-text-muted);
@@ -2764,13 +2841,13 @@ button.line-label {
 
 .profile__poi--stop {
 	z-index: 1;
-	border-color: var(--color-route);
+	border-color: var(--section-color, var(--color-route));
 }
 
 /* like the waypoints on the map */
 .profile__poi--number, .profile__poi--dot.profile__poi--stop {
 	border-color: var(--color-surface);
-	background: var(--color-route);
+	background: var(--section-color, var(--color-route));
 	color: var(--color-surface);
 	font-weight: 600;
 }

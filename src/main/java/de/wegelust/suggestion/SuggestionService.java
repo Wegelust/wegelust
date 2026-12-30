@@ -11,6 +11,7 @@ import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
@@ -157,7 +158,8 @@ public class SuggestionService {
 		List<PoiService.Poi> stops = SupplyStops.choose(found.pois(), candidate.distance(), supply);
 		List<Waypoint> waypoints = insert(stops, candidate);
 		if (stops.isEmpty()) {
-			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of(), List.of(), List.of()),
+			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of(), List.of(),
+				candidate.surfaces()),
 				checkSupply(stops, candidate.distance(), supply));
 		}
 		try {
@@ -216,7 +218,7 @@ public class SuggestionService {
 		if (supplied == null) {
 			return new Rated(new Suggestion(candidate.waypoints().stream().map(Waypoint::of).toList(),
 				candidate.coordinates(), candidate.distance(), candidate.ascent(), candidate.distanceFits(),
-				candidate.ascentFits(), candidate.riddenShare(), null), candidate.fits(),
+				candidate.ascentFits(), candidate.riddenShare(), candidate.surfaces(), null), candidate.fits(),
 				wanted == null ? cost : cost + NOT_CHECKED_COST);
 		}
 		Route route = supplied.route();
@@ -231,7 +233,7 @@ public class SuggestionService {
 		boolean ascentFits = criteria.ascent() == null || criteria.ascent().fits(route.ascentMeters());
 		Double riddenShare = candidate.riddenShare() == null ? null : ridden.share(route.coordinates());
 		return new Rated(new Suggestion(supplied.waypoints(), route.coordinates(), route.distanceMeters(),
-			route.ascentMeters(), distanceFits, ascentFits, riddenShare, supply), distanceFits && ascentFits, cost);
+			route.ascentMeters(), distanceFits, ascentFits, riddenShare, route.surfaces(), supply), distanceFits && ascentFits, cost);
 	}
 
 	private record SupplySearch(List<@Nullable Supplied> results, @Nullable SupplyProblem problem) {
@@ -271,11 +273,12 @@ public class SuggestionService {
 	/**
 	 * @param waypoints   for a round trip, the first one is the start
 	 * @param riddenShare part that has been ridden before, null without any recording
+	 * @param surfaces    of the whole round trip
 	 * @param supply      null if it was not asked for or could not be checked
 	 */
 	public record Suggestion(List<Waypoint> waypoints, List<Coordinate> coordinates, double distanceMeters,
 							 double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
-							 @Nullable SupplyResult supply) {
+							 List<SurfaceSection> surfaces, @Nullable SupplyResult supply) {
 	}
 
 	/**

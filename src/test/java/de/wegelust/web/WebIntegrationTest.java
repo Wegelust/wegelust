@@ -891,7 +891,8 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.supplyProblem").value(nullValue()))
 			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
 			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
-			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))));
+			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))))
+			.andExpect(jsonPath("$.suggestions[0].surfaces[0].surface").value("UNKNOWN"));
 	}
 
 	@Test

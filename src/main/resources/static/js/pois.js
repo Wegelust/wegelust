@@ -488,6 +488,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 				closePopup();
 			}
 		},
+		/** Whether the popover of the place with this id is open. */
+		isOpen: (id) => opened?.id === id,
 		/** Whether the popover of a place or waypoint is open. */
 		hasSelection: () => opened !== null,
 		/** Returns whether a place or waypoint was selected. */

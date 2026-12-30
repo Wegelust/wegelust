@@ -114,13 +114,8 @@ public class RouteService {
 				}
 			}
 			coordinates.addAll(points);
-			double start = distance;
+			surfaces.addAll(leg.surfacesFrom(distance));
 			distance += Geo.length(leg.coordinates());
-			if (leg.surfaces().isEmpty()) {
-				surfaces.add(new SurfaceSection(Surface.UNKNOWN, start, distance));
-			}
-			leg.surfaces().forEach(section ->
-				surfaces.add(section.at(start + section.fromMeters(), start + section.toMeters())));
 			ascent += leg.ascentMeters();
 			legAscents.add(leg.ascentMeters());
 			waypointDistances.add(distance);

@@ -100,8 +100,9 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
 - [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche.
-- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen beim Vorschlag und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
+- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
 - [x] Nach der Übernahme zeigt die Planung auch die anderen Stellen an der Route, gesucht mit denselben Einstellungen. So lässt sich eine andere wählen.
+- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
 ### Touren anschauen und Route planen trennen

@@ -44,6 +44,7 @@ public final class DeadEnds {
 		List<Coordinate> remaining = leg.coordinates().subList(from, to);
 		double before = Geo.ascent(leg.coordinates());
 		double ascent = before == 0 ? leg.ascentMeters() : leg.ascentMeters() * Geo.ascent(remaining) / before;
-		return new Leg(remaining, ascent);
+		double[] distances = Geo.cumulativeDistances(leg.coordinates());
+		return new Leg(remaining, ascent, SurfaceSection.cut(leg.surfaces(), distances[from], distances[to - 1]));
 	}
 }
