@@ -55,7 +55,7 @@ class PictureController {
 	private ResponseEntity<byte[]> show(SignedInUser user, long id, boolean thumbnail) {
 		return pictures.findContent(user.id(), id, thumbnail)
 			.map(content -> ResponseEntity.ok().contentType(MediaType.IMAGE_JPEG)
-				.cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(content))
+				.cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate().immutable()).body(content))
 			.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 

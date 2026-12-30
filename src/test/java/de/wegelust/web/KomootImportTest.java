@@ -247,7 +247,8 @@ class KomootImportTest {
 
 		show("/bilder/1").andExpect(status().isOk()).andExpect(content().contentType("image/jpeg"))
 			.andExpect(header().string("Cache-Control", containsString("private")));
-		show("/bilder/1/klein").andExpect(status().isOk());
+		show("/bilder/1/klein").andExpect(status().isOk())
+			.andExpect(header().string("Cache-Control", "max-age=31536000, private, immutable"));
 		for (String path : List.of("/bilder/1", "/bilder/1/klein")) {
 			mvc.perform(get(path).with(user(ben))).andExpect(status().isNotFound());
 			mvc.perform(get(path)).andExpect(status().is3xxRedirection());
