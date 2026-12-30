@@ -6,8 +6,12 @@ const STANDING_RADIUS = 15;
 const MIN_STOP = 15;
 const WALKING_SPEED = 1;
 
-/** The points of a GPX file with their time in seconds, without those whose time is unknown or goes back. */
-function readPoints(gpx) {
+/**
+ * The `line` of a GPX file with its length in `meters`. The `points` have their time in seconds, those whose time is unknown
+ * or goes back are missing.
+ */
+export function readTrack(gpx) {
+	const line = [];
 	const points = [];
 	let meters = 0;
 	let previous = null;
@@ -15,12 +19,13 @@ function readPoints(gpx) {
 		const position = [Number(part.match(/\blon="([^"]+)"/)?.[1]), Number(part.match(/\blat="([^"]+)"/)?.[1])];
 		meters += previous ? distance(previous, position) : 0;
 		previous = position;
+		line.push(position);
 		const seconds = Date.parse(part.match(/<time>([^<]+)</)?.[1]) / 1000;
 		if (seconds > (points.at(-1)?.seconds ?? -Infinity)) {
 			points.push({ position, meters, seconds });
 		}
 	}
-	return { points, meters };
+	return { line, points, meters };
 }
 
 /** Index of the last point of the stop that begins at the given one, or the same index if there is none. */
@@ -40,8 +45,7 @@ function endOfStop(points, start) {
 }
 
 /** In km/h without the stops, null if the times do not tell. */
-export function averageSpeed(gpx) {
-	const { points, meters } = readPoints(gpx);
+export function averageSpeed({ points, meters }) {
 	if (points.length < 2) {
 		return null;
 	}

@@ -58,7 +58,7 @@ Noch offen: die Nutzungsbedingungen von Komoot. komootgpx nutzt eine interne Sch
 ### Schritt 3: Import von Komoot
 
 - [x] ID der Tour speichern: für Aufzeichnungen als Quelle `KOMOOT` in `recording_source` (siehe [RIDE-SYNC.md](RIDE-SYNC.md#herkunft-einer-fahrt)), für geplante Touren in `tour_source`
-- [x] Ordner auswählen, Vorschau mit Art und Rad, auch für mehrere Touren auf einmal. Einzelne lassen sich abwählen. Die Liste steht rechts neben dem Import und zeigt Länge, Höhenmeter und bei Fahrten den Schnitt ohne Pausen, damit sich das Rad leichter zuordnen lässt.
+- [x] Ordner auswählen, Vorschau mit Art und Rad, auch für mehrere Touren auf einmal. Einzelne lassen sich abwählen. Die Liste steht rechts neben dem Import und zeigt Länge, Höhenmeter und bei Fahrten den Schnitt ohne Pausen, damit sich das Rad leichter zuordnen lässt. Eine Miniatur zeigt die Form der Strecke, ein Klick darauf öffnet sie auf einer Karte daneben.
 - [x] Der Browser lädt eine Tour nach der anderen hoch, erst das GPX, dann ihre Bilder, mit Fortschritt. Ein abgebrochener Import lässt sich fortsetzen: Den Ordner noch einmal wählen, Bekanntes wird übersprungen.
 - [x] Gibt es die Fahrt schon, z. B. von Garmin, kommen ihre Bilder an die vorhandene Aufzeichnung. Die [Erkennung doppelter Fahrten](RIDE-SYNC.md#doppelte-fahrten) gilt auch hier.
 - [x] In Komoot geänderte und in Wegelust gelöschte Touren kommen nur auf Wunsch neu. Der eigene Name bleibt beim Ersetzen erhalten.
