@@ -150,11 +150,11 @@ class KomootImportTest {
 
 		for (String path : List.of("/touren/1", "/aufzeichnungen/1")) {
 			show(path).andExpect(status().isOk()).andExpect(content().string(containsString("· " + name)))
-				.andExpect(content().string(containsString("Rad in Rennrad ändern")))
-				.andExpect(content().string(containsString("Rad in Gravel ändern")));
-			mvc.perform(post(path + "/bike").param("bike", "ROAD").with(user(anna)).with(csrf())).andExpect(redirectedUrl(path));
+				.andExpect(content().string(containsString("value=\"" + bike + "\" checked")));
+			mvc.perform(post(path + "/details").param("name", "Neu").param("bike", "ROAD").with(user(anna)).with(csrf())).andExpect(redirectedUrl(path));
 			show(path).andExpect(content().string(containsString("· Rennrad")))
-				.andExpect(content().string(not(containsString("Rad in Rennrad ändern"))));
+				.andExpect(content().string(containsString("value=\"ROAD\" checked")))
+				.andExpect(content().string(not(containsString("value=\"" + bike + "\""))));
 		}
 		show("/touren/1/fit").andExpect(status().isOk());
 	}

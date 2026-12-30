@@ -310,31 +310,31 @@ class PageController {
 		return "redirect:" + (single ? list + "/" + imported.getFirst() : list);
 	}
 
-	@PostMapping("/touren/{id}/name")
-	String renameTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name) {
-		tours.rename(user.id(), find(user, id).id(), validName(name));
-		return "redirect:/touren/" + id;
-	}
-
-	@PostMapping("/aufzeichnungen/{id}/name")
-	String renameRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name) {
-		recordings.rename(user.id(), findRecording(user, id).id(), validName(name));
-		return "redirect:/aufzeichnungen/" + id;
-	}
-
 	/** The bike of a planned route belongs to its profile. */
-	@PostMapping("/touren/{id}/bike")
-	String changeBikeOfTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam Bike bike) {
-		if (find(user, id).mode() != RouteMode.IMPORTED) {
+	@PostMapping("/touren/{id}/details")
+	String changeTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
+					  @RequestParam(required = false) @Nullable Bike bike) {
+		Tour tour = find(user, id);
+		String newName = validName(name);
+		if (bike != null && tour.mode() != RouteMode.IMPORTED) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
 		}
-		tours.changeBike(user.id(), id, bike);
+		tours.rename(user.id(), id, newName);
+		if (bike != null) {
+			tours.changeBike(user.id(), id, bike);
+		}
 		return "redirect:/touren/" + id;
 	}
 
-	@PostMapping("/aufzeichnungen/{id}/bike")
-	String changeBikeOfRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam Bike bike) {
-		recordings.changeBike(user.id(), findRecording(user, id).id(), bike);
+	@PostMapping("/aufzeichnungen/{id}/details")
+	String changeRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
+						   @RequestParam Bike bike) {
+		Recording recording = findRecording(user, id);
+		recordings.rename(user.id(), id, validName(name));
+		// the heatmap has to be drawn again
+		if (bike != recording.bike()) {
+			recordings.changeBike(user.id(), id, bike);
+		}
 		return "redirect:/aufzeichnungen/" + id;
 	}
 
