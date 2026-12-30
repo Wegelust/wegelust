@@ -80,8 +80,9 @@
 	</section>
 </section>
 
-<!--/* the mountains are drawn as soon as they are known */-->
-<section class="achievements-box" id="achievements-box" th:fragment="achievements" aria-labelledby="achievements-box-title">
+<!--/* the script draws the mountains, and asks for the current ones if these are outdated or not known yet */-->
+<section class="achievements-box" id="achievements-box" th:fragment="achievements" th:data-achievements="${knownAchievements}"
+		 th:data-outdated="${achievementsOutdated == true ? 'true' : null}" aria-labelledby="achievements-box-title">
 	<div class="achievements-scene"></div>
 	<h2 class="achievements-box__title" id="achievements-box-title">Deine Erfolge</h2>
 	<a class="achievements-box__open" th:href="@{/erfolge}" aria-labelledby="achievements-box-title"></a>

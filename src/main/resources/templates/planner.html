@@ -55,7 +55,12 @@
 <template id="tours-skeleton">
 	<div id="tours-content" aria-busy="true">
 		<div th:replace="~{fragments/tours :: listHead(null, 6)}"></div>
-		<div class="achievements-box" data-ridden aria-hidden="true"></div>
+		<!--/* looks like the one of the list, with the mountains that are already known */-->
+		<div class="achievements-box" data-ridden aria-hidden="true" inert>
+			<div class="achievements-scene"></div>
+			<div class="achievements-box__title">Deine Erfolge</div>
+			<button th:replace="~{fragments/tours :: achievementsPause}"></button>
+		</div>
 		<div class="group">
 			<p class="visually-hidden">Touren werden geladen …</p>
 			<ul class="tour-list skeleton" aria-hidden="true">

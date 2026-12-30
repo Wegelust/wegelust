@@ -23,6 +23,10 @@ public record Achievements(RiderTitle title, int rides, double distanceMeters, d
 	 */
 	public record Mountain(long id, String name, @Nullable OffsetDateTime startedAt, double distanceMeters, List<Double> heights,
 						   int times, List<Best> best) {
+
+		Mountain withName(String name) {
+			return new Mountain(id, name, startedAt, distanceMeters, heights, times, best);
+		}
 	}
 
 	/** @param atMeters distance from the start of the ride */

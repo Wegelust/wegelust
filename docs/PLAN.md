@@ -244,6 +244,7 @@ Fahrten sollen guttun. Deshalb hebt Wegelust hervor, was jemand geschafft hat, o
 - Stellen mit mehr als 25 % Steigung zählen nicht. In Galerien und Tunneln stammt die Höhe vom Berg darüber, das sieht wie eine Rampe aus.
 - Der Titel, z. B. „Bergverliebte Asphaltseele“, passt unabhängig vom Geschlecht und nennt immer seinen Grund. Er entsteht aus den letzten zwölf Monaten, oder aus allen Fahrten, wenn es im letzten Jahr weniger als zehn waren.
 - Bewusst nicht dabei: Medaillen, Serien, Höchstgeschwindigkeit und Hinweise, wie viel bis zu einem Ziel fehlt.
+- Berechnet wird nur, wenn Fahrten dazukommen, ersetzt oder gelöscht werden, im Hintergrund und bei vielen Dateien erst nach der letzten. Das Ergebnis steht in der Datenbank und ist Teil der Seite, deshalb sind die Berge sofort zu sehen. Bis neu gerechnet ist, bleibt das alte Bild. Ändert sich die Berechnung selbst, muss die Version in `AchievementRepository` erhöht werden.
 - Die Animation lässt sich anhalten, das merkt sich Wegelust für das Konto.
 
 ### Später

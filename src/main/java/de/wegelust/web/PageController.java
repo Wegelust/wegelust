@@ -1,6 +1,7 @@
 package de.wegelust.web;
 
 import de.wegelust.WegelustProperties;
+import de.wegelust.achievement.AchievementService;
 import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.RideTimes;
 import de.wegelust.export.TourExport;
@@ -43,6 +44,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -65,11 +67,13 @@ class PageController {
 	private final RoutingData routingData;
 	private final MapPage page;
 	private final PictureService pictures;
+	private final AchievementService achievements;
+	private final JsonMapper mapper;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
 				   RegionService regions, RoutingData routingData, MapPage page,
-				   PictureService pictures) {
+				   PictureService pictures, AchievementService achievements, JsonMapper mapper) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -81,6 +85,8 @@ class PageController {
 		this.routingData = routingData;
 		this.page = page;
 		this.pictures = pictures;
+		this.achievements = achievements;
+		this.mapper = mapper;
 	}
 
 	/** The page contains what the user has chosen last. The back button must not bring back an older choice. */
@@ -161,6 +167,11 @@ class PageController {
 	@GetMapping("/aufzeichnungen")
 	String recordings(@AuthenticationPrincipal SignedInUser user, Model model) {
 		model.addAttribute("months", RideMonth.group(recordings.findAll(user.id()), properties.timeZone()));
+		// part of the page, so that the mountains are visible at once
+		achievements.findKnown(user.id()).ifPresent(known -> {
+			model.addAttribute("knownAchievements", mapper.writeValueAsString(known.achievements()));
+			model.addAttribute("achievementsOutdated", known.outdated());
+		});
 		return toursPage("ridden", user, model);
 	}
 
