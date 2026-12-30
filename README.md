@@ -123,7 +123,7 @@ Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und A
 | `user` | `wegelust-testen` | Nutzer | anfangs ohne Touren und Fahrten |
 | `demo` | `wegelust-testen` | Testnutzer | mit fertigen Touren und Fahrten, siehe unten |
 
-Die Konten bleiben in der Datenbank, das Profil gehört deshalb nicht auf einen Server.
+Die Konten bleiben in der Datenbank, das Profil gehört deshalb nicht auf einen Server. Die Anwendung startet damit nur, wenn `WEGELUST_BASE_URL` auf `localhost` zeigt.
 
 - **Erster Admin:** Solange es keinen Admin gibt, steht nach jedem Start ein Link im Log der Anwendung („There is no admin yet“). Er gilt 7 Tage und genau einmal, ein Neustart ersetzt ihn.
 - **Weitere Nutzer** lädt ein Admin unter „Einstellungen → Verwaltung“ ein. Eine Registrierung ohne Einladung gibt es nicht.

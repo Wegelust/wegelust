@@ -1,11 +1,14 @@
 package de.wegelust.user;
 
 import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.WegelustProperties;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -64,6 +67,19 @@ class DevAccountsTest {
 		Cookie user = signIn(DevAccounts.USER);
 		mvc.perform(get("/touren").cookie(user)).andExpect(status().isOk());
 		mvc.perform(get("/verwaltung/nutzer").cookie(user)).andExpect(status().isForbidden());
+	}
+
+	@Test
+	void theApplicationDoesNotStartOnAServer() {
+		new ApplicationContextRunner().withInitializer(context -> context.getEnvironment().setActiveProfiles("dev"))
+			.withBean(UserRepository.class, () -> users).withBean(PasswordEncoder.class, () -> encoder)
+			.withUserConfiguration(Properties.class, DevAccounts.class)
+			.withPropertyValues("wegelust.base-url=https://wegelust.example")
+			.run(context -> assertThat(context).getFailure().rootCause().hasMessageContaining("only for development"));
+	}
+
+	@EnableConfigurationProperties(WegelustProperties.class)
+	static class Properties {
 	}
 
 	@Test
