@@ -139,6 +139,7 @@ Schritt 5: Touren unterscheiden
 ### Touren unterscheiden und im Detail ansehen
 
 - [x] Geplante (`/touren`) und gefahrene Touren (`/aufzeichnungen`) sind getrennte Listen mit Umschalter und Suche. Die Karte zeigt die Linien der jeweiligen Liste.
+- [x] Linien erscheinen schnell, auch bei 1000 Fahrten. Was auf derselben Strecke liegt und welche Farbe eine Linie hat, steht in der Datenbank (`line_relations`), verglichen werden nur neue und geänderte Linien. Ändert sich der Vergleich selbst, muss die Version in `LineRelationsRepository` erhöht werden. Für die Übersicht weichen die Linien bis zu 20 m vom Weg ab. Der Browser behält sie und lädt sie nur nach einer Änderung neu.
 - [x] Fahrten auf derselben Strecke (zu 80 % gleich) teilen sich Linie und Farbe. Ein Klick darauf reduziert die Liste auf diese Fahrten.
 - [x] Klick auf eine Linie hebt sie und ihren Eintrag nur hervor (Vorschau), die Liste und die anderen Linien bleiben. Die Karte zeigt dabei die ganze Tour. Klick ins Leere oder Esc schließt die Vorschau, der Ausschnitt bleibt.
 - [x] Auswahl in der Liste zeigt nur diese Tour. Ein Klick auf die Karte beendet das nicht, er wählt höchstens den Anstieg oder die Pause ab, ohne die Karte zu bewegen. „Ganze Tour zeigen“ bei den Zoom-Knöpfen richtet die Karte wieder aus.

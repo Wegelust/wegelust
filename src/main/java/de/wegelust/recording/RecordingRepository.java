@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.SortedMap;
 
 /** Rides that actually took place. */
 @Repository
@@ -64,6 +65,11 @@ public class RecordingRepository {
 	/** Like the coordinates, but with few points. */
 	public Map<Long, List<Coordinate>> findAllSimplified(long userId) {
 		return simplifiedLines.findAll("recording", userId);
+	}
+
+	/** Tells which lines have changed, by id. */
+	public SortedMap<Long, String> findLineHashes(long userId) {
+		return simplifiedLines.findHashes("recording", userId);
 	}
 
 	/** The lines of the recordings with this bike. */

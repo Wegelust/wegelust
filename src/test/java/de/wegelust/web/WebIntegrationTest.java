@@ -447,6 +447,28 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void linesAreOnlySentAgainAfterAChange() throws Exception {
+		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal", "A_TO_B")));
+		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z")).param("types", "RIDDEN").param("bikes", "ROAD"));
+
+		for (String kind : List.of("tours", "recordings")) {
+			boolean planned = kind.equals("tours");
+			String url = "/api/" + kind + "/lines";
+			String known = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse().getHeader("ETag");
+			mvc.perform(get(url).header("If-None-Match", known)).andExpect(status().isNotModified()).andExpect(content().string(""));
+
+			mvc.perform(planned ? post("/touren/1/details").param("name", "Neu")
+				: post("/aufzeichnungen/2/details").param("name", "Neu").param("bike", "ROAD")).andExpect(status().is3xxRedirection());
+
+			String renamed = mvc.perform(get(url).header("If-None-Match", known)).andExpect(status().isOk())
+				.andExpect(jsonPath("$.features[0].properties.name").value("Neu")).andReturn().getResponse().getHeader("ETag");
+			mvc.perform(multipart("/touren/import").file(gpx("b.gpx", planned ? "2026-05-02T10:00:00Z" : "2026-05-03T10:00:00Z"))
+				.param("types", "RIDDEN").param("bikes", "ROAD"));
+			mvc.perform(get(url).header("If-None-Match", renamed)).andExpect(status().isOk());
+		}
+	}
+
+	@Test
 	void heatmapCanBeLimitedToABike() throws Exception {
 		mvc.perform(multipart("/touren/import").file(gpx("a.gpx", "2026-05-01T10:00:00Z"))
 			.file(gpx("b.gpx", "2026-05-02T10:00:00Z")).param("types", "RIDDEN,RIDDEN").param("bikes", "ROAD,GRAVEL"));

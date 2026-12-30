@@ -1,4 +1,4 @@
-import { loadRecording, loadRecordingLines, loadTour, loadTourLines } from "./api.js";
+import { loadRecording, loadTour, recordingLines, tourLines } from "./api.js";
 import { ROUTE_COLOR, TOUR_COLORS } from "./colors.js";
 
 const TOUR = /^\/touren\/(\d+)$/;
@@ -13,8 +13,8 @@ const toLine = (paths) => ({ id, properties, geometry }) => ({
 });
 /** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
 const KINDS = {
-	planned: { load: loadTourLines, toLine: toLine((id) => [`/touren/${id}`]), list: "/touren" },
-	ridden: { load: loadRecordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)), list: "/aufzeichnungen" },
+	planned: { source: tourLines, toLine: toLine((id) => [`/touren/${id}`]), list: "/touren" },
+	ridden: { source: recordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)), list: "/aufzeichnungen" },
 };
 
 /**
@@ -32,6 +32,8 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	const recordings = new Map();
 	let visible = false;
 	let data = null;
+	/** What the map has been told to show. */
+	let drawn = null;
 	let lines = [];
 	let selected = null;
 	/** One of the tours whose line is previewed. */
@@ -158,7 +160,12 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			routeMap.setRoute(line?.coordinates ?? []);
 		}
 		// the selected tour is the only one
-		routeMap.setTours(selected ? null : data);
+		const shown = selected ? null : data;
+		if (shown !== drawn) {
+			// there are so many points that the map takes a while
+			drawn = shown;
+			routeMap.setTours(shown);
+		}
 		items().forEach((item) =>
 			item.classList.toggle("is-previewed", Boolean(preview && line?.paths.length === 1 && line.paths[0] === item.dataset.path)));
 		showColors();
@@ -247,16 +254,27 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			visible = true;
 			highlight(null);
 			const current = ++loading;
-			setLoading(true);
-			try {
-				const loaded = await KINDS[kind].load();
-				if (current === loading) {
+			const { source, toLine, list: path } = KINDS[kind];
+			const use = (loaded) => {
+				if (loaded !== data) {
 					data = loaded;
-					list = KINDS[kind].list;
-					lines = data.features.map(KINDS[kind].toLine);
-					showActive();
-					showRides();
-					showExactly(activeLine());
+					lines = data.features.map(toLine);
+				}
+				list = path;
+				showActive();
+				showRides();
+				showExactly(activeLine());
+			};
+			const known = source.known();
+			if (known) {
+				use(known);
+			} else {
+				setLoading(true);
+			}
+			try {
+				const loaded = await source.load();
+				if (current === loading && loaded !== known) {
+					use(loaded);
 				}
 			} finally {
 				// otherwise others are already being loaded

@@ -2,23 +2,22 @@ package de.wegelust.tour;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import de.wegelust.geo.SimplifiedLines;
 import de.wegelust.recording.RecordingRepository;
-import de.wegelust.recording.RecordingsChanged;
-import de.wegelust.user.UserCache;
-import de.wegelust.user.UserDeleted;
-import org.jspecify.annotations.Nullable;
+import de.wegelust.tour.LineRelations.Related;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.event.TransactionalEventListener;
 
-import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Supplier;
-import java.util.stream.IntStream;
+import java.util.SortedMap;
+import java.util.concurrent.locks.Lock;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.LongFunction;
+import java.util.stream.Stream;
+
+import static java.util.stream.Collectors.toMap;
 
 /**
  * Prepares all tours for being shown on one map. Few colors keep the map calm, so they are chosen in a way that tours
@@ -27,131 +26,87 @@ import java.util.stream.IntStream;
 @Service
 public class TourOverviewService {
 
-	static final int COLORS = 4;
-
 	private final TourRepository tours;
 	private final RecordingRepository recordings;
-	private final UserCache<Lazy<Overview>> overviews = new UserCache<>(userId -> new Lazy<>(() -> calculateOverview(userId)));
-	/** Kept apart, because they stay the same when a tour changes. */
-	private final UserCache<Lazy<List<RideLine>>> rideLines = new UserCache<>(userId -> new Lazy<>(() -> calculateRideLines(userId)));
+	private final LineRelationsRepository repository;
+	/** Calculating takes a while, so whoever asks for the same in the meantime waits for the result. */
+	private final Lock[] calculating = Stream.generate(ReentrantLock::new).limit(64).toArray(Lock[]::new);
 
-	TourOverviewService(TourRepository tours, RecordingRepository recordings) {
+	TourOverviewService(TourRepository tours, RecordingRepository recordings, LineRelationsRepository repository) {
 		this.tours = tours;
 		this.recordings = recordings;
+		this.repository = repository;
 	}
 
-	/** Not before the commit, otherwise somebody asking in the meantime would keep the old lines. */
-	@TransactionalEventListener(fallbackExecution = true)
-	void on(ToursChanged event) {
-		overviews.forget(event.userId());
+	/** Changes whenever {@link #lines} or {@link #rideLines} do, and is known without reading any line. */
+	public int revision(long userId) {
+		return upToDate(userId).hashCode();
 	}
 
-	@TransactionalEventListener(fallbackExecution = true)
-	void on(RecordingsChanged event) {
-		if (event.lines()) {
-			overviews.forget(event.userId());
-			rideLines.forget(event.userId());
-		}
-	}
-
-	@TransactionalEventListener(fallbackExecution = true)
-	void on(UserDeleted event) {
-		overviews.forget(event.userId());
-		rideLines.forget(event.userId());
-	}
-
+	/** Those on top come last. */
 	public List<Line> lines(long userId) {
-		return overviews.get(userId).get().lines;
+		return draw(upToDate(userId).plans(), tours.findAllSimplified(userId));
 	}
 
-	/** One line for all rides along the same way, because only the one on top would be visible. */
+	/** One line for all rides along the same way, because only the one on top would be visible. Those on top come last. */
 	public List<RideLine> rideLines(long userId) {
-		return rideLines.get(userId).get();
-	}
-
-	/** @param rides lines by id. The first ride of a way represents it, so colors stay when one is added. */
-	static List<RideLine> groupRides(Map<Long, List<Coordinate>> rides) {
-		Map<Long, ComparableLine> comparable = comparable(rides);
-		Map<Long, List<Coordinate>> ways = new LinkedHashMap<>();
-		Map<Long, List<Long>> groups = new HashMap<>();
-		comparable.forEach((id, ride) -> {
-			long group = ways.keySet().stream()
-				.filter(first -> comparable.get(first).isSameWay(ride))
-				.findFirst()
-				.orElse(id);
-			if (group == id) {
-				ways.put(id, rides.get(id));
-			}
-			groups.computeIfAbsent(group, _ -> new ArrayList<>()).add(id);
-		});
-		return calculate(ways, comparable.values()).stream()
-			.map(line -> new RideLine(line, groups.get(line.id())))
+		List<Related> ways = upToDate(userId).ways();
+		Map<Long, List<Long>> rides = ways.stream().collect(toMap(Related::id, Related::rides));
+		return draw(ways, recordings.findAllSimplified(userId)).stream()
+			.map(line -> new RideLine(line, rides.get(line.id())))
 			.toList();
 	}
 
-	/** Keeps the order. */
-	static Map<Long, ComparableLine> comparable(Map<Long, List<Coordinate>> lines) {
-		Map<Long, ComparableLine> comparable = new LinkedHashMap<>();
-		lines.forEach((id, line) -> comparable.put(id, new ComparableLine(line)));
-		return comparable;
+	/** The ids of the rides along the same way. */
+	public List<List<Long>> ways(long userId) {
+		return upToDate(userId).ways().stream().map(Related::rides).toList();
 	}
 
-	/** The rides that followed a tour, by the id of the tour. Tours that have not been ridden are missing. */
+	/** The rides that followed a tour, by the id of the tour. */
 	public Map<Long, List<Long>> ridesByTour(long userId) {
-		return overviews.get(userId).get().rides;
+		return upToDate(userId).plans().stream().collect(toMap(Related::id, Related::rides));
 	}
 
-	/** A ride belongs to a tour if both cover each other. Passing a short tour on a long ride is not enough. */
-	static Map<Long, List<Long>> match(Map<Long, ComparableLine> tours, Map<Long, ComparableLine> rides) {
-		Map<Long, List<Long>> matches = new HashMap<>();
-		rides.forEach((rideId, ride) -> tours.forEach((tourId, tour) -> {
-			if (ride.isSameWay(tour)) {
-				matches.computeIfAbsent(tourId, _ -> new ArrayList<>()).add(rideId);
-			}
-		}));
-		return matches;
-	}
-
-	/** @param tours lines by id. Tours only influence the color of those that follow, so colors stay when one is added. */
-	static List<Line> calculate(Map<Long, List<Coordinate>> tours, Collection<ComparableLine> rides) {
-		List<Candidate> candidates = tours.entrySet().stream()
-			.map(tour -> new Candidate(tour.getKey(), tour.getValue()))
-			.toList();
-		for (ComparableLine ride : rides) {
-			candidates.stream()
-				.filter(tour -> ride.covers(tour.comparable))
-				.forEach(tour -> tour.weight++);
-		}
-		for (int i = 0; i < candidates.size(); i++) {
-			chooseColor(candidates.get(i), candidates.subList(0, i));
-		}
-		return candidates.stream()
+	static List<Line> draw(List<Related> related, Map<Long, List<Coordinate>> lines) {
+		Map<Long, Double> lengths = new HashMap<>();
+		lines.forEach((id, line) -> lengths.put(id, Geo.length(line)));
+		return related.stream()
+			// it may have been deleted in the meantime
+			.filter(line -> lines.containsKey(line.id()))
 			// a longer tour is still visible elsewhere
-			.sorted(Comparator.<Candidate>comparingInt(tour -> tour.weight)
-				.thenComparing(tour -> tour.length, Comparator.reverseOrder()))
-			.map(tour -> new Line(tour.id, tour.line, tour.color))
+			.sorted(Comparator.comparingInt(Related::weight)
+				.thenComparing(line -> lengths.get(line.id()), Comparator.reverseOrder()))
+			.map(line -> new Line(line.id(), SimplifiedLines.forOverview(lines.get(line.id())), line.color()))
 			.toList();
 	}
 
-	/** Several plans of the same tour share a color, and count like rides. */
-	private static void chooseColor(Candidate tour, List<Candidate> others) {
-		double[] sharedMeters = new double[COLORS];
-		int[] used = new int[COLORS];
-		Integer sameColor = null;
-		for (Candidate other : others) {
-			if (other.comparable.isSameWay(tour.comparable)) {
-				tour.weight++;
-				other.weight++;
-				if (sameColor == null) {
-					sameColor = other.color;
-				}
+	private LineRelations upToDate(long userId) {
+		Lock lock = calculating[(int) (userId % calculating.length)];
+		lock.lock();
+		try {
+			// before reading the lines: if one changes in the meantime, its hash is outdated and it is compared again
+			SortedMap<Long, String> rides = recordings.findLineHashes(userId);
+			SortedMap<Long, String> plans = tours.findLineHashes(userId);
+			LineRelations known = repository.find(userId);
+			if (known.isUpToDate(rides, plans)) {
+				return known;
 			}
-			sharedMeters[other.color] += other.comparable.share(tour.comparable) * tour.length;
-			used[other.color]++;
+			Map<Long, List<Coordinate>> rideLines = recordings.findAllSimplified(userId);
+			Map<Long, List<Coordinate>> tourLines = tours.findAllSimplified(userId);
+			rides.keySet().retainAll(rideLines.keySet());
+			plans.keySet().retainAll(tourLines.keySet());
+			LineRelations updated = known.update(rides, plans, comparable(rideLines), comparable(tourLines));
+			repository.save(userId, updated);
+			return updated;
+		} finally {
+			lock.unlock();
 		}
-		tour.color = sameColor != null ? sameColor : IntStream.range(0, COLORS).boxed()
-			.min(Comparator.<Integer>comparingDouble(color -> sharedMeters[color]).thenComparing(color -> used[color]))
-			.orElseThrow();
+	}
+
+	/** Most lines are not needed if only few have changed. */
+	static LongFunction<ComparableLine> comparable(Map<Long, List<Coordinate>> lines) {
+		Map<Long, ComparableLine> comparable = new HashMap<>();
+		return id -> comparable.computeIfAbsent(id, _ -> new ComparableLine(lines.get(id)));
 	}
 
 	/** @param color from 0 to 3 */
@@ -160,53 +115,5 @@ public class TourOverviewService {
 
 	/** @param rides ids of all rides along this line, in the order they were imported */
 	public record RideLine(Line line, List<Long> rides) {
-	}
-
-	private Overview calculateOverview(long userId) {
-		Map<Long, List<Coordinate>> lines = tours.findAllSimplified(userId);
-		Map<Long, ComparableLine> rides = comparable(recordings.findAllSimplified(userId));
-		return new Overview(calculate(lines, rides.values()), match(comparable(lines), rides));
-	}
-
-	private List<RideLine> calculateRideLines(long userId) {
-		return groupRides(recordings.findAllSimplified(userId));
-	}
-
-	/** Calculated by the first one asking, others wait for it. */
-	private static final class Lazy<T> {
-
-		private final Supplier<T> calculation;
-		private @Nullable T value;
-
-		private Lazy(Supplier<T> calculation) {
-			this.calculation = calculation;
-		}
-
-		private synchronized T get() {
-			if (value == null) {
-				value = calculation.get();
-			}
-			return value;
-		}
-	}
-
-	private record Overview(List<Line> lines, Map<Long, List<Long>> rides) {
-	}
-
-	private static final class Candidate {
-
-		private final long id;
-		private final List<Coordinate> line;
-		private final double length;
-		private final ComparableLine comparable;
-		private int weight;
-		private int color;
-
-		private Candidate(long id, List<Coordinate> line) {
-			this.id = id;
-			this.line = line;
-			this.length = Geo.length(line);
-			this.comparable = new ComparableLine(line);
-		}
 	}
 }

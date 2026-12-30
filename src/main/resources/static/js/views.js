@@ -579,8 +579,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showTours(target, navigation, animate) {
 		achievements.update();
 		achievements.toggle(Boolean(target.achievements), { animate: false });
-		showLines();
+		// first the selection, because a selected tour is shown without the others
 		select(target, navigation, animate);
+		showLines();
 		showRelated();
 	}
 

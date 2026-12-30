@@ -96,7 +96,7 @@ public class AchievementService {
 		Map<Long, List<Coordinate>> ridden = new LinkedHashMap<>();
 		summaries.reversed().stream().filter(ride -> lines.containsKey(ride.id()))
 			.forEach(ride -> ridden.put(ride.id(), lines.get(ride.id())));
-		List<List<Long>> ways = overview.rideLines(userId).stream().map(TourOverviewService.RideLine::rides).toList();
+		List<List<Long>> ways = overview.ways(userId);
 		return new Calculation(mountains(summaries, rides, ways), newMeters(ridden));
 	}
 

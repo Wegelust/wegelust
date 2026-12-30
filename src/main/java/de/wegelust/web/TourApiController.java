@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
@@ -84,10 +85,14 @@ class TourApiController {
 
 	/** The simplified lines of all tours and how often they have been ridden, those on top have the highest order. */
 	@GetMapping("/tours/lines")
-	Map<String, Object> tourLines(@AuthenticationPrincipal SignedInUser user) {
+	@Nullable Map<String, Object> tourLines(@AuthenticationPrincipal SignedInUser user, WebRequest request) {
+		List<TourSummary> summaries = tours.findAll(user.id());
+		if (LineJson.isKnown(request, overview.revision(user.id()), summaries)) {
+			return null;
+		}
 		List<TourOverviewService.Line> lines = overview.lines(user.id());
 		Map<Long, List<Long>> rides = overview.ridesByTour(user.id());
-		Map<Long, String> names = tours.findAll(user.id()).stream().collect(toMap(TourSummary::id, TourSummary::name));
+		Map<Long, String> names = summaries.stream().collect(toMap(TourSummary::id, TourSummary::name));
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
