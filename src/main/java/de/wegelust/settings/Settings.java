@@ -26,7 +26,8 @@ public record Settings(@Min(1) @Max(120) int pauseMinutes,
 	public double speed(Bike bike) {
 		return switch (bike) {
 			case ROAD -> roadSpeed;
-			case GRAVEL -> gravelSpeed;
+			// has no own speed yet, that of the gravel bike is closer
+			case GRAVEL, TOURING -> gravelSpeed;
 		};
 	}
 }

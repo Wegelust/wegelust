@@ -2806,8 +2806,13 @@ button.line-label {
 
 .import-files__choices {
 	display: grid;
-	grid-template-columns: 1fr 1fr;
+	/* the bike has more options than the type */
+	grid-template-columns: auto auto;
 	gap: var(--space-2);
+}
+
+.import-files__choices .switch__option span {
+	padding-inline: 0.375rem;
 }
 
 .import-files__item {

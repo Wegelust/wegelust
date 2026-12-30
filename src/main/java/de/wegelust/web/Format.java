@@ -35,6 +35,7 @@ public class Format {
 		return switch (bike) {
 			case ROAD -> "Rennrad";
 			case GRAVEL -> "Gravel";
+			case TOURING -> "Tour";
 		};
 	}
 

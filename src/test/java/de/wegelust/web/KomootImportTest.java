@@ -126,6 +126,24 @@ class KomootImportTest {
 	}
 
 	@Test
+	void toursCanBeRiddenWithATouringBike() throws Exception {
+		for (String[] tour : new String[][]{{"Albtal", "PLANNED"}, {"Murgtal (Completed)", "RIDDEN"}}) {
+			mvc.perform(multipart("/api/import/komoot").file(new MockMultipartFile("file", "1.gpx", null, komoot(tour[0].length(), tour[0], 8, "")))
+				.param("type", tour[1]).param("bike", "TOURING").with(user(anna)).with(csrf())).andExpect(status().isOk());
+		}
+
+		for (String path : List.of("/touren/1", "/aufzeichnungen/1")) {
+			show(path).andExpect(status().isOk()).andExpect(content().string(containsString("· Tour")))
+				.andExpect(content().string(containsString("Rad in Rennrad ändern")))
+				.andExpect(content().string(containsString("Rad in Gravel ändern")));
+			mvc.perform(post(path + "/bike").param("bike", "ROAD").with(user(anna)).with(csrf())).andExpect(redirectedUrl(path));
+			show(path).andExpect(content().string(containsString("· Rennrad")))
+				.andExpect(content().string(not(containsString("Rad in Rennrad ändern"))));
+		}
+		show("/touren/1/fit").andExpect(status().isOk());
+	}
+
+	@Test
 	void importsARide() throws Exception {
 		send(komoot(1, "Albtal (Completed)", 8, PLACE), "RIDDEN", false).andExpect(jsonPath("$.path").value("/aufzeichnungen/1"));
 		assertThat(recordings.findAll(anna.id()).getFirst().name()).isEqualTo("Albtal");
