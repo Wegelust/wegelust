@@ -2956,11 +2956,12 @@ button.line-label {
 
 .picture__image {
 	display: block;
-	width: auto;
+	width: min(var(--picture-width), 94vw - 2 * var(--space-4), (94dvh - 7rem) * var(--picture-ratio));
 	max-width: 100%;
 	height: auto;
-	max-height: calc(94dvh - 7rem);
+	aspect-ratio: var(--picture-ratio);
 	margin: 0 auto;
+	background: center / cover no-repeat;
 }
 
 .picture__bar {
