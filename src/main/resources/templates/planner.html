@@ -75,8 +75,8 @@
 			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
 		</section>
-		<section class="group" id="komoot-import" aria-labelledby="komoot-import-title" th:if="${!user.isDemo()}">
-			<h2 class="group__title" id="komoot-import-title">Touren von Komoot holen</h2>
+		<details class="group disclosure" id="komoot-import" th:if="${!user.isDemo()}">
+			<summary class="group__title group__bar">Touren von Komoot holen</summary>
 			<p class="hint">Übernimmt geplante und gefahrene Touren mit Bildern. Du exportierst sie zuerst auf deinem Rechner, Wegelust erfährt deine Zugangsdaten nicht.</p>
 			<details class="disclosure">
 				<summary>So exportierst du deine Touren</summary>
@@ -117,7 +117,7 @@ uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
 			<p class="message" role="status" data-komoot="result" hidden></p>
 			<div class="message import-files" data-komoot="decisions" hidden></div>
 			<div class="message message--error" role="alert" data-komoot="problem" hidden></div>
-		</section>
+		</details>
 	</div>
 	<section class="group" id="import-places" aria-labelledby="import-places-title" hidden>
 		<h2 class="group__title group__bar" id="import-places-title">POIs in der Datei</h2>
@@ -329,7 +329,7 @@ uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
 		<h3 class="field__label">Aus Apple Health</h3>
 		<p>Die Wegelust-App auf dem iPhone schickt neue Fahrten automatisch, wenn du das dort einschaltest. Wie du sie verbindest, steht unter <a th:href="@{/einstellungen/dienste#apple}">Verbundene Dienste</a>.</p>
 		<h3 class="field__label">Aus Komoot</h3>
-		<p>Exportiere deine Touren am Computer mit dem freien Programm komootgpx und wähle den Ordner unter <a th:href="@{/import}">Import</a> aus. Dort steht auch, wie der Export geht. Geplante und gefahrene Touren kommen mit Bildern, dein Passwort erfährt Wegelust nicht.</p>
+		<p>Exportiere deine Touren am Computer mit dem freien Programm komootgpx und wähle den Ordner unter <a th:href="@{/import#komoot-import}">Import</a> aus. Dort steht auch, wie der Export geht. Geplante und gefahrene Touren kommen mit Bildern, dein Passwort erfährt Wegelust nicht.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Tour auf Garmin-Gerät kopieren</summary>
