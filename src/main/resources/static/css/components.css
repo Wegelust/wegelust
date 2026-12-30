@@ -2463,6 +2463,59 @@ button.line-label {
 	font-variant-numeric: tabular-nums;
 }
 
+/* skeleton: bars where the texts of a list will be, only visible if loading takes long enough to notice */
+.skeleton {
+	overflow: hidden;
+	animation: skeleton-appear 0.2s 0.15s backwards;
+}
+
+.skeleton__bar {
+	height: 0.75rem;
+	margin: calc((1lh - 0.75rem) / 2) 0;
+	border-radius: var(--radius-control);
+	background: var(--color-line);
+}
+
+.skeleton__bar--name {
+	width: 70%;
+}
+
+.skeleton__bar--distance {
+	width: 3.5rem;
+}
+
+.skeleton__bar--detail {
+	width: 45%;
+	opacity: 0.6;
+}
+
+/* names have different lengths */
+.skeleton > :nth-child(3n + 2) .skeleton__bar--name {
+	width: 88%;
+}
+
+.skeleton > :nth-child(3n) .skeleton__bar--name {
+	width: 52%;
+}
+
+@keyframes skeleton-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.skeleton__bar {
+		animation: skeleton-pulse 0.9s ease-in-out infinite alternate;
+	}
+
+	@keyframes skeleton-pulse {
+		to {
+			opacity: 0.35;
+		}
+	}
+}
+
 .tour-group {
 	display: flex;
 	align-items: center;

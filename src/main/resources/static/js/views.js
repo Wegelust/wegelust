@@ -232,6 +232,15 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	}
 
+	/** Shows at once which list has been chosen, because loading many tours takes a while. */
+	function showSkeleton({ path }) {
+		const element = document.querySelector("#tours-skeleton").content.firstElementChild.cloneNode(true);
+		[...element.querySelectorAll(".switch__option")].find((option) => option.getAttribute("href") === path).setAttribute("aria-current", "page");
+		element.querySelector("#tour-search").disabled = true;
+		showContent({ path: null, element });
+		panels.tours.scrollTop = 0;
+	}
+
 	/** Has to be called when the panel is visible, otherwise it can not be scrolled. */
 	function restoreList() {
 		const state = listStates[content];
@@ -274,7 +283,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showPreviewed(paths) {
 		setGroup(paths.length > 1 ? paths : null);
 		const entry = () => panels.tours.querySelector(`[data-path="${paths[0]}"]`);
-		if (paths.length === 0) {
+		// the list may still be loading
+		if (paths.length === 0 || !entry()) {
 			return;
 		}
 		if (entry().hidden || paths.length > 1) {
@@ -321,6 +331,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		const navigation = ++navigations;
 		rememberList();
+		const previous = current;
 		current = target;
 		showImport(null);
 		if (PAGE_CONTENTS[target.view]) {
@@ -366,17 +377,31 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			return;
 		}
 		showError(errorMessage, "");
-		// the panel appears together with its content
+		const wasVisible = toursVisible();
+		if (!loaded && !target.selected && target.path !== content) {
+			if (!wasVisible) {
+				planner.close();
+			}
+			if (previous.kind !== target.kind) {
+				// the map must not show the tours of the other list
+				lines.hide();
+				showTour(null);
+			}
+			showSkeleton(target);
+			show("tours");
+		}
+		// the panel of a single tour appears together with its content
 		const next = loaded ?? await load(target.path);
 		if (navigation !== navigations) {
 			return;
 		}
-		const wasVisible = toursVisible();
-		if (!wasVisible) {
+		if (!toursVisible()) {
 			planner.close();
 		}
 		if (next) {
 			showContent(next);
+		} else if (!content) {
+			document.querySelector("#tours-content .skeleton")?.closest(".group").remove();
 		}
 		show("tours");
 		if (next) {

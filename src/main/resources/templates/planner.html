@@ -38,6 +38,22 @@
 	<div id="tours-content" th:if="${view != 'tours'}"></div>
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
+<!--/* takes the place of a list until that is loaded */-->
+<template id="tours-skeleton">
+	<div id="tours-content" aria-busy="true">
+		<div th:replace="~{fragments/tours :: listHead(null, 6)}"></div>
+		<div class="group">
+			<p class="visually-hidden">Touren werden geladen …</p>
+			<ul class="tour-list skeleton" aria-hidden="true">
+				<li class="tour-list__item" th:each="i : ${#numbers.sequence(1, 12)}">
+					<span class="skeleton__bar skeleton__bar--name"></span>
+					<span class="skeleton__bar skeleton__bar--distance"></span>
+					<span class="skeleton__bar skeleton__bar--detail"></span>
+				</li>
+			</ul>
+		</div>
+	</div>
+</template>
 
 <main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import' && view != 'komoot-export'}">
 	<h1 class="visually-hidden">Dateien importieren</h1>
