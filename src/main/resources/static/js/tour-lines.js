@@ -1,5 +1,6 @@
 import { loadRecording, loadTour, recordingLines, tourLines } from "./api.js";
 import { ROUTE_COLOR, TOUR_COLORS } from "./colors.js";
+import { formatKilometers } from "./format.js";
 
 const TOUR = /^\/touren\/(\d+)$/;
 /** Tours without a line on the map are loaded when the pointer rests on one, not for all it passes. */
@@ -7,9 +8,15 @@ const REST_MILLIS = 80;
 /** Usually the lines are there before, then a note would only flicker. */
 const NOTE_MILLIS = 300;
 
+/** Where more lines are next to each other, a click moves closer instead of asking for one of them. */
+const MAX_CHOICE = 10;
+/** From here on lines next to each other share a road. */
+const NEAR_ZOOM = 13;
+const ZOOM_STEP = 2.5;
+
 const toLine = (paths) => ({ id, properties, geometry }) => ({
 	id, name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
-	rides: properties.rides,
+	rides: properties.rides, distance: properties.distance,
 });
 /** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
 const KINDS = {
@@ -43,6 +50,8 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	/** The path of the shown list. */
 	let list = null;
 	let highlighted = null;
+	/** The popup that asks which one of several lines is meant. */
+	let choice = null;
 	/** Whether the pointer on the map caused the highlight. */
 	let fromMap = false;
 	let loading = 0;
@@ -205,30 +214,94 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		}
 	}
 
-	function lineAt(point) {
-		const id = routeMap.lineAt(point);
-		return id === "route" ? activeLine() : lines.find((line) => line.id === id);
+	/** Without the active one, which is already emphasized. Null if there is nothing at all. */
+	function linesAt(point) {
+		const ids = routeMap.linesAt(point);
+		return ids.length > 0 ? ids.map((id) => lines.find((line) => line.id === id)).filter((line) => line && line !== activeLine()) : null;
 	}
 
 	map.on("mousemove", ({ point, lngLat }) => {
 		if (!visible || map.isMoving()) {
 			return;
 		}
-		const line = lineAt(point);
-		if (!line || line === activeLine()) {
+		const found = linesAt(point) ?? [];
+		if (found.length === 0 || selected) {
 			highlight(null);
 			return;
 		}
+		const [line] = found;
 		const paths = visiblePaths(line);
 		highlight(paths[0], true);
 		map.getCanvas().style.cursor = "pointer";
-		const count = paths.length;
-		label.setLngLat(lngLat).setText(count > 1 ? `${line.name} (${count} Fahrten)` : line.name).addTo(map);
+		const name = paths.length > 1 ? `${line.name} (${paths.length} Fahrten)` : line.name;
+		label.setLngLat(lngLat).setText(found.length > 1 ? `${name} und ${found.length - 1} weitere` : name).addTo(map);
 	});
 	for (const event of ["mouseout", "movestart"]) {
 		map.on(event, () => fromMap && highlight(null));
 	}
-	map.on("click", ({ point }) => {
+	function choose(line) {
+		closeChoice();
+		// first the list, because it may have been reduced to other tours
+		highlight(null);
+		const paths = visiblePaths(line);
+		onPreview(paths);
+		setPreview(paths[0]);
+		routeMap.fit(line.coordinates, { animate: true });
+	}
+
+	/** Returns whether there was one. */
+	function closeChoice() {
+		if (!choice) {
+			return false;
+		}
+		choice.remove();
+		choice = null;
+		highlight(null);
+		return true;
+	}
+
+	/** Only the line on top could be clicked where several ones share a road. */
+	function openChoice(found, lngLat) {
+		highlight(null);
+		const content = document.createElement("div");
+		content.className = "line-choice";
+		const title = document.createElement("strong");
+		title.textContent = `${found.length} Strecken führen hier entlang`;
+		const list = document.createElement("ul");
+		list.className = "line-choice__list";
+		list.append(...found.map((line) => {
+			const paths = visiblePaths(line);
+			const item = document.createElement("li");
+			const button = document.createElement("button");
+			button.type = "button";
+			button.className = "line-choice__line";
+			button.style.setProperty("--tour-color", line.color);
+			const name = document.createElement("span");
+			name.className = "line-choice__name";
+			name.textContent = line.name;
+			const detail = document.createElement("span");
+			detail.className = "line-choice__detail";
+			detail.textContent = [formatKilometers(line.distance), paths.length > 1 && `${paths.length} Fahrten`].filter(Boolean).join(" · ");
+			button.append(name, detail);
+			button.addEventListener("click", () => choose(line));
+			for (const event of ["mouseenter", "focus"]) {
+				button.addEventListener(event, () => highlight(paths[0]));
+			}
+			for (const event of ["mouseleave", "blur"]) {
+				button.addEventListener(event, () => highlight(null));
+			}
+			item.append(button);
+			return item;
+		}));
+		content.append(title, list);
+		choice = routeMap.openPopup(content, lngLat);
+		choice.on("close", () => {
+			choice = null;
+			highlight(null);
+		});
+	}
+
+	map.on("click", ({ point, lngLat }) => {
 		if (!visible) {
 			return;
 		}
@@ -236,16 +309,19 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 			onBackground();
 			return;
 		}
-		const line = lineAt(point);
-		if (!line) {
-			closePreview();
-		} else if (line !== activeLine()) {
-			// first the list, because it may have been reduced to other tours
-			highlight(null);
-			const paths = visiblePaths(line);
-			onPreview(paths);
-			setPreview(paths[0]);
-			routeMap.fit(line.coordinates, { animate: true });
+		const hadChoice = closeChoice();
+		const found = linesAt(point);
+		if (!found) {
+			if (!hadChoice) {
+				closePreview();
+			}
+		} else if (found.length === 1) {
+			choose(found[0]);
+		} else if (found.length > MAX_CHOICE && map.getZoom() < NEAR_ZOOM) {
+			// most of them are only close to each other on this scale
+			map.easeTo({ zoom: Math.min(map.getZoom() + ZOOM_STEP, NEAR_ZOOM), around: lngLat });
+		} else if (found.length > 1) {
+			openChoice(found, lngLat);
 		}
 	});
 
@@ -299,6 +375,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		},
 		hide() {
 			visible = false;
+			closeChoice();
 			loading++;
 			setLoading(false);
 			highlight(null);
@@ -310,13 +387,16 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 		},
 		setSelected(path) {
 			selected = path;
+			closeChoice();
 			showNote();
 			setPreview(null);
 		},
 		closePreview,
+		closeChoice,
 		/** Shows only the lines of the entries with these paths, or all with null. */
 		setFilter(paths) {
 			filter = paths && new Set(paths);
+			closeChoice();
 			applyFilter();
 		},
 		/** Emphasizes the line of a ride again, while the list only contains those along the same way. */

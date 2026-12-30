@@ -2195,6 +2195,66 @@ button.line-label {
 	display: none;
 }
 
+/* line-choice: the lines that share a road, in a popup */
+.line-choice {
+	display: grid;
+	gap: var(--space-2);
+	padding-right: var(--space-2);
+	font: var(--font-size-s) / 1.4 var(--font-family);
+	outline: none;
+}
+
+.line-choice__list {
+	/* the last one is cut off to show that there are more */
+	max-height: 13.5rem;
+	margin-right: calc(-1 * var(--space-2));
+	overflow-y: auto;
+	list-style: none;
+}
+
+.line-choice__line {
+	display: grid;
+	grid-template-columns: 1.25rem minmax(0, 1fr);
+	gap: 0 var(--space-2);
+	width: 100%;
+	padding: var(--space-1);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.line-choice__line:is(:hover, :focus-visible) {
+	background: var(--color-ground);
+}
+
+/* the color of the line on the map */
+.line-choice__line::before {
+	content: "";
+	align-self: center;
+	height: 5px;
+	border-radius: 3px;
+	background: var(--tour-color);
+}
+
+.line-choice__line:focus-visible {
+	outline-offset: -2px;
+}
+
+.line-choice__name {
+	overflow-wrap: anywhere;
+	font-weight: 600;
+}
+
+.line-choice__detail {
+	grid-column: 2;
+	color: var(--color-text-muted);
+	font-variant-numeric: tabular-nums;
+}
+
 /* tooltip: replaces the one of the browser, its position is set by the script */
 .tooltip {
 	position: fixed;

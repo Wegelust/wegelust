@@ -68,6 +68,7 @@ class RecordingApiController {
 					"id", line.id(),
 					"properties", Map.of("color", line.color(), "order", order,
 						"name", rides.isEmpty() ? "" : rides.getFirst().name(),
+						"distance", rides.isEmpty() ? 0 : rides.getFirst().distanceMeters(),
 						"rides", rides.stream().map(RecordingSummary::id).toList()),
 					"geometry", LineJson.lineString(line.coordinates()));
 			})

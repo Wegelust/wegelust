@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.IntStream;
 
 import static java.util.stream.Collectors.toMap;
@@ -90,15 +91,16 @@ class TourApiController {
 		if (LineJson.isKnown(request, overview.revision(user.id()), summaries)) {
 			return null;
 		}
-		List<TourOverviewService.Line> lines = overview.lines(user.id());
 		Map<Long, List<Long>> rides = overview.ridesByTour(user.id());
-		Map<Long, String> names = summaries.stream().collect(toMap(TourSummary::id, TourSummary::name));
+		Map<Long, TourSummary> byId = summaries.stream().collect(toMap(TourSummary::id, Function.identity()));
+		// one may have been added in the meantime
+		List<TourOverviewService.Line> lines = overview.lines(user.id()).stream().filter(line -> byId.containsKey(line.id())).toList();
 		List<Map<String, Object>> features = IntStream.range(0, lines.size())
 			.<Map<String, Object>>mapToObj(order -> Map.of(
 				"type", "Feature",
 				"id", lines.get(order).id(),
 				"properties", Map.of("color", lines.get(order).color(), "order", order,
-					"name", names.getOrDefault(lines.get(order).id(), ""),
+					"name", byId.get(lines.get(order).id()).name(), "distance", byId.get(lines.get(order).id()).distanceMeters(),
 					"rides", rides.getOrDefault(lines.get(order).id(), List.of()).size()),
 				"geometry", LineJson.lineString(lines.get(order).coordinates())))
 			.toList();
