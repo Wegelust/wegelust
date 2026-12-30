@@ -69,6 +69,10 @@ export function setupGarminRides(block, onImported) {
 		const wasRunning = running;
 		running = RUNNING.includes(progress?.state);
 		lastFetched = lastFetchedAt;
+		if (running && !wasRunning) {
+			// it may have been started before the page was loaded
+			block.open = true;
+		}
 		find("connect").hidden = connected;
 		find("hint").textContent = lastFetchedAt
 			? `Importiert alle Radfahrten, die noch nicht in Wegelust sind. Zuletzt am ${lastFetchedAt}.`
