@@ -18,12 +18,14 @@ export function readKomootTour(gpx) {
 	}
 	const name = decode(gpx.match(/<name>([^<]*)<\/name>/)?.[1] ?? id);
 	const kilometers = gpx.match(/<desc>Distance: ([\d.]+)km/)?.[1];
+	const ascent = gpx.match(/<desc>Distance: [^<]*Elevation up: ([\d.]+)m/)?.[1];
 	const ridden = name.endsWith(COMPLETED);
 	return {
 		id,
 		name: ridden ? name.slice(0, -COMPLETED.length) : name,
 		type: ridden ? "RIDDEN" : "PLANNED",
 		distanceMeters: kilometers === undefined ? null : Number(kilometers) * 1000,
+		ascentMeters: ascent === undefined ? null : Number(ascent),
 	};
 }
 
