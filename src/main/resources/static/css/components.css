@@ -537,6 +537,10 @@ a.switch__option {
 	background: var(--color-surface);
 }
 
+.message--warning {
+	border-left-color: var(--color-gap);
+}
+
 .message--error {
 	border-left-color: var(--color-error);
 	color: var(--color-error);
