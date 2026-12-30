@@ -1,7 +1,8 @@
 import { call } from "./api.js";
-import { formatKilometers } from "./format.js";
+import { formatAscent, formatKilometers, formatSpeed } from "./format.js";
 import { choiceOf, option } from "./import-files.js";
 import { readKomootFolder } from "./komoot-export.js";
+import { averageSpeed } from "./ride-speed.js";
 
 const URL = "/api/import/komoot";
 /** The server answers only so many requests per minute. */
@@ -106,11 +107,16 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 		label.append(chosen, ` ${tour.name}`);
 		const detail = document.createElement("span");
 		detail.className = "hint";
-		detail.textContent = [
-			tour.distanceMeters !== null && formatKilometers(tour.distanceMeters),
-			tour.pictures.length > 0 && count(tour.pictures.length, "Bild", "Bilder"),
-			known && (known.deleted ? "in Wegelust gelöscht" : "schon importiert"),
-		].filter(Boolean).join(", ");
+		const showDetail = (speed) => {
+			detail.textContent = [
+				tour.distanceMeters !== null && formatKilometers(tour.distanceMeters),
+				tour.ascentMeters !== null && formatAscent(tour.ascentMeters),
+				speed && `Ø ${formatSpeed(speed)}`,
+				tour.pictures.length > 0 && count(tour.pictures.length, "Bild", "Bilder"),
+				known && (known.deleted ? "in Wegelust gelöscht" : "schon importiert"),
+			].filter(Boolean).join(", ");
+		};
+		showDetail(null);
 		const switches = document.createElement("div");
 		switches.className = "import-files__choices";
 		switches.append(
@@ -124,7 +130,37 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 			input.disabled = Boolean(known && !known.deleted);
 		});
 		const valueOf = (kind) => item.querySelector(`[name="komoot-${kind}-${tour.id}"]:checked`).value;
-		return { ...tour, item, chosen, deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
+		return { ...tour, item, chosen, showDetail, deleted: Boolean(known?.deleted), chosenType: () => valueOf("type"), chosenBike: () => valueOf("bike") };
+	}
+
+	/**
+	 * Komoot only tells how long a ride took including the pauses. The speed needs the whole file, so it is only read for
+	 * the rides that can be seen. That of a planned tour is an estimation of Komoot and does not help.
+	 */
+	const visible = new Set();
+	let measuring = false;
+	const observer = new IntersectionObserver((entries) => {
+		entries.forEach(({ target, isIntersecting }) => (isIntersecting ? visible.add(target) : visible.delete(target)));
+		measure();
+	}, { root: page, rootMargin: "200px 0px" });
+
+	async function measure() {
+		if (measuring) {
+			return;
+		}
+		measuring = true;
+		while (visible.size > 0) {
+			const [item] = visible;
+			visible.delete(item);
+			observer.unobserve(item);
+			const tour = tours.find((other) => other.item === item);
+			// an unreadable file is reported by the import
+			const gpx = await tour?.file.text().catch(() => null);
+			if (gpx) {
+				tour.showDetail(averageSpeed(gpx));
+			}
+		}
+		measuring = false;
 	}
 
 	async function showFolder() {
@@ -144,6 +180,9 @@ export function setupKomootImport(block, page, { onRead, onImported }) {
 			}
 			tours = content.tours.map((tour) => createItem(tour, known.get(tour.id)));
 			list.replaceChildren(...tours.map(({ item }) => item));
+			observer.disconnect();
+			visible.clear();
+			tours.filter(({ type }) => type === "RIDDEN").forEach(({ item }) => observer.observe(item));
 			const ridden = tours.filter(({ type }) => type === "RIDDEN").length;
 			find("found").textContent = `${ridden} gefahren, ${tours.length - ridden} geplant.${content.others > 0
 				? ` ${count(content.others, "andere GPX-Datei wird", "andere GPX-Dateien werden")} übergangen.` : ""}`;

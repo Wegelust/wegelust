@@ -4,6 +4,7 @@ const integer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 export const formatKilometers = (meters) => `${kilometers.format(meters / 1000)} km`;
 export const formatMeters = (meters) => `${integer.format(meters)} m`;
 export const formatAscent = (meters) => `${integer.format(meters)} hm`;
+export const formatSpeed = (kilometersPerHour) => `${kilometers.format(kilometersPerHour)} km/h`;
 /** For axis labels: decimals only where they are needed. */
 export const formatKilometersShort = (meters) =>
 	`${(meters / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 })} km`;
