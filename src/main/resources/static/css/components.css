@@ -2812,7 +2812,8 @@ button.line-label {
 }
 
 .import-files__choices .switch__option span {
-	padding-inline: 0.375rem;
+	padding-inline: var(--space-1);
+	font-size: var(--font-size-s);
 }
 
 .import-files__item {

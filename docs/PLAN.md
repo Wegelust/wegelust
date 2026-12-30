@@ -65,7 +65,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Gefahrene Tracks als ein- und ausschaltbare Kartenebene
 - [x] Häufig befahrene Abschnitte sind stärker hervorgehoben
 - [x] Eigener Knopf neben den Kartenebenen. Ein Popover wählt alle Fahrten, nur Rennrad, nur Gravel oder keine.
-- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern. „Tour“ gibt es vorerst nur beim [Import von Komoot](KOMOOT-IMPORT.md).
+- [x] Jede Fahrt und jede Tour kennt ihr Rad. Beim Import wird es gewählt (Vorschlag aus dem Typ im GPX, falls vorhanden) und lässt sich später ändern. „MTB“ und „Tour“ gibt es vorerst nur beim [Import von Komoot](KOMOOT-IMPORT.md).
 
 ### Phase 4: POIs
 
