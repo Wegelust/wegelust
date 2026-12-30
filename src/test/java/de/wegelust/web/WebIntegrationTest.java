@@ -579,6 +579,16 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void importLeadsToTheInstructionsForKomoot() throws Exception {
+		mvc.perform(get("/import")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("href=\"/import/komoot\"")))
+			.andExpect(content().string(not(containsString("href=\"/import/komoot\" aria-current"))));
+		mvc.perform(get("/import/komoot")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("data-view=\"komoot-export\"")))
+			.andExpect(content().string(containsString("href=\"/import/komoot\" aria-current=\"page\"")));
+	}
+
+	@Test
 	void scrollingZoomsUnlessTheUserHasChosenToMoveTheMap() throws Exception {
 		mvc.perform(get("/")).andExpect(content().string(containsString("data-scrolling=\"ZOOM\"")));
 

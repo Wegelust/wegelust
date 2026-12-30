@@ -12,18 +12,19 @@ import { isEnded } from "./sign-in.js";
 import { createTourLines } from "./tour-lines.js";
 
 const TITLES = {
-	planner: "Route planen", tours: "Touren", import: "Dateien importieren", settings: "Einstellungen",
+	planner: "Route planen", tours: "Touren", import: "Dateien importieren", "komoot-export": "Touren aus Komoot exportieren", settings: "Einstellungen",
 	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
 	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
-	"/": "planner", "/import": "import", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
+	"/": "planner", "/import": "import", "/import/komoot": "komoot-export", "/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
 	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = {
+	"komoot-export": "import",
 	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
 	services: "settings", account: "settings", administration: "settings",
 };
@@ -33,7 +34,8 @@ const PAGE_CONTENTS = {
 };
 /** Where it is said that something in the settings needs attention. */
 const NOTICES = ["#settings-notice", "#services-state", "#administration-state"];
-const SETTINGS = "/einstellungen";
+/** Where a page leads to when it is closed. */
+const PARENT_PATHS = { import: "/import", settings: "/einstellungen" };
 const ACCOUNT = "/konto";
 /** There is a list of planned and one of ridden tours. */
 const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
@@ -66,6 +68,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
 		import: document.querySelector("#import"),
+		"komoot-export": document.querySelector("#komoot-export"),
 		settings: document.querySelector("#preferences"),
 		"map-settings": document.querySelector("#map-settings"),
 		"tour-settings": document.querySelector("#tour-settings"),
@@ -75,7 +78,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		account: document.querySelector("#account"),
 		administration: document.querySelector("#administration"),
 	};
-	const pageLinks = [...panels.settings.querySelectorAll(".forward")].filter(({ pathname }) => parse(pathname));
+	const pageLinks = [...document.querySelectorAll(".planner__panel .forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");
@@ -136,7 +139,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			panel.hidden = !visible(name);
 		});
 		// only the content changes if another page has been open
-		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[previous]));
+		panels[view].classList.toggle("is-replacing", Boolean(PARENTS[view] && PARENTS[view] === PARENTS[previous]));
 		document.querySelectorAll("nav [data-nav]").forEach((link) => {
 			if (link.dataset.nav === (PARENTS[view] ?? view)) {
 				link.setAttribute("aria-current", "page");
@@ -320,12 +323,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			if (target.view === "tour-settings") {
 				preferences.open();
 			}
-			if (target.view === "import") {
+			if (target.view === "import" || PARENTS[target.view] === "import") {
 				garminRides?.open();
 			}
 			closeImportPreview();
+			// the link of the page has to be visible
+			openSection(target.view === "komoot-export" ? "komoot-import" : target.section);
 			show(target.view);
-			openSection(target.section);
 			if (target.files) {
 				showFiles(target.files, navigation);
 			}
@@ -561,7 +565,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		// the link of an open page closes it
 		const opened = pageLinks.includes(link) && parse(link.pathname).view === current.view;
-		const target = parse(opened ? SETTINGS : link.pathname);
+		const target = parse(opened ? PARENT_PATHS[PARENTS[current.view]] : link.pathname);
 		if (target) {
 			event.preventDefault();
 			navigate({ ...target, section: link.hash.slice(1) }, true);
@@ -585,12 +589,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			lines.closePreview();
 		}
 	});
-	/** Closes the page of the settings, also while typing. */
+	/** Closes the page next to a panel, also while typing. */
 	document.addEventListener("keydown", (event) => {
 		if (event.key === "Escape" && !event.defaultPrevented && !dialog.open && PARENTS[current.view]
 			&& !document.querySelector(":popover-open")) {
 			event.preventDefault();
-			navigate(parse(SETTINGS), true);
+			navigate(parse(PARENT_PATHS[PARENTS[current.view]]), true);
 		}
 	});
 	/** Leaves one thing after the other: the selected climb or pause, the tour, the preview. */

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -39,7 +39,7 @@
 	<th:block th:if="${view == 'tours'}"><div th:replace="~{fragments/tours :: tours}"></div></th:block>
 </main>
 
-<main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import'}">
+<main class="planner__panel" id="import" tabindex="-1" th:hidden="${view != 'import' && view != 'komoot-export'}">
 	<h1 class="visually-hidden">Dateien importieren</h1>
 	<p class="message message--error" id="import-error" role="alert" hidden></p>
 	<div class="group" th:if="${user.isDemo()}">
@@ -75,22 +75,14 @@
 			<button class="button" type="button" data-garmin="start" disabled>Neue Fahrten importieren</button>
 			<button class="button button--quiet" type="button" data-garmin="stop" hidden>Abbrechen</button>
 		</section>
-		<details class="group disclosure" id="komoot-import" th:if="${!user.isDemo()}">
+		<details class="group disclosure" id="komoot-import" th:if="${!user.isDemo()}" th:open="${view == 'komoot-export'}">
 			<summary class="group__title group__bar">Touren von Komoot holen</summary>
 			<p class="hint">Übernimmt geplante und gefahrene Touren mit Bildern. Du exportierst sie zuerst auf deinem Rechner, Wegelust erfährt deine Zugangsdaten nicht.</p>
-			<details class="disclosure">
-				<summary>So exportierst du deine Touren</summary>
-				<ol class="steps">
-					<li>Installiere <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a>. Damit startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
-					<li>Öffne ein Terminal und führe diese Befehle nacheinander aus:
-						<pre class="command" tabindex="0" aria-label="Befehle"><code>mkdir komoot
-uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
-					</li>
-					<li>Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.</li>
-					<li>Wähle hier den Ordner <code>komoot</code> aus. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
-				</ol>
-				<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit demselben Befehl.</p>
-			</details>
+			<a class="forward" th:href="@{/import/komoot}" th:attrappend="aria-current=${view == 'komoot-export' ? 'page' : null}">
+				<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.75" y="3.75" width="14.5" height="12.5" rx="2"/><path d="m6 7.5 2.5 2.5L6 12.5M10.5 12.5H14"/></svg>
+				<span class="group__title">So exportierst du deine Touren</span>
+				<span class="hint">Mit komootgpx auf deinem Rechner</span>
+			</a>
 			<fieldset class="import-files" data-komoot="choice">
 				<legend class="visually-hidden">Touren von Komoot</legend>
 				<label class="field">
@@ -151,6 +143,27 @@ uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
 		</div>
 	</form>
 </main>
+
+<section class="planner__panel subpanel" id="komoot-export" tabindex="-1" aria-labelledby="komoot-export-title" th:hidden="${view != 'komoot-export'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="komoot-export-title">So exportierst du deine Touren</h2>
+		<a class="icon-button" th:href="@{/import}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<div class="group">
+		<ol class="steps">
+			<li>Installiere <a href="https://docs.astral.sh/uv/getting-started/installation/" target="_blank" rel="noopener noreferrer">uv</a>. Damit startest du <a href="https://github.com/timschneeb/KomootGPX" target="_blank" rel="noopener noreferrer">komootgpx</a>, ein freies Programm, das nicht von Komoot stammt.</li>
+			<li>Öffne ein Terminal und führe diese Befehle nacheinander aus:
+				<pre class="command" tabindex="0" aria-label="Befehle"><code>mkdir komoot
+uvx komootgpx@1.6.2 -a -I -i -S -o komoot</code></pre>
+			</li>
+			<li>Gib dort deine E-Mail-Adresse und dein Passwort von Komoot ein. Übergib das Passwort nicht mit <code>-p</code>, sonst merkt es sich das Terminal.</li>
+			<li>Wähle beim Import unter „Ordner mit den Touren“ den Ordner <code>komoot</code> aus. Er liegt in dem Ordner, in dem du das Terminal geöffnet hast.</li>
+		</ol>
+		<p class="hint">Danach bleibst du in komootgpx angemeldet. <code>uvx komootgpx@1.6.2 --clear-cache</code> beendet das. Neue und geänderte Touren holst du später mit demselben Befehl.</p>
+	</div>
+</section>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
 	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'services' && view != 'account' && view != 'administration'}">

@@ -246,6 +246,11 @@
 	text-decoration: none;
 }
 
+/* with other content around it, the sign is as wide as in a panel that only has such links */
+.group > .forward {
+	margin-inline: calc(var(--space-3) - var(--space-4));
+}
+
 .group:has(+ .forward) {
 	border-bottom: 1px solid var(--color-line);
 }
@@ -790,8 +795,10 @@ a.switch__option {
 }
 
 /* subpanel: a page of the panel, next to it */
-.planner__panel:has(> .forward) {
-	anchor-name: --settings;
+.planner__panel:has(.forward) {
+	anchor-name: --parent;
+	/* titles that stay at the top must not cover the page, when that is above the panel */
+	isolation: isolate;
 }
 
 .subpanel {
@@ -799,7 +806,7 @@ a.switch__option {
 
 	left: calc(var(--gap) + var(--panel-width) + var(--space-2));
 	/* not shorter than the panel, so that it is next to each link */
-	min-height: anchor-size(--settings height);
+	min-height: anchor-size(--parent height);
 	scroll-padding-top: var(--subpanel-head-height);
 }
 
@@ -857,7 +864,7 @@ a.switch__option {
 		top: var(--subpanel-top);
 		/* up to the text next to the icons */
 		left: calc(var(--gap) + 3.5rem);
-		min-height: calc(anchor-size(--settings height) - var(--subpanel-head-height));
+		min-height: calc(anchor-size(--parent height) - var(--subpanel-head-height));
 		max-height: calc(100dvh - var(--subpanel-top) - var(--gap));
 	}
 }
