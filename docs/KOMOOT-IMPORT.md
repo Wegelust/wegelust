@@ -14,7 +14,7 @@ Ziel: alle geplanten und gefahrenen Touren von Komoot übernehmen, mit Bildern u
 
 ## Entschieden
 
-- Der Nutzer exportiert seine Touren auf dem eigenen Rechner mit [komootgpx](https://github.com/timschneeb/KomootGPX) und wählt danach den Ordner in Wegelust aus. Das Passwort gibt er nur im Terminal ein.
+- Der Nutzer exportiert seine Touren auf dem eigenen Rechner mit [komootgpx](https://github.com/timschneeb/KomootGPX) und wählt danach den Ordner in Wegelust aus oder zieht ihn in das Fenster. Das Passwort gibt er nur im Terminal ein.
 - Ein Highlight ist kein `PoiType`, denn ein POI hat nur einen Typ. Es wird eigenständig gespeichert.
 - Ein Highlight ist Wegpunkt der Route oder liegt lose bei der Tour, wie vorgemerkte POIs. Importierte Strecken haben keine Wegpunkte, dort liegt es immer lose.
 - Am Highlight steht nichts von Komoot, auch kein Link. Beim Import wird es an den Koordinaten wiedererkannt.

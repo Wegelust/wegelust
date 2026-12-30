@@ -4,6 +4,7 @@ import { setupFileDrop } from "./file-drop.js";
 import { setupGarminRides } from "./garmin-rides.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
 import { setupImportPreview } from "./import-preview.js";
+import { readKomootFolder } from "./komoot-export.js";
 import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
@@ -340,7 +341,6 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				return;
 			}
 			planner.close();
-			showError(importError, "");
 			if (target.view === "tour-settings") {
 				preferences.open();
 			}
@@ -349,11 +349,15 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 			closeImportPreview();
 			// the link of the page has to be visible
-			openSection(PARENTS[target.view] === "import" ? "komoot-import" : target.section);
+			openSection(PARENTS[target.view] === "import" || target.komoot ? "komoot-import" : target.section);
 			show(target.view);
 			if (target.files) {
 				showFiles(target.files, navigation);
 			}
+			if (target.komoot) {
+				komootImport.open(target.komoot);
+			}
+			showError(importError, target.problem ?? "");
 			return;
 		}
 		showError(errorMessage, "");
@@ -479,9 +483,35 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		navigate({ ...parse("/import"), files }, true);
 	}
 
+	/** Tours of Komoot are shown with their pictures, and with what has already been imported. A single file has a preview. */
+	async function openDropped(dropped, isFolder) {
+		const show = (values) => navigate({ ...parse(PARENT_PATHS.import), ...values }, true);
+		if (!dropped) {
+			show({ problem: "Der Ordner ließ sich nicht lesen." });
+			return;
+		}
+		if (!isFolder && dropped.length === 1) {
+			openFiles([dropped[0].file]);
+			return;
+		}
+		const routes = dropped.filter(({ path }) => /\.(gpx|fit|zip)$/i.test(path));
+		// an unreadable file is reported by the import
+		const komoot = await readKomootFolder(dropped).catch(() => null);
+		const onlyKomoot = komoot?.others === 0 && routes.every(({ path }) => /\.gpx$/i.test(path));
+		if (komoot?.tours.length > 0 && (isFolder || onlyKomoot)) {
+			show({ komoot: dropped });
+		} else if (!isFolder) {
+			openFiles(dropped.map(({ file }) => file));
+		} else if (routes.length > 0) {
+			openFiles(routes.map(({ file }) => file));
+		} else {
+			show({ problem: "In diesem Ordner ist keine GPX-, FIT- oder ZIP-Datei." });
+		}
+	}
+
 	// others would see where somebody lives
 	if (document.body.dataset.demo !== "true") {
-		setupFileDrop(document.querySelector("#file-drop"), openFiles);
+		setupFileDrop(document.querySelector("#file-drop"), openDropped);
 	}
 
 	function showTours(target, navigation, animate) {
