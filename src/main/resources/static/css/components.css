@@ -2387,28 +2387,32 @@ button.line-label {
 }
 
 /* difficulty of a trail for mountain bikes */
-[data-difficulty="S0"] {
-	--trail-color: var(--color-trail-s0);
+[data-trail="S0"] {
+	--way-color: var(--color-trail-s0);
 }
 
-[data-difficulty="S1"] {
-	--trail-color: var(--color-trail-s1);
+[data-trail="S1"] {
+	--way-color: var(--color-trail-s1);
 }
 
-[data-difficulty="S2"] {
-	--trail-color: var(--color-trail-s2);
+[data-trail="S2"] {
+	--way-color: var(--color-trail-s2);
 }
 
-[data-difficulty="S3"] {
-	--trail-color: var(--color-trail-s3);
+[data-trail="S3"] {
+	--way-color: var(--color-trail-s3);
 }
 
-[data-difficulty="S4"] {
-	--trail-color: var(--color-trail-s4);
+[data-trail="S4"], [data-trail="S5"], [data-trail="S6"] {
+	--way-color: var(--color-trail-s4);
 }
 
-[data-difficulty="UNKNOWN"] {
-	--trail-color: var(--color-trail-unknown);
+[data-trail="UNKNOWN"] {
+	--way-color: var(--color-trail-unknown);
+}
+
+[data-trail="NONE"] {
+	--way-color: transparent;
 }
 
 /* trail-legend: the colors of the trails, starts below the name of their layer */
@@ -2442,7 +2446,7 @@ button.line-label {
 .trail-legend__item::before {
 	content: "";
 	width: 0.875rem;
-	border-top: 3px solid var(--trail-color);
+	border-top: 3px solid var(--way-color);
 }
 
 .trail-legend__item--unknown::before {
@@ -2571,6 +2575,10 @@ button.line-label {
 @media (width > 48rem) {
 	.planner:has(.profile--surfaces:not([hidden])) {
 		--profile-height: 9.75rem;
+	}
+
+	.planner:has(.profile--trails:not([hidden])) {
+		--profile-height: 10.5rem;
 	}
 }
 

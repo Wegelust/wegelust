@@ -1,14 +1,14 @@
 import { indexAt } from "./line.js";
 import { formatKilometers, formatKilometersShort, formatMeters } from "./format.js";
-import { surfaceNameAt } from "./surfaces.js";
+import { surfaceNameAt, trailNameAt } from "./surfaces.js";
 
 const MARGIN = { top: 26, right: 16, bottom: 22, left: 56 };
 /** More space at the top for the names of the days, and the lodgings between them. */
 const DAYS_TOP = 48;
 const DAY_NAME = 16;
 const NIGHT = 32;
-/** The band with the surfaces, between the elevation and the distances. */
-const SURFACES = { gap: 3, height: 7 };
+/** The bands with the surfaces and the trails, between the elevation and the distances. */
+const BAND = { gap: 3, height: 7 };
 /** A day needs this width to be named, in pixels. */
 const MIN_DAY_WIDTH = 40;
 /** Pins of places closer to each other than this would cover each other, in pixels. */
@@ -55,6 +55,9 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	/** What the ways are made of, empty if that is not known. */
 	let surfaces = [];
 	let highlightedSurface = null;
+	/** How difficult the trails are, empty if there are none or if that does not matter. */
+	let trails = [];
+	let highlightedTrail = null;
 	/** The ids of the emphasized pois. */
 	let highlightedPois = [];
 	/** Moves the crosshair to the index of a coordinate, or hides it. */
@@ -72,7 +75,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		crosshair.setAttribute("x1", position);
 		crosshair.setAttribute("x2", position);
 		readout.textContent = text ?? [`${formatMeters(coordinates[index][2])} bei ${formatKilometers(distances[index])}`,
-			surfaceNameAt(surfaces, distances[index])].filter(Boolean).join(" · ");
+			surfaceNameAt(surfaces, distances[index]), trailNameAt(trails, distances[index])].filter(Boolean).join(" · ");
 		readout.style.left = `${Math.min(Math.max(position - readout.offsetWidth / 2, 0), container.clientWidth - readout.offsetWidth)}px`;
 	}
 
@@ -82,17 +85,19 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	}
 
 	function highlightBand() {
-		container.querySelectorAll(".profile__surface").forEach((path) =>
-			path.classList.toggle("profile__surface--faded", highlightedSurface !== null && path.dataset.surface !== highlightedSurface));
+		container.querySelectorAll(".profile__surface").forEach(({ classList, dataset }) =>
+			classList.toggle("profile__surface--faded", dataset.trail
+				? highlightedTrail !== null && dataset.trail !== highlightedTrail
+				: highlightedSurface !== null && dataset.surface !== highlightedSurface));
 	}
 
-	/** One path for each surface, because long routes have thousands of sections. */
-	function createBand(x, top) {
-		const paths = Map.groupBy(surfaces, ({ surface }) => surface);
-		return [...paths].map(([surface, sections]) => svg("path", {
-			class: "profile__surface", "data-surface": surface,
+	/** One path for each surface or difficulty, because long routes have thousands of sections. */
+	function createBand(band, property, x, top) {
+		const paths = Map.groupBy(band, (section) => section[property]);
+		return [...paths].map(([value, sections]) => svg("path", {
+			class: "profile__surface", [`data-${property}`]: value,
 			d: sections.map(({ fromMeters, toMeters }) =>
-				`M${x(fromMeters).toFixed(2)},${top}H${x(Math.min(toMeters, distances.at(-1))).toFixed(2)}v${SURFACES.height}H${x(fromMeters).toFixed(2)}Z`).join(""),
+				`M${x(fromMeters).toFixed(2)},${top}H${x(Math.min(toMeters, distances.at(-1))).toFixed(2)}v${BAND.height}H${x(fromMeters).toFixed(2)}Z`).join(""),
 		}));
 	}
 
@@ -219,7 +224,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 
 		const right = width - MARGIN.right;
 		const top = days.length > 0 ? DAYS_TOP : MARGIN.top;
-		const bottom = height - MARGIN.bottom - (surfaces.length > 0 ? SURFACES.gap + SURFACES.height : 0);
+		const bands = [[surfaces, "surface"], [trails, "trail"]].filter(([sections]) => sections.length > 0);
+		const bottom = height - MARGIN.bottom - bands.length * (BAND.gap + BAND.height);
 		const x = (meters) => MARGIN.left + (meters / total) * (right - MARGIN.left);
 		const y = (elevation) => bottom - ((elevation - low) / (high - low)) * (bottom - top);
 
@@ -241,7 +247,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			chart.append(svg("text", { class: "profile__label", x: x(meters), y: height - 6, "text-anchor": "middle" }, formatKilometersShort(meters)));
 		}
 
-		chart.append(...createBand(x, bottom + SURFACES.gap));
+		bands.forEach(([sections, property], index) =>
+			chart.append(...createBand(sections, property, x, bottom + BAND.gap + index * (BAND.gap + BAND.height))));
 		const band = ({ from, to }, name) =>
 			svg("rect", { class: name, x: x(from), y: top, width: Math.max(x(to) - x(from), 2), height: bottom - top });
 		chart.append(...climbs.map((climb) => band(climb, "profile__climb")));
@@ -324,20 +331,22 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 
 	new ResizeObserver(render).observe(container);
 
-	function useSurfaces(newSurfaces) {
+	function useSurfaces(newSurfaces, newTrails) {
 		surfaces = newSurfaces;
+		trails = newTrails;
+		container.classList.toggle("profile--trails", trails.length > 0);
 		container.classList.toggle("profile--surfaces", surfaces.length > 0);
 	}
 
 	return {
 		/**
 		 * Hidden if there is no route, or if an imported file contains no elevation. The surfaces are sections with
-		 * `fromMeters` and `toMeters`, or empty if they are not known.
+		 * `fromMeters` and `toMeters`, or empty if they are not known. So are the trails.
 		 */
-		update(newCoordinates, newDistances, newSurfaces) {
+		update(newCoordinates, newDistances, newSurfaces, newTrails) {
 			coordinates = newCoordinates;
 			distances = newDistances;
-			useSurfaces(newSurfaces);
+			useSurfaces(newSurfaces, newTrails);
 			active = null;
 			climbs = [];
 			pauses = [];
@@ -351,8 +360,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			render();
 		},
 		/** Shows surfaces that have been found after the route was updated. */
-		setSurfaces(newSurfaces) {
-			useSurfaces(newSurfaces);
+		setSurfaces(newSurfaces, newTrails) {
+			useSurfaces(newSurfaces, newTrails);
 			render();
 		},
 		/** Moves the crosshair to a distance from the start, or hides it with null. `onHover` is not called. */
@@ -394,6 +403,11 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		/** Points out the sections with this surface, or none with null. */
 		highlightSurface(surface) {
 			highlightedSurface = surface;
+			highlightBand();
+		},
+		/** Points out the trails with this difficulty, or none with null. */
+		highlightTrail(trail) {
+			highlightedTrail = trail;
 			highlightBand();
 		},
 		highlightPois(ids) {

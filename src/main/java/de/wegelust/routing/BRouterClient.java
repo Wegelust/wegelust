@@ -3,6 +3,7 @@ package de.wegelust.routing;
 import de.wegelust.WegelustProperties;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -131,7 +132,7 @@ class BRouterClient implements RoutingProvider {
 				to++;
 			}
 			if (to < distances.length) {
-				sections.add(new SurfaceSection(surface(message.path(tags).asString()), distances[from], distances[to]));
+				sections.add(section(message.path(tags).asString(), distances[from], distances[to]));
 				from = to;
 			}
 		}
@@ -144,11 +145,17 @@ class BRouterClient implements RoutingProvider {
 		return Math.round(coordinate.lon() * 1e6) == lon && Math.round(coordinate.lat() * 1e6) == lat;
 	}
 
-	private static Surface surface(String tags) {
-		return Surface.of(Arrays.stream(tags.split(" "))
-			.filter(tag -> tag.startsWith("surface="))
-			.map(tag -> tag.substring("surface=".length()))
-			.findFirst().orElse(null));
+	private static SurfaceSection section(String tags, double from, double to) {
+		Surface surface = Surface.of(value(tags, "surface"));
+		boolean path = "path".equals(value(tags, "highway")) && !surface.isPaved();
+		return new SurfaceSection(surface, Trail.of(value(tags, "mtb:scale"), path), from, to);
+	}
+
+	private static @Nullable String value(String tags, String key) {
+		return Arrays.stream(tags.split(" "))
+			.filter(tag -> tag.startsWith(key + "="))
+			.map(tag -> tag.substring(key.length() + 1))
+			.findFirst().orElse(null);
 	}
 
 	private static RoutingException translate(String error) {

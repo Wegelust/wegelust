@@ -63,7 +63,8 @@ class SurfaceRepository {
 	/** Does nothing if the line has been replaced in the meantime. */
 	void save(PendingLine line, List<SurfaceSection> surfaces) {
 		jdbc.sql("update " + line.table() + " set surfaces = :surfaces::jsonb where id = :id and surfaces is null"
-				+ " and content_hash is not distinct from :hash")
+				+ " and bike = :bike and content_hash is not distinct from :hash")
+			.param("bike", line.bike().name())
 			.param("id", line.id())
 			.param("hash", line.contentHash(), Types.VARCHAR)
 			.param("surfaces", mapper.writeValueAsString(surfaces))

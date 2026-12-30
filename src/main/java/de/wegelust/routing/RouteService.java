@@ -119,7 +119,7 @@ public class RouteService {
 				surfaces.add(new SurfaceSection(Surface.UNKNOWN, start, distance));
 			}
 			leg.surfaces().forEach(section ->
-				surfaces.add(new SurfaceSection(section.surface(), start + section.fromMeters(), start + section.toMeters())));
+				surfaces.add(section.at(start + section.fromMeters(), start + section.toMeters())));
 			ascent += leg.ascentMeters();
 			legAscents.add(leg.ascentMeters());
 			waypointDistances.add(distance);

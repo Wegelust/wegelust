@@ -34,6 +34,8 @@ class SurfaceFinder {
 	private static final double ROUTE_STEP_METERS = 5;
 	private static final double METERS_PER_DEGREE = 111_195;
 
+	private static final SurfaceSection UNKNOWN = new SurfaceSection(Surface.UNKNOWN, 0, 0);
+
 	private final RouteService routes;
 
 	SurfaceFinder(RouteService routes) {
@@ -98,12 +100,12 @@ class SurfaceFinder {
 			double length = distances[i] - distances[i - 1];
 			int steps = Math.max(1, (int) Math.ceil(length / LINE_STEP_METERS));
 			for (int step = 0; step < steps; step++) {
-				Surface surface = route.closest(between(line.get(i - 1), line.get(i), (step + 0.5) / steps));
-				if (surface == null) {
+				SurfaceSection way = route.closest(between(line.get(i - 1), line.get(i), (step + 0.5) / steps));
+				if (way == null) {
 					deviating += length / steps;
 				}
-				sections.add(new SurfaceSection(surface == null ? Surface.UNKNOWN : surface,
-					distances[i - 1] + length * step / steps, distances[i - 1] + length * (step + 1) / steps));
+				sections.add((way == null ? UNKNOWN : way)
+					.at(distances[i - 1] + length * step / steps, distances[i - 1] + length * (step + 1) / steps));
 			}
 		}
 		double total = distances[piece.to] - distances[piece.from];
@@ -152,36 +154,36 @@ class SurfaceFinder {
 					}
 					Coordinate at = between(leg.coordinates().get(i - 1), leg.coordinates().get(i), fraction);
 					Position position = new Position(at.lon() * lonScale, at.lat() * METERS_PER_DEGREE,
-						sections.isEmpty() ? Surface.UNKNOWN : sections.get(section).surface());
+						sections.isEmpty() ? UNKNOWN : sections.get(section));
 					cells.computeIfAbsent(Cell.of(position.x, position.y), _ -> new ArrayList<>()).add(position);
 				}
 			}
 		}
 
 		/** Null if the route is too far away. */
-		private @Nullable Surface closest(Coordinate point) {
+		private @Nullable SurfaceSection closest(Coordinate point) {
 			double x = point.lon() * lonScale;
 			double y = point.lat() * METERS_PER_DEGREE;
 			Cell cell = Cell.of(x, y);
 			double best = TOLERANCE_METERS;
-			Surface surface = null;
+			SurfaceSection way = null;
 			for (long column = cell.column - 1; column <= cell.column + 1; column++) {
 				for (long row = cell.row - 1; row <= cell.row + 1; row++) {
 					for (Position position : cells.getOrDefault(new Cell(column, row), List.of())) {
 						double distance = Math.hypot(position.x - x, position.y - y);
 						if (distance <= best) {
 							best = distance;
-							surface = position.surface;
+							way = position.way;
 						}
 					}
 				}
 			}
-			return surface;
+			return way;
 		}
 	}
 
 	/** In meters. */
-	private record Position(double x, double y, Surface surface) {
+	private record Position(double x, double y, SurfaceSection way) {
 	}
 
 	private record Cell(long column, long row) {

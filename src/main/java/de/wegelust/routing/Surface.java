@@ -24,4 +24,8 @@ public enum Surface {
 			case null, default -> UNKNOWN;
 		};
 	}
+
+	public boolean isPaved() {
+		return this == ASPHALT || this == PAVING_STONES || this == COBBLESTONE;
+	}
 }

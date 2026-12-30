@@ -853,6 +853,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<section class="surfaces surfaces--compact" id="surfaces" aria-labelledby="surfaces-title" hidden>
 			<h3 class="surfaces__title" id="surfaces-title">Untergrund</h3>
 		</section>
+		<!--/* filled by the script, for mountain bikes */-->
+		<section class="surfaces surfaces--compact" id="trails" aria-labelledby="trails-title" hidden>
+			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
+		</section>
 		<form id="save" class="save">
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
 			<button class="button" type="submit">Speichern</button>
@@ -926,13 +930,13 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<div th:replace="~{fragments/layer :: layer('mtb-trails', 'MTB-Trails')}"></div>
 			<div class="trail-legend" id="mtb-trails-legend" hidden>
 				<ul class="trail-legend__list" aria-label="Schwierigkeit der Trails">
-					<li class="trail-legend__item" data-difficulty="S0">S0</li>
-					<li class="trail-legend__item" data-difficulty="S1">S1</li>
-					<li class="trail-legend__item" data-difficulty="S2">S2</li>
-					<li class="trail-legend__item" data-difficulty="S3">S3</li>
-					<li class="trail-legend__item" data-difficulty="S4">ab S4</li>
+					<li class="trail-legend__item" data-trail="S0">S0</li>
+					<li class="trail-legend__item" data-trail="S1">S1</li>
+					<li class="trail-legend__item" data-trail="S2">S2</li>
+					<li class="trail-legend__item" data-trail="S3">S3</li>
+					<li class="trail-legend__item" data-trail="S4">ab S4</li>
 				</ul>
-				<p class="trail-legend__item trail-legend__item--unknown" data-difficulty="UNKNOWN">Pfad ohne Angabe</p>
+				<p class="trail-legend__item trail-legend__item--unknown" data-trail="UNKNOWN">Pfad ohne Angabe</p>
 			</div>
 			<p class="map-popover__note map-popover__note--layer" id="mtb-trails-note" role="status" hidden>Näher heranzoomen</p>
 			<div th:replace="~{fragments/layer :: layer('hillshading', 'Relief')}"></div>

@@ -180,6 +180,7 @@
 	</details>
 	<details th:replace="~{:: climbs}"></details>
 	<details th:replace="~{:: surfaces}"></details>
+	<th:block th:if="${tour.bike.name() == 'MTB'}"><details th:replace="~{:: trails}"></details></th:block>
 	<th:block th:replace="~{:: pictures(${'/touren/' + tour.id})}"></th:block>
 	<details class="group disclosure" th:data-related="@{/touren/{id}/fahrten(id=${tour.id})}">
 		<summary class="group__title group__bar">Fahrten</summary>
@@ -247,6 +248,7 @@
 
 	<details th:replace="~{:: climbs}"></details>
 	<details th:replace="~{:: surfaces}"></details>
+	<th:block th:if="${recording.bike.name() == 'MTB'}"><details th:replace="~{:: trails}"></details></th:block>
 
 	<th:block th:replace="~{:: pictures(${'/aufzeichnungen/' + recording.id})}"></th:block>
 
@@ -332,6 +334,11 @@
 <details class="group disclosure" id="tour-surfaces" th:fragment="surfaces" hidden>
 	<summary class="group__title group__bar">Untergrund <span class="hint surfaces__short"></span></summary>
 	<p class="hint" data-surfaces-pending hidden>Wegelust sucht noch die passenden Wege. Der Untergrund erscheint hier von selbst.</p>
+</details>
+
+<!--/* filled by the script, for mountain bikes */-->
+<details class="group disclosure" id="tour-trails" th:fragment="trails" hidden>
+	<summary class="group__title group__bar">Trails <span class="hint surfaces__hardest"></span></summary>
 </details>
 
 <th:block th:fragment="actions(path, title)">

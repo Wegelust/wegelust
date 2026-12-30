@@ -281,9 +281,9 @@ Schritt 2: Mit MTB planen
 
 Schritt 3: Schwierigkeit der Route
 
-- [ ] `BRouterClient` liest neben dem Untergrund auch `mtb:scale`
-- [ ] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
-- [ ] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
+- [x] `BRouterClient` liest neben dem Untergrund auch `mtb:scale`
+- [x] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
+- [x] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
 
 Schritt 4: Auf gut Glück
 

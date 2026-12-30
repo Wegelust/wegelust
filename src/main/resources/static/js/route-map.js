@@ -79,7 +79,8 @@ const TRAIL_ALLOWED = ["all", ["!=", ["get", "bicycle"], "no"],
 const HAS_LEVEL = ["in", ["slice", ["coalesce", ["get", "mtb_scale"], ""], 0, 1], ["literal", TRAIL_LEVELS]];
 const IS_TRAIL = ["all", TRAIL_ALLOWED, HAS_LEVEL];
 /** Nobody has entered yet how difficult these paths are. */
-const IS_UNKNOWN_TRAIL = ["all", TRAIL_ALLOWED, ["!", HAS_LEVEL], ["==", ["get", "class"], "path"], ["==", ["get", "subclass"], "path"]];
+const IS_UNKNOWN_TRAIL = ["all", TRAIL_ALLOWED, ["!", HAS_LEVEL], ["==", ["get", "class"], "path"],
+	["==", ["get", "subclass"], "path"], ["!=", ["get", "surface"], "paved"]];
 const TRAIL_LAYERS = ["mtb-trails-unknown", "mtb-trails-outline", "mtb-trails", "mtb-trails-labels"];
 /** Borders on the satellite image, by the admin level of OpenStreetMap: 4 are the federal states, 2 the countries. */
 const BORDERS = [
