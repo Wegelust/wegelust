@@ -22,6 +22,7 @@ import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
 import { createRoutePreview } from "./route-preview.js";
+import { createSearchStatus } from "./search-status.js";
 import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
@@ -213,7 +214,8 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 /** Whether round trips or trips are looked for, instead of planning a route. */
 const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
-const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, {
+const searchStatus = createSearchStatus();
+const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, {
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
 });
@@ -259,7 +261,7 @@ function showSuggestion(suggestion) {
 	}
 }
 
-const trips = createTrips(routeMap, bikeProfile, myLocation, {
+const trips = createTrips(routeMap, bikeProfile, myLocation, searchStatus, {
 	onApply(variant, criteria) {
 		const applied = [...variant.waypoints];
 		waypoints = applied;

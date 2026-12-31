@@ -7,7 +7,6 @@ import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
-import de.wegelust.search.Search;
 import de.wegelust.search.SearchQueue;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
@@ -61,7 +60,7 @@ class SearchApiController {
 			request.ways(),
 			supply == null ? null : new Supply(supply.types(), supply.maxDistanceMeters(),
 				supply.maxGapMeters(), supply.halfway()));
-		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(),
+		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(), suggestions.expectedDuration(criteria),
 			search -> suggestions.suggest(user.id(), criteria, search));
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), LineJson.toArrays(suggestion.coordinates()),
@@ -79,7 +78,8 @@ class SearchApiController {
 			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 			supply == null ? null
 				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
-		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), search -> trips.plan(criteria, search));
+		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), trips.expectedDuration(),
+			search -> trips.plan(criteria, search));
 		TripService.Problem problem = result.problem();
 		return new TripResponse(
 			result.variants().stream()
@@ -100,8 +100,9 @@ class SearchApiController {
 	/** Of the suggestions or trips that are calculated for this user. Empty if there is nothing. */
 	@GetMapping("/searches/progress")
 	Map<String, Object> searchProgress(@AuthenticationPrincipal SignedInUser user, HttpSession session) {
-		Search.Progress progress = searches.progress(searcher(user, session));
-		return progress == null ? Map.of() : Map.of("step", progress.step(), "done", progress.done());
+		SearchQueue.Status status = searches.status(searcher(user, session));
+		return status == null ? Map.of() : Map.of("step", status.progress().step(), "done", status.progress().done(),
+			"ahead", status.ahead(), "remainingSeconds", status.remaining().toSeconds(), "elapsedSeconds", status.elapsed().toSeconds());
 	}
 
 	@DeleteMapping("/searches")

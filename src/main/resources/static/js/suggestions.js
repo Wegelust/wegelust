@@ -1,4 +1,4 @@
-import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
+import { findSuggestions, stopSearch } from "./api.js";
 import { SUGGESTION_COLORS, token } from "./colors.js";
 import { element } from "./dom.js";
 import { commonRange, createElevationPreview } from "./elevation-preview.js";
@@ -10,7 +10,6 @@ import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
 import { createSurfacesPreview, showSurfaces, showTrails, trailsOf } from "./surfaces.js";
 
-const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 
 /** The supplies of a round trip and their alternatives, which it does not lead to. */
@@ -45,10 +44,11 @@ const MISSING_TRAILS = {
  * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
  * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
  * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
+ * `searchStatus` tells when a search has to wait.
  * `onSelect` receives the selected one with its `color`, or null if none is visible. `onHoverSurface` and `onHoverTrail`
  * receive what is below the pointer in its lists, or null. `isSupplyOpen` tells whether the popover of a supply is open.
  */
-export function createSuggestions(routeMap, bikeProfile, location, {
+export function createSuggestions(routeMap, bikeProfile, location, searchStatus, {
 	onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
 }) {
 	const section = document.querySelector("#suggestions");
@@ -75,6 +75,8 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 	let marker = null;
 	let suggestions = [];
 	let search = null;
+	/** Stops telling that the search has to wait. */
+	let endStatus = () => {};
 	/** Whether the map has made room for the elevation profile, which appears with the first selected round trip. */
 	let madeRoom = false;
 	/** Length of the round trips that are being calculated. */
@@ -134,27 +136,9 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 		}
 	}
 
-	/** Tells while the search has to wait for those of others. */
-	async function tellWaiting(signal) {
-		let waiting = false;
-		do {
-			await new Promise((resolve) => setTimeout(resolve, 1000));
-			if (signal.aborted || search?.signal !== signal) {
-				return;
-			}
-			const { step } = await loadSearchProgress(signal).catch(() => ({}));
-			if (search?.signal !== signal) {
-				return;
-			}
-			if (waiting !== (step === "WAITING")) {
-				waiting = !waiting;
-				showStatus(waiting ? "Eine andere Suche läuft noch, deine beginnt danach." : SEARCHING);
-			}
-		} while (waiting);
-	}
-
 	/** Resolves when the server has stopped the search. */
 	function clear() {
+		endStatus();
 		let stopped = Promise.resolve();
 		if (search) {
 			search.abort();
@@ -356,8 +340,7 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 		routeMap.fit(animation.area(start, searchedDistance), { animate: true });
 		showSearch();
 		showHint();
-		showStatus(SEARCHING);
-		tellWaiting(current.signal);
+		endStatus = searchStatus.follow(current.signal, clear);
 		try {
 			const result = await findSuggestions(criteria, current.signal);
 			if (current.signal.aborted) {
@@ -395,6 +378,7 @@ export function createSuggestions(routeMap, bikeProfile, location, {
 			}
 		} finally {
 			if (search === current) {
+				endStatus();
 				search = null;
 				showSearch();
 				showHint();
