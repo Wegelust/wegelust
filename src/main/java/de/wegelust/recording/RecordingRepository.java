@@ -62,6 +62,21 @@ public class RecordingRepository {
 		return lines;
 	}
 
+	/** Where the rides of the year before the latest one have started and ended, the oldest first. */
+	public List<RideEnds> findEndsOfLastYear(long userId) {
+		return jdbc.sql("""
+				select started_at, simplified -> 0 ->> 0 as start_lon, simplified -> 0 ->> 1 as start_lat,
+				  simplified -> -1 ->> 0 as end_lon, simplified -> -1 ->> 1 as end_lat
+				from recording where user_id = :userId and jsonb_array_length(simplified) > 1
+				  and started_at > (select max(started_at) from recording where user_id = :userId) - interval '365 days'
+				order by started_at, id""")
+			.param("userId", userId)
+			.query((rs, _) -> new RideEnds(rs.getTimestamp("started_at").toInstant(),
+				new Coordinate(rs.getDouble("start_lon"), rs.getDouble("start_lat")),
+				new Coordinate(rs.getDouble("end_lon"), rs.getDouble("end_lat"))))
+			.list();
+	}
+
 	/** Like the coordinates, but with few points. */
 	public Map<Long, List<Coordinate>> findAllSimplified(long userId) {
 		return simplifiedLines.findAll("recording", userId);

@@ -324,7 +324,8 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 
 ### Später
 
-- Oft genutzte Orte im Suchfeld vorschlagen, z. B. den üblichen Start oder ein beliebtes Café als Ziel.
+- Im Suchfeld auch beliebte Orte unterwegs vorschlagen, z. B. ein Café, in dem oft Pause ist. Zuhause, häufige Starts und Ziele gibt es schon.
+- Das erkannte Zuhause ändern oder ausblenden und eigenen Orten einen Namen geben, z. B. „Büro“.
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - Gefahrene Strecken der Apple Watch ohne Handgriff übernehmen. Der Abruf von Garmin und eine erste App für das iPhone sind gebaut. Beides steht in [RIDE-SYNC.md](RIDE-SYNC.md).

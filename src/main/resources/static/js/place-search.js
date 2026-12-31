@@ -1,6 +1,6 @@
-import { searchPlaces } from "./api.js";
+import { loadFrequentPlaces, searchPlaces } from "./api.js";
 import { element } from "./dom.js";
-import { LOCATION_ICON } from "./icons.js";
+import { HOME_ICON, LOCATION_ICON } from "./icons.js";
 
 /** While somebody is typing there is no request for each letter. */
 const TYPING_MILLIS = 120;
@@ -44,6 +44,11 @@ export function createPlaceSearch(routeMap) {
 	let previewTimer = 0;
 	/** Where the map was before it has moved to a hit. */
 	let view = null;
+	/** Null until they are loaded. Without them everything else still works. */
+	let frequent = null;
+	const loaded = loadFrequentPlaces().catch(() => ({ home: null, starts: [], destinations: [] })).then((places) => {
+		frequent = places;
+	});
 
 	function hidePreview() {
 		clearTimeout(previewTimer);
@@ -78,11 +83,12 @@ export function createPlaceSearch(routeMap) {
 	}
 
 	/**
-	 * `name` tells what the field is for. With `locate` the location of the user can be chosen as well. `onChoose` receives a
+	 * `name` tells what the field is for. As `role` "start" or "destination" it suggests the home of the user and other places
+	 * where their rides often start or end, before anything is typed. With `locate` the location of the user can be chosen as well. `onChoose` receives a
 	 * place with `lon`, `lat` and `label`, which is null for that location. `onCancel` is called after Escape, `onLeave` when
 	 * the field has lost the focus without a choice.
 	 */
-	return function createField({ name, value = "", locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
+	return function createField({ name, value = "", role = null, locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
 		const input = element("input", "field__input stop__search");
 		input.type = "text";
 		input.value = value;
@@ -193,17 +199,30 @@ export function createPlaceSearch(routeMap) {
 				}
 				return;
 			}
-			onChoose({ lon: option.lon, lat: option.lat, label: option.label });
+			onChoose({ lon: option.lon, lat: option.lat, label: option.label ?? null });
 		}
 
-		const ownLocation = () => (locate ? [{ name: "Mein Standort", icon: LOCATION_ICON, locate: true }] : []);
+		const home = () => (role && frequent?.home ? [{ ...frequent.home, icon: HOME_ICON }] : []);
+		const ownPlaces = () => [
+			...home(),
+			...({ start: frequent?.starts, destination: frequent?.destinations }[role] ?? []),
+			...(locate ? [{ name: "Mein Standort", icon: LOCATION_ICON, locate: true }] : []),
+		];
+		/** Somebody may also type it. */
+		const homeNamed = (text) => home().filter(() => "zuhause".startsWith(text.toLowerCase().replaceAll(" ", "")));
 
 		async function search() {
 			const text = input.value.trim();
 			stopSearch();
 			if (text.length < MIN_LENGTH) {
-				found = null;
-				show(text ? [] : ownLocation());
+				found = text;
+				show(text ? [] : ownPlaces());
+				if (!text && !frequent) {
+					await loaded;
+					if (document.activeElement === input && !input.value.trim() && !done) {
+						show(ownPlaces());
+					}
+				}
 				return;
 			}
 			const current = new AbortController();
@@ -211,7 +230,8 @@ export function createPlaceSearch(routeMap) {
 			const center = view?.center ?? routeMap.map.getCenter();
 			const { lng: lon, lat } = center.wrap();
 			try {
-				const places = await searchPlaces({ text, lon, lat, zoom: view?.zoom ?? routeMap.map.getZoom() }, current.signal);
+				const places = [...homeNamed(text),
+					...await searchPlaces({ text, lon, lat, zoom: view?.zoom ?? routeMap.map.getZoom() }, current.signal)];
 				if (current.signal.aborted) {
 					return;
 				}

@@ -2,6 +2,7 @@ package de.wegelust.geocoding;
 
 import com.sun.net.httpserver.HttpServer;
 import de.wegelust.WegelustProperties;
+import de.wegelust.geo.Coordinate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -117,6 +118,16 @@ class GeocoderTest {
 		respond(hit(8.40, 49.0, street + "\"Karlsruhe\""), hit(8.42, 49.0, street + "\"Karlsruhe\""), hit(8.5, 49.1, street + "\"Bruchsal\""));
 
 		assertThat(search.search("bahnhofstr", KARLSRUHE)).extracting(FoundPlace::details).containsExactly("Karlsruhe", "Bruchsal");
+	}
+
+	@Test
+	void findsTheStreetAtAPosition() {
+		respond(hit(8.42, 49.0, "\"type\": \"street\", \"name\": \"Hauptstraße\", \"district\": \"Rüppurr\", \"city\": \"Karlsruhe\", \"countrycode\": \"DE\""));
+
+		assertThat(search.findStreet(new Coordinate(8.4201, 49.0001))).get()
+			.extracting(FoundPlace::name, FoundPlace::details, FoundPlace::label)
+			.containsExactly("Hauptstraße", "Rüppurr, Karlsruhe", "Hauptstraße, Karlsruhe");
+		assertThat(queries).singleElement().asString().contains("lon=8.4201", "lat=49.0001", "layer=street");
 	}
 
 	@Test

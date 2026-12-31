@@ -87,6 +87,16 @@ public class Geocoder {
 		return places;
 	}
 
+	/**
+	 * The street at this position.
+	 *
+	 * @throws GeocodingException if that is not possible at the moment
+	 */
+	public Optional<FoundPlace> findStreet(Coordinate position) {
+		return photon.findStreet(position.lon(), position.lat()).stream()
+			.map(hit -> toPlace(hit, Set.of())).filter(Objects::nonNull).findFirst();
+	}
+
 	/** When the data was taken from OpenStreetMap, empty if that is not known. */
 	public Optional<Instant> dataFrom() {
 		return dataFrom.get("", _ -> photon.dataFrom());

@@ -565,11 +565,11 @@ function renderWaypoints() {
 	}
 	const items = waypoints.map((_, index) => createStop(index));
 	if (waypoints.length === 0) {
-		items.push(createMissingPlace("S", "Start", createPlaceField({ name: "Start", locate: myLocation.locateStart, onChoose: chooseStart })));
+		items.push(createMissingPlace("S", "Start", createPlaceField({ name: "Start", role: "start", locate: myLocation.locateStart, onChoose: chooseStart })));
 	}
 	if (waypoints.length < 2 && !returnsToStart(mode())) {
 		items.push(destination ? createDestination()
-			: createMissingPlace("1", "Ziel", createPlaceField({ name: "Ziel", onChoose: chooseDestination })));
+			: createMissingPlace("1", "Ziel", createPlaceField({ name: "Ziel", role: "destination", onChoose: chooseDestination })));
 	}
 	if (returnsToStart(mode())) {
 		const back = element("li", "stop stop--return");
@@ -636,11 +636,13 @@ function createDestination() {
 		}
 	};
 	const position = [destination.lon, destination.lat];
+	// the address of home may be unknown
+	const title = destination.label ?? "Ziel";
 	const pin = element("div", "marker", "1");
-	pin.title = destination.label;
+	pin.title = title;
 	markers.push(routeMap.addMarker(pin, position));
 	return createPlace("1", "Ziel", {
-		title: destination.label, createField: createPlaceField, edit: { onChoose: change },
+		title, createField: createPlaceField, edit: { role: "destination", onChoose: change },
 		onShow: () => routeMap.focus(position),
 		onHover: (hovered) => pin.classList.toggle("marker--highlighted", hovered),
 		onRemove: () => change(null),
@@ -728,6 +730,7 @@ function createStop(index) {
 		}
 		editName(label, createPlaceField, {
 			name, value: name, locate: index === 0 ? myLocation.locateStart : null,
+			role: index === 0 ? "start" : index === waypoints.length - 1 && !returnsToStart(mode()) ? "destination" : null,
 			onChoose: (place) => replaceWaypoint(waypoint, place),
 			onClose: unmark,
 		});

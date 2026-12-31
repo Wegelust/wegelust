@@ -163,7 +163,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 
 	const createStart = () => createPlace("S", "Start", {
 		title: location.isHere(start) ? "Mein Standort" : start.label ?? "Start",
-		createField, edit: { locate: location.locateStart, onChoose: findStart },
+		createField, edit: { role: "start", locate: location.locateStart, onChoose: findStart },
 		onShow: () => routeMap.focus([start.lon, start.lat]),
 		onHover: (hovered) => marker?.getElement().classList.toggle("marker--highlighted", hovered),
 		onRemove() {
@@ -203,7 +203,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		placeList.replaceChildren(start ? createStart() : locating
 			? createMissingPlace("S", "Standort wird gesucht …")
 			: createMissingPlace("S", "Start", createField({
-				name: "Start", locate: location.locateStart,
+				name: "Start", role: "start", locate: location.locateStart,
 				// it may have been set on the map in the meantime
 				onChoose: (place) => start ?? findStart(place),
 			})));

@@ -2,7 +2,7 @@ import { element } from "./dom.js";
 import { REMOVE_ICON } from "./icons.js";
 
 /** Turns the name of a place into a field to search another one, until one is chosen or the field is left. `onClose` is called without a choice. */
-export function editName(label, createField, { name, value, locate, onChoose, onClose = () => {} }) {
+export function editName(label, createField, { name, value, role, locate, onChoose, onClose = () => {} }) {
 	function back() {
 		if (field.isConnected) {
 			field.replaceWith(label);
@@ -10,7 +10,7 @@ export function editName(label, createField, { name, value, locate, onChoose, on
 		onClose();
 	}
 	const field = createField({
-		name, value, locate, onChoose, onLeave: back,
+		name, value, role, locate, onChoose, onLeave: back,
 		onCancel() {
 			back();
 			label.focus();

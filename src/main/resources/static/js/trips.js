@@ -157,7 +157,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 		placeList.replaceChildren(...PLACES.map(([key, symbol, name]) => {
 			if (!places[key]) {
 				return createMissingPlace(symbol, name, search ? null : createField({
-					name, locate: key === "start" ? location.locateStart : null,
+					name, role: key, locate: key === "start" ? location.locateStart : null,
 					// it may have been set on the map in the meantime
 					onChoose(place) {
 						if (!places[key]) {
@@ -171,7 +171,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 				title: key === "start" && location.isHere(places.start) ? "Mein Standort" : places[key].label ?? name,
 				canRemove: search === null,
 				createField, edit: {
-					locate: key === "start" ? location.locateStart : null, onChoose: (place) => findPlace(key, place),
+					role: key, locate: key === "start" ? location.locateStart : null, onChoose: (place) => findPlace(key, place),
 				},
 				onShow: () => routeMap.focus([places[key].lon, places[key].lat]),
 				onHover: (hovered) => pins.get(key)?.classList.toggle("marker--highlighted", hovered),

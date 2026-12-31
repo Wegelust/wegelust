@@ -8,10 +8,12 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.util.UriBuilder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.DateTimeException;
 import java.time.Duration;
@@ -19,6 +21,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 
 /** Photon knows addresses and places from OpenStreetMap. It runs next to Wegelust, so no search leaves the server. */
 @Component
@@ -32,6 +35,8 @@ class PhotonClient {
 		"highway:platform", "highway:traffic_sign", "highway:construction", "highway:motorway_junction", "highway:motorway",
 		"highway:motorway_link", "amenity:bicycle_rental", "amenity:car_sharing", "amenity:parking", "amenity:bicycle_parking",
 		"amenity:charging_station");
+
+	private static final double STREET_KILOMETERS = 0.3;
 
 	/** Answers are read as bytes, because the encoding of a text would depend on the header. */
 	private static final byte[] NOTHING = {'{', '}'};
@@ -58,17 +63,30 @@ class PhotonClient {
 	 * @throws GeocodingException if Photon does not answer
 	 */
 	List<Hit> search(String text, Focus focus, double prominence, int limit) {
+		return find(uri -> uri.path("/api")
+			.queryParam("q", "{text}")
+			.queryParam("lon", focus.lon()).queryParam("lat", focus.lat()).queryParam("zoom", focus.photonZoom())
+			.queryParam("location_bias_scale", prominence)
+			.queryParam("lang", "de").queryParam("limit", limit)
+			.queryParam("osm_tag", EXCLUDED.stream().map(tag -> "!" + tag).toArray())
+			.build(text));
+	}
+
+	/**
+	 * The nearest street, if there is one around the corner.
+	 *
+	 * @throws GeocodingException if Photon does not answer
+	 */
+	List<Hit> findStreet(double lon, double lat) {
+		return find(uri -> uri.path("/reverse")
+			.queryParam("lon", lon).queryParam("lat", lat).queryParam("radius", STREET_KILOMETERS)
+			.queryParam("layer", "street").queryParam("lang", "de").queryParam("limit", 1)
+			.build());
+	}
+
+	private List<Hit> find(Function<UriBuilder, URI> uri) {
 		try {
-			byte[] body = client.get()
-				.uri(uri -> uri.path("/api")
-					.queryParam("q", "{text}")
-					.queryParam("lon", focus.lon()).queryParam("lat", focus.lat()).queryParam("zoom", focus.photonZoom())
-					.queryParam("location_bias_scale", prominence)
-					.queryParam("lang", "de").queryParam("limit", limit)
-					.queryParam("osm_tag", EXCLUDED.stream().map(tag -> "!" + tag).toArray())
-					.build(text))
-				.retrieve()
-				.body(byte[].class);
+			byte[] body = client.get().uri(uri).retrieve().body(byte[].class);
 			return hits(mapper.readTree(body == null ? NOTHING : body));
 		} catch (RestClientException | JacksonException e) {
 			// without its message, which contains what somebody has searched

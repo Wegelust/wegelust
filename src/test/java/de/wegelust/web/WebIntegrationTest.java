@@ -855,6 +855,30 @@ class WebIntegrationTest {
 			.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail", containsString("Klicke stattdessen auf die Karte")));
 	}
 
+	/** Photon does not run in tests, so home is the only place that can be recognized. */
+	@Test
+	void suggestsHome() throws Exception {
+		mvc.perform(get("/api/places/frequent")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.home").isEmpty()).andExpect(jsonPath("$.starts").isEmpty());
+		// the last one is too old
+		for (int day : List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 500)) {
+			insertRide(day, 8.0);
+		}
+		mvc.perform(get("/api/places/frequent")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.home.name").value("Zuhause")).andExpect(jsonPath("$.home.label").isEmpty())
+			.andExpect(jsonPath("$.home.lon").value(8.0)).andExpect(jsonPath("$.destinations").isEmpty());
+		mvc.perform(get("/api/places/frequent").with(user(new SignedInUser(1, "demo", Role.DEMO, false, null))))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.home").isEmpty());
+	}
+
+	private void insertRide(int daysAgo, double lon) {
+		jdbc.sql("""
+				insert into recording (user_id, name, bike, started_at, coordinates, simplified, distance_meters, ascent_meters, content_hash)
+				values (1, 'Fahrt', 'ROAD', timestamptz '2026-06-01 10:00Z' - :days * interval '1 day', :line::jsonb, :line::jsonb, 1, 0, :hash)""")
+			.param("days", daysAgo).param("line", "[[%s, 49.0], [8.1, 49.0], [%s, 49.0]]".formatted(lon, lon)).param("hash", "home" + daysAgo)
+			.update();
+	}
+
 	@Test
 	void helpShowsTheVersion() throws Exception {
 		mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
