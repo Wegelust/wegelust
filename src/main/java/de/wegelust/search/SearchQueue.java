@@ -1,5 +1,6 @@
 package de.wegelust.search;
 
+import io.micrometer.core.instrument.MeterRegistry;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
@@ -31,6 +32,11 @@ public class SearchQueue {
 	private final Map<String, Search> bySearcher = new HashMap<>();
 	private final List<Search> waiting = new ArrayList<>();
 	private @Nullable Search running;
+	private final MeterRegistry metrics;
+
+	SearchQueue(MeterRegistry metrics) {
+		this.metrics = metrics;
+	}
 
 	/**
 	 * Waits until it is the turn of this search.
@@ -50,6 +56,7 @@ public class SearchQueue {
 					changed.await();
 				}
 				search.checkStopped();
+				metrics.timer("wegelust.search.waiting").record(search.elapsed());
 				running = search;
 				search.start();
 			} catch (InterruptedException e) {
@@ -64,11 +71,17 @@ public class SearchQueue {
 		} finally {
 			lock.unlock();
 		}
+		String outcome = "failed";
 		try {
 			T result = work.apply(search);
 			search.checkStopped();
+			outcome = "finished";
 			return result;
+		} catch (CancellationException e) {
+			outcome = "stopped";
+			throw e;
 		} finally {
+			metrics.timer("wegelust.search.duration", "outcome", outcome).record(search.elapsed());
 			lock.lock();
 			try {
 				running = null;
@@ -88,6 +101,7 @@ public class SearchQueue {
 				others++;
 			}
 			if (others > MAX_WAITING || search.isDemo() && waiting.stream().anyMatch(Search::isDemo)) {
+				metrics.counter("wegelust.search.rejected").increment();
 				throw new SearchQueueFullException();
 			}
 		}

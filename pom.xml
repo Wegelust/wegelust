@@ -66,6 +66,11 @@
 			<artifactId>caffeine</artifactId>
 		</dependency>
 		<dependency>
+			<groupId>io.micrometer</groupId>
+			<artifactId>micrometer-registry-prometheus</artifactId>
+			<scope>runtime</scope>
+		</dependency>
+		<dependency>
 			<!-- position, time and orientation of photos -->
 			<groupId>com.drewnoakes</groupId>
 			<artifactId>metadata-extractor</artifactId>

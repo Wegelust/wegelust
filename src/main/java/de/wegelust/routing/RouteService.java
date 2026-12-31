@@ -5,6 +5,9 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.WegelustProperties;
+import io.micrometer.core.instrument.FunctionCounter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import jakarta.annotation.PreDestroy;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +18,7 @@ import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.LongAdder;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -31,7 +35,7 @@ import java.util.List;
 import java.util.Map;
 
 @Service
-public class RouteService {
+public class RouteService implements MeterBinder {
 
 	/** Between the waypoints, as the crow flies. */
 	private static final double MAX_METERS = 5_000_000;
@@ -67,6 +71,8 @@ public class RouteService {
 		// makes room at once, not some time later
 		.executor(Runnable::run)
 		.buildAsync();
+	private final LongAdder rememberedLegs = new LongAdder();
+	private final LongAdder calculatedLegs = new LongAdder();
 
 	@Autowired
 	RouteService(RoutingProvider provider, WegelustProperties properties) {
@@ -336,8 +342,10 @@ public class RouteService {
 		CompletableFuture<RoutingProvider.Leg> own = new CompletableFuture<>();
 		CompletableFuture<RoutingProvider.Leg> known = plannedLegs.asMap().putIfAbsent(key, own);
 		if (known != null) {
+			rememberedLegs.increment();
 			return known;
 		}
+		calculatedLegs.increment();
 		try {
 			own.complete(provider.route(key.from(), key.to(), key.profile()));
 		} catch (Throwable e) {
@@ -371,6 +379,13 @@ public class RouteService {
 			}
 			throw e;
 		}
+	}
+
+	/** How much work the remembered legs save. Those of searches are not remembered. */
+	@Override
+	public void bindTo(MeterRegistry registry) {
+		FunctionCounter.builder("wegelust.planned.legs", rememberedLegs, LongAdder::sum).tag("source", "remembered").register(registry);
+		FunctionCounter.builder("wegelust.planned.legs", calculatedLegs, LongAdder::sum).tag("source", "calculated").register(registry);
 	}
 
 	/** For tests, in which the same leg has different answers. */

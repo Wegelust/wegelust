@@ -4,6 +4,7 @@ import org.springframework.security.web.authentication.AnonymousAuthenticationFi
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -61,6 +62,20 @@ class SecurityConfiguration {
 			.exceptionHandling(errors -> errors
 				.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
 				.accessDeniedHandler((_, response, _) -> response.sendError(HttpStatus.UNAUTHORIZED.value())))
+			.build();
+	}
+
+	/** Metrics are only for the monitoring, which has no login. They have an own port that nobody can reach from outside. */
+	@Bean
+	@Order(2)
+	@ConditionalOnProperty("management.server.port")
+	SecurityFilterChain metrics(HttpSecurity http) {
+		return http
+			.securityMatcher("/actuator/prometheus")
+			.authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+			.requestCache(RequestCacheConfigurer::disable)
+			.securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 			.build();
 	}
 

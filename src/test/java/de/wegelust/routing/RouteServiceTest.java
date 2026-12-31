@@ -2,6 +2,7 @@ package de.wegelust.routing;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -65,6 +66,17 @@ class RouteServiceTest {
 			new SurfaceSection(Surface.UNKNOWN, leg, back),
 			new SurfaceSection(Surface.SAND, back, back + 1000), new SurfaceSection(Surface.ASPHALT, back + 1000, route.distanceMeters()));
 		surfaces.close();
+	}
+
+	@Test
+	void measuresHowManyLegsAreRemembered() {
+		SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+		service.bindTo(metrics);
+		service.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST);
+		service.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST);
+
+		assertThat(metrics.get("wegelust.planned.legs").tag("source", "calculated").functionCounter().count()).isEqualTo(2);
+		assertThat(metrics.get("wegelust.planned.legs").tag("source", "remembered").functionCounter().count()).isEqualTo(1);
 	}
 
 	@Test

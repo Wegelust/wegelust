@@ -1,5 +1,6 @@
 package de.wegelust.search;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -21,7 +22,8 @@ class SearchQueueTest {
 
 	private static final Duration EXPECTED = Duration.ofSeconds(30);
 
-	private final SearchQueue queue = new SearchQueue();
+	private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+	private final SearchQueue queue = new SearchQueue(metrics);
 	private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
 	private final CountDownLatch finish = new CountDownLatch(1);
 	private final List<String> order = new CopyOnWriteArrayList<>();
@@ -54,6 +56,26 @@ class SearchQueueTest {
 		assertThatThrownBy(() -> queue.run("other demo", true, EXPECTED, _ -> "")).isInstanceOf(SearchQueueFullException.class);
 		start("b", false);
 		assertThatThrownBy(() -> queue.run("c", false, EXPECTED, _ -> "")).isInstanceOf(SearchQueueFullException.class);
+	}
+
+	@Test
+	void measuresSearches() throws Exception {
+		CompletableFuture<String> stopped = start("a", false);
+		start("b", false);
+		assertThatThrownBy(() -> queue.run("c", false, EXPECTED, _ -> "")).isInstanceOf(SearchQueueFullException.class);
+		CompletableFuture<String> replacing = start("a", false);
+		finish.countDown();
+		assertThatThrownBy(stopped::join).hasCauseInstanceOf(CancellationException.class);
+		replacing.get();
+		assertThatThrownBy(() -> queue.run("d", false, EXPECTED, _ -> {
+			throw new IllegalStateException();
+		})).isInstanceOf(IllegalStateException.class);
+
+		assertThat(metrics.get("wegelust.search.rejected").counter().count()).isEqualTo(1);
+		assertThat(metrics.get("wegelust.search.waiting").timer().count()).isEqualTo(4);
+		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "finished").timer().count()).isEqualTo(2);
+		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "stopped").timer().count()).isEqualTo(1);
+		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "failed").timer().count()).isEqualTo(1);
 	}
 
 	@Test
