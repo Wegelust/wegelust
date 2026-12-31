@@ -14,7 +14,7 @@ import java.util.List;
  * @param timeZone GPX files contain times in UTC, they are shown in this zone
  */
 @ConfigurationProperties("wegelust")
-public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Places places,
+public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Geocoding geocoding, Places places,
 								Suggestions suggestions, Trips trips, Users users, Garmin garmin, Demo demo) {
 
 	/**
@@ -47,6 +47,10 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 		public int searchParallelism() {
 			return Math.max(1, effectiveParallelism() - 1);
 		}
+	}
+
+	/** @param url of Photon, which finds places by their name */
+	public record Geocoding(URI url) {
 	}
 
 	/**

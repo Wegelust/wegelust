@@ -12,6 +12,7 @@
 		</nav>
 		<p class="message" th:if="${warning != null}"><th:block th:text="${warning}"></th:block>
 			<th:block th:if="${tab == 'maps'}">Trage hier einen neuen ein.</th:block><a th:if="${tab != 'maps'}" th:href="@{/verwaltung/karten}">Neuen eintragen</a></p>
+		<p class="message" th:if="${searchOutdated}">Die Daten für die Suche nach Orten sind älter als zwei Monate. Neue baut <code>scripts/build-search-data.sh</code>.</p>
 		<p class="message message--error" role="alert" th:if="${error != null}" th:text="${error}"></p>
 	</div>
 	<th:block th:if="${tab == 'users'}">

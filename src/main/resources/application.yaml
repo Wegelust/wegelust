@@ -87,6 +87,9 @@ wegelust:
     segments-directory: data/brouter/segments4
     # Simultaneous route calculations, at most 4. 0 uses the number of CPU cores.
     parallelism: 0
+  geocoding:
+    # Photon finds addresses and places by their name, see scripts/build-search-data.sh. Without it everything else still works.
+    url: http://localhost:2322
   places:
     # Supplies and lodgings come from extracts of OpenStreetMap, which are imported into the database.
     geofabrik-url: https://download.geofabrik.de

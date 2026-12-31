@@ -678,7 +678,7 @@ class WebIntegrationTest {
 	@Test
 	void remembersWhatHasBeenChosen() throws Exception {
 		String trip = """
-			{"start": {"lon": 8.4, "lat": 49.0}, "destination": null, "days": 6, "restDays": 1,
+			{"start": {"lon": 8.4, "lat": 49.0, "label": "Karlsruhe"}, "destination": null, "days": 6, "restDays": 1,
 			 "limits": {"distanceMeters": 80000, "ascentMeters": 1200}, "lodgingTypes": ["HOTEL"],
 			 "lodgingDistanceMeters": 1000, "supply": true, "supplyTypes": [], "supplyDistanceMeters": 300,
 			 "supplyGapMeters": 30000}""";
@@ -692,7 +692,7 @@ class WebIntegrationTest {
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
-			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
+			new Remembered.TripForm(new Remembered.Place(8.4, 49.0, "Karlsruhe"), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
 			new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
@@ -840,6 +840,19 @@ class WebIntegrationTest {
 		} finally {
 			jdbc.sql("delete from region where id like 'help-%'").update();
 		}
+	}
+
+	@Test
+	void searchesPlaces() throws Exception {
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \"49.4797, 8.4699\", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$[0].lon").value(8.4699)).andExpect(jsonPath("$[0].kind").value("Koordinaten"));
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \" \", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \"Mannheim\", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail", containsString("Klicke stattdessen auf die Karte")));
 	}
 
 	@Test

@@ -6,6 +6,7 @@ import de.wegelust.analysis.ElevationProfile;
 import de.wegelust.analysis.RideTimes;
 import de.wegelust.export.TourExport;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.geocoding.Geocoder;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.importing.ImportService;
 import de.wegelust.importing.ImportService.ImportResult;
@@ -67,6 +68,7 @@ class PageController {
 	private final SettingsRepository settings;
 	private final RegionService regions;
 	private final RoutingData routingData;
+	private final Geocoder places;
 	private final MapPage page;
 	private final PictureService pictures;
 	private final AchievementService achievements;
@@ -74,7 +76,7 @@ class PageController {
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
-				   RegionService regions, RoutingData routingData, MapPage page,
+				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page,
 				   PictureService pictures, AchievementService achievements, JsonMapper mapper) {
 		this.properties = properties;
 		this.tours = tours;
@@ -85,6 +87,7 @@ class PageController {
 		this.settings = settings;
 		this.regions = regions;
 		this.routingData = routingData;
+		this.places = places;
 		this.page = page;
 		this.pictures = pictures;
 		this.achievements = achievements;
@@ -296,6 +299,7 @@ class PageController {
 		// without those that wait for their first import
 		model.addAttribute("regions", regions.findAll().stream().filter(region -> region.importedAt() != null).toList());
 		model.addAttribute("routingData", routingData.period().orElse(null));
+		model.addAttribute("searchDataFrom", places.dataFrom().orElse(null));
 		return page.show("help", user, model);
 	}
 

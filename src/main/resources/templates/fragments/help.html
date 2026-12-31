@@ -21,6 +21,13 @@
 				  th:with="oldest=${@format.shortDate(routingData.oldest)}, newest=${@format.shortDate(routingData.newest)}"
 				  th:text="${oldest == newest ? newest : oldest + ' bis ' + newest}"></span>
 		</li>
+		<li class="rows__item data-source">
+			<div>
+				<strong>Suche nach Orten</strong>
+				<p class="hint">Quelle: <a href="https://github.com/komoot/photon" target="_blank" rel="noopener">Photon</a></p>
+			</div>
+			<span class="data-source__date" th:text="${searchDataFrom == null ? 'Unbekannt' : @format.shortDate(searchDataFrom)}"></span>
+		</li>
 		<li class="rows__item data-source" th:if="${regions.isEmpty()}">
 			<div>
 				<strong>Verpflegung und Unterkünfte</strong>
