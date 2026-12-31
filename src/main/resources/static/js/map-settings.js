@@ -1,6 +1,6 @@
 import { updateMapSettings } from "./api.js";
 
-/** The page with the behavior of the map. Each choice applies and is saved at once. `onChange` receives the values. */
+/** The page with the look and behavior of the map. Each choice applies and is saved at once. `onChange` receives the values. */
 export function setupMapSettings({ onChange }) {
 	const form = document.querySelector("#map-settings-form");
 	const errorMessage = document.querySelector("#map-settings-error");

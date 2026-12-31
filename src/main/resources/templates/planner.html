@@ -6,7 +6,7 @@
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-scrolling="${mapSettings.scrolling}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}">
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -261,7 +261,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<a class="forward" th:href="@{/einstellungen/karte}" th:attrappend="aria-current=${view == 'map-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="m3 5 4.75-2 4.5 2L17 3v12l-4.75 2-4.5-2L3 17zM7.75 3v12M12.25 5v12"/></svg>
 		<span class="group__title">Karte</span>
-		<span class="hint">Scrollen, Standort</span>
+		<span class="hint">Aussehen, Scrollen, Standort</span>
 		<span class="forward__state" id="map-settings-state" th:classappend="${mapSettings.equals(mapDefaults) ? '' : 'is-changed'}"
 			  th:text="${mapSettings.equals(mapDefaults) ? 'Standard' : 'Angepasst'}"></span>
 		<span class="forward__state forward__state--blocked" id="location-state" hidden><span class="forward__state-label">Standort</span> Gesperrt</span>
@@ -311,6 +311,16 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</a>
 	</header>
 	<form class="group" id="map-settings-form">
+		<fieldset class="map-styles">
+			<legend class="map-styles__legend">Aussehen</legend>
+			<label class="map-style" th:each="option : ${ {'CYCLING', 'CLASSIC'} }">
+				<input class="map-style__input" type="radio" name="mapStyle" autocomplete="off" th:value="${option}"
+					   th:checked="${mapSettings.mapStyle.name() == option}" th:data-default="${mapDefaults.mapStyle.name() == option}">
+				<img class="map-style__image" th:src="@{${option == 'CYCLING' ? '/images/map-cycling.jpg' : '/images/map-classic.jpg'}}" alt="" width="320" height="200">
+				<span class="map-style__name" th:text="${option == 'CYCLING' ? 'Fahrrad' : 'Klassisch'}"></span>
+			</label>
+		</fieldset>
+		<p class="hint">Auf der Fahrradkarte sind Radwege grün, Feld- und Waldwege braun. Unbefestigte Wege sind gestrichelt.</p>
 		<fieldset class="switch switch--row">
 			<legend class="switch__legend">Scrollen</legend>
 			<div class="switch__options">
@@ -904,11 +914,11 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 </dialog>
 
 <div class="map-control">
-	<p class="map-control__note message" id="satellite-note" role="status" hidden>Esri liefert gerade keine Satellitenbilder. Du siehst die Standardkarte.</p>
+	<p class="map-control__note message" id="satellite-note" role="status" hidden>Esri liefert gerade keine Satellitenbilder. Du siehst die normale Karte.</p>
 	<fieldset class="switch" id="base-map">
 		<legend class="visually-hidden">Karte</legend>
 		<div class="switch__options">
-			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Standard</span></label>
+			<label class="switch__option"><input type="radio" name="base-map" value="standard" checked><span>Karte</span></label>
 			<label class="switch__option" th:title="${satelliteUrl != null ? null : 'Ausgeschaltet, dafür ist ein API-Key nötig'}"><input type="radio" name="base-map" value="satellite" th:disabled="${satelliteUrl == null}"><span>Satellit</span></label>
 		</div>
 	</fieldset>
