@@ -363,12 +363,20 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
    DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh
    ```
 
-5. In einem zweiten Terminal `ssh admin@SERVER` testen. Klappt es, dort den Befehl aus der Ausgabe ausführen, der root aussperrt.
+5. Den Server in der eigenen `~/.ssh/config` eintragen, alle weiteren Befehle nutzen diesen Namen:
+
+   ```
+   Host wegelust
+     HostName wegelust.de
+     User admin
+   ```
+
+   In einem zweiten Terminal `ssh wegelust` testen. Klappt es, dort den Befehl aus der Ausgabe ausführen, der root aussperrt.
 6. Kacheln laden (`systemctl start --no-block wegelust-segments`) und warten, bis sie da sind.
 7. Token bei GitHub nur mit `read:packages` erzeugen und damit auf dem Server `sudo -u deploy docker login ghcr.io`.
 8. GitHub: Environment `production` anlegen, nur für den Branch `main`. **Vorher prüfen:** Für private Repositories geht das laut GitHub nur mit Pro oder Team, nicht mit Free. Ohne Environment bleiben nur Secrets des Repositorys, und dann kommt jeder Workflow auf jedem Branch an den SSH-Schlüssel. Alternative: das Repository vorher öffentlich machen. Secrets: `SSH_KEY` (privater Schlüssel der Action), `SSH_HOST_KEY` (letzte Zeile der Ausgabe des Skripts, ab `wegelust.de ssh-ed25519`), `SSH_HOST` (`wegelust.de`).
 9. `online` nach `main` bringen, unter Actions „Deploy“ starten.
-10. Link für den Admin: `ssh admin@wegelust.de`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
+10. Link für den Admin: `ssh wegelust`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
 
 **Danach prüfen:** Zertifikat und Umleitung von `www`, Port-Scan von außen (`nmap -Pn wegelust.de`, nur 22, 80, 443), Neustart des Servers, Tempo der Suche. Auch über IPv6: Nach 11 falschen Anmeldungen von einem Rechner muss ein anderer sich noch anmelden können. Sonst sieht Wegelust nur die Adresse von Docker.
 

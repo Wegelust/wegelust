@@ -204,7 +204,7 @@ systemctl enable --now wegelust-segments.timer
 cat <<INFO
 
 Done. What is left:
-- Sign in with "ssh admin@$DOMAIN". Only if that works, keep root from signing in:
+- Add the host "wegelust" with the user admin to your SSH configuration and sign in with "ssh wegelust". Only if that works, keep root from signing in:
   echo "PermitRootLogin no" | sudo tee /etc/ssh/sshd_config.d/09-root.conf && sudo systemctl reload ssh
 - Load the segments, that takes a while: systemctl start --no-block wegelust-segments
   Progress: journalctl -fu wegelust-segments
