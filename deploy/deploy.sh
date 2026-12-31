@@ -7,6 +7,13 @@ images="$1"
 version="$2"
 cd "$(dirname "$0")"
 
+# The logs would otherwise be kept for longer than 14 days.
+if ! cmp -s journald.conf /etc/systemd/journald.conf.d/wegelust.conf; then
+  echo "The journal is not set up yet, or journald.conf has changed. Run this once as admin on the server:" >&2
+  echo "  sudo install -D -m 644 $PWD/journald.conf /etc/systemd/journald.conf.d/wegelust.conf && sudo systemctl restart systemd-journald" >&2
+  exit 1
+fi
+
 # before the images change, so that it belongs to the version that is still running
 if [ ! -f compose.override.yaml ]; then
   echo "This is the first deployment, there is nothing to save"
