@@ -14,6 +14,9 @@ if ! cmp -s journald.conf /etc/systemd/journald.conf.d/wegelust.conf; then
   exit 1
 fi
 
+# Docker would create it as root, but the database of Photon is uploaded by another user, see build-search-data.sh
+if [ ! -d photon ]; then install -d -m 2775 -g docker photon; fi
+
 # before the images change, so that it belongs to the version that is still running
 if [ ! -f compose.override.yaml ]; then
   echo "This is the first deployment, there is nothing to save"
@@ -42,9 +45,13 @@ YAML
 docker compose -f compose.yaml -f compose.next.yaml pull --quiet
 mv compose.next.yaml compose.override.yaml
 
-docker compose up --detach --wait --wait-timeout 300
+# all but Photon, everything else works without the search
+docker compose up --detach --wait --wait-timeout 300 postgres brouter app caddy
 # A changed file is not noticed, and a new one is not visible in a running container.
 docker compose up --detach --wait --force-recreate --no-deps caddy
+if ! docker compose up --detach --wait --wait-timeout 120 photon; then
+  echo "WARNING: Photon does not start, so places cannot be searched. See docker compose logs photon" >&2
+fi
 
 # Only after a successful start: after several failed ones the oldest may be the only one from before a migration.
 if [ -d backups ]; then

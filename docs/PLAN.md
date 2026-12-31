@@ -16,6 +16,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Routing | BRouter als eigener Container, Zugriff per HTTP | Keine fremden Limits, eigene Profile, der Startpunkt bleibt lokal. |
 | Gebiet | BRouter-Segmente `E5_N45`, `E5_N50`, `E10_N45`, `E10_N50` | Fast ganz Deutschland, Schweiz, große Teile Österreichs. Erweiterbar durch weitere Segmentdateien. |
 | POIs | Eigene Datenbank, gefüllt aus Auszügen von Geofabrik. Anfangs die öffentliche Overpass API. | Keine Anfrage verlässt den Server, und niemand weist sie ab. Einzelheiten stehen in [ONLINE.md](ONLINE.md#orte-in-der-datenbank). |
+| Suche nach Orten | Photon als eigener Dienst, für DACH und Elsass. Die Datenbank baut ein Skript einmal im Monat auf dem eigenen Rechner. | Schnell genug für Vorschläge beim Tippen, und kein Suchtext verlässt den Server. Der öffentliche Nominatim verbietet Vorschläge beim Tippen. Eine eigene Suche in PostgreSQL müsste die Reihenfolge der Treffer selbst lösen. |
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, dazu 3D-Gelände, alle drei aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Ihre Deckkraft ist neben dem Namen aufklappbar, weil das Relief in den Alpen sonst Straßen verdeckt. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. Das 3D-Gelände ist um 30 % überhöht, damit auch Mittelgebirge zu erkennen sind. Beim Einschalten kippt die Karte. |
 | Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
@@ -323,6 +324,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 
 ### Später
 
+- Oft genutzte Orte im Suchfeld vorschlagen, z. B. den üblichen Start oder ein beliebtes Café als Ziel.
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
 - Gefahrene Strecken der Apple Watch ohne Handgriff übernehmen. Der Abruf von Garmin und eine erste App für das iPhone sind gebaut. Beides steht in [RIDE-SYNC.md](RIDE-SYNC.md).
@@ -342,6 +344,6 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 
 ## Datenschutz
 
-Orte und Routen kommen vom eigenen Server, dafür geht keine Position an andere. Von Geofabrik lädt er nur ganze Regionen.
+Orte, Routen und die Suche nach Adressen kommen vom eigenen Server, dafür geht keine Position und kein Suchtext an andere. Von Geofabrik lädt er nur ganze Regionen.
 
 Karten lädt der Browser direkt bei ihren Anbietern. Sie sehen die IP-Adresse und den Kartenausschnitt.

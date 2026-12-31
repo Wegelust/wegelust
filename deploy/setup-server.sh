@@ -30,7 +30,7 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q ca-certificates curl nftables openssl sudo unattended-upgrades
+apt-get install -y -q ca-certificates curl nftables openssl rsync sudo unattended-upgrades
 
 echo "Docker"
 if ! command -v docker > /dev/null; then

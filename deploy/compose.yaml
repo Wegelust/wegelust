@@ -45,6 +45,7 @@ services:
       WEGELUST_BASE_URL: https://${DOMAIN:?}
       WEGELUST_BROUTER_URL: http://brouter:17777
       WEGELUST_BROUTER_SEGMENTS_DIRECTORY: /segments
+      WEGELUST_GEOCODING_URL: http://photon:2322
       WEGELUST_DEMO_USERNAME: ${WEGELUST_DEMO_USERNAME:-demo}
       WEGELUST_DEMO_PASSWORD: ${WEGELUST_DEMO_PASSWORD:-}
       # Empty: nobody can fetch rides from Garmin, see docs/RIDE-SYNC.md
@@ -90,6 +91,31 @@ services:
     read_only: true
     tmpfs: [/tmp]
     mem_limit: 1536m
+    logging: *logging
+
+  # Finds addresses and places by their name.
+  photon:
+    image: eclipse-temurin:25-jre
+    restart: unless-stopped
+    # Its database and the program itself come from scripts/build-search-data.sh. Waits until they are there.
+    entrypoint: ["bash", "-c", "until [ -f /photon/current/photon.jar ]; do sleep 5; done; exec java -Xmx512m -jar /photon/current/photon.jar serve -data-dir /photon/current -listen-ip 0.0.0.0"]
+    volumes:
+      - ./photon:/photon
+    networks: [internal]
+    healthcheck:
+      # healthy without a database, everything else works without it
+      test: ["CMD", "bash", "-c", "[ ! -f /photon/current/photon.jar ] || exec 3<>/dev/tcp/127.0.0.1/2322"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    cap_drop: [ALL]
+    # The files belong to the user who has uploaded them.
+    cap_add: [DAC_OVERRIDE]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    tmpfs: [/tmp]
+    mem_limit: 1g
     logging: *logging
 
   postgres:
