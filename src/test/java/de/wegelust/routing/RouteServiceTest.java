@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -132,6 +133,36 @@ class RouteServiceTest {
 	}
 
 	@Test
+	void triesFailedLegsAgain() {
+		AtomicInteger calculated = new AtomicInteger();
+		RouteService unreliable = new RouteService((from, to, _) -> {
+			if (calculated.incrementAndGet() == 1) {
+				throw RoutingException.unavailable("Nicht erreichbar", null);
+			}
+			return new RoutingProvider.Leg(List.of(from, to), 0);
+		}, 4);
+		assertThatThrownBy(() -> unreliable.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET)).hasMessage("Nicht erreichbar");
+		assertThat(unreliable.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET).coordinates()).hasSize(2);
+		unreliable.close();
+	}
+
+	@Test
+	void doesNotRememberMoreThanFitsIntoTheMemory() {
+		AtomicInteger calculated = new AtomicInteger();
+		RouteService large = new RouteService((from, to, _) -> {
+			calculated.incrementAndGet();
+			return new RoutingProvider.Leg(Collections.nCopies(600_000, from), 0);
+		}, 1);
+		for (int round = 0; round < 2; round++) {
+			large.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET);
+			large.calculate(List.of(B, C), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET);
+		}
+		// which one is forgotten does not matter
+		assertThat(calculated).hasValueGreaterThan(2);
+		large.close();
+	}
+
+	@Test
 	void backgroundWaitsForThoseWhoArePlanning() throws Exception {
 		Coordinate planned = new Coordinate(1, 49);
 		CountDownLatch planning = new CountDownLatch(1);
@@ -238,12 +269,12 @@ class RouteServiceTest {
 			assertThatThrownBy(first::get).hasCauseInstanceOf(CancellationException.class);
 
 			Future<Route> second = threads.submit(() -> slow.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET));
-			Thread.sleep(600);
+			Thread.sleep(100);
 			finish.countDown();
 			assertThat(second.get().waypointDistances()).hasSize(3);
 			assertThat(started).containsExactlyInAnyOrder(A.toCoordinate(), B.toCoordinate());
 
-			// they took long, so they are kept, but not for another bike
+			// they are kept, but not for another bike
 			slow.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET);
 			assertThat(started).hasSize(2);
 			slow.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST);

@@ -9,6 +9,7 @@ import de.wegelust.poi.PoiProvider;
 import de.wegelust.poi.PoiType;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.RoutingProvider;
 import de.wegelust.routing.Surface;
@@ -130,6 +131,8 @@ class WebIntegrationTest {
 	private RememberedRepository remembered;
 	@MockitoBean
 	private RoutingProvider routing;
+	@Autowired
+	private RouteService routes;
 	@MockitoBean
 	private PoiProvider poiProvider;
 	@MockitoBean
@@ -153,6 +156,7 @@ class WebIntegrationTest {
 		settings.updateMap(USER.id(), MapSettings.DEFAULTS);
 		events.publishEvent(new RecordingsChanged(USER.id()));
 		when(poiCoverage.covers(any())).thenReturn(true);
+		routes.forgetLegs();
 		when(routing.route(any(), any(), any())).thenAnswer(call ->
 			new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 12));
 	}
