@@ -95,13 +95,15 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Start ist der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst der erste Wegpunkt der Planung oder ein Klick auf die Karte. Gemerkt wird er nicht. In allen vier Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
 - [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
-- [x] Verpflegung regelmäßig oder etwa zur Hälfte, geprüft nur für die besten 6 Runden
+- [x] Verpflegung regelmäßig oder etwa zur Hälfte, Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
 - [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche.
-- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen beim Vorschlag und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
+- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
 - [x] Nach der Übernahme zeigt die Planung auch die anderen Stellen an der Route, gesucht mit denselben Einstellungen. So lässt sich eine andere wählen.
+- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
+- [x] Zu jeder Stelle mit Verpflegung gibt es eine Alternative in der Nähe, wenn es eine gibt. Die Runde führt nicht hin, höchstens so weit weg wie eingestellt darf sie sein. Nach der Übernahme ist sie vorgemerkt.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
 ### Touren anschauen und Route planen trennen

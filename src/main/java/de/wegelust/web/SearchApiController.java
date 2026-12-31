@@ -4,6 +4,7 @@ import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
@@ -65,7 +66,7 @@ class SearchApiController {
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
 			.map(suggestion -> new SuggestionBody(suggestion.waypoints(), LineJson.toArrays(suggestion.coordinates()),
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
-				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.supply()))
+				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.surfaces(), suggestion.supply()))
 			.toList(), result.supplyProblem(), result.covered(), result.missingTrails());
 	}
 
@@ -136,7 +137,7 @@ class SearchApiController {
 
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
 						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
-						  SuggestionService.@Nullable SupplyResult supply) {
+						  List<SurfaceSection> surfaces, SuggestionService.@Nullable SupplyResult supply) {
 	}
 
 	/** @param days including the days of rest */

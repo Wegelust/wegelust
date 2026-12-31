@@ -75,6 +75,29 @@ function shorten(sums, total) {
 		.map(({ value, length }) => element("span", "surfaces__main", `${formatShare(length / total)} ${NAMES[value]}`));
 }
 
+/** The longest surface comes first, the unknown rest last. */
+const sumUpSurfaces = (surfaces) => sumUp(surfaces, "surface")
+	.sort((a, b) => (a.value === "UNKNOWN") - (b.value === "UNKNOWN") || b.length - a.length);
+
+/** The surfaces along a route as a band, with the main ones as text. Empty if they are not known. */
+export function createSurfacesPreview(route) {
+	const surfaces = knownSurfaces(route);
+	if (surfaces.length === 0) {
+		return [];
+	}
+	const band = element("span", "suggestions__surfaces");
+	band.setAttribute("aria-hidden", "true");
+	for (const { surface, fromMeters, toMeters } of surfaces) {
+		const section = element("span", "suggestions__surface");
+		section.dataset.surface = surface;
+		section.style.flexGrow = toMeters - fromMeters;
+		band.append(section);
+	}
+	const main = element("span", "suggestions__detail suggestions__main-surfaces");
+	main.append(...shorten(sumUpSurfaces(surfaces), surfaces.at(-1).toMeters));
+	return [band, main];
+}
+
 /** Replaces the bar and the list in the container. `onHover` receives the value below the pointer, or null. */
 function showSums(container, property, names, sums, onHover) {
 	const total = sums.reduce((sum, { length }) => sum + length, 0);
@@ -123,9 +146,7 @@ export function showSurfaces(container, route, onHover) {
 		pending.hidden = !isPending;
 	}
 	container.hidden = surfaces.length === 0 && !isPending;
-	// the longest one comes first, the unknown rest last
-	const sums = sumUp(surfaces, "surface")
-		.sort((a, b) => (a.value === "UNKNOWN") - (b.value === "UNKNOWN") || b.length - a.length);
+	const sums = sumUpSurfaces(surfaces);
 	const total = showSums(container, "surface", NAMES, sums, onHover);
 	container.querySelector(".surfaces__short")?.replaceChildren(...(isPending ? ["wird noch ermittelt"] : shorten(sums, total)));
 }

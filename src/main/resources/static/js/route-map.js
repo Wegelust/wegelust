@@ -923,7 +923,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
 			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
-		/** Shows the supplies of round trips, each with its place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
+		/** Shows the supplies of round trips, each with its id, place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
 		setSupplies: (supplies) => ready.then(() => {
 			const features = supplies.map(({ lon, lat, icon, ...properties }) => {
 				const image = `supply-${icon}-${properties.color}`;
@@ -934,7 +934,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			});
 			return map.getSource("supplies").setData(collection(features));
 		}),
-		/** The title and place of the supply at the point, with the index of its round trip, or null. */
+		/** The id, title and place of the supply at the point, with the index of its round trip, or null. */
 		supplyAt(point) {
 			const feature = map.getLayer("gaps") && map.queryRenderedFeatures(point, { layers: ["supplies", "supplies-dots"] })[0];
 			return feature ? { ...feature.properties, lngLat: feature.geometry.coordinates } : null;

@@ -1,16 +1,24 @@
 import { findSuggestions, loadSearchProgress, stopSearch } from "./api.js";
-import { SUGGESTION_COLORS } from "./colors.js";
+import { SUGGESTION_COLORS, token } from "./colors.js";
 import { element } from "./dom.js";
+import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
+import { cumulativeDistances } from "./line.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
+import { createSurfacesPreview, showSurfaces, showTrails, trailsOf } from "./surfaces.js";
 
-/** Of the supplies in the description of a round trip. */
-const MAX_NAMES = 4;
 const SEARCHING = "Das dauert meist unter einer Minute, bei langen Runden bis zu zweieinhalb.";
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
+
+/** The supplies of a round trip and their alternatives, which it does not lead to. */
+export const suppliesOf = ({ supply }) => (supply
+	? [...supply.stops, ...supply.alternatives.map((poi) => ({ ...poi, isAlternative: true }))] : []);
+
+/** Alternatives look like the remembered places they become. */
+const ALTERNATIVE_COLOR = token("--color-sign");
 
 /** Tells whether the round trips lead to supplies nevertheless. */
 function describeSupplyProblem({ partly, reason }) {
@@ -37,8 +45,12 @@ const MISSING_TRAILS = {
  * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
  * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
  * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
+ * `onSelect` receives the selected one with its `color`, or null if none is visible. `onHoverSurface` and `onHoverTrail`
+ * receive what is below the pointer in its lists, or null. `isSupplyOpen` tells whether the popover of a supply is open.
  */
-export function createSuggestions(routeMap, bikeProfile, location, onApply) {
+export function createSuggestions(routeMap, bikeProfile, location, {
+	onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
+}) {
 	const section = document.querySelector("#suggestions");
 	const form = document.querySelector("#suggestion-form");
 	const button = form.querySelector("[type=submit]");
@@ -49,7 +61,11 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 	const supplyOptions = document.querySelector("#suggestion-supply");
 	const animation = createSearchAnimation(routeMap);
 	const results = createResultList(routeMap, document.querySelector("#suggestion-list"), {
-		isActive: () => active, draw: drawLines, onSelect: showHint,
+		isActive: () => active, draw: drawLines, onSelect() {
+			showHint();
+			showSelected();
+		},
+		isOpen: isSupplyOpen,
 	});
 
 	let active = false;
@@ -59,6 +75,8 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 	let marker = null;
 	let suggestions = [];
 	let search = null;
+	/** Whether the map has made room for the elevation profile, which appears with the first selected round trip. */
+	let madeRoom = false;
 	/** Length of the round trips that are being calculated. */
 	let searchedDistance = 0;
 
@@ -82,11 +100,23 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			coordinates, color: SUGGESTION_COLORS[index], order: results.order(index),
 			highlighted: results.isEmphasized(index), dimmed: results.isDimmed(index),
 		})) : []);
-		routeMap.setSupplies(active ? suggestions.flatMap(({ supply: result }, index) =>
-			(result?.stops ?? []).map((poi) => ({
-				lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: titleOf(poi), index, color: SUGGESTION_COLORS[index],
-				order: results.order(index), dimmed: results.isDimmed(index),
+		routeMap.setSupplies(active ? suggestions.flatMap((suggestion, index) => suppliesOf(suggestion)
+			// those of all round trips would cover the map
+			.filter(({ isAlternative }) => !isAlternative || index === results.selected()).map((poi) => ({
+				id: poi.id, lon: poi.lon, lat: poi.lat, icon: iconOf(poi), title: poi.isAlternative ? `Alternative: ${titleOf(poi)}` : titleOf(poi),
+				index, color: poi.isAlternative ? ALTERNATIVE_COLOR : SUGGESTION_COLORS[index],
+				// where there is little space the supply is more important
+				order: results.order(index) - (poi.isAlternative ? 0.5 : 0), dimmed: results.isDimmed(index),
 			}))) : []);
+	}
+
+	function showSelected() {
+		const selected = active ? suggestions[results.selected()] ?? null : null;
+		onSelect(selected);
+		if (selected && !madeRoom) {
+			madeRoom = true;
+			routeMap.fit(suggestions.flatMap(({ coordinates }) => coordinates), { animate: true });
+		}
 	}
 
 	/** They took a while to calculate, so that a click next to them must not discard them. */
@@ -208,6 +238,20 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		}
 	}
 
+	/** The supplies are icons in the elevation, which screen readers do not know. */
+	function describeSupplies(stops) {
+		const names = stops.map((poi) => `${nameOf(poi)} (${formatKilometers(poi.distanceFromStart)})`);
+		return element("span", "visually-hidden", `Verpflegung: ${names.join(", ")}`);
+	}
+
+	function createPreview(suggestion, range) {
+		const stops = suggestion.supply?.stops ?? [];
+		const elevation = createElevationPreview(suggestion, range, stops.map((poi) => ({
+			icon: iconOf(poi), title: `${titleOf(poi)}, bei ${formatKilometers(poi.distanceFromStart)}`, distanceFromStart: poi.distanceFromStart,
+		})));
+		return [elevation, ...createSurfacesPreview(suggestion), stops.length > 0 && describeSupplies(stops)].filter(Boolean);
+	}
+
 	function details(suggestion, criteria) {
 		const result = [];
 		if (!suggestion.distanceFits) {
@@ -218,12 +262,9 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		}
 		if (criteria.supply) {
 			if (suggestion.supply) {
-				const { longestGapMeters, halfway, fits, stops } = suggestion.supply;
-				if (stops.length > 0) {
-					const names = stops.slice(0, MAX_NAMES)
-						.map((stop) => `${nameOf(stop)} (${formatKilometers(stop.distanceFromStart)})`);
-					const more = stops.length > MAX_NAMES ? ` und ${stops.length - MAX_NAMES} weitere` : "";
-					result.push([`Verpflegung: ${names.join(", ")}${more}`, false]);
+				const { longestGapMeters, halfway, fits, stops, alternatives } = suggestion.supply;
+				if (stops.length > 0 && alternatives.length === 0) {
+					result.push(["Keine Alternative in der Nähe der Strecke", false]);
 				}
 				if (criteria.supply.halfway && !halfway) {
 					result.push(["Keine Verpflegung etwa zur Hälfte", true]);
@@ -241,11 +282,26 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 		return result;
 	}
 
-	const createResult = (suggestion, index, criteria) => ({
-		color: SUGGESTION_COLORS[index],
+	/** What the ways are made of and how difficult the trails are, only visible while the round trip is selected. */
+	function createWays(suggestion) {
+		const surfaces = element("section", "surfaces surfaces--compact suggestions__ways");
+		surfaces.append(element("h3", "surfaces__title", "Untergrund"));
+		showSurfaces(surfaces, suggestion, onHoverSurface);
+		const trails = element("section", "surfaces surfaces--compact suggestions__ways");
+		const title = element("h3", "surfaces__title", "Trails ");
+		title.append(element("span", "hint surfaces__hardest"));
+		trails.append(title);
+		showTrails(trails, suggestion, onHoverTrail);
+		return [surfaces, trails];
+	}
+
+	const createResult = (suggestion, index, criteria, range) => ({
+		color: suggestion.color,
 		title: [element("span", "suggestions__figures",
 			`${formatKilometers(suggestion.distanceMeters)}, ${formatAscent(suggestion.ascentMeters)}`)],
+		preview: createPreview(suggestion, range),
 		details: details(suggestion, criteria),
+		more: createWays(suggestion),
 		onApply: () => onApply(suggestion, criteria.supply),
 	});
 
@@ -307,7 +363,12 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			if (current.signal.aborted) {
 				return;
 			}
-			suggestions = result.suggestions;
+			suggestions = result.suggestions.map((suggestion, index) => ({
+				...suggestion, color: SUGGESTION_COLORS[index], distances: cumulativeDistances(suggestion.coordinates),
+				// how difficult they are only matters for a mountain bike
+				trails: criteria.profile.startsWith("MTB") ? trailsOf(suggestion) : [],
+			}));
+			madeRoom = false;
 			const notes = [`Die besten ${suggestions.length} von ${result.calculated} berechneten Runden.`];
 			if (criteria.ways !== "ANY" && suggestions[0]?.riddenShare === null) {
 				notes.push("Ohne Aufzeichnungen ist nicht bekannt, welche Strecken du schon gefahren bist.");
@@ -322,7 +383,8 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			if (result.supplyProblem) {
 				status.append(describeSupplyProblem(result.supplyProblem));
 			}
-			results.show(suggestions.map((suggestion, index) => createResult(suggestion, index, criteria)));
+			const range = commonRange(suggestions);
+			results.show(suggestions.map((suggestion, index) => createResult(suggestion, index, criteria, range)));
 			drawLines();
 			if (active) {
 				routeMap.fit(suggestions.flatMap(({ coordinates }) => coordinates));
@@ -358,6 +420,7 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			}
 			drawLines();
 			showSearch();
+			showSelected();
 		},
 		/** Round trips with a mountain bike are shorter. What the user has entered stays. */
 		setBike(bike) {
@@ -378,6 +441,19 @@ export function createSuggestions(routeMap, bikeProfile, location, onApply) {
 			} else if (!keepsStart()) {
 				setStart(lngLat.wrap());
 			}
+		},
+		/** Selects the round trip of the supply at the point. Returns that supply, or null if there is none. */
+		selectSupply(point) {
+			const place = active ? routeMap.supplyAt(point) : null;
+			if (!place) {
+				return null;
+			}
+			// its popover appears instead
+			results.hideLabel();
+			if (results.selected() !== place.index) {
+				results.select(place.index);
+			}
+			return suppliesOf(suggestions[place.index]).find(({ id }) => id === place.id);
 		},
 		/** The suggestions depend on the kind of bike. */
 		clear,

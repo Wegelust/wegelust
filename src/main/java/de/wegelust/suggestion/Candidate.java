@@ -8,6 +8,7 @@ import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.DeadEnds;
 import de.wegelust.routing.RoutingProvider.Leg;
+import de.wegelust.routing.SurfaceSection;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -22,13 +23,14 @@ import java.util.Set;
  *
  * @param waypoints   including the start as first element
  * @param waypointDistances where they are along the round trip, in meters from the start
+ * @param surfaces    of the whole round trip
  * @param cells       where it leads along, to compare it with others
  * @param riddenShare part that has been ridden before, null without any recording
  * @param trailStarts where trails begin, empty unless it is for a mountain bike
  * @param cost        how far it is from what was asked for, 0 is perfect
  */
 record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, List<Coordinate> coordinates, double distance, double ascent,
-				 Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, List<Coordinate> trailStarts,
+				 List<SurfaceSection> surfaces, Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, List<Coordinate> trailStarts,
 				 double cost) {
 
 	private static final double DISTANCE_WEIGHT = 4;
@@ -63,9 +65,11 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 		double distance = Geo.length(line);
 		double[] distances = Geo.cumulativeDistances(line);
 		List<Double> waypointDistances = new ArrayList<>();
+		List<SurfaceSection> surfaces = new ArrayList<>();
 		int legStart = 0;
 		for (Leg leg : trimmed) {
 			waypointDistances.add(distances[legStart]);
+			surfaces.addAll(leg.surfacesFrom(distances[legStart]));
 			legStart += leg.coordinates().size();
 		}
 		double ascent = trimmed.stream().mapToDouble(Leg::ascentMeters).sum();
@@ -99,7 +103,8 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 		if (mountainBike) {
 			cost += TRAILS_WEIGHT * Math.max(0, 1 - trails.share(line) / MANY_TRAILS);
 		}
-		return Optional.of(new Candidate(waypoints, waypointDistances, line, distance, ascent, Set.copyOf(firstVisit.keySet()), riddenShare,
+		return Optional.of(new Candidate(waypoints, waypointDistances, line, distance, ascent,
+			SurfaceSection.join(surfaces), Set.copyOf(firstVisit.keySet()), riddenShare,
 			criteria.distance().fits(distance), criteria.ascent() == null || criteria.ascent().fits(ascent),
 			trails.starts(), cost));
 	}
