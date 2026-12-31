@@ -149,8 +149,9 @@
 	background: var(--color-ground);
 }
 
+/* as high as the others, because it often is next to them */
 .button--quiet {
-	padding: var(--space-1) var(--space-2);
+	padding-inline: var(--space-2);
 	border-color: transparent;
 	background: transparent;
 	color: var(--color-sign-dark);
@@ -1002,6 +1003,8 @@ a.switch__option {
 }
 
 .group__head .button {
+	/* does not make the head higher */
+	margin-block: calc(-1 * var(--space-1));
 	margin-right: calc(-1 * var(--space-2));
 }
 
