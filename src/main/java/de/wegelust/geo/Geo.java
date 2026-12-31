@@ -77,6 +77,43 @@ public final class Geo {
 		return high - low >= ASCENT_THRESHOLD ? high - low : 0;
 	}
 
+	/** The line between two distances from its start, with new points at both ends. */
+	public static List<Coordinate> part(List<Coordinate> line, double fromMeters, double toMeters) {
+		double[] distances = cumulativeDistances(line);
+		List<Coordinate> part = new ArrayList<>();
+		part.add(at(line, distances, fromMeters));
+		for (int i = 0; i < distances.length; i++) {
+			if (distances[i] > fromMeters && distances[i] < toMeters) {
+				part.add(line.get(i));
+			}
+		}
+		part.add(at(line, distances, toMeters));
+		return part;
+	}
+
+	private static Coordinate at(List<Coordinate> line, double[] distances, double meters) {
+		int next = 1;
+		while (next < distances.length - 1 && distances[next] < meters) {
+			next++;
+		}
+		double length = distances[next] - distances[next - 1];
+		double share = length == 0 ? 0 : Math.clamp((meters - distances[next - 1]) / length, 0, 1);
+		return between(line.get(next - 1), line.get(next), share);
+	}
+
+	/** @param share of the way from 0 (a) to 1 (b) */
+	public static Coordinate between(Coordinate a, Coordinate b, double share) {
+		Double elevation = a.elevation() == null || b.elevation() == null ? null
+			: Double.valueOf(a.elevation() + share * (b.elevation() - a.elevation()));
+		return new Coordinate(a.lon() + share * (b.lon() - a.lon()), a.lat() + share * (b.lat() - a.lat()), elevation);
+	}
+
+	/** A position not far away from the place, the angle is in radians. */
+	public static Coordinate move(Coordinate place, double meters, double angle) {
+		return new Coordinate(place.lon() + meters * Math.sin(angle) / (METERS_PER_DEGREE * Math.cos(Math.toRadians(place.lat()))),
+			place.lat() + meters * Math.cos(angle) / METERS_PER_DEGREE);
+	}
+
 	/** Closest position on the line: how far away it is, and how far along the line it lies. */
 	public static Projection project(Coordinate point, List<Coordinate> line, double[] cumulativeDistances) {
 		double lonScale = METERS_PER_DEGREE * Math.cos(Math.toRadians(point.lat()));

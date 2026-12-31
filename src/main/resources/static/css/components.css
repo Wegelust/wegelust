@@ -3585,6 +3585,92 @@ button.line-label {
 	margin-right: calc(-1 * var(--space-2) - 2px);
 }
 
+/* share: the public link of a tour or a ride */
+.share, .share__form, .share__options {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.share__state--public::before {
+	content: "";
+	display: inline-block;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-right: var(--space-2);
+	border-radius: 50%;
+	background: var(--color-sign);
+}
+
+.share__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2);
+}
+
+/* the text lines up with the content above */
+.share__row .button--quiet {
+	margin-right: calc(-1 * var(--space-2) - 2px);
+}
+
+.share__end .button--quiet {
+	margin-left: calc(-1 * var(--space-2) - 2px);
+}
+
+.share__more {
+	font-size: var(--font-size-s);
+	font-weight: 400;
+}
+
+.share__legend {
+	margin-bottom: var(--space-2);
+	font-weight: 600;
+}
+
+/* below the text next to the box */
+.share__detail, .share__single {
+	margin-left: 1.3125rem;
+}
+
+.share__single:not([hidden]) {
+	display: grid;
+	gap: var(--space-1);
+	margin-block: var(--space-2);
+}
+
+/* hidden-end: goes on with a line whose start or destination is hidden */
+.hidden-end {
+	width: 4rem;
+	height: 4rem;
+	pointer-events: none;
+}
+
+.hidden-end svg {
+	display: block;
+}
+
+/* with an outline like the line */
+.hidden-end circle {
+	fill: var(--line-color, var(--color-route));
+	stroke: var(--color-surface);
+	stroke-width: 3;
+	paint-order: stroke;
+}
+
+.hidden-end path {
+	fill: none;
+	pointer-events: all;
+}
+
+.shared__download {
+	text-align: center;
+}
+
+/* the group already has a padding */
+.tour-foot > .legal-links {
+	padding: 0;
+}
+
 /* tour-foot: at the bottom of the window */
 .tour-foot {
 	margin-top: auto;
@@ -4233,6 +4319,31 @@ button.line-label {
 .copy {
 	display: flex;
 	gap: var(--space-2);
+}
+
+/* nothing but a symbol, so it stays as wide as it is */
+.copy__button {
+	display: grid;
+	flex: none;
+	place-items: center;
+	width: 2.75rem;
+	padding: 0;
+}
+
+/* copy-icon: turns into a check mark after copying */
+.copy-icon {
+	flex: none;
+	width: 1.125rem;
+	height: 1.125rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+:not(.is-copied) > .copy-icon .copy-icon__done, .is-copied > .copy-icon .copy-icon__link {
+	display: none;
 }
 
 /* below the box for the map */

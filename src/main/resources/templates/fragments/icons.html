@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
-<!--/* in front of the titles of the sections of a tour or a ride */-->
+<!--/* in front of the titles of the sections of a tour or a ride, which are also on its public page */-->
 <svg class="section-icon" viewBox="0 0 20 20" aria-hidden="true" th:fragment="section(name)" th:switch="${name}">
 	<th:block th:case="'time'"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.75 1.75"/></th:block>
 	<th:block th:case="'days'"><rect x="3.25" y="4.5" width="13.5" height="12" rx="1.5"/><path d="M3.25 8.5h13.5M7 2.75V6M13 2.75V6"/></th:block>
+	<th:block th:case="'share'"><circle cx="5" cy="10" r="2.25"/><circle cx="14.75" cy="4.75" r="2.25"/><circle cx="14.75" cy="15.25" r="2.25"/><path d="m7 9 5.75-3.2M7 11l5.75 3.2"/></th:block>
 	<!--/* the same sign as on the map */-->
 	<th:block th:case="'pauses'"><circle cx="10" cy="10" r="7"/><path d="M8.25 7.25v5.5M11.75 7.25v5.5"/></th:block>
 	<th:block th:case="'places'"><path d="M10 17.5s5.5-4.75 5.5-9a5.5 5.5 0 0 0-11 0c0 4.25 5.5 9 5.5 9z"/><circle cx="10" cy="8.5" r="2"/></th:block>

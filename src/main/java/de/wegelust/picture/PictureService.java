@@ -18,6 +18,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.concurrent.Semaphore;
 
 @Service
@@ -93,6 +94,12 @@ public class PictureService {
 	/** A JPEG file. */
 	public Optional<byte[]> findContent(long userId, long id, boolean thumbnail) {
 		return pictures.findContent(userId, id, thumbnail);
+	}
+
+	/** Only if it is one of these pictures of the tour or recording. */
+	public Optional<byte[]> findContent(long userId, PictureOwner owner, long id, boolean thumbnail, Predicate<Picture> filter) {
+		return pictures.find(userId, owner).stream().filter(filter).anyMatch(picture -> picture.id() == id)
+			? pictures.findContent(userId, id, thumbnail) : Optional.empty();
 	}
 
 	/** @return the tour or recording it belonged to, empty if there is no such picture */

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* part of the page of a tour or a ride, and loaded again after creating or ending a link */-->
+<div class="share" id="share-content" th:fragment="share" th:data-shared="${share != null}">
+	<p class="message message--error" role="alert" data-share-problem th:if="${tooShort}">Diese Strecke ist zu kurz, um Start und Ziel so zu verbergen.</p>
+	<th:block th:if="${share != null}">
+		<div class="copy" th:with="path=@{${share.path()}}, link=${@site.address(path)}">
+			<input class="field__input" type="text" readonly aria-label="Öffentlicher Link" id="share-link" th:value="${link}">
+			<button class="button copy__button" type="button" th:data-copy-link="${link}" aria-label="Link kopieren" title="Link kopieren">
+				<svg class="copy-icon" viewBox="0 0 20 20" aria-hidden="true"><g class="copy-icon__link"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v6.5A1.5 1.5 0 0 0 5 13h2"/></g><path class="copy-icon__done" d="m4 10.5 4 4 8-9"/></svg>
+			</button>
+		</div>
+		<p class="visually-hidden" role="status" data-copy-status></p>
+		<form class="share__end" method="post" th:action="@{${target.path() + '/teilen/beenden'}}"
+			  data-confirm="Nicht mehr teilen? Der Link wird sofort ungültig. Teilst du später noch einmal, bekommst du einen neuen.">
+			<button class="button button--quiet button--danger" type="submit">Nicht mehr teilen</button>
+		</form>
+	</th:block>
+	<form class="share__form" id="share-form" method="post" th:action="@{${target.path() + '/teilen'}}">
+		<p th:if="${share == null}">Wer den Link kennt, sieht die Strecke und kann sie als GPX herunterladen, auch ohne Konto.</p>
+		<p class="hint" th:text="${target.isTour ? 'Sichtbar sind auch der Name, vorgemerkte Orte und Übernachtungen.' : 'Sichtbar sind auch der Name und der Tag der Fahrt.'}"></p>
+		<fieldset class="share__options">
+			<legend class="share__legend">Auch zeigen</legend>
+			<div class="share__ends" th:with="single=${options.showStart != options.showEnd}">
+				<div class="share__row">
+					<label class="check"><input type="checkbox" autocomplete="off" data-share-both th:checked="${options.showStart and options.showEnd}"> Start und Ziel</label>
+					<button class="button button--quiet share__more" type="button" aria-controls="share-ends" data-share-more
+							th:aria-expanded="${single}" th:text="${single ? 'Weniger' : 'Einzeln'}"></button>
+				</div>
+				<p class="hint share__detail">Nur zeigen, wenn dort niemand wohnt, den man nicht finden soll</p>
+				<div class="share__single" id="share-ends" th:hidden="${!single}">
+					<label class="check"><input type="checkbox" name="showStart" value="true" autocomplete="off" th:checked="${options.showStart}"> Start</label>
+					<label class="check"><input type="checkbox" name="showEnd" value="true" autocomplete="off" th:checked="${options.showEnd}"> Ziel</label>
+				</div>
+				<p class="hint share__detail" role="status" data-share-same-place th:if="${endsAtStart}" th:hidden="${!single}">Start und Ziel liegen nah beieinander, eins verrät das andere. Lass am besten beide verborgen.</p>
+			</div>
+			<div>
+				<label class="check"><input type="checkbox" name="showPictures" value="true" autocomplete="off" th:checked="${options.showPictures}"> Bilder</label>
+				<p class="hint share__detail">Schau vorher nach, ob dein Zuhause oder andere Leute darauf sind</p>
+			</div>
+		</fieldset>
+		<button class="button" type="submit" th:if="${share == null}">Link erstellen</button>
+	</form>
+</div>
+</body>
+</html>

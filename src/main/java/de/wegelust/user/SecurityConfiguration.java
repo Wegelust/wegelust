@@ -79,6 +79,26 @@ class SecurityConfiguration {
 			.build();
 	}
 
+	/** Whoever knows a link may look at what is shared. A session does not matter here, also its owner sees what others see. */
+	@Bean
+	@Order(3)
+	SecurityFilterChain shared(HttpSecurity http) {
+		return http
+			.securityMatcher("/geteilt/**")
+			.authorizeHttpRequests(requests -> requests
+				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
+				.requestMatchers(HttpMethod.GET, "/geteilt/**").permitAll()
+				.anyRequest().denyAll())
+			.logout(LogoutConfigurer::disable)
+			.requestCache(RequestCacheConfigurer::disable)
+			.securityContext(context -> context.securityContextRepository(new NullSecurityContextRepository()))
+			.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+			.exceptionHandling(errors -> errors.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.FORBIDDEN)))
+			// The address is the secret, no other server may get to know it.
+			.headers(headers -> headers.referrerPolicy(referrer -> referrer.policy(ReferrerPolicy.NO_REFERRER)))
+			.build();
+	}
+
 	@Bean
 	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested) {
 		SavedRequestAwareAuthenticationSuccessHandler toRequested = new SavedRequestAwareAuthenticationSuccessHandler();
@@ -100,6 +120,8 @@ class SecurityConfiguration {
 				.requestMatchers("/verwaltung", "/verwaltung/**").hasRole(Role.ADMIN.name())
 				// The shared account must not show the homes of others, or belong to one of them.
 				.requestMatchers("/touren/import", "/touren/*/bilder", "/aufzeichnungen/*/bilder", "/api/import/**").hasAnyRole(invited)
+				// Everybody could make something public there, and nobody would be responsible for it.
+				.requestMatchers("/touren/*/teilen/**", "/aufzeichnungen/*/teilen/**").hasAnyRole(invited)
 				.requestMatchers(HttpMethod.POST, "/konto/**", "/einstellungen/dienste/**").hasAnyRole(invited)
 				.anyRequest().hasAnyRole(Role.ADMIN.name(), Role.USER.name(), Role.DEMO.name()))
 			.addFilterBefore(new CurrentUserFilter(users), AnonymousAuthenticationFilter.class)

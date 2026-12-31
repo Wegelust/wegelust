@@ -25,7 +25,7 @@ public record SurfaceSection(Surface surface, @Nullable Trail trail, double from
 	}
 
 	/** The part between two distances, which are the start and the end of the result. */
-	static List<SurfaceSection> cut(List<SurfaceSection> sections, double fromMeters, double toMeters) {
+	public static List<SurfaceSection> cut(List<SurfaceSection> sections, double fromMeters, double toMeters) {
 		return join(sections.stream()
 			.map(section -> section.at(Math.max(section.fromMeters, fromMeters) - fromMeters, Math.min(section.toMeters, toMeters) - fromMeters))
 			.toList());

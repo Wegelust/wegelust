@@ -198,6 +198,7 @@
 			</li>
 		</ol>
 	</section>
+	<th:block th:replace="~{:: sharing}"></th:block>
 	<details class="group disclosure" th:unless="${#lists.isEmpty(tour.pois)}">
 		<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('places')}"></svg><span th:text="${(tour.mode.name() == 'IMPORTED' ? 'POIs' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></span></summary>
 		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen POI.</p>
@@ -255,6 +256,7 @@
 		</th:block>
 	</section>
 
+	<th:block th:replace="~{:: sharing}"></th:block>
 	<details class="group disclosure" th:if="${ride != null}">
 		<summary class="group__title group__bar">
 			<svg th:replace="~{fragments/icons :: section('pauses')}"></svg>
@@ -286,6 +288,14 @@
 		<a th:replace="~{:: plan(${'/aufzeichnungen/' + recording.id})}"></a>
 	</footer>
 </article>
+
+<!--/* tells at a glance who can see it, also while it is closed */-->
+<th:block th:fragment="sharing">
+	<details class="group disclosure" id="tour-share" th:unless="${user.isDemo()}" th:data-share="@{${target.path() + '/teilen'}}">
+		<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('share')}"></svg>Teilen <span class="hint share__state" data-share-state th:classappend="${share != null ? 'share__state--public' : ''}" th:text="${share != null ? 'Öffentlicher Link' : 'Nur du'}"></span></summary>
+		<div th:replace="~{fragments/share :: share}"></div>
+	</details>
+</th:block>
 
 <th:block th:fragment="pictures(path)" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
 <!--/* open if they have just been changed */-->
@@ -323,7 +333,7 @@
 	</form>
 </details>
 <!--/* also opened from the map while the pictures are folded */-->
-<dialog class="dialog picture" id="picture" aria-label="Bild">
+<dialog class="dialog picture" id="picture" aria-label="Bild" th:fragment="pictureDialog">
 	<img class="picture__image" alt="">
 	<div class="picture__bar">
 		<p data-picture-text></p>
@@ -357,14 +367,14 @@
 	</th:block>
 </details>
 
-<!--/* filled by the script */-->
-<details class="group disclosure" id="tour-surfaces" th:fragment="surfaces" hidden>
+<!--/* filled by the script, closed unless the page sets "opened" */-->
+<details class="group disclosure" id="tour-surfaces" th:fragment="surfaces" th:open="${opened}" hidden>
 	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('surfaces')}"></svg>Untergrund <span class="hint surfaces__short"></span></summary>
 	<p class="hint" data-surfaces-pending hidden>Wegelust sucht noch die passenden Wege. Der Untergrund erscheint hier von selbst.</p>
 </details>
 
-<!--/* filled by the script, for mountain bikes */-->
-<details class="group disclosure" id="tour-trails" th:fragment="trails" hidden>
+<!--/* filled by the script, for mountain bikes, closed unless the page sets "opened" */-->
+<details class="group disclosure" id="tour-trails" th:fragment="trails" th:open="${opened}" hidden>
 	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('trails')}"></svg>Trails <span class="hint surfaces__hardest"></span></summary>
 </details>
 

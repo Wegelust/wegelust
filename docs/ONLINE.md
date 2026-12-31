@@ -248,13 +248,13 @@ Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 
 ### Einbruch
 
-- Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
+- Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, geteilte Touren und Fahrten (`/geteilt/…`), Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
 - Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
 - SSH nur mit Schlüssel, kein Login als root. Datenbank, BRouter und Photon haben keine Ports auf dem Host.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
 - Sicherheitsupdates: Debian und Docker automatisch (nachts, mit kurzem Neustart), Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
 - Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
-- `robots.txt` und `noindex` halten Suchmaschinen fern. Das ist kein Schutz, bringt aber weniger Besuch.
+- `robots.txt` und `noindex` halten Suchmaschinen fern. Geteilte Touren (`/geteilt/…`) dürfen sie lesen, weil sie nur so deren `noindex` sehen. Das ist kein Schutz, bringt aber weniger Besuch.
 
 ### Überlastung
 

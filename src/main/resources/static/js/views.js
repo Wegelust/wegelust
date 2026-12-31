@@ -10,6 +10,7 @@ import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
+import { setupShare } from "./share.js";
 import { isEnded } from "./sign-in.js";
 import { setupTourEdit } from "./tour-edit.js";
 import { createTourLines } from "./tour-lines.js";
@@ -115,6 +116,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], document.querySelector("#komoot-map"),
 		{ onRead: showKomootTours, onImported: somethingImported });
 	const achievements = setupAchievements(panels.tours, document.querySelector("#map"));
+	setupShare(panels.tours);
 	const preferences = setupPreferences();
 	setupMapSettings({
 		onChange({ scrolling, mapStyle }) {

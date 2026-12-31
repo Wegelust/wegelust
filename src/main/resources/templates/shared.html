@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<!--/* For everybody who knows the link. Without anything that needs an account, or tells whose tour it is. */-->
+<head th:replace="~{fragments/layout :: head(${name})}"></head>
+<body class="planner" data-view="shared" th:data-path="@{${path}}" th:data-style-url="${map.styleUrl}" th:data-terrain-url="${map.terrainUrl}"
+	  th:data-longitude="${map.longitude}" th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}">
+<div class="planner__map" id="map"></div>
+
+<div class="planner__nav" id="navigation">
+	<header class="site-header">
+		<a class="site-header__brand" th:href="@{/}"><th:block th:replace="~{fragments/layout :: brand}"></th:block></a>
+		<span th:text="${tour == null ? 'Geteilte Fahrt' : 'Geteilte Tour'}"></span>
+	</header>
+</div>
+
+<main class="planner__panel" id="tours" tabindex="-1">
+	<article class="tour-detail" aria-labelledby="tour-name">
+		<header class="group tour-head">
+			<h1 class="tour-head__name" id="tour-name" th:text="${name}"></h1>
+			<p class="hint">
+				<th:block th:if="${tour != null}" th:switch="${tour.mode.name()}">
+					<th:block th:case="'ROUND_TRIP'">Rundkurs ·</th:block>
+					<th:block th:case="'A_TO_B'">Von A nach B ·</th:block>
+					<th:block th:case="'MULTI_DAY'">Mehrtagestour ·</th:block>
+				</th:block>
+				<th:block th:if="${startedAt != null}" th:text="${@format.date(startedAt) + ' ·'}"></th:block>
+				<th:block th:text="${@format.bike(bike)}"></th:block>
+			</p>
+			<dl class="figures">
+				<div class="figures__item"><dt>Länge</dt><dd th:text="${@format.kilometers(distance)}"></dd></div>
+				<div class="figures__item"><dt>Anstieg</dt><dd th:text="${@format.ascent(ascent)}"></dd></div>
+				<div class="figures__item" th:if="${tour != null}"><dt th:text="${'Bei ' + @format.plannedSpeed(speed)}"></dt><dd th:text="${@format.duration(distance, speed)}"></dd></div>
+				<div class="figures__item" th:if="${rideSpeed != null}"><dt>Schnitt</dt><dd th:text="${@format.speed(rideSpeed)}"></dd></div>
+			</dl>
+			<p class="message message--error" id="shared-error" role="alert" hidden></p>
+		</header>
+		<section class="group" th:if="${tour != null and #lists.size(tour.days) > 1}" aria-labelledby="days-title">
+			<h2 class="group__title" id="days-title"><svg th:replace="~{fragments/icons :: section('days')}"></svg><span th:text="${tour.days[tour.days.size() - 1].number + ' Tage'}"></span></h2>
+			<ol class="places">
+				<li th:each="day, position : ${days}">
+					<button class="place place--day" type="button" th:data-day="${day.number}" th:data-from="${day.fromMeters}" th:data-to="${day.toMeters}">
+						<span class="day__number" aria-hidden="true" th:text="${day.number}"></span>
+						<span class="place__name" th:text="${'Tag ' + day.number}"></span>
+						<span class="place__detail" th:text="${@format.ascent(day.ascentMeters)}"></span>
+						<span class="place__position" th:text="${@format.kilometers(day.distanceMeters())}"></span>
+					</button>
+					<p class="places__night" th:if="${nights[position.index] != null}"
+					   th:text="${nights[position.index] + (day.nights > 1 ? ', ' + day.nights + ' Nächte' : '')}"></p>
+				</li>
+			</ol>
+		</section>
+		<details class="group disclosure" th:if="${placeCount > 0}">
+			<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('places')}"></svg><span th:text="${(tour.mode.name() == 'IMPORTED' ? 'POIs' : 'Vorgemerkt') + ' (' + placeCount + ')'}"></span></summary>
+			<ul class="pois__list" id="tour-pois"></ul>
+		</details>
+		<details th:replace="~{fragments/tours :: climbs}"></details>
+		<!--/* Only what matters most is open, it also explains the colors below the elevation profile. The others show that there is more. */-->
+		<th:block th:with="opened=${!hasTrails}"><details th:replace="~{fragments/tours :: surfaces}"></details></th:block>
+		<th:block th:if="${bike.name() == 'MTB'}" th:with="opened=${hasTrails}"><details th:replace="~{fragments/tours :: trails}"></details></th:block>
+		<th:block th:unless="${#lists.isEmpty(pictures)}">
+			<details class="group disclosure" id="pictures">
+				<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('pictures')}"></svg><span th:text="${'Bilder (' + #lists.size(pictures) + ')'}"></span></summary>
+				<ul class="pictures">
+					<li class="pictures__entry" th:each="picture : ${pictures}" th:with="address=@{${path + '/bilder/' + picture.id}}">
+						<button class="pictures__item" type="button" th:data-picture="${address}" th:data-title="${picture.title}"
+								th:data-width="${picture.width}" th:data-height="${picture.height}" th:data-lon="${picture.lon}" th:data-lat="${picture.lat}">
+							<img th:src="${address + '/klein'}" th:alt="${picture.title ?: 'Bild ansehen'}" loading="lazy">
+						</button>
+					</li>
+				</ul>
+			</details>
+			<dialog th:replace="~{fragments/tours :: pictureDialog}"></dialog>
+		</th:block>
+		<footer class="group tour-foot">
+			<a class="button shared__download" th:href="@{${path + '/gpx'}}">GPX herunterladen</a>
+			<nav th:replace="~{fragments/layout :: legal-links}"></nav>
+		</footer>
+	</article>
+</main>
+<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+
+<script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<script type="module" th:src="@{/js/shared.js}"></script>
+</body>
+</html>

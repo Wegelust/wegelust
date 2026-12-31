@@ -62,6 +62,7 @@ export async function calculateRoute(body, signal) {
 	}
 }
 export const loadTour = (id) => request(`/api/tours/${id}`);
+export const isTourShared = async (id) => (await request(`/api/shares/tours/${id}`)).shared;
 /** A new route along an imported tour or a ride, which has the given path. */
 export const createDraft = (path) =>
 	request(path.replace("/touren", "/api/tours").replace("/aufzeichnungen", "/api/recordings") + "/draft", { method: "POST" });

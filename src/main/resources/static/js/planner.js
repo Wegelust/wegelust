@@ -1,4 +1,4 @@
-import { calculateRoute, createDraft, createTour, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
+import { calculateRoute, createDraft, createTour, isTourShared, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
@@ -1469,6 +1469,7 @@ async function open(id, source = null) {
 	trips.clear();
 	tripLodgings.setOptions(null);
 	tourId = null;
+	$("#save-shared").hidden = true;
 	waypoints = [];
 	destination = null;
 	pois = [];
@@ -1503,6 +1504,14 @@ async function open(id, source = null) {
 	}
 	panel.inert = false;
 	tourId = tour ? id : null;
+	if (tourId) {
+		// only a hint, the tour can be changed without it
+		isTourShared(tourId).then((shared) => {
+			if (opening === openings) {
+				$("#save-shared").hidden = !shared;
+			}
+		}).catch(() => {});
+	}
 	const lineVisible = original.length > 0;
 	original = tour?.original ?? [];
 	following &&= Boolean(tour);

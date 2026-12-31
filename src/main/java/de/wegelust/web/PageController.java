@@ -23,6 +23,8 @@ import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RoutingData;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
+import de.wegelust.share.Share;
+import de.wegelust.share.ShareRepository;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
@@ -72,12 +74,13 @@ class PageController {
 	private final MapPage page;
 	private final PictureService pictures;
 	private final AchievementService achievements;
+	private final ShareRepository shares;
 	private final JsonMapper mapper;
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
 				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page,
-				   PictureService pictures, AchievementService achievements, JsonMapper mapper) {
+				   PictureService pictures, AchievementService achievements, ShareRepository shares, JsonMapper mapper) {
 		this.properties = properties;
 		this.tours = tours;
 		this.recordings = recordings;
@@ -91,6 +94,7 @@ class PageController {
 		this.page = page;
 		this.pictures = pictures;
 		this.achievements = achievements;
+		this.shares = shares;
 		this.mapper = mapper;
 	}
 
@@ -150,7 +154,7 @@ class PageController {
 			.orElseGet(() -> Gpx.write(recording.name(), recording.coordinates(), recording.times(), List.of())));
 	}
 
-	private static ResponseEntity<byte[]> download(String name, byte[] gpx) {
+	static ResponseEntity<byte[]> download(String name, byte[] gpx) {
 		return download(name, ".gpx", "application/gpx+xml", gpx);
 	}
 
@@ -191,6 +195,7 @@ class PageController {
 	String tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
 		Tour tour = own.tour(user, id);
 		model.addAttribute("tour", tour);
+		ShareController.addShare(shares, user, Share.Target.tour(id), tour.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", TourExport.lodgingNames(tour));
 		Settings rules = settings.get(user.id());
@@ -220,6 +225,7 @@ class PageController {
 		Recording recording = own.recording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
+		ShareController.addShare(shares, user, Share.Target.recording(id), recording.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
 			.map(times -> RideView.of(times, recording.distanceMeters(), Duration.ofMinutes(rules.pauseMinutes())))
@@ -239,7 +245,7 @@ class PageController {
 		return "fragments/tours :: plans";
 	}
 
-	private static void addClimbs(List<Coordinate> line, Settings rules, Model model) {
+	static void addClimbs(List<Coordinate> line, Settings rules, Model model) {
 		ElevationProfile profile = ElevationProfile.of(line);
 		model.addAttribute("steepest", profile.steepest().orElse(null));
 		model.addAttribute("climbs",

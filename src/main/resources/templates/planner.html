@@ -904,6 +904,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
 			<button class="button" type="submit">Speichern</button>
 			<p class="message message--error save__error" id="save-error" role="alert" hidden></p>
+			<p class="hint save__error" id="save-shared" role="status" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
 			<p class="hint save__error" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
 			<a class="button button--quiet save__cancel" id="cancel" th:href="@{/touren}">Abbrechen</a>
 		</form>

@@ -8,6 +8,7 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Supermärkte, Friedhöfe, Bäckerei, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
 - Mit dem MTB lässt sich wählen, wie schwer die Trails sein dürfen, und Karte und Route zeigen ihre Schwierigkeit
 - „Deine Erfolge“ zeigt die eigenen Fahrten als Bergpanorama, mit dem höchsten Punkt, dem längsten Anstieg und einem Titel, der zur Fahrweise passt
+- Touren und Fahrten lassen sich mit einem öffentlichen Link teilen. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Der Link lässt sich jederzeit beenden
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
 | „Auf gut Glück“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
