@@ -52,7 +52,7 @@ export function setupHome(createField, onChange) {
 
 	/** `onLeave` returns to what was there before. */
 	const createSearch = (onLeave) => createField({
-		name: "Adresse", onChoose: ({ lon, lat, label }) => change(() => enterHome({ lon, lat, address: label })),
+		name: "Adresse", onMap: false, onChoose: ({ lon, lat, label }) => change(() => enterHome({ lon, lat, address: label })),
 		onCancel: onLeave, onLeave,
 	});
 

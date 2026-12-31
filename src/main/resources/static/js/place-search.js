@@ -11,6 +11,33 @@ const PREVIEW_MILLIS = 250;
 const PLACE_ZOOM = 13;
 const MIN_ZOOM = 9;
 
+/** Which places can be found at all. Those elsewhere often have the name of something here, so the hits alone do not tell that. */
+const AREA = [["D", "Deutschland"], ["A", "Österreich"], ["CH", "Schweiz"], ["Elsass", "Elsass"]];
+
+function createNote(...content) {
+	const note = element("li", "place-list__message");
+	note.setAttribute("role", "option");
+	note.setAttribute("aria-disabled", "true");
+	note.append(...content);
+	return note;
+}
+
+/** Below the hits, short because it is always there. */
+function createArea() {
+	const area = createNote("Sucht in", ...AREA.map(([sign, name]) => {
+		const country = element("abbr", "place-list__country", sign);
+		country.title = name;
+		return country;
+	}));
+	area.classList.add("place-list__area");
+	area.setAttribute("aria-label", `Sucht in ${AREA.map(([, name]) => name).join(", ")}`);
+	return area;
+}
+
+const createNothingFound = (onMap) => createNote(element("strong", "", "Nichts gefunden."), onMap
+	? " Außerhalb von Deutschland, Österreich, der Schweiz und dem Elsass klicke auf die Karte."
+	: " Die Suche kennt nur Deutschland, Österreich, die Schweiz und das Elsass.");
+
 const isRecognizable = (routeMap, position) => routeMap.isVisible(position) && routeMap.map.getZoom() >= MIN_ZOOM;
 
 /** Moves the map to the places of a route after one of them was chosen, unless all of them can already be seen well. */
@@ -92,9 +119,9 @@ export function createPlaceSearch(routeMap) {
 	 * `name` tells what the field is for. As `role` "start" or "destination" it suggests the home of the user and other places
 	 * where their rides often start or end, before anything is typed. With `locate` the location of the user can be chosen as well. `onChoose` receives a
 	 * place with `lon`, `lat` and `label`, which is null for that location. `onCancel` is called after Escape, `onLeave` when
-	 * the field has lost the focus without a choice.
+	 * the field has lost the focus without a choice. `onMap` tells whether a click on the map chooses a place as well.
 	 */
-	function createField({ name, value = "", role = null, locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
+	function createField({ name, value = "", role = null, locate = null, onMap = true, onChoose, onCancel = () => {}, onLeave = () => {} }) {
 		const input = element("input", "field__input stop__search");
 		input.type = "text";
 		input.value = value;
@@ -185,17 +212,14 @@ export function createPlaceSearch(routeMap) {
 			return item;
 		}
 
-		/** Without options there only is a message. */
-		function show(newOptions, message = "") {
+		/** The note is below the options, or there without any. */
+		function show(newOptions, note = null) {
 			close();
 			options = newOptions;
-			if (options.length === 0 && !message) {
+			if (options.length === 0 && !note) {
 				return;
 			}
-			const note = element("li", "place-list__message", message);
-			note.setAttribute("role", "option");
-			note.setAttribute("aria-disabled", "true");
-			list.replaceChildren(...(options.length > 0 ? options.map(createOption) : [note]));
+			list.replaceChildren(...options.map(createOption), ...(note ? [note] : []));
 			document.querySelector(".stop__search--open")?.classList.remove("stop__search--open");
 			input.classList.add("stop__search--open");
 			input.setAttribute("aria-expanded", "true");
@@ -212,7 +236,7 @@ export function createPlaceSearch(routeMap) {
 					show(ownPlaces());
 				}
 			} catch (error) {
-				show([], error.message);
+				show([], createNote(error.message));
 			}
 		}
 
@@ -279,14 +303,15 @@ export function createPlaceSearch(routeMap) {
 					return;
 				}
 				found = text;
-				show(places, "Nichts gefunden");
+				// coordinates are valid everywhere
+				show(places, places.length === 0 ? createNothingFound(onMap) : places[0].kind === "Koordinaten" ? null : createArea());
 				if (takeFirst && places.length > 0) {
 					choose(places[0]);
 				}
 			} catch (error) {
 				if (error.name !== "AbortError" && !current.signal.aborted) {
 					found = null;
-					show([], error.message);
+					show([], createNote(error.message));
 				}
 			}
 			takeFirst = false;
