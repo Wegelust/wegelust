@@ -8,8 +8,13 @@ document.addEventListener("click", async ({ target }) => {
 		return;
 	}
 	const field = document.querySelector(target.dataset.copy);
-	field.select();
-	await navigator.clipboard.writeText(field.value);
+	try {
+		await navigator.clipboard.writeText(field.value);
+	} catch {
+		// ready to be copied with the keyboard
+		field.select();
+		return;
+	}
 	target.textContent = "Kopiert";
 });
 
