@@ -1152,16 +1152,85 @@ a.switch__option {
 	color: inherit;
 }
 
-.stop__locate {
-	display: flex;
-	grid-column: 4 / -1;
-	align-items: center;
-	gap: var(--space-2);
+/* up to the end of the row, or to the button that removes the place */
+.stop__search {
+	grid-column: 3 / -1;
+	height: 2.25rem;
+	color: var(--color-text);
+	user-select: text;
+	-webkit-user-select: text;
 }
 
-.stop__locate svg {
+.stop:has(.icon-button) .stop__search {
+	grid-column-end: -2;
+}
+
+.stop:has(.stop__search) .stop__distance {
+	display: none;
+}
+
+.stop__search--open {
+	anchor-name: --place-search;
+}
+
+.stop__add {
+	justify-self: start;
+	margin-left: 1.25rem;
+}
+
+/* place-list: the places that a search has found, below its field. As a popover it is not cut off by the panel */
+.place-list {
+	position-anchor: --place-search;
+	position-area: bottom;
+	position-try-fallbacks: flip-block;
+	inset: auto;
+	width: anchor-size(width);
+	max-height: 24rem;
+	overflow-y: auto;
+	margin: var(--space-1) 0;
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+	color: inherit;
+	list-style: none;
+}
+
+.place-list__item {
+	display: grid;
+	padding: var(--space-2) var(--space-3);
+	cursor: pointer;
+}
+
+.place-list__item + .place-list__item {
+	border-top: 1px solid var(--color-line);
+}
+
+.place-list__item[aria-selected="true"] {
+	background: var(--color-ground);
+}
+
+.place-list__name, .place-list__details {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.place-list__name svg {
 	width: 1.125rem;
 	height: 1.125rem;
+	margin-right: var(--space-2);
+	vertical-align: text-bottom;
+}
+
+.place-list__details, .place-list__message {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.place-list__message {
+	padding: var(--space-3);
 }
 
 .stop__name {
@@ -2089,6 +2158,17 @@ button.day__lodging-name[aria-pressed="true"] {
 	.stops.is-sorting .stop:not(.is-dragged) {
 		transition: translate 0.12s;
 	}
+}
+
+/* a place that was found but not chosen yet */
+.marker--preview {
+	z-index: 2;
+	width: 1.5rem;
+	height: 1.5rem;
+	border-color: var(--color-route);
+	border-width: 5px;
+	background: var(--color-surface);
+	pointer-events: none;
 }
 
 /* on the route at the pointer or slightly above it, becomes a waypoint when it is pressed */

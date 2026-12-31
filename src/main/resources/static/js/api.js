@@ -105,6 +105,8 @@ export function previewImport(file) {
 }
 /** Counts only rides with this bike, or all without one. */
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
+/** Addresses and places with this name, the best ones first. */
+export const searchPlaces = (body, signal) => send("POST", "/api/places", body, signal);
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
 /** Takes up to about a minute, or longer if others are searching. */

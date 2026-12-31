@@ -1,0 +1,305 @@
+import { searchPlaces } from "./api.js";
+import { element } from "./dom.js";
+import { LOCATION_ICON } from "./icons.js";
+
+/** While somebody is typing there is no request for each letter. */
+const TYPING_MILLIS = 120;
+const MIN_LENGTH = 2;
+/** The map only moves to a place where the pointer or the choice stays for a moment. */
+const PREVIEW_MILLIS = 250;
+/** Close enough to recognize where a place is, and from where on that is not possible any longer. */
+const PLACE_ZOOM = 13;
+const MIN_ZOOM = 9;
+
+const isRecognizable = (routeMap, position) => routeMap.isVisible(position) && routeMap.map.getZoom() >= MIN_ZOOM;
+
+/** Moves the map to the places of a route after one of them was chosen, unless all of them can already be seen well. */
+export function showPlaces(routeMap, places) {
+	const positions = places.map(({ lon, lat }) => [lon, lat]);
+	if (positions.every((position) => isRecognizable(routeMap, position))) {
+		return;
+	}
+	if (positions.length === 1) {
+		routeMap.focus(positions[0], Math.max(routeMap.map.getZoom(), PLACE_ZOOM));
+	} else {
+		routeMap.fit(positions, { animate: true });
+	}
+}
+
+/**
+ * Fields to search places by their name. The hits are in a list below the field, the chosen one of them is shown on the map.
+ * Only one field is used at a time, so all of them share the list.
+ */
+export function createPlaceSearch(routeMap) {
+	const list = element("ul", "place-list");
+	list.id = "place-list";
+	list.popover = "manual";
+	list.setAttribute("role", "listbox");
+	list.setAttribute("aria-label", "Treffer");
+	document.body.append(list);
+	// the field keeps the focus while the list is used
+	list.addEventListener("mousedown", (event) => event.preventDefault());
+	const pin = element("div", "marker marker--preview");
+	let marker = null;
+	let previewTimer = 0;
+	/** Where the map was before it has moved to a hit. */
+	let view = null;
+
+	function hidePreview() {
+		clearTimeout(previewTimer);
+		marker?.remove();
+		marker = null;
+	}
+
+	/** Moves the map only if somebody looks through the hits, not with each letter. */
+	function preview(place, move) {
+		hidePreview();
+		if (!place || place.lon === undefined) {
+			return;
+		}
+		const position = [place.lon, place.lat];
+		marker = routeMap.addMarker(pin, position);
+		if (move) {
+			previewTimer = setTimeout(() => {
+				if (!isRecognizable(routeMap, position)) {
+					const { map } = routeMap;
+					view ??= { center: map.getCenter(), zoom: map.getZoom() };
+					routeMap.focus(position, Math.max(map.getZoom(), PLACE_ZOOM));
+				}
+			}, PREVIEW_MILLIS);
+		}
+	}
+
+	function returnToView() {
+		if (view) {
+			routeMap.map.easeTo(view);
+		}
+		view = null;
+	}
+
+	/**
+	 * `name` tells what the field is for. With `locate` the location of the user can be chosen as well. `onChoose` receives a
+	 * place with `lon`, `lat` and `label`, which is null for that location. `onCancel` is called after Escape, `onLeave` when
+	 * the field has lost the focus without a choice.
+	 */
+	return function createField({ name, value = "", locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
+		const input = element("input", "field__input stop__search");
+		input.type = "text";
+		input.value = value;
+		input.placeholder = `${name} suchen`;
+		input.maxLength = 200;
+		input.autocomplete = "off";
+		input.spellcheck = false;
+		input.dataset.noDrag = "";
+		for (const [key, text] of Object.entries({
+			role: "combobox", "aria-label": `${name} suchen`, "aria-autocomplete": "list", "aria-expanded": "false", "aria-controls": list.id,
+		})) {
+			input.setAttribute(key, text);
+		}
+
+		let options = [];
+		let active = -1;
+		let timer = 0;
+		let request = null;
+		/** The text the options belong to. */
+		let found = null;
+		/** Whether Enter was faster than the search. */
+		let takeFirst = false;
+		let done = false;
+
+		const isOpen = () => input.getAttribute("aria-expanded") === "true";
+
+		function stopSearch() {
+			clearTimeout(timer);
+			request?.abort();
+			request = null;
+		}
+
+		function close() {
+			hidePreview();
+			if (isOpen()) {
+				input.setAttribute("aria-expanded", "false");
+				input.removeAttribute("aria-activedescendant");
+				list.hidePopover();
+				list.replaceChildren();
+			}
+			options = [];
+			active = -1;
+		}
+
+		function activate(index, move) {
+			active = index;
+			[...list.children].forEach((item, i) => item.setAttribute("aria-selected", i === index));
+			if (options[index]) {
+				input.setAttribute("aria-activedescendant", `place-${index}`);
+				list.children[index].scrollIntoView({ block: "nearest" });
+			} else {
+				input.removeAttribute("aria-activedescendant");
+			}
+			preview(options[index], move);
+		}
+
+		function createOption({ name: title, details, kind, icon }, index) {
+			const item = element("li", "place-list__item");
+			item.id = `place-${index}`;
+			item.setAttribute("role", "option");
+			const text = element("span", "place-list__name", title);
+			if (icon) {
+				item.classList.add("place-list__item--icon");
+				text.insertAdjacentHTML("afterbegin", icon);
+			}
+			item.append(text);
+			const more = [kind, details].filter(Boolean).join(" · ");
+			if (more) {
+				item.append(element("span", "place-list__details", more));
+			}
+			item.addEventListener("pointermove", () => index !== active && activate(index, true));
+			item.addEventListener("click", () => choose(options[index]));
+			return item;
+		}
+
+		/** Without options there only is a message. */
+		function show(newOptions, message = "") {
+			close();
+			options = newOptions;
+			if (options.length === 0 && !message) {
+				return;
+			}
+			const note = element("li", "place-list__message", message);
+			note.setAttribute("role", "option");
+			note.setAttribute("aria-disabled", "true");
+			list.replaceChildren(...(options.length > 0 ? options.map(createOption) : [note]));
+			document.querySelector(".stop__search--open")?.classList.remove("stop__search--open");
+			input.classList.add("stop__search--open");
+			input.setAttribute("aria-expanded", "true");
+			list.showPopover();
+			activate(options.length > 0 ? 0 : -1, false);
+		}
+
+		async function choose(option) {
+			stopSearch();
+			done = true;
+			close();
+			view = null;
+			if (option.locate) {
+				input.disabled = true;
+				const position = await locate();
+				input.disabled = false;
+				done = false;
+				if (position) {
+					onChoose({ lon: position.lng, lat: position.lat, label: null });
+				} else {
+					onCancel();
+				}
+				return;
+			}
+			onChoose({ lon: option.lon, lat: option.lat, label: option.label });
+		}
+
+		const ownLocation = () => (locate ? [{ name: "Mein Standort", icon: LOCATION_ICON, locate: true }] : []);
+
+		async function search() {
+			const text = input.value.trim();
+			stopSearch();
+			if (text.length < MIN_LENGTH) {
+				found = null;
+				show(text ? [] : ownLocation());
+				return;
+			}
+			const current = new AbortController();
+			request = current;
+			const center = view?.center ?? routeMap.map.getCenter();
+			const { lng: lon, lat } = center.wrap();
+			try {
+				const places = await searchPlaces({ text, lon, lat, zoom: view?.zoom ?? routeMap.map.getZoom() }, current.signal);
+				if (current.signal.aborted) {
+					return;
+				}
+				found = text;
+				show(places, "Nichts gefunden");
+				if (takeFirst && places.length > 0) {
+					choose(places[0]);
+				}
+			} catch (error) {
+				if (error.name !== "AbortError" && !current.signal.aborted) {
+					found = null;
+					show([], error.message);
+				}
+			}
+			takeFirst = false;
+			if (request === current) {
+				request = null;
+			}
+		}
+
+		function cancel() {
+			done = true;
+			stopSearch();
+			close();
+			returnToView();
+			input.value = value;
+			found = null;
+			onCancel(input);
+			done = false;
+		}
+
+		input.addEventListener("input", () => {
+			takeFirst = false;
+			stopSearch();
+			timer = setTimeout(search, input.value.trim().length < MIN_LENGTH ? 0 : TYPING_MILLIS);
+		});
+		input.addEventListener("focus", () => {
+			done = false;
+			// a name that is already there only is a start for another one
+			if (!value || input.value !== value) {
+				search();
+			}
+		});
+		input.addEventListener("blur", () => {
+			stopSearch();
+			close();
+			view = null;
+			if (!done && input.isConnected) {
+				onLeave(input);
+			}
+		});
+		input.addEventListener("keydown", (event) => {
+			const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+			if (event.isComposing) {
+				return;
+			}
+			if (step) {
+				event.preventDefault();
+				if (options.length > 0) {
+					activate((active + step + options.length) % options.length, true);
+				} else {
+					search();
+				}
+			} else if (event.key === "Enter") {
+				event.preventDefault();
+				// still held since it has opened the field
+				if (event.repeat) {
+					return;
+				}
+				const text = input.value.trim();
+				if (options[active] && (options[active].locate || found === text)) {
+					choose(options[active]);
+				} else if (value && text === value.trim()) {
+					// the name that was already there, nobody has searched it
+					cancel();
+				} else if (text.length >= MIN_LENGTH && found !== text) {
+					takeFirst = true;
+					if (!request) {
+						search();
+					}
+				}
+			} else if (event.key === "Escape") {
+				// nothing else reacts to it, such as the tour or place behind the panel
+				event.preventDefault();
+				event.stopPropagation();
+				cancel();
+			}
+		});
+		return input;
+	};
+}

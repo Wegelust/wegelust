@@ -304,7 +304,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
 		<span class="group__title">Verwaltung</span>
 		<span class="hint">Nutzer, Regionen, Karten</span>
-		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null}" th:title="${warning}">Hinweis</span></span>
+		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null || searchOutdated}" th:title="${warning ?: 'Die Daten für die Suche nach Orten sind veraltet.'}">Hinweis</span></span>
 	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
@@ -774,8 +774,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<h2 class="group__title" id="stops-title">Wegpunkte</h2>
 			<button class="button button--quiet" type="button" id="clear" hidden>Alle entfernen</button>
 		</div>
-		<p class="hint" id="hint">Klicke auf die Karte, um den Startpunkt zu setzen.</p>
+		<p class="hint" id="hint">Suche den Start oder klicke auf die Karte.</p>
 		<ol class="stops" id="waypoints"></ol>
+		<ol class="stops" id="stop-search"></ol>
+		<button class="button button--quiet stop__add" type="button" id="add-stop" hidden>+ Zwischenziel</button>
 	</section>
 
 	<section class="group" id="remembered" aria-labelledby="remembered-title" hidden>

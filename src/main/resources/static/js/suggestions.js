@@ -6,9 +6,16 @@ import { formatAscent, formatKilometers } from "./format.js";
 import { cumulativeDistances } from "./line.js";
 import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
+import { showPlaces } from "./place-search.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
 import { createSurfacesPreview, showSurfaces, showTrails, trailsOf } from "./surfaces.js";
+
+/** A position on the map has no name. */
+const toPlace = (lngLat) => {
+	const { lng: lon, lat } = lngLat.wrap();
+	return { lon, lat };
+};
 
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 
@@ -44,11 +51,11 @@ const MISSING_TRAILS = {
  * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
  * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
  * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
- * `searchStatus` tells when a search has to wait.
+ * `searchStatus` tells when a search has to wait. `createField` makes the field to search the start.
  * `onSelect` receives the selected one with its `color`, or null if none is visible. `onHoverSurface` and `onHoverTrail`
  * receive what is below the pointer in its lists, or null. `isSupplyOpen` tells whether the popover of a supply is open.
  */
-export function createSuggestions(routeMap, bikeProfile, location, searchStatus, {
+export function createSuggestions(routeMap, bikeProfile, location, searchStatus, createField, {
 	onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
 }) {
 	const section = document.querySelector("#suggestions");
@@ -131,8 +138,8 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			hint.textContent = "Ziehe den Startpunkt auf der Karte, um von dort neue Runden zu suchen.";
 		} else {
 			hint.textContent = start
-				? "Klicke auf die Karte, um den Startpunkt zu ändern."
-				: "Klicke auf die Karte, um den Startpunkt zu setzen.";
+				? "Klicke auf die Karte oder auf den Namen, um den Startpunkt zu ändern."
+				: "Suche den Start oder klicke auf die Karte.";
 		}
 	}
 
@@ -155,7 +162,8 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 	}
 
 	const createStart = () => createPlace("S", "Start", {
-		title: location.isHere(start) ? "Mein Standort" : "Start",
+		title: location.isHere(start) ? "Mein Standort" : start.label ?? "Start",
+		createField, edit: { locate: location.locateStart, onChoose: findStart },
 		onShow: () => routeMap.focus([start.lon, start.lat]),
 		onHover: (hovered) => marker?.getElement().classList.toggle("marker--highlighted", hovered),
 		onRemove() {
@@ -180,7 +188,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		// the user may have been faster
 		if (!start) {
 			const place = position ? { lon: position.lng, lat: position.lat } : otherwise;
-			start = place ? { lon: place.lon, lat: place.lat, label: null, poiId: null } : null;
+			start = place ? { lon: place.lon, lat: place.lat, label: place.label ?? null, poiId: null } : null;
 			if (active && position && !routeMap.isVisible([position.lng, position.lat])) {
 				routeMap.focus([position.lng, position.lat]);
 			}
@@ -194,11 +202,11 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		showHint();
 		placeList.replaceChildren(start ? createStart() : locating
 			? createMissingPlace("S", "Standort wird gesucht …")
-			: createMissingPlace("S", "Start", {
-				locate: location.locateStart,
+			: createMissingPlace("S", "Start", createField({
+				name: "Start", locate: location.locateStart,
 				// it may have been set on the map in the meantime
-				onLocated: (position) => start ?? setStart(position),
-			}));
+				onChoose: (place) => start ?? findStart(place),
+			})));
 		if (!active || !start) {
 			return;
 		}
@@ -206,13 +214,13 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		pin.title = "Start";
 		pin.addEventListener("click", (event) => event.stopPropagation());
 		marker = routeMap.addMarker(pin, [start.lon, start.lat], { draggable: true });
-		marker.on("dragend", () => setStart(marker.getLngLat().wrap()));
+		marker.on("dragend", () => setStart(toPlace(marker.getLngLat())));
 	}
 
 	/** Replaces round trips from the previous start by new ones. */
-	async function setStart({ lng, lat }) {
+	async function setStart({ lon, lat, label = null }) {
 		const searchAgain = keepsStart();
-		start = { lon: lng, lat, label: null, poiId: null };
+		start = { lon, lat, label, poiId: null };
 		const stopped = clear();
 		renderStart();
 		if (searchAgain) {
@@ -220,6 +228,11 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			await stopped;
 			form.requestSubmit();
 		}
+	}
+
+	function findStart(place) {
+		setStart(place);
+		showPlaces(routeMap, [place]);
 	}
 
 	/** The supplies are icons in the elevation, which screen readers do not know. */
@@ -286,7 +299,10 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		preview: createPreview(suggestion, range),
 		details: details(suggestion, criteria),
 		more: createWays(suggestion),
-		onApply: () => onApply(suggestion, criteria.supply),
+		// the server does not know the name of the start
+		onApply: () => onApply({
+			...suggestion, waypoints: suggestion.waypoints.with(0, { ...suggestion.waypoints[0], label: criteria.start.label }),
+		}, criteria.supply),
 	});
 
 	function readCriteria() {
@@ -423,7 +439,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			} else if (results.selected() !== null) {
 				results.select(null);
 			} else if (!keepsStart()) {
-				setStart(lngLat.wrap());
+				setStart(toPlace(lngLat));
 			}
 		},
 		/** Selects the round trip of the supply at the point. Returns that supply, or null if there is none. */

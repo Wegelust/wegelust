@@ -5,6 +5,7 @@ import { formatAscent, formatKilometers } from "./format.js";
 import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
+import { showPlaces } from "./place-search.js";
 import { remember, remembered } from "./remembered.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -24,16 +25,21 @@ const STEPS = {
 };
 const PLACES = [["start", "S", "Start"], ["destination", "Z", "Ziel"]];
 
+/** A position on the map has no name. */
+const toPlace = (lngLat) => {
+	const { lng: lon, lat } = lngLat.wrap();
+	return { lon, lat };
+};
 const samePlace = (a, b) => a?.lon === b?.lon && a?.lat === b?.lat;
 const kilometers = (meters) => `${Math.round(meters / 1000).toLocaleString("de-DE")} km`;
 
 /**
  * Plans trips of several days: a form, and the variants that were found for it, in the panel and on the map.
- * `searchStatus` tells when a search has to wait.
+ * `searchStatus` tells when a search has to wait. `createField` makes the fields to search start and destination.
  * `onApply` receives the variant that should be refined and what was asked for. `onReturn` is called to go back to the trip
  * that has already been planned.
  */
-export function createTrips(routeMap, bikeProfile, location, searchStatus, { onApply, onReturn }) {
+export function createTrips(routeMap, bikeProfile, location, searchStatus, createField, { onApply, onReturn }) {
 	const section = document.querySelector("#trip");
 	const form = document.querySelector("#trip-form");
 	const placeList = document.querySelector("#trip-places");
@@ -133,7 +139,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 		returnButton.hidden = !canReturn || searching;
 		showVariants.hidden = !(editing && variants().length > 0);
 		hint.hidden = searching || showResult || Boolean(places.start && places.destination);
-		hint.textContent = places.start ? "Klicke auf die Karte, um das Ziel zu setzen." : "Klicke auf die Karte, um den Startpunkt zu setzen.";
+		hint.textContent = places.start ? "Suche das Ziel oder klicke auf die Karte." : "Suche den Start oder klicke auf die Karte.";
 	}
 
 	function showSearch() {
@@ -150,15 +156,23 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 		const pins = new Map();
 		placeList.replaceChildren(...PLACES.map(([key, symbol, name]) => {
 			if (!places[key]) {
-				return createMissingPlace(symbol, name, key === "start" ? {
-					locate: location.locateStart,
+				return createMissingPlace(symbol, name, search ? null : createField({
+					name, locate: key === "start" ? location.locateStart : null,
 					// it may have been set on the map in the meantime
-					onLocated: (position) => places.start ?? setPlace("start", position),
-				} : {});
+					onChoose(place) {
+						if (!places[key]) {
+							findPlace(key, place);
+							placeList.querySelector(".stop__search")?.focus();
+						}
+					},
+				}));
 			}
 			return createPlace(symbol, name, {
-				title: key === "start" && location.isHere(places.start) ? "Mein Standort" : name,
+				title: key === "start" && location.isHere(places.start) ? "Mein Standort" : places[key].label ?? name,
 				canRemove: search === null,
+				createField, edit: {
+					locate: key === "start" ? location.locateStart : null, onChoose: (place) => findPlace(key, place),
+				},
 				onShow: () => routeMap.focus([places[key].lon, places[key].lat]),
 				onHover: (hovered) => pins.get(key)?.classList.toggle("marker--highlighted", hovered),
 				onRemove: () => setPlace(key, null),
@@ -173,15 +187,20 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 			pins.set(key, pin);
 			pin.addEventListener("click", (event) => event.stopPropagation());
 			const marker = routeMap.addMarker(pin, [places[key].lon, places[key].lat], { draggable: search === null });
-			marker.on("dragend", () => setPlace(key, marker.getLngLat().wrap()));
+			marker.on("dragend", () => setPlace(key, toPlace(marker.getLngLat())));
 			return marker;
 		});
 	}
 
-	function setPlace(key, position) {
-		places[key] = position && { lon: position.lng, lat: position.lat };
+	function setPlace(key, place) {
+		places[key] = place && { lon: place.lon, lat: place.lat, label: place.label ?? null };
 		store();
 		clear();
+	}
+
+	function findPlace(key, place) {
+		setPlace(key, place);
+		showPlaces(routeMap, Object.values(places).filter(Boolean));
 	}
 
 	function draw() {
@@ -243,6 +262,11 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 		];
 	}
 
+	/** The server does not know the names of the start and the destination. */
+	const named = (waypoints) => waypoints
+		.with(0, { ...waypoints[0], label: criteria.start.label ?? null })
+		.with(-1, { ...waypoints.at(-1), label: criteria.destination.label ?? null });
+
 	function renderVariants() {
 		const count = variants().length;
 		resultTitle.textContent = `${count} ${count === 1 ? "Variante" : "Varianten"}, ${criteria.days} Tage`;
@@ -266,7 +290,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 				element("span", "suggestions__figures trip__figures", `${kilometers(variant.distanceMeters)}, ${formatAscent(variant.ascentMeters)}`),
 			],
 			details: details(variant),
-			onApply: () => onApply(variant, criteria),
+			onApply: () => onApply({ ...variant, waypoints: named(variant.waypoints) }, criteria),
 		})));
 	}
 
@@ -305,7 +329,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 
 	function findMistake({ start, destination, days, restDays, lodging, supply: supplies }) {
 		if (!start || !destination) {
-			return start ? "Setze zuerst das Ziel auf der Karte." : "Setze zuerst Start und Ziel auf der Karte.";
+			return start ? "Setze zuerst das Ziel." : "Setze zuerst Start und Ziel.";
 		}
 		if (days - restDays < 2) {
 			return "Eine Mehrtagestour braucht mindestens zwei Fahrtage.";
@@ -426,8 +450,8 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 			section.hidden = !active;
 			const changed = active && ((start && !samePlace(start, places.start)) || (destination && !samePlace(destination, places.destination)));
 			if (changed) {
-				places.start = start ? { lon: start.lon, lat: start.lat } : places.start;
-				places.destination = destination ? { lon: destination.lon, lat: destination.lat } : places.destination;
+				places.start = start ? { lon: start.lon, lat: start.lat, label: start.label ?? null } : places.start;
+				places.destination = destination ? { lon: destination.lon, lat: destination.lat, label: destination.label ?? null } : places.destination;
 				clear();
 				return;
 			}
@@ -450,7 +474,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, { onA
 			} else {
 				const missing = PLACES.find(([key]) => !places[key]);
 				if (missing) {
-					setPlace(missing[0], lngLat.wrap());
+					setPlace(missing[0], toPlace(lngLat));
 				}
 			}
 		},
