@@ -30,6 +30,7 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions, suppliesOf } from "./suggestions.js";
+import { createSupply } from "./supply.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -157,6 +158,7 @@ const profile = createElevationProfile($("#profile"), {
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
+const supply = createSupply((types) => poiSearch.setSupplies(types));
 const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops, signal) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
@@ -224,11 +226,12 @@ const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && c
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const searchStatus = createSearchStatus();
 const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, createPlaceField, {
+	wantedStops: () => supply.stops(), onDistance: (kilometers) => supply.setDistance(kilometers), onSearch: () => supply.close(),
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
 });
 
-function applySuggestion(suggestion, supply) {
+function applySuggestion(suggestion) {
 	settings.elements.mode.value = "ROUND_TRIP";
 	clickMode("insert").checked = true;
 	const applied = [...suggestion.waypoints];
@@ -242,12 +245,8 @@ function applySuggestion(suggestion, supply) {
 	pois = [...kept, ...added];
 	modeChanged().then(() => {
 		// something else may have been opened or changed in the meantime
-		if (!route || searching() || waypoints !== applied) {
-			return;
-		}
-		routeMap.fit(route.coordinates);
-		if (supply) {
-			poiSearch.search("Verpflegung", supply);
+		if (route && !searching() && waypoints === applied) {
+			routeMap.fit(route.coordinates);
 		}
 	});
 }
@@ -327,6 +326,15 @@ function planTrip() {
 	return modeChanged();
 }
 
+/** While a trip is looked for, that has its own supplies. */
+function showSupply() {
+	if (mode() === "SUGGESTIONS") {
+		supply.setMode("suggestions");
+	} else {
+		supply.setMode(searching() ? null : "route");
+	}
+}
+
 /** Either the suggestions or the current route are visible. */
 function modeChanged() {
 	if (!searching()) {
@@ -337,6 +345,7 @@ function modeChanged() {
 		start: waypoints[0], destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
 		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
 	});
+	showSupply();
 	$("#stops").hidden = searching() || planningTrip();
 	$("#trip-days").hidden = !planningTrip();
 	showOriginal();
@@ -1199,6 +1208,7 @@ function restoreStep() {
 		suggestions.clear();
 		trips.clear();
 	}
+	showSupply();
 	$("#stops").hidden = planningTrip();
 	$("#trip-days").hidden = !planningTrip();
 	updateRoute();
@@ -1573,6 +1583,7 @@ function close() {
 	ownSpeed = null;
 	selectedDay = null;
 	steps.start(routeState());
+	supply.close();
 	suggestions.clear();
 	suggestions.setActive(false);
 	trips.clear();

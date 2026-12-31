@@ -32,6 +32,15 @@ class PlaceTagsTest {
 	}
 
 	@Test
+	void findsCafesAndIceCreamParlours() {
+		assertThat(supplies("amenity=cafe, name=Café Palaver", "amenity=cafe, cuisine=coffee_shop;cake"))
+			.hasSize(2).containsOnly(PoiType.CAFE);
+		assertThat(supplies("amenity=ice_cream", "shop=ice_cream", "amenity=cafe, cuisine=coffee_shop; ice_cream"))
+			.hasSize(3).containsOnly(PoiType.ICE_CREAM);
+		assertThat(supplies("shop=bakery, amenity=cafe", "amenity=restaurant, cuisine=ice_cream")).containsExactly(PoiType.BAKERY, null);
+	}
+
+	@Test
 	void findsCemeteries() {
 		assertThat(supplies("amenity=grave_yard", "landuse=cemetery")).containsExactly(PoiType.CEMETERY, PoiType.CEMETERY);
 	}

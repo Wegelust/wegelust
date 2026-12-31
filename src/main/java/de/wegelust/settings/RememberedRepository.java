@@ -7,6 +7,7 @@ import de.wegelust.settings.Remembered.BaseMap;
 import de.wegelust.settings.Remembered.Heatmap;
 import de.wegelust.settings.Remembered.MapChoice;
 import de.wegelust.settings.Remembered.Place;
+import de.wegelust.settings.Remembered.SupplyChoice;
 import de.wegelust.settings.Remembered.TripForm;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,7 +41,7 @@ public class RememberedRepository {
 					rs.getBoolean("hillshading"), rs.getInt("hillshading_opacity"),
 					rs.getBoolean("contours"), rs.getInt("contours_opacity"), rs.getBoolean("terrain"),
 					Heatmap.valueOf(rs.getString("heatmap"))),
-				trip, new AchievementChoice(rs.getBoolean("animation"))))
+				trip, new SupplyChoice(rs.getBoolean("supply"), types(rs, "supply_types")), new AchievementChoice(rs.getBoolean("animation"))))
 			.single();
 	}
 
@@ -63,6 +64,14 @@ public class RememberedRepository {
 			.param("contoursOpacity", map.contoursOpacity())
 			.param("terrain", map.terrain())
 			.param("heatmap", map.heatmap().name())
+			.update();
+	}
+
+	public void updateSupply(long userId, SupplyChoice supply) {
+		jdbc.sql("update settings set supply = :supply, supply_types = :types where user_id = :userId")
+			.param("userId", userId)
+			.param("supply", supply.visible())
+			.param("types", names(supply.types()))
 			.update();
 	}
 

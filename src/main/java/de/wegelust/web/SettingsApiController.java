@@ -53,6 +53,13 @@ class SettingsApiController {
 		return request;
 	}
 
+	@PutMapping("/remembered/supply")
+	Remembered.SupplyChoice rememberSupply(@AuthenticationPrincipal SignedInUser user,
+										   @Valid @RequestBody Remembered.SupplyChoice request) {
+		remembered.updateSupply(user.id(), request);
+		return request;
+	}
+
 	@PutMapping("/remembered/achievements")
 	Remembered.AchievementChoice rememberAchievements(@AuthenticationPrincipal SignedInUser user,
 													  @Valid @RequestBody Remembered.AchievementChoice request) {

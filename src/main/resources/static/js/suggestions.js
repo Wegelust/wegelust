@@ -4,7 +4,7 @@ import { element } from "./dom.js";
 import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { cumulativeDistances } from "./line.js";
-import { INCOMPLETE_PLACES, iconOf, nameOf, titleOf } from "./pois.js";
+import { INCOMPLETE_PLACES, iconOf, labelOf, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { showPlaces } from "./place-search.js";
 import { createResultList } from "./result-list.js";
@@ -50,13 +50,15 @@ const MISSING_TRAILS = {
 /**
  * Suggests round trips from the location of the user, if that is known, or from a point on the map. Connects their lines on
  * the map with the list in the panel. Hovering one side emphasizes the other one. Clicking either selects a round trip, the
- * others step back. `onApply` receives the one that should be refined, and the supplies that were asked for or null.
+ * others step back. `onApply` receives the one that should be refined.
+ * `wantedStops` tells where they should lead to supplies. `onDistance` receives their length in kilometers whenever it changes,
+ * and `onSearch` is called before a search.
  * `searchStatus` tells when a search has to wait. `createField` makes the field to search the start.
  * `onSelect` receives the selected one with its `color`, or null if none is visible. `onHoverSurface` and `onHoverTrail`
  * receive what is below the pointer in its lists, or null. `isSupplyOpen` tells whether the popover of a supply is open.
  */
 export function createSuggestions(routeMap, bikeProfile, location, searchStatus, createField, {
-	onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
+	wantedStops, onDistance, onSearch, onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
 }) {
 	const section = document.querySelector("#suggestions");
 	const form = document.querySelector("#suggestion-form");
@@ -64,8 +66,6 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 	const hint = document.querySelector("#suggestion-start");
 	const placeList = document.querySelector("#suggestion-places");
 	const status = document.querySelector("#suggestion-status");
-	const supply = form.elements.supply;
-	const supplyOptions = document.querySelector("#suggestion-supply");
 	const animation = createSearchAnimation(routeMap);
 	const results = createResultList(routeMap, document.querySelector("#suggestion-list"), {
 		isActive: () => active, draw: drawLines, onSelect() {
@@ -257,17 +257,14 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		if (!suggestion.ascentFits) {
 			result.push(["Höhenmeter außerhalb des Spielraums", true]);
 		}
-		if (criteria.supply) {
+		if (criteria.stops.length > 0) {
 			if (suggestion.supply) {
-				const { longestGapMeters, halfway, fits, stops, alternatives } = suggestion.supply;
+				const { stops, alternatives, missing } = suggestion.supply;
+				for (const { types, meters } of missing) {
+					result.push([`${types.length === 1 ? labelOf(types[0]) : "Verpflegung"} um km ${Math.round(meters / 1000)} fehlt`, true]);
+				}
 				if (stops.length > 0 && alternatives.length === 0) {
-					result.push(["Keine Alternative in der Nähe der Strecke", false]);
-				}
-				if (criteria.supply.halfway && !halfway) {
-					result.push(["Keine Verpflegung etwa zur Hälfte", true]);
-				}
-				if (criteria.supply.maxGapMeters !== null) {
-					result.push([`Höchstens ${formatKilometers(longestGapMeters)} ohne Verpflegung`, !fits && longestGapMeters > criteria.supply.maxGapMeters]);
+					result.push(["Keine Alternative in der Nähe der Stopps", false]);
 				}
 			} else {
 				result.push(["Verpflegung nicht berücksichtigt", true]);
@@ -302,7 +299,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		// the server does not know the name of the start
 		onApply: () => onApply({
 			...suggestion, waypoints: suggestion.waypoints.with(0, { ...suggestion.waypoints[0], label: criteria.start.label }),
-		}, criteria.supply),
+		}),
 	});
 
 	function readCriteria() {
@@ -316,22 +313,13 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			ascentMeters: data.get("ascent") === "" ? null : Number(data.get("ascent")),
 			ascentToleranceMeters: Number(data.get("ascentTolerance")),
 			ways: data.get("ways"),
-			supply: supply.checked ? {
-				types: data.getAll("types"),
-				maxDistanceMeters: Number(data.get("maxDistance")),
-				maxGapMeters: data.has("regular") ? meters("maxGap") : null,
-				halfway: data.has("halfway"),
-			} : null,
+			stops: wantedStops(),
 		};
 	}
 
-	function showSupplyOptions() {
-		supplyOptions.hidden = !supply.checked;
-		// hidden fields must not prevent the form from being submitted
-		supplyOptions.disabled = !supply.checked;
-	}
+	const showDistance = () => onDistance(Number(form.elements.distance.value));
 
-	supply.addEventListener("change", showSupplyOptions);
+	form.elements.distance.addEventListener("input", showDistance);
 
 	form.addEventListener("submit", async (event) => {
 		event.preventDefault();
@@ -341,14 +329,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			return;
 		}
 		const criteria = readCriteria();
-		if (criteria.supply?.types.length === 0) {
-			showStatus("Wähle mindestens eine Art der Verpflegung aus.", true);
-			return;
-		}
-		if (criteria.supply && !criteria.supply.halfway && criteria.supply.maxGapMeters === null) {
-			showStatus("Wähle aus, wo die Verpflegung liegen soll.", true);
-			return;
-		}
+		onSearch();
 		const current = new AbortController();
 		search = current;
 		searchedDistance = criteria.distanceMeters;
@@ -403,8 +384,8 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 		}
 	});
 
-	// browsers may restore the previous choice when the page is reloaded
-	showSupplyOptions();
+	// browsers may restore the previous length when the page is reloaded
+	showDistance();
 
 	return {
 		/** The suggestions are kept while hidden, so that another one can be chosen later. */
@@ -430,6 +411,7 @@ export function createSuggestions(routeMap, bikeProfile, location, searchStatus,
 			if (usual) {
 				distance.value = distance.defaultValue;
 			}
+			showDistance();
 		},
 		/** Selects the round trip at the point. Next to them it ends the selection. It only sets the start without round trips. */
 		clickMap({ point, lngLat }) {

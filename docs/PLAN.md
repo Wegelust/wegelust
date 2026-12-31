@@ -75,7 +75,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 ### Phase 4: POIs
 
-- [x] Supermärkte, Bäckereien, Tankstellen und Friedhöfe entlang der Route, Abstand einstellbar (Standard 500 m)
+- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. „Einstellen“ öffnet daneben die Auswahl der Arten und die Liste. Beides ist gemerkt.
 - [x] Bewirtschaftete Hütten, auch Almen und Jausenstationen, die in OpenStreetMap nur als Restaurant erfasst sind (erkannt am Namen). Unbewirtschaftete zählen nicht.
 - [x] Trinkwasser: Brunnen, Quellen und Wasserhähne, aber nur wenn sie in OpenStreetMap als trinkbar erfasst und öffentlich sind
 - [x] Hotels, Pensionen, Hostels und Campingplätze als zweite Gruppe mit eigener Suche (Standard: 2 km Abstand, Lücken ab 50 km). Die Karte zeigt die Lücken der letzten Suche.
@@ -88,8 +88,8 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] POIs, die Wegpunkte sind, haben auf der Karte ihr Icon mit der Nummer des Wegpunkts, auch in der Detailansicht. Ein Klick zeigt ihre Angaben. Vorgemerkte haben stattdessen eine Stecknadel.
 - [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
-- [x] Die Suche nach Verpflegung oder Übernachtung einzeln beenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
-- [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)
+- [x] Verpflegung und Übernachtung einzeln ausblenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
+- [x] Lücken bei den Übernachtungen anzeigen (Standard: mehr als 50 km ohne eine)
 
 ### Phase 5: Auf gut Glück
 
@@ -97,15 +97,15 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Start ist der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst der erste Wegpunkt der Planung oder ein Klick auf die Karte. Gemerkt wird er nicht. In allen vier Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
 - [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
-- [x] Verpflegung regelmäßig oder etwa zur Hälfte, Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
+- [x] Verpflegung als Stopps auf einer Linie vom Start bis zum Ende, jeder mit einer Stelle und einer Art. Neue verteilen sich gleichmäßig, bis einer verschoben wird. Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern
 - [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche.
-- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
-- [x] Nach der Übernahme zeigt die Planung auch die anderen Stellen an der Route, gesucht mit denselben Einstellungen. So lässt sich eine andere wählen.
+- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu den gewünschten Stopps, höchstens 10 % der Länge früher oder später (2 bis 10 km). Fehlt einer, steht das am Vorschlag. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
+- [x] Nach der Übernahme zeigt die Planung auch die anderen Orte an der Route, mit den Arten, die dort gewählt sind. So lässt sich ein anderer nehmen.
 - [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
-- [x] Zu jeder Stelle mit Verpflegung gibt es eine Alternative in der Nähe, wenn es eine gibt. Die Runde führt nicht hin, höchstens so weit weg wie eingestellt darf sie sein. Nach der Übernahme ist sie vorgemerkt.
+- [x] Zu jedem Stopp gibt es eine Alternative der gleichen Art im Umkreis von 1 km, wenn es eine gibt. Stopps mit Alternative werden bevorzugt. Die Runde führt nicht hin. Nach der Übernahme ist sie vorgemerkt.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
 ### Touren anschauen und Route planen trennen

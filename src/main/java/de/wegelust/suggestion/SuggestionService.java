@@ -6,6 +6,7 @@ import de.wegelust.heatmap.HeatmapService;
 import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.poi.PoiException;
 import de.wegelust.poi.PoiService;
+import de.wegelust.poi.PoiType;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
@@ -15,8 +16,8 @@ import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
-import de.wegelust.supply.Supply;
-import de.wegelust.supply.SupplyStops;
+import de.wegelust.supply.WantedStop;
+import de.wegelust.supply.WantedStops;
 import de.wegelust.trail.TrailCoverage;
 import de.wegelust.trail.TrailRun;
 import de.wegelust.trail.TrailService;
@@ -30,6 +31,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -37,6 +39,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.BooleanSupplier;
 import java.util.random.RandomGenerator;
+import java.util.stream.Collectors;
 
 /** Suggests round trips. */
 @Service
@@ -45,9 +48,10 @@ public class SuggestionService {
 	private static final Logger LOG = LoggerFactory.getLogger(SuggestionService.class);
 
 	private static final int MAX_SUGGESTIONS = 6;
-	private static final double HALFWAY_COST = 0.5;
+	/** If there is no place for any of the wanted stops. */
+	private static final double MISSING_STOPS_COST = 0.5;
 	private static final double NOT_CHECKED_COST = 0.5;
-	/** If none of the supplies has an alternative. */
+	/** If none of the stops has an alternative. */
 	private static final double NO_ALTERNATIVES_COST = 0.1;
 
 	private final RouteService routes;
@@ -70,7 +74,7 @@ public class SuggestionService {
 	/** Roughly, because it depends on what is found. */
 	public Duration expectedDuration(Criteria criteria) {
 		Duration search = properties.suggestions().timeBudgetFor(criteria.distance().value());
-		return criteria.supply() == null ? search : search.plus(properties.suggestions().supplyBudget().dividedBy(2));
+		return criteria.stops().isEmpty() ? search : search.plus(properties.suggestions().supplyBudget().dividedBy(2));
 	}
 
 	/** @throws CancellationException if the search has been stopped */
@@ -88,8 +92,8 @@ public class SuggestionService {
 
 		search.checkStopped();
 		search.report(SearchStep.SUPPLIES, 0);
-		Supply wanted = criteria.supply();
-		SupplySearch supplies = wanted == null ? new SupplySearch(List.of(), null)
+		boolean withSupplies = !criteria.stops().isEmpty();
+		SupplySearch supplies = !withSupplies ? new SupplySearch(List.of(), null)
 			: findSupplies(found.best(), criteria, search::isStopped);
 		RiddenWays ridden = heatmap.riddenWays(userId);
 		List<Rated> rated = new ArrayList<>();
@@ -101,7 +105,7 @@ public class SuggestionService {
 			.sorted(Comparator.comparing(Rated::fits).reversed().thenComparingDouble(Rated::cost))
 			.map(Rated::suggestion)
 			.toList(), supplies.problem(),
-			wanted == null || found.best().stream().allMatch(candidate -> pois.covers(candidate.coordinates())),
+			!withSupplies || found.best().stream().allMatch(candidate -> pois.covers(candidate.coordinates())),
 			found.withTrails() ? null : explainMissingTrails(criteria));
 	}
 
@@ -123,7 +127,6 @@ public class SuggestionService {
 
 	/** Elements of the result are null if their search failed or did not finish in time. */
 	private SupplySearch findSupplies(List<Candidate> candidates, Criteria criteria, BooleanSupplier cancelled) {
-		Supply supply = criteria.supply();
 		AtomicReferenceArray<@Nullable Supplied> results = new AtomicReferenceArray<>(candidates.size());
 		AtomicReference<@Nullable String> problem = new AtomicReference<>();
 		CountDownLatch done = new CountDownLatch(1);
@@ -160,36 +163,37 @@ public class SuggestionService {
 
 	/** Leads the round trip to the chosen supplies. */
 	private @Nullable Supplied addSupplies(Candidate candidate, Criteria criteria) {
-		Supply supply = criteria.supply();
-		PoiService.Result found = pois.findAlong(candidate.coordinates(), supply.types(), supply.maxDistanceMeters(),
-			Integer.MAX_VALUE);
-		List<PoiService.Poi> stops = SupplyStops.choose(found.pois(), candidate.distance(), supply);
+		WantedStops.Choice choice = WantedStops.choose(findPlaces(candidate.coordinates(), criteria), candidate.distance(), criteria.stops());
+		List<PoiService.Poi> stops = choice.stops().stream().map(WantedStops.Chosen::poi).toList();
 		List<Waypoint> waypoints = insert(stops, candidate);
 		if (stops.isEmpty()) {
 			return new Supplied(waypoints, new Route(candidate.coordinates(), candidate.distance(), candidate.ascent(), List.of(), List.of(),
-				candidate.surfaces()),
-				checkSupply(stops, List.of(), candidate.distance(), supply));
+				candidate.surfaces()), new SupplyResult(stops, List.of(), choice.missing()));
 		}
 		try {
 			// the same calculation as for planning, so that the route does not change afterwards
 			Route route = routes.calculateForSearch(waypoints, RouteMode.ROUND_TRIP, criteria.profile());
-			List<PoiService.Poi> located = new ArrayList<>();
+			List<WantedStops.Chosen> located = new ArrayList<>();
 			for (int i = 0; i < waypoints.size(); i++) {
 				String id = waypoints.get(i).poiId();
 				if (id != null) {
-					PoiService.Poi stop = stops.stream().filter(poi -> poi.id().equals(id)).findFirst().orElseThrow();
-					located.add(stop.at(route.waypointDistances().get(i)));
+					WantedStops.Chosen stop = choice.stops().stream().filter(chosen -> chosen.poi().id().equals(id)).findFirst().orElseThrow();
+					located.add(new WantedStops.Chosen(stop.wanted(), stop.poi().at(route.waypointDistances().get(i))));
 				}
 			}
-			// the way to the supplies may lead past other places
-			List<PoiService.Poi> nearby = pois.findAlong(route.coordinates(), supply.types(), supply.maxDistanceMeters(),
-				Integer.MAX_VALUE).pois();
-			List<PoiService.Poi> alternatives = SupplyStops.findAlternatives(nearby, located, route.distanceMeters(), supply);
-			return new Supplied(waypoints, route, checkSupply(located, alternatives, route.distanceMeters(), supply));
+			// the way to the stops may lead past other places
+			List<PoiService.Poi> alternatives = WantedStops.findAlternatives(findPlaces(route.coordinates(), criteria), located);
+			return new Supplied(waypoints, route,
+				new SupplyResult(located.stream().map(WantedStops.Chosen::poi).toList(), alternatives, choice.missing()));
 		} catch (RoutingException e) {
 			LOG.info("Could not lead a round trip to its supplies: {}", e.getMessage());
 			return null;
 		}
+	}
+
+	private List<PoiService.Poi> findPlaces(List<Coordinate> line, Criteria criteria) {
+		Set<PoiType> types = criteria.stops().stream().flatMap(stop -> stop.types().stream()).collect(Collectors.toSet());
+		return pois.findAlong(line, types, WantedStops.ALTERNATIVE_METERS, Integer.MAX_VALUE).pois();
 	}
 
 	/** All waypoints in the order in which the round trip passes them. */
@@ -210,32 +214,16 @@ public class SuggestionService {
 		return new Waypoint(poi.lon(), poi.lat(), null, poi.id());
 	}
 
-	/** @param stops sorted by their distance from the start */
-	static SupplyResult checkSupply(List<PoiService.Poi> stops, List<PoiService.Poi> alternatives, double distance, Supply supply) {
-		double previous = 0;
-		double longestGap = 0;
-		for (PoiService.Poi stop : stops) {
-			longestGap = Math.max(longestGap, stop.distanceFromStart() - previous);
-			previous = stop.distanceFromStart();
-		}
-		longestGap = Math.max(longestGap, distance - previous);
-		boolean halfway = stops.stream().anyMatch(stop -> SupplyStops.isHalfway(stop.distanceFromStart(), distance));
-		boolean gapFits = supply.maxGapMeters() == null || longestGap <= supply.maxGapMeters();
-		return new SupplyResult(longestGap, halfway, gapFits && (halfway || !supply.halfway()), stops, alternatives);
-	}
-
 	/** Without leading the round trip to its supplies, so that the search can prefer those that have some on their way. */
 	private double estimateSupplyCost(Candidate candidate, Criteria criteria) {
-		Supply wanted = criteria.supply();
-		if (wanted == null) {
+		if (criteria.stops().isEmpty()) {
 			return 0;
 		}
 		try {
-			List<PoiService.Poi> found = pois.findAlong(candidate.coordinates(), wanted.types(), wanted.maxDistanceMeters(),
-				Integer.MAX_VALUE).pois();
-			List<PoiService.Poi> stops = SupplyStops.choose(found, candidate.distance(), wanted);
-			List<PoiService.Poi> alternatives = SupplyStops.findAlternatives(found, stops, candidate.distance(), wanted);
-			return supplyCost(checkSupply(stops, alternatives, candidate.distance(), wanted), candidate.distance(), wanted);
+			List<PoiService.Poi> found = findPlaces(candidate.coordinates(), criteria);
+			WantedStops.Choice choice = WantedStops.choose(found, candidate.distance(), criteria.stops());
+			return supplyCost(new SupplyResult(choice.stops().stream().map(WantedStops.Chosen::poi).toList(),
+				WantedStops.findAlternatives(found, choice.stops()), choice.missing()));
 		} catch (PoiException e) {
 			// the user is told when the supplies of the best ones are searched
 			return 0;
@@ -243,30 +231,24 @@ public class SuggestionService {
 	}
 
 	/** How far the supplies are from what was asked for, 0 is perfect. */
-	private static double supplyCost(SupplyResult supply, double distance, Supply wanted) {
-		double cost = wanted.halfway() && !supply.halfway() ? HALFWAY_COST : 0;
-		if (wanted.maxGapMeters() != null) {
-			cost += Math.max(0, supply.longestGapMeters() - wanted.maxGapMeters()) / distance;
-		}
-		int stops = supply.stops().size();
-		if (stops > 0) {
-			cost += NO_ALTERNATIVES_COST * (stops - supply.alternatives().size()) / stops;
-		}
-		return cost;
+	private static double supplyCost(SupplyResult supply) {
+		int found = supply.stops().size();
+		int missing = supply.missing().size();
+		return MISSING_STOPS_COST * missing / (found + missing)
+			+ NO_ALTERNATIVES_COST * (found - supply.alternatives().size()) / (found + missing);
 	}
 
 	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden) {
-		Supply wanted = criteria.supply();
 		double cost = candidate.cost();
 		if (supplied == null) {
 			return new Rated(new Suggestion(candidate.waypoints().stream().map(Waypoint::of).toList(),
 				candidate.coordinates(), candidate.distance(), candidate.ascent(), candidate.distanceFits(),
 				candidate.ascentFits(), candidate.riddenShare(), candidate.surfaces(), null), candidate.fits(),
-				wanted == null ? cost : cost + NOT_CHECKED_COST);
+				criteria.stops().isEmpty() ? cost : cost + NOT_CHECKED_COST);
 		}
 		Route route = supplied.route();
 		SupplyResult supply = supplied.supply();
-		cost += supplyCost(supply, route.distanceMeters(), wanted);
+		cost += supplyCost(supply);
 		boolean distanceFits = criteria.distance().fits(route.distanceMeters());
 		boolean ascentFits = criteria.ascent() == null || criteria.ascent().fits(route.ascentMeters());
 		Double riddenShare = candidate.riddenShare() == null ? null : ridden.share(route.coordinates());
@@ -320,12 +302,10 @@ public class SuggestionService {
 	}
 
 	/**
-	 * @param longestGapMeters longest distance without one of the stops
-	 * @param fits             whether everything that was asked for is fulfilled
-	 * @param stops            the supplies the round trip leads to
-	 * @param alternatives     other ones nearby, at most one for each stop. The round trip does not lead to them.
+	 * @param stops        the supplies the round trip leads to
+	 * @param alternatives other ones nearby, at most one for each stop. The round trip does not lead to them.
+	 * @param missing      the wanted stops without a suitable place
 	 */
-	public record SupplyResult(double longestGapMeters, boolean halfway, boolean fits, List<PoiService.Poi> stops,
-							   List<PoiService.Poi> alternatives) {
+	public record SupplyResult(List<PoiService.Poi> stops, List<PoiService.Poi> alternatives, List<WantedStop> missing) {
 	}
 }

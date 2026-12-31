@@ -11,6 +11,7 @@ import de.wegelust.search.SearchQueue;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
 import de.wegelust.supply.Supply;
+import de.wegelust.supply.WantedStop;
 import de.wegelust.trip.TripCriteria;
 import de.wegelust.trip.TripService;
 import de.wegelust.user.SignedInUser;
@@ -51,15 +52,13 @@ class SearchApiController {
 	@PostMapping("/suggestions")
 	SuggestionResponse suggestions(@AuthenticationPrincipal SignedInUser user, HttpSession session,
 								   @Valid @RequestBody SuggestionRequest request) {
-		SupplyRequest supply = request.supply();
 		Criteria criteria = new Criteria(
 			request.start().toCoordinate(), request.profile(),
 			new Criteria.Target(request.distanceMeters(), request.distanceToleranceMeters()),
 			request.ascentMeters() == null ? null
 				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
 			request.ways(),
-			supply == null ? null : new Supply(supply.types(), supply.maxDistanceMeters(),
-				supply.maxGapMeters(), supply.halfway()));
+			request.stops().stream().map(stop -> new WantedStop(stop.types(), stop.meters())).toList());
 		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(), suggestions.expectedDuration(criteria),
 			search -> suggestions.suggest(user.id(), criteria, search));
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
@@ -77,7 +76,7 @@ class SearchApiController {
 			request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
 			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 			supply == null ? null
-				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
+				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters()));
 		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), trips.expectedDuration(),
 			search -> trips.plan(criteria, search));
 		TripService.Problem problem = result.problem();
@@ -111,18 +110,20 @@ class SearchApiController {
 		return Map.of();
 	}
 
-	/** @param ascentMeters null if any ascent is fine */
+	/**
+	 * @param ascentMeters null if any ascent is fine
+	 * @param stops        empty if supplies do not matter
+	 */
 	record SuggestionRequest(@NotNull @Valid Waypoint start, @NotNull BikeProfile profile,
 							 @Min(5_000) @Max(300_000) int distanceMeters,
 							 @Min(500) @Max(100_000) int distanceToleranceMeters,
 							 @Nullable @Min(0) @Max(10_000) Integer ascentMeters,
 							 @Min(10) @Max(5_000) int ascentToleranceMeters,
-							 @NotNull Criteria.Ways ways, @Nullable @Valid SupplyRequest supply) {
+							 @NotNull Criteria.Ways ways, @NotNull @Size(max = 10) List<@Valid StopRequest> stops) {
 	}
 
-	/** @param maxGapMeters null if the distance between supplies does not matter */
-	record SupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
-						 @Nullable @Min(1000) @Max(300_000) Integer maxGapMeters, boolean halfway) {
+	/** @param meters roughly where the round trip should lead to one of these places, from the start */
+	record StopRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(0) @Max(300_000) int meters) {
 	}
 
 	/**

@@ -637,6 +637,12 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</fieldset>
 	</form>
 
+	<section class="group supply" id="supply" aria-label="Verpflegung">
+		<label class="toggle"><input type="checkbox" role="switch" id="supply-switch"> Verpflegung</label>
+		<button class="button button--quiet supply__open" type="button" id="supply-open" aria-expanded="false" aria-controls="supply-panel">Einstellen <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
+		<p class="message supply__status" id="supply-status" role="status" hidden></p>
+	</section>
+
 	<section class="group" id="suggestions" hidden aria-label="Runde vorschlagen lassen">
 		<p class="hint" id="suggestion-start"></p>
 		<ol class="stops" id="suggestion-places"></ol>
@@ -662,30 +668,6 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<label class="switch__option"><input type="radio" name="ways" value="NEW"><span>Neue</span></label>
 					<label class="switch__option"><input type="radio" name="ways" value="KNOWN"><span>Bekannte</span></label>
 				</div>
-			</fieldset>
-			<label class="check"><input type="checkbox" name="supply"> Verpflegung beachten</label>
-			<fieldset class="suggestions__supply" id="suggestion-supply" hidden disabled>
-				<legend class="visually-hidden">Verpflegung</legend>
-				<div class="pois__types">
-					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="CONVENIENCE" checked> Minimarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-					<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-					<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-					<label class="check"><input type="checkbox" name="types" value="HUT" checked> Hütte</label>
-					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER" checked> Trinkwasser</label>
-				</div>
-				<div class="measure">
-					<label class="measure__label" for="suggestion-max-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="suggestion-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-					<span class="measure__unit">m</span>
-				</div>
-				<div class="measure">
-					<label class="check measure__label"><input type="checkbox" name="regular" checked> Spätestens alle</label>
-					<input class="field__input measure__input" type="number" name="maxGap" value="20" min="1" max="300" required aria-label="Größter Abstand der Verpflegung in km">
-					<span class="measure__unit">km</span>
-				</div>
-				<label class="check"><input type="checkbox" name="halfway"> Etwa zur Hälfte der Tour</label>
 			</fieldset>
 			<button class="button" type="submit">Runden vorschlagen</button>
 		</form>
@@ -741,6 +723,8 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
 					<label class="check"><input type="checkbox" name="types" value="CONVENIENCE"> Minimarkt</label>
 					<label class="check"><input type="checkbox" name="types" value="BAKERY"> Bäckerei</label>
+					<label class="check"><input type="checkbox" name="types" value="CAFE"> Café</label>
+					<label class="check"><input type="checkbox" name="types" value="ICE_CREAM"> Eisdiele</label>
 					<label class="check"><input type="checkbox" name="types" value="FUEL"> Tankstelle</label>
 					<label class="check"><input type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
 					<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
@@ -806,40 +790,6 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="hint">Die Route führt nicht dorthin. Im GPX sind es einzelne Punkte.</p>
 		<ul class="pois__list" id="remembered-list"></ul>
 	</section>
-
-	<details class="group disclosure" data-pois="Verpflegung" hidden>
-		<summary class="group__title group__bar">
-			Verpflegung an der Route
-			<span class="pois__info" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9.25v4.25M10 6.5v.01"/></svg></span>
-			<button class="icon-button pois__end" type="button" title="Suche nach Verpflegung beenden" aria-label="Suche nach Verpflegung beenden" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
-		</summary>
-		<form class="pois__form">
-			<fieldset class="pois__types">
-				<legend class="visually-hidden">Was soll gesucht werden?</legend>
-				<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-				<label class="check"><input type="checkbox" name="types" value="CONVENIENCE" checked> Minimarkt</label>
-				<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-				<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-				<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-				<label class="check"><input type="checkbox" name="types" value="HUT" checked> Hütte</label>
-				<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER" checked> Trinkwasser</label>
-			</fieldset>
-			<div class="measure">
-				<label class="measure__label" for="poi-max-distance">Höchstens entfernt</label>
-				<input class="field__input measure__input" id="poi-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-				<span class="measure__unit">m</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="poi-max-gap">Spätestens alle</label>
-				<input class="field__input measure__input" id="poi-max-gap" type="number" name="maxGap" value="20" min="1" max="500" required>
-				<span class="measure__unit">km</span>
-			</div>
-			<button class="button" type="submit">Verpflegung suchen</button>
-		</form>
-		<p class="message pois__status" role="status" hidden></p>
-		<ul class="pois__gaps"></ul>
-		<ol class="pois__list"></ol>
-	</details>
 
 	<details class="group disclosure" data-pois="Übernachtung" hidden>
 		<summary class="group__title group__bar">
@@ -910,6 +860,68 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</form>
 	</section>
 </main>
+
+<section class="planner__panel subpanel supply-panel" id="supply-panel" tabindex="-1" aria-labelledby="supply-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="supply-title">Verpflegung</h2>
+		<button class="icon-button" type="button" id="supply-close" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<!--/* where suggested round trips should lead to */-->
+	<div class="group" id="supply-stops" hidden>
+		<div class="group__head">
+			<h3 class="group__title">Stopps</h3>
+			<button class="button button--quiet" type="button" id="stop-line-add">+ Stopp</button>
+		</div>
+		<div class="stop-line">
+			<div class="stop-line__track" id="stop-line"></div>
+			<span class="stop-line__end">Start</span>
+			<span class="stop-line__end" id="stop-line-end"></span>
+		</div>
+		<p class="hint" id="stop-line-hint"></p>
+		<fieldset class="stop-editor" id="stop-editor" hidden>
+			<legend class="visually-hidden">Art des Stopps</legend>
+			<div class="group__head">
+				<h3 class="group__title" id="stop-editor-title"></h3>
+				<button class="button button--quiet" type="button" id="stop-remove">Entfernen</button>
+			</div>
+			<div class="choices">
+				<label class="choice"><input type="radio" name="stop-type" value=""><span aria-hidden="true">🍴</span> Egal</label>
+				<label class="choice"><input type="radio" name="stop-type" value="SUPERMARKET"><span aria-hidden="true">🛒</span> Supermarkt</label>
+				<label class="choice"><input type="radio" name="stop-type" value="BAKERY"><span aria-hidden="true">🥐</span> Bäckerei</label>
+				<label class="choice"><input type="radio" name="stop-type" value="CAFE"><span aria-hidden="true">☕</span> Café</label>
+				<label class="choice"><input type="radio" name="stop-type" value="ICE_CREAM"><span aria-hidden="true">🍦</span> Eisdiele</label>
+				<label class="choice"><input type="radio" name="stop-type" value="DRINKING_WATER"><span aria-hidden="true">🚰</span> Trinkwasser</label>
+				<label class="choice"><input type="radio" name="stop-type" value="FUEL"><span aria-hidden="true">⛽</span> Tankstelle</label>
+				<label class="choice"><input type="radio" name="stop-type" value="CONVENIENCE"><span aria-hidden="true">🏪</span> Minimarkt</label>
+				<label class="choice"><input type="radio" name="stop-type" value="CEMETERY"><span aria-hidden="true">💧</span> Friedhof</label>
+				<label class="choice"><input type="radio" name="stop-type" value="HUT"><span aria-hidden="true">🛖</span> Hütte</label>
+			</div>
+			<p class="hint" id="stop-any" hidden></p>
+		</fieldset>
+	</div>
+	<!--/* what is shown along the planned route */-->
+	<div id="supply-route" data-pois="Verpflegung">
+		<form class="group">
+			<fieldset class="pois__types">
+				<legend class="visually-hidden">Was soll an der Route erscheinen?</legend>
+				<label class="check"><input type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
+				<label class="check"><input type="checkbox" name="types" value="BAKERY"> Bäckerei</label>
+				<label class="check"><input type="checkbox" name="types" value="CAFE"> Café</label>
+				<label class="check"><input type="checkbox" name="types" value="ICE_CREAM"> Eisdiele</label>
+				<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER"> Trinkwasser</label>
+				<label class="check"><input type="checkbox" name="types" value="FUEL"> Tankstelle</label>
+				<label class="check"><input type="checkbox" name="types" value="CONVENIENCE"> Minimarkt</label>
+				<label class="check"><input type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
+				<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
+			</fieldset>
+			<p class="hint">Bis 500 m neben der Route.</p>
+		</form>
+		<div class="group supply-panel__found">
+			<h3 class="group__title">An der Route</h3>
+			<ol class="pois__list"></ol>
+		</div>
+	</div>
+</section>
 
 <dialog class="dialog" id="leave" aria-labelledby="leave-title">
 	<form class="dialog__form" id="leave-form">

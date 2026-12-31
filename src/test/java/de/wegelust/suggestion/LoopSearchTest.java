@@ -171,8 +171,8 @@ class LoopSearchTest {
 		RoutingProvider.Leg back = new RoutingProvider.Leg(List.of(top, bottom, START), 0, List.of(
 			new SurfaceSection(Surface.SOIL, Trail.S2, 0, trailLength),
 			new SurfaceSection(Surface.ASPHALT, trailLength, Geo.length(List.of(top, bottom, START)))));
-		Criteria forTrails = new Criteria(START, BikeProfile.MTB_MEDIUM, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, null);
-		Criteria forRoads = new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, null);
+		Criteria forTrails = new Criteria(START, BikeProfile.MTB_MEDIUM, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, List.of());
+		Criteria forRoads = new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(30_000, 30_000), null, Criteria.Ways.ANY, List.of());
 
 		Candidate candidate = Candidate.of(List.of(toTrail, back), forTrails, RiddenWays.of(List.of())).orElseThrow();
 		assertThat(candidate.trailStarts()).containsExactly(top);
@@ -207,7 +207,7 @@ class LoopSearchTest {
 	}
 
 	private static Criteria criteria(Criteria.Target ascent, Criteria.Ways ways) {
-		return new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(60_000, 5_000), ascent, ways, null);
+		return new Criteria(START, BikeProfile.ROAD_QUIET, new Criteria.Target(60_000, 5_000), ascent, ways, List.of());
 	}
 
 	private static RoutingProvider.Leg straight(Coordinate from, Coordinate to, BikeProfile profile) {

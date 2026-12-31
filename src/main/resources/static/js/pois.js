@@ -8,6 +8,8 @@ const TYPES = {
 	SUPERMARKET: { label: "Supermarkt", icon: "🛒" },
 	CONVENIENCE: { label: "Minimarkt", icon: "🏪" },
 	BAKERY: { label: "Bäckerei", icon: "🥐" },
+	CAFE: { label: "Café", icon: "☕" },
+	ICE_CREAM: { label: "Eisdiele", icon: "🍦" },
 	FUEL: { label: "Tankstelle", icon: "⛽" },
 	CEMETERY: { label: "Friedhof", icon: "💧" },
 	HUT: { label: "Hütte", icon: "🛖" },
@@ -28,10 +30,16 @@ const kilometer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 /** If a route leads through an area that has not been imported. */
 export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine Daten. Dort kann es trotzdem Verpflegung geben.";
 
+/** Supplies further away from the route are not worth a detour. */
+const SUPPLY_DISTANCE_METERS = 500;
+/** While the route is changed several times in a row only the last one matters. */
+const SEARCH_DELAY_MILLIS = 300;
+
 const LODGINGS = ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"];
 
 export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
+export const labelOf = (type) => TYPES[type].label;
 export const iconOf = (poi) => TYPES[poi.type].icon;
 /** The name together with what it is. */
 export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
@@ -51,7 +59,8 @@ function iconButton(icon, title, onClick) {
 
 /**
  * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
- * Each group of places, such as supplies or lodgings, has its own search and results.
+ * Each group of places, such as supplies or lodgings, has its own search and results. Lodgings are searched with a form. Supplies
+ * have none, they are searched again whenever the route changes.
  * `onAdd` receives a place that should become a waypoint.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
@@ -64,11 +73,14 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		form: section.querySelector(".pois__form"),
 		button: section.querySelector(".pois__form [type=submit]"),
 		endButton: section.querySelector(".pois__end"),
-		status: section.querySelector(".pois__status"),
+		status: section.querySelector(".pois__status") ?? document.querySelector("#supply-status"),
 		list: section.querySelector(".pois__list"),
 		gapList: section.querySelector(".pois__gaps"),
 		info: section.querySelector(".pois__info"),
 		search: null,
+		/** What is searched without a form, or null if nothing should be. */
+		types: null,
+		timer: null,
 		found: [],
 		/** The parts of the route without any place. */
 		gapLines: [],
@@ -351,18 +363,54 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 
 	/** Remembered places stay. */
 	function clearSearch(group) {
+		clearTimeout(group.timer);
 		group.search?.abort();
 		group.found = [];
 		group.gapLines = [];
-		group.endButton.hidden = true;
-		showGaps(group, []);
+		if (group.form) {
+			group.endButton.hidden = true;
+			showGaps(group, []);
+		}
 		showGapsOnMap(group);
 		showStatus(group, "");
 		showPlaces();
 	}
 
+	/** What is visible stays until the new places are found, unless there is no route any longer. */
+	function searchSupplies(group) {
+		clearTimeout(group.timer);
+		group.search?.abort();
+		if (!route || !group.types) {
+			clearSearch(group);
+			return;
+		}
+		if (group.types.length === 0) {
+			clearSearch(group);
+			showStatus(group, "Wähle unter „Einstellen“ mindestens eine Art aus.");
+			return;
+		}
+		group.timer = setTimeout(async () => {
+			const current = new AbortController();
+			group.search = current;
+			const searched = route;
+			try {
+				const result = await findPois({
+					coordinates: searched.coordinates, types: group.types, maxDistanceMeters: SUPPLY_DISTANCE_METERS, maxGapMeters: null,
+				}, current.signal);
+				showStatus(group, resultMessage(result, searched, `Bis ${SUPPLY_DISTANCE_METERS} m neben der Route gibt es nichts davon.`));
+				group.found = result.pois;
+				showPlaces();
+			} catch (error) {
+				if (error.name !== "AbortError") {
+					clearSearch(group);
+					showStatus(group, error.message, true);
+				}
+			}
+		}, SEARCH_DELAY_MILLIS);
+	}
+
 	/** Nothing found means something else where there is no data. */
-	function resultMessage({ pois, uncovered }, { distances }) {
+	function resultMessage({ pois, uncovered }, { distances }, nothing = "Nichts gefunden. Suche mit größerem Abstand erneut.") {
 		const messages = [];
 		const missing = uncovered.reduce((sum, { from, to }) => sum + to - from, 0);
 		if (missing >= distances.at(-1) - 1 && uncovered.length > 0) {
@@ -373,7 +421,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			messages.push(`Keine Daten zu POIs von ${parts.join(", ")}. Dort kann es trotzdem etwas geben.`);
 		}
 		if (pois.length === 0) {
-			messages.unshift("Nichts gefunden. Suche mit größerem Abstand erneut.");
+			messages.unshift(nothing);
 		}
 		return messages.join(" ");
 	}
@@ -395,7 +443,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	});
 
-	groups.forEach((group) => group.form.addEventListener("submit", async (event) => {
+	const withForm = groups.filter(({ form }) => form);
+
+	withForm.forEach((group) => group.form.addEventListener("submit", async (event) => {
 		event.preventDefault();
 		const data = new FormData(group.form);
 		const types = data.getAll("types");
@@ -440,7 +490,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}));
 
-	groups.forEach((group) => group.endButton.addEventListener("click", () => {
+	withForm.forEach((group) => group.endButton.addEventListener("click", () => {
 		clearSearch(group);
 		group.button.disabled = false;
 		// the pressed button is gone, and the one for searching may be in a closed group
@@ -455,24 +505,18 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			if (unchanged) {
 				return;
 			}
-			groups.forEach((group) => {
+			withForm.forEach((group) => {
 				clearSearch(group);
 				group.button.disabled = false;
 				group.section.hidden = !route;
 			});
+			groups.filter(({ form }) => !form).forEach(searchSupplies);
 		},
-		/** Opens the group with this name and searches its places along the route. Without a longest gap that of the form is used. */
-		search(name, { types, maxDistanceMeters, maxGapMeters }) {
-			const { section, form } = groups.find((group) => group.name === name);
-			form.querySelectorAll("[name=types]").forEach((type) => {
-				type.checked = types.includes(type.value);
-			});
-			form.elements.maxDistance.value = maxDistanceMeters;
-			if (maxGapMeters !== null) {
-				form.elements.maxGap.value = maxGapMeters / 1000;
-			}
-			section.open = true;
-			form.requestSubmit();
+		/** Shows supplies of these types along each route from now on, or none with null. */
+		setSupplies(types) {
+			const group = groups.find(({ form }) => !form);
+			group.types = types;
+			searchSupplies(group);
 		},
 		/** Emphasizes the place with the id, or none if it is null. */
 		hover,

@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.Set;
 
 /** What the user has chosen last, to start with it the next time. */
-public record Remembered(MapChoice map, TripForm trip, AchievementChoice achievements) {
+public record Remembered(MapChoice map, TripForm trip, SupplyChoice supply, AchievementChoice achievements) {
 
 	public enum BaseMap {
 		STANDARD, SATELLITE
@@ -31,6 +31,15 @@ public record Remembered(MapChoice map, TripForm trip, AchievementChoice achieve
 							boolean hillshading, @Min(10) @Max(100) int hillshadingOpacity,
 							boolean contours, @Min(10) @Max(100) int contoursOpacity, boolean terrain,
 							@NotNull Heatmap heatmap) {
+	}
+
+	/**
+	 * Supplies while planning a route.
+	 *
+	 * @param visible whether they are shown along the route
+	 * @param types   may be empty, then nothing is found
+	 */
+	public record SupplyChoice(@NotNull Boolean visible, @NotNull Set<PoiType> types) {
 	}
 
 	/** @param animation whether the heart moves */

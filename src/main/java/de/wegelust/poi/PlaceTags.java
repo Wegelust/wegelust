@@ -61,12 +61,19 @@ public record PlaceTags(Map<String, String> tags) {
 			case "supermarket" -> PoiType.SUPERMARKET;
 			case "convenience" -> PoiType.CONVENIENCE;
 			case "bakery" -> PoiType.BAKERY;
+			case "ice_cream" -> PoiType.ICE_CREAM;
 			default -> {
 				if (tag("amenity").equals("fuel")) {
 					yield PoiType.FUEL;
 				}
 				if (isHut()) {
 					yield PoiType.HUT;
+				}
+				if (isIceCreamParlour()) {
+					yield PoiType.ICE_CREAM;
+				}
+				if (tag("amenity").equals("cafe")) {
+					yield PoiType.CAFE;
 				}
 				if (isDrinkingWater()) {
 					yield PoiType.DRINKING_WATER;
@@ -83,6 +90,12 @@ public record PlaceTags(Map<String, String> tags) {
 		}
 		return tag("tourism").equals("alpine_hut")
 			|| (GASTRONOMY.contains(tag("amenity")) && HUT_NAME.matcher(tag("name")).find());
+	}
+
+	/** Many of them are only tagged as cafés that serve ice cream. */
+	private boolean isIceCreamParlour() {
+		return tag("amenity").equals("ice_cream")
+			|| (tag("amenity").equals("cafe") && Arrays.asList(tag("cuisine").split("\\s*;\\s*")).contains("ice_cream"));
 	}
 
 	/** Fountains only count if their water is known to be drinkable. Campsites and the like also have water, but not for everyone. */

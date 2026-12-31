@@ -94,7 +94,7 @@ class WebIntegrationTest {
 	private static final String SUGGESTION_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
 		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
-		 "supply": {"types": ["BAKERY"], "maxDistanceMeters": 500, "maxGapMeters": 20000, "halfway": true}}""";
+		 "stops": [{"types": ["BAKERY"], "meters": 20000}]}""";
 
 	/** About 220 km to the north, with a day of rest. */
 	private static final String TRIP_REQUEST = """
@@ -688,13 +688,16 @@ class WebIntegrationTest {
 			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "terrain": true, "heatmap": "GRAVEL"}""");
 		remember("trip", trip);
 		assertThat(remembered.get(USER.id()).achievements().animation()).isTrue();
+		assertThat(remembered.get(USER.id()).supply())
+			.isEqualTo(new Remembered.SupplyChoice(false, Set.of(PoiType.SUPERMARKET, PoiType.BAKERY, PoiType.DRINKING_WATER)));
+		remember("supply", "{\"visible\": true, \"types\": [\"ICE_CREAM\"]}");
 		remember("achievements", "{\"animation\": false}");
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0, "Karlsruhe"), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
-			new Remembered.AchievementChoice(false)));
+			new Remembered.SupplyChoice(true, Set.of(PoiType.ICE_CREAM)), new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
 	}
@@ -961,8 +964,8 @@ class WebIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.suggestions[0].waypoints", hasSize(4)))
 			.andExpect(jsonPath("$.suggestions[0].waypoints[0].lon").value(8.4))
-			.andExpect(jsonPath("$.suggestions[0].supply.halfway").value(false))
-			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(false));
+			.andExpect(jsonPath("$.suggestions[0].supply.stops").isEmpty())
+			.andExpect(jsonPath("$.suggestions[0].supply.missing[0].meters").value(20_000));
 	}
 
 	@Test
@@ -978,7 +981,7 @@ class WebIntegrationTest {
 				.content(SUGGESTION_REQUEST.formatted(40_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.supplyProblem").value(nullValue()))
-			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
+			.andExpect(jsonPath("$.suggestions[0].supply.missing").isEmpty())
 			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.suggestions[0].supply.alternatives[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))))

@@ -1,15 +1,13 @@
 package de.wegelust.supply;
 
 import de.wegelust.poi.PoiType;
-import org.jspecify.annotations.Nullable;
 
 import java.util.Set;
 
 /**
- * Which supplies there should be on the way.
+ * Which supplies there should be on each day of a trip.
  *
- * @param maxGapMeters longest acceptable distance without supplies, null if it does not matter
- * @param halfway      whether there should be supplies around the middle of the tour
+ * @param maxGapMeters longest acceptable distance without supplies
  */
-public record Supply(Set<PoiType> types, int maxDistanceMeters, @Nullable Integer maxGapMeters, boolean halfway) {
+public record Supply(Set<PoiType> types, int maxDistanceMeters, int maxGapMeters) {
 }

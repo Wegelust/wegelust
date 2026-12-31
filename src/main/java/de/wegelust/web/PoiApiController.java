@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -34,12 +35,14 @@ class PoiApiController {
 		if (Geo.isTooLong(line)) {
 			throw new IllegalArgumentException("The line is too long");
 		}
-		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
+		return pois.findAlong(line, request.types(), request.maxDistanceMeters(),
+			request.maxGapMeters() == null ? Integer.MAX_VALUE : request.maxGapMeters());
 	}
 
+	/** @param maxGapMeters null if gaps do not matter */
 	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,
 					  @NotNull @Size(min = 1) Set<PoiType> types,
 					  @Min(50) @Max(5000) int maxDistanceMeters,
-					  @Min(1000) @Max(500_000) int maxGapMeters) {
+					  @Nullable @Min(1000) @Max(500_000) Integer maxGapMeters) {
 	}
 }
