@@ -120,7 +120,8 @@ Schritt 2: Planen verlassen
 
 - [x] Abfrage bei ungespeicherter Route: speichern, verwerfen oder weiter planen. Sie erscheint bei jedem Ausstieg, auch bei der Zurück-Taste. Beim Neuladen oder Schließen warnt nur der Browser.
 - [x] Keine Abfrage ohne Änderungen oder mit weniger als 2 Wegpunkten. Nicht übernommene Vorschläge verfallen.
-- [x] „Abbrechen“ neben „Speichern“
+- [x] „Abbrechen“ neben „Speichern“. „Verwerfen“ im Dialog danach bleibt in der Planung: Eine neue Route beginnt von vorn, eine gespeicherte Tour hat wieder ihren gespeicherten Stand.
+- [x] Ändert sich eine Route, während sie berechnet wird, endet die alte Berechnung auch auf dem Server. BRouter lässt sich nicht stoppen, deshalb nutzt die neue Route die Abschnitte mit, die schon berechnet werden.
 - [x] Nach dem Speichern erscheint die Tour ausgewählt unter Touren
 
 Schritt 3: Touren auf der Karte

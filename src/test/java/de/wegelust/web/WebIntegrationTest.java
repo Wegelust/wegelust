@@ -63,6 +63,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -364,6 +365,17 @@ class WebIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.legAscents", hasSize(2)))
 			.andExpect(jsonPath("$.waypointDistances", hasSize(3)));
+	}
+
+	@Test
+	void aRouteCanBeStoppedAlsoBeforeItArrives() throws Exception {
+		String route = """
+			{"id": "%s", "mode": "A_TO_B", "profile": "ROAD_QUIET", "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8, "lat": 49.1}]}""";
+		mvc.perform(delete("/api/routes/abc")).andExpect(status().isOk());
+
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route.formatted("abc"))).andExpect(status().isConflict());
+		mvc.perform(post("/api/routes").contentType(MediaType.APPLICATION_JSON).content(route.formatted("def"))).andExpect(status().isOk());
+		mvc.perform(delete("/api/routes/" + "x".repeat(65))).andExpect(status().isBadRequest());
 	}
 
 	@Test
