@@ -7,7 +7,7 @@ const TYPING_MILLIS = 120;
 const MIN_LENGTH = 2;
 /** The map only moves to a place where the pointer or the choice stays for a moment. */
 const PREVIEW_MILLIS = 250;
-/** Close enough to recognize where a place is, and from where on that is not possible any longer. */
+/** Close enough to recognize where a place is that is far away, and from where on that is not possible any longer. */
 const PLACE_ZOOM = 13;
 const MIN_ZOOM = 9;
 
@@ -20,7 +20,7 @@ export function showPlaces(routeMap, places) {
 		return;
 	}
 	if (positions.length === 1) {
-		routeMap.focus(positions[0], Math.max(routeMap.map.getZoom(), PLACE_ZOOM));
+		routeMap.visit(positions[0], { zoom: PLACE_ZOOM, minZoom: MIN_ZOOM });
 	} else {
 		routeMap.fit(positions, { animate: true });
 	}
@@ -71,10 +71,11 @@ export function createPlaceSearch(routeMap) {
 		marker = routeMap.addMarker(pin, position);
 		if (move) {
 			previewTimer = setTimeout(() => {
-				if (!isRecognizable(routeMap, position)) {
-					const { map } = routeMap;
+				const { map } = routeMap;
+				// it may still be on the way to another hit
+				if (map.isMoving() || !isRecognizable(routeMap, position)) {
 					view ??= { center: map.getCenter(), zoom: map.getZoom() };
-					routeMap.focus(position, Math.max(map.getZoom(), PLACE_ZOOM));
+					routeMap.visit(position, { zoom: PLACE_ZOOM, minZoom: MIN_ZOOM });
 				}
 			}, PREVIEW_MILLIS);
 		}
@@ -82,7 +83,7 @@ export function createPlaceSearch(routeMap) {
 
 	function returnToView() {
 		if (view) {
-			routeMap.map.easeTo(view);
+			routeMap.returnTo(view);
 		}
 		view = null;
 	}
