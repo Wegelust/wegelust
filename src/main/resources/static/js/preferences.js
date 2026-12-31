@@ -22,7 +22,14 @@ export function setupPreferences() {
 		state.classList.toggle("is-changed", changed);
 	}
 
+	/** Next to the title of a closed group, for the values that have been saved. */
+	function showSummary(form) {
+		form.closest("details").querySelector(".disclosure__value").textContent = form.dataset.summary.replace(/{(\w+)}/g,
+			(_, name) => Number(form.elements[name].defaultValue).toLocaleString("de-DE"));
+	}
+
 	function setupForm(form) {
+		showSummary(form);
 		const inputs = [...form.querySelectorAll("input")];
 		const buttons = [...form.querySelectorAll("button")];
 		const status = form.querySelector("[role=status]");
@@ -56,6 +63,7 @@ export function setupPreferences() {
 					input.defaultValue = value;
 				});
 				showState();
+				showSummary(form);
 				show(status, "Gespeichert.");
 			} catch (error) {
 				show(errorMessage, error.message);

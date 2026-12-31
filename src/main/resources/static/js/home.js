@@ -4,6 +4,9 @@ import { HOME_ICON } from "./icons.js";
 
 const SOURCES = { RECOGNIZED: "Aus deinen Fahrten erkannt", ENTERED: "Von dir eingetragen" };
 
+/** The town is only needed where there is more space. Coordinates stay complete. */
+const shortAddress = (address) => address.replace(/^(.*\p{L}.*), [^,]*$/u, "$1");
+
 function createButton(style, text, onClick) {
 	const button = element("button", `button ${style}`.trim(), text);
 	button.type = "button";
@@ -24,6 +27,7 @@ function createActions(...buttons) {
 export function setupHome(createField, onChange) {
 	const content = document.querySelector("#home-content");
 	const errorMessage = document.querySelector("#home-error");
+	const value = document.querySelector("#home-value");
 	if (!content) {
 		return null;
 	}
@@ -70,6 +74,9 @@ export function setupHome(createField, onChange) {
 
 	function show(home) {
 		const { source, place, moved, recognized } = home;
+		// while the group is closed
+		value.textContent = moved ? "Umgezogen?" : place ? shortAddress(place.details) : "Noch nicht bekannt";
+		value.classList.toggle("disclosure__value--question", Boolean(moved));
 		if (source === "UNKNOWN") {
 			content.replaceChildren(createSearch(() => {}));
 			return;

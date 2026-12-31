@@ -2072,6 +2072,27 @@ button.day__lodging-name[aria-pressed="true"] {
 	font-weight: 400;
 }
 
+/* what is in the group, only as long as that is not visible */
+.disclosure__value {
+	/* the title keeps its width */
+	flex: 1;
+	overflow: hidden;
+	min-width: 0;
+	padding-left: var(--space-2);
+	text-align: right;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.disclosure[open] > summary > .disclosure__value {
+	display: none;
+}
+
+.disclosure > summary > .disclosure__value--question {
+	color: var(--color-text);
+	font-weight: 600;
+}
+
 /* pois */
 .pois__form {
 	display: grid;
