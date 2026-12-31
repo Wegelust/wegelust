@@ -4,9 +4,9 @@ import { element } from "./dom.js";
  * The results of a search, which are in the panel and on the map at the same time. Hovering one side emphasizes the other
  * one. Clicking either selects a result, the others step back. `draw` is called when the lines on the map have to look
  * different, `onSelect` when another result or none has been selected. `isOpen` tells whether there is a popover for the place
- * with this id, which already contains its name.
+ * with this id, which already contains its name. `applyText` is the name of the button of the selected result.
  */
-export function createResultList(routeMap, list, { isActive, draw, onSelect, isOpen = () => false }) {
+export function createResultList(routeMap, list, { isActive, draw, onSelect, isOpen = () => false, applyText = "Zum Planen übernehmen" }) {
 	const { map } = routeMap;
 	const placeLabel = routeMap.createLabel();
 	/** Indexes of the result below the pointer or with the focus, and of the chosen one. */
@@ -59,7 +59,7 @@ export function createResultList(routeMap, list, { isActive, draw, onSelect, isO
 			element("span", `suggestions__detail${deviates ? " suggestions__detail--deviates" : ""}`, text)));
 		choose.setAttribute("aria-pressed", false);
 		choose.addEventListener("click", () => select(index === selected ? null : index));
-		const apply = element("button", "button suggestions__apply", "Zum Planen übernehmen");
+		const apply = element("button", "button suggestions__apply", applyText);
 		apply.type = "button";
 		apply.hidden = true;
 		apply.addEventListener("click", onApply);

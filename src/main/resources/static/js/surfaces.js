@@ -45,6 +45,9 @@ export function trailsOf(route) {
 
 const UNPAVED = ["FINE_GRAVEL", "COARSE_GRAVEL", "SOIL", "GRASS", "SAND"];
 
+/** Less than this is hardly noticed, for example the way across a yard. */
+export const MIN_UNPAVED = 100;
+
 /** How much of the route is known to be unpaved. */
 export const unpavedMeters = (route) => (route.surfaces ?? []).filter(({ surface }) => UNPAVED.includes(surface))
 	.reduce((sum, { fromMeters, toMeters }) => sum + toMeters - fromMeters, 0);

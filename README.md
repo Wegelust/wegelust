@@ -61,6 +61,9 @@ Weitere Kriterien zum detaillierten Planen:
   - Kriterien angeben, auch wie viel neu sein soll, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
+- Andere Wege, von A nach B und im Rundkurs
+  - „Neues entdecken“ schlägt bis zu drei andere Wege für die ganze Route vor, oder für einen Abschnitt, den man im Höhenprofil mit der Maus auswählt
+  - daneben steht, wie viel der Route neu für dich ist
 - Mehrtagestour
   - Start, Ziel, Anzahl Tage und Ruhetage angeben, dazu Länge und Höhenmeter pro Tag
   - der direkte Weg und bis zu drei Vorschläge, die sich den Höchstwerten nähern, mit einer Übernachtung an jeder Tagesgrenze und einer Alternative im Umkreis von 5 km
@@ -202,9 +205,9 @@ Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dah
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
-| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden bis 100 km, bei längeren entsprechend mehr |
+| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden bis 100 km, bei längeren entsprechend mehr. Andere Wege für eine Route oder einen Abschnitt unter 60 km bekommen weniger, mindestens 30 % |
 | `WEGELUST_SUGGESTIONS_MAX_TIME_BUDGET` | `110s` | Höchstzeit, wenn noch keine Runde passt |
-| `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
+| `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden, oder Wege für einen Abschnitt |
 | `WEGELUST_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
 | `WEGELUST_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
 

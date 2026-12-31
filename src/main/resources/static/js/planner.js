@@ -1,3 +1,4 @@
+import { createAlternatives } from "./alternatives.js";
 import { calculateRoute, createDraft, createTour, isTourShared, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
@@ -103,6 +104,8 @@ let limits = null;
 let ownSpeed = null;
 /** The index of the day that is looked at, or null for the whole trip. */
 let selectedDay = null;
+/** The part of the route that is selected in the elevation profile with its distances `from` and `to`, or null. */
+let section = null;
 /** The new lodging while a night is dragged in the elevation profile. */
 let nightTarget = null;
 
@@ -120,6 +123,8 @@ function showPosition(lngLat) {
 }
 
 const profile = createElevationProfile($("#profile"), {
+	canSelect: canSelectSection,
+	onSelect: selectSection,
 	onDragNight: dragNight,
 	onMoveNight: dropNight,
 	onHover: (index) => showPosition(index === null ? null : (suggested ?? route).coordinates[index].slice(0, 2)),
@@ -162,7 +167,8 @@ const supply = createSupply((types) => poiSearch.setSupplies(types));
 const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops, signal) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
-const routeHandle = createRouteHandle(routeMap, editableRoute, {
+// a click on one of the alternatives selects it
+const routeHandle = createRouteHandle(routeMap, () => (otherWays.isHolding() ? null : editableRoute()), {
 	onClick: () => poiSearch.deselect(),
 	onHover: (distanceFromStart) => profile.show(distanceFromStart),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
@@ -176,7 +182,7 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 });
 const insertionPreview = createInsertionPreview(routeMap, (position) => {
 	// otherwise a click would only deselect the place, press the handle or do something else
-	if (!views.plannerVisible() || searching() || suggestions.isHolding() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
+	if (!views.plannerVisible() || searching() || suggestions.isHolding() || otherWays.isHolding() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
 		return null;
 	}
 	const index = clickedIndex(position);
@@ -251,6 +257,59 @@ function applySuggestion(suggestion) {
 		}
 	});
 }
+
+const otherWays = createAlternatives(routeMap, searchStatus, {
+	onApply(alternative) {
+		waypoints = [...alternative.waypoints];
+		clickMode("insert").checked = true;
+		waypointsChanged();
+	},
+	onClear: () => profile.clearSelection(),
+	onChange() {
+		drawSlopes();
+		insertionPreview.refresh();
+	},
+});
+/** Its ends on the map. */
+const sectionEnds = [0, 1].map(() => element("div", "marker marker--section-end"));
+let sectionMarkers = [];
+
+/** Whether a part of the route can be led somewhere else. */
+function canSelectSection() {
+	return Boolean(editableRoute()) && !planningTrip() && !suggested && !panel.inert;
+}
+
+/** `isFinal` tells that it is not being dragged any longer. */
+function selectSection(newSection, isFinal = true) {
+	section = newSection;
+	showSectionEnds();
+	otherWays.setSection(section);
+	drawSlopes();
+	if (section && isFinal) {
+		otherWays.open();
+	}
+}
+
+function showSectionEnds() {
+	if (!section) {
+		sectionMarkers.forEach((marker) => marker.remove());
+		sectionMarkers = [];
+		return;
+	}
+	const places = [section.from, section.to].map((meters) => part(route, meters, meters)[0].slice(0, 2));
+	if (sectionMarkers.length === 0) {
+		sectionMarkers = places.map((place, index) => routeMap.addMarker(sectionEnds[index], place));
+	} else {
+		sectionMarkers.forEach((marker, index) => marker.setLngLat(places[index]));
+	}
+}
+
+/** The rest of the route steps back. While there are alternatives the section, or the whole route, is one of their lines. */
+const sectionParts = () => (!section ? [] : [
+	{ coordinates: part(route, 0, section.from), slope: 0, faded: true },
+	...(otherWays.isComparing() ? [] : [{ coordinates: part(route, section.from, section.to), slope: 0 }]),
+	{ coordinates: part(route, section.to, route.distances.at(-1)), slope: 0, faded: true },
+]);
 
 /** The supply of the selected round trip with this id, or null. */
 const suggestedSupply = (id) => suppliesOf(suggested).find((poi) => poi.id === id) ?? null;
@@ -362,7 +421,15 @@ async function findStart() {
 /** What depends on whether there already is a route. While a trip is looked for, that has its own supplies. */
 function showBlocks() {
 	suggestions.show(canSuggest() ? { start: waypoints[0] } : null);
+	showOtherWays();
+	$("#suggestions").hidden = searching() || planningTrip();
 	supply.setMode(searching() ? null : canSuggest() ? "suggestions" : "route");
+}
+
+/** `isReady` tells that the route belongs to the current waypoints. */
+function showOtherWays(isReady = false) {
+	const isRoute = !searching() && !planningTrip() && !canSuggest();
+	otherWays.show(isRoute ? { waypoints, mode: mode(), profile: bikeProfile() } : null, route, isReady);
 }
 
 /** Either the form for a trip or the current route is visible. */
@@ -942,6 +1009,10 @@ function drawSlopes() {
 		routeMap.setRouteParts(dayParts(route, days, selectedDay, routeMap.metersPerPixel()));
 		return;
 	}
+	if (section || otherWays.isComparing()) {
+		routeMap.setRouteParts(sectionParts());
+		return;
+	}
 	const slopes = route?.slopes ?? [];
 	$("#slopes").hidden = slopes.length === 0;
 	if (slopes.length === 0) {
@@ -966,6 +1037,9 @@ function drawRoute(newRoute, mountainBike = false) {
 
 function showProfile() {
 	const shown = suggested ?? route;
+	// it belongs to what has been visible
+	section = null;
+	showSectionEnds();
 	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
 	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
 	profile.setStops((suggested ? suppliesOf(suggested) : []).map((poi) => ({
@@ -1057,6 +1131,7 @@ function highlightTrail(trail) {
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute, settings.elements.bike.value === "MTB");
+	showOtherWays(Boolean(route?.waypointDistances));
 	drawSlopes();
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
@@ -1622,6 +1697,7 @@ function close() {
 	supply.close();
 	suggestions.clear();
 	suggestions.show(null);
+	otherWays.show(null, null);
 	trips.clear();
 	trips.setActive(false);
 	waypointsChanged();
@@ -1713,6 +1789,8 @@ routeMap.map.on("click", (event) => {
 		trips.clickMap(event);
 	} else if (suggestions.isHolding()) {
 		suggestions.clickMap(event);
+	} else if (otherWays.isHolding()) {
+		otherWays.clickMap(event);
 	} else {
 		addWaypoint(event.lngLat.wrap());
 	}

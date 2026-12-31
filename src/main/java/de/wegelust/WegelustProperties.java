@@ -77,6 +77,15 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	public record Suggestions(Duration timeBudget, Duration maxTimeBudget, int maxCandidates, Duration supplyBudget) {
 
 		private static final double METERS_OF_TIME_BUDGET = 100_000;
+		private static final double METERS_OF_FULL_SECTION_BUDGET = 60_000;
+
+		/** For a part of a route with this length, or all of it. Nobody waits long for a short one, and there is less to find. */
+		public Duration timeBudgetForSection(double distanceMeters) {
+			if (distanceMeters >= METERS_OF_FULL_SECTION_BUDGET) {
+				return timeBudgetFor(distanceMeters);
+			}
+			return Duration.ofMillis((long) (timeBudget.toMillis() * Math.max(distanceMeters / METERS_OF_FULL_SECTION_BUDGET, 0.3)));
+		}
 
 		/** Routes take longer to calculate the longer they are. */
 		public Duration timeBudgetFor(double distanceMeters) {

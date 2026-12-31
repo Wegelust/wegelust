@@ -8,14 +8,11 @@ import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.DeadEnds;
 import de.wegelust.routing.RoutingProvider.Leg;
-import de.wegelust.routing.Surface;
 import de.wegelust.routing.SurfaceSection;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -48,16 +45,10 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 	private static final double WITHIN_TOLERANCE_WEIGHT = 0.1;
 	/** Keeps the cost of the ascent reasonable for flat tours. */
 	private static final double MIN_ASCENT = 200;
-	/** Coming back to a place sooner than this is a bend, not a repeated way. */
-	private static final double MIN_LOOP_METERS = 300;
 
 	/** @return empty if nothing remains after removing the detours to the waypoints */
 	static Optional<Candidate> of(List<Leg> legs, Criteria criteria, RiddenWays riddenWays) {
-		List<Leg> trimmed = DeadEnds.remove(legs);
-		// without the detour to a waypoint there may be nothing left before it, then it is not needed
-		while (trimmed.size() > 1 && trimmed.stream().anyMatch(leg -> leg.coordinates().size() < 2)) {
-			trimmed = DeadEnds.remove(trimmed.stream().filter(leg -> leg.coordinates().size() >= 2).toList());
-		}
+		List<Leg> trimmed = DeadEnds.removeWithEmptyLegs(legs);
 		if (trimmed.size() < 2) {
 			return Optional.empty();
 		}
@@ -76,33 +67,23 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 		}
 		double ascent = trimmed.stream().mapToDouble(Leg::ascentMeters).sum();
 
-		Map<Cell, Integer> firstVisit = new HashMap<>();
-		int steps = 0;
-		int repeated = 0;
-		for (Coordinate point : Grid.resample(line).stream().flatMap(List::stream).toList()) {
-			Integer first = firstVisit.putIfAbsent(Cell.of(point), steps);
-			if (first != null && (steps - first) * Grid.STEP_METERS > MIN_LOOP_METERS) {
-				repeated++;
-			}
-			steps++;
-		}
 		Double riddenShare = riddenWays.isEmpty() ? null : riddenWays.share(line);
 
 		boolean mountainBike = criteria.profile().bike() == Bike.MTB;
 		double cost = DISTANCE_WEIGHT * deviation(criteria.distance(), distance, 1)
-			+ (mountainBike ? REPEATED_WITH_MTB_WEIGHT : REPEATED_WEIGHT) * repeated / Math.max(1, steps);
+			+ (mountainBike ? REPEATED_WITH_MTB_WEIGHT : REPEATED_WEIGHT) * Grid.repeatedMeters(line) / Math.max(1, distance);
 		if (criteria.ascent() != null) {
 			cost += ASCENT_WEIGHT * deviation(criteria.ascent(), ascent, MIN_ASCENT);
 		}
 		if (criteria.profile().bike() == Bike.ROAD) {
-			cost += UNPAVED_WEIGHT * unpavedMeters(surfaces) / Math.max(1, distance);
+			cost += UNPAVED_WEIGHT * SurfaceSection.unpavedMeters(surfaces) / Math.max(1, distance);
 		}
 		Trails trails = mountainBike ? Trails.of(legs, criteria.profile()) : Trails.NONE;
 		if (mountainBike) {
 			cost += TRAILS_WEIGHT * Math.max(0, 1 - trails.share(line) / MANY_TRAILS);
 		}
 		return Optional.of(new Candidate(waypoints, waypointDistances, line, distance, ascent,
-			SurfaceSection.join(surfaces), Set.copyOf(firstVisit.keySet()), riddenShare,
+			SurfaceSection.join(surfaces), Grid.cells(line), riddenShare,
 			criteria.distance().fits(distance), criteria.ascent() == null || criteria.ascent().fits(ascent),
 			trails.starts(), cost));
 	}
@@ -114,12 +95,6 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 	/** Part of the shorter round trip that both have in common, from 0 to 1. */
 	double similarity(Candidate other) {
 		return Grid.similarity(cells, other.cells);
-	}
-
-	/** Where the surface is not known, it probably is paved. */
-	private static double unpavedMeters(List<SurfaceSection> surfaces) {
-		return surfaces.stream().filter(section -> section.surface() != Surface.UNKNOWN && !section.surface().isPaved())
-			.mapToDouble(section -> section.toMeters() - section.fromMeters()).sum();
 	}
 
 	private static double deviation(Criteria.Target target, double actual, double minValue) {

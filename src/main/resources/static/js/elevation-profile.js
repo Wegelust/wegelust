@@ -1,3 +1,4 @@
+import { element } from "./dom.js";
 import { indexAt } from "./line.js";
 import { formatKilometers, formatKilometersShort, formatMeters } from "./format.js";
 import { surfaceNameAt, trailNameAt } from "./surfaces.js";
@@ -11,10 +12,14 @@ const NIGHT = 32;
 const BAND = { gap: 3, height: 7 };
 /** A day needs this width to be named, in pixels. */
 const MIN_DAY_WIDTH = 40;
+/** The same for the length of the selection. */
+const MIN_LENGTH_WIDTH = 60;
 /** Pins of places closer to each other than this would cover each other, in pixels. */
 const PIN_WIDTH = 20;
 /** Less than this is a click, in pixels. */
 const DRAG_THRESHOLD = 4;
+/** A selection is at least this long, in meters. */
+const MIN_SELECTION = 1000;
 
 function svg(name, attributes = {}, text) {
 	const element = document.createElementNS("http://www.w3.org/2000/svg", name);
@@ -39,8 +44,12 @@ function niceStep(range, count) {
  * `distanceFromStart` with a `text`, or null. `onMoveNight` receives the id when it is dropped there, or the direction of an
  * arrow key.
  * `onHoverPoi` receives the id of the place whose pin is below the pointer, or null, and `onSelectPoi` that of a clicked one.
+ * A part can be selected by dragging as long as `canSelect` returns true. `onSelect` receives its distances `from` and `to`,
+ * or null, and whether that is final or it is still being dragged.
  */
-export function createElevationProfile(container, { onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight }) {
+export function createElevationProfile(container, {
+	onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight, canSelect = () => false, onSelect = () => {},
+}) {
 	let coordinates = [];
 	let distances = [];
 	let active = null;
@@ -60,6 +69,13 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 	let highlightedTrail = null;
 	/** The ids of the emphasized pois. */
 	let highlightedPois = [];
+	/** The selected part with its distances `from` and `to`, or null. */
+	let selection = null;
+	let showSelection = () => {};
+	/** Ends dragging the selection. */
+	let stopSelecting = null;
+	/** Whether something has changed while the selection was dragged. */
+	let isOutdated = false;
 	/** Moves the crosshair to the index of a coordinate, or hides it. */
 	let moveCrosshair = () => {};
 
@@ -210,11 +226,139 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		});
 	}
 
+	/** Between two distances in any order, and not too short. */
+	function between(a, b) {
+		const total = distances.at(-1);
+		const [from, to] = [Math.min(a, b), Math.max(a, b)];
+		if (to - from >= MIN_SELECTION) {
+			return { from, to };
+		}
+		const start = Math.min(Math.max((from + to - MIN_SELECTION) / 2, 0), total - MIN_SELECTION);
+		return { from: start, to: start + MIN_SELECTION };
+	}
+
+	const canSelectPart = () => distances.at(-1) >= MIN_SELECTION && canSelect();
+
+	function changeSelection(newSelection, isFinal = true) {
+		selection = newSelection;
+		showSelection();
+		onSelect(selection, isFinal);
+	}
+
+	/** Selects from the distance to the pointer, until that is released. Escape brings back the previous selection. */
+	function dragSelection(event, element, anchor, toMeters) {
+		if (event.button !== 0 || !event.isPrimary || !canSelectPart()) {
+			return;
+		}
+		const listeners = new AbortController();
+		const { signal } = listeners;
+		const previous = selection;
+		let dragging = false;
+		const finish = (newSelection) => {
+			listeners.abort();
+			stopSelecting = null;
+			if (dragging) {
+				changeSelection(newSelection);
+			}
+			if (isOutdated) {
+				isOutdated = false;
+				render();
+			}
+		};
+		stopSelecting = () => {
+			listeners.abort();
+			stopSelecting = null;
+			isOutdated = false;
+		};
+		element.setPointerCapture(event.pointerId);
+		element.addEventListener("pointermove", (move) => {
+			if (dragging || Math.abs(move.clientX - event.clientX) >= DRAG_THRESHOLD) {
+				dragging = true;
+				const meters = toMeters(move.clientX);
+				changeSelection({ from: Math.min(anchor, meters), to: Math.max(anchor, meters) }, false);
+			}
+		}, { signal });
+		element.addEventListener("pointerup", () => finish(selection && between(selection.from, selection.to)), { signal });
+		element.addEventListener("pointercancel", () => finish(previous), { signal });
+		// before the planner does something else
+		window.addEventListener("keydown", (key) => {
+			if (key.key === "Escape" && dragging) {
+				key.preventDefault();
+				finish(previous);
+			}
+		}, { signal, capture: true });
+	}
+
+	/** The band behind the selected part, and the handles at its ends. */
+	function createSelection(x, top, bottom, toMeters) {
+		const area = svg("rect", { class: "profile__selection", y: top, height: bottom - top });
+		const lines = [0, 1].map(() => svg("line", { class: "profile__selection-end", y1: top, y2: bottom }));
+		const length = svg("text", { class: "profile__selection-length", y: top + 16, "text-anchor": "middle" });
+		const band = svg("g");
+		band.append(area, ...lines, length);
+		const edges = ["from", "to"];
+		const handles = edges.map((edge, index) => {
+			const handle = element("button", "profile__handle");
+			handle.type = "button";
+			handle.dataset.edge = edge;
+			handle.style.top = `${(top + bottom) / 2}px`;
+			handle.setAttribute("role", "slider");
+			handle.setAttribute("aria-label", index === 0 ? "Anfang des Abschnitts" : "Ende des Abschnitts");
+			handle.setAttribute("aria-valuemin", 0);
+			handle.setAttribute("aria-valuemax", Math.round(distances.at(-1)));
+			handle.addEventListener("pointerdown", (event) => dragSelection(event, handle, selection[edges[1 - index]], toMeters));
+			handle.addEventListener("keydown", (event) => {
+				const direction = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+				if (!direction || !canSelectPart()) {
+					return;
+				}
+				event.preventDefault();
+				const total = distances.at(-1);
+				const meters = selection[edge] + (direction * total) / 100;
+				changeSelection({
+					...selection,
+					[edge]: index === 0 ? Math.min(Math.max(meters, 0), selection.to - MIN_SELECTION)
+						: Math.max(Math.min(meters, total), selection.from + MIN_SELECTION),
+				});
+			});
+			return handle;
+		});
+		showSelection = () => {
+			band.toggleAttribute("hidden", !selection);
+			handles.forEach((handle) => {
+				handle.hidden = !selection;
+			});
+			if (!selection) {
+				return;
+			}
+			const ends = [x(selection.from), x(selection.to)];
+			area.setAttribute("x", ends[0]);
+			area.setAttribute("width", ends[1] - ends[0]);
+			length.setAttribute("x", (ends[0] + ends[1]) / 2);
+			length.textContent = ends[1] - ends[0] < MIN_LENGTH_WIDTH ? "" : formatKilometers(selection.to - selection.from);
+			ends.forEach((end, index) => {
+				lines[index].setAttribute("x1", end);
+				lines[index].setAttribute("x2", end);
+				handles[index].style.left = `${end}px`;
+				handles[index].setAttribute("aria-valuenow", Math.round(selection[edges[index]]));
+				handles[index].setAttribute("aria-valuetext", formatKilometers(selection[edges[index]]));
+			});
+		};
+		showSelection();
+		return { band, handles };
+	}
+
 	function render() {
 		// the last route stays in the box while it fades out
 		if (container.hidden) {
 			return;
 		}
+		// the pointer holds one of the elements
+		if (stopSelecting) {
+			isOutdated = true;
+			return;
+		}
+		const focusedEdge = document.activeElement?.closest(".profile__handle")?.dataset.edge;
 		const hadFocus = container.contains(document.activeElement);
 		container.replaceChildren();
 		const width = container.clientWidth;
@@ -240,7 +384,7 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			class: "profile__chart",
 			tabindex: "0",
 			role: "img",
-			"aria-label": `Höhenprofil: ${formatKilometers(total)}, tiefster Punkt ${formatMeters(min)}, höchster Punkt ${formatMeters(max)}. Pfeiltasten zeigen einzelne Stellen.`,
+			"aria-label": `Höhenprofil: ${formatKilometers(total)}, tiefster Punkt ${formatMeters(min)}, höchster Punkt ${formatMeters(max)}. Pfeiltasten zeigen einzelne Stellen${canSelectPart() ? ", mit Umschalt wählen sie einen Abschnitt" : ""}.`,
 		});
 
 		for (let elevation = low; elevation <= high; elevation += step) {
@@ -303,13 +447,15 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			const position = clientX - chart.getBoundingClientRect().left;
 			return Math.min(Math.max(((position - MARGIN.left) / (right - MARGIN.left)) * total, 0), total);
 		};
+		const { band: selected, handles } = createSelection(x, top, bottom, toMeters);
+		chart.append(selected);
 		const crosshair = svg("line", { class: "profile__crosshair", y1: top, y2: bottom, hidden: "" });
 		chart.append(crosshair);
 		const readout = document.createElement("div");
 		readout.className = "profile__readout";
 		readout.hidden = true;
 		readout.setAttribute("aria-live", "polite");
-		container.append(chart, ...createPins(x, y, top, toMeters), readout);
+		container.append(chart, ...createPins(x, y, top, toMeters), ...handles, readout);
 		highlightPins();
 		highlightBand();
 
@@ -321,6 +467,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		chart.addEventListener("pointermove", (event) => {
 			show(indexAt(distances, toMeters(event.clientX)));
 		});
+		chart.addEventListener("pointerenter", () => chart.classList.toggle("profile__chart--selectable", canSelectPart()));
+		chart.addEventListener("pointerdown", (event) => dragSelection(event, chart, toMeters(event.clientX), toMeters));
 		chart.addEventListener("pointerleave", () => show(null));
 		chart.addEventListener("blur", () => show(null));
 		chart.addEventListener("keydown", (event) => {
@@ -328,13 +476,37 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 			if (direction) {
 				event.preventDefault();
 				const current = active === null ? 0 : distances[active] + (direction * total) / 100;
-				show(indexAt(distances, Math.min(Math.max(current, 0), total)));
+				const next = indexAt(distances, Math.min(Math.max(current, 0), total));
+				show(event.shiftKey && canSelectPart() ? extendSelection(active ?? 0, next, direction) : next);
 			}
 		});
 		if (hadFocus) {
-			chart.focus();
+			(selection && handles.find(({ dataset }) => dataset.edge === focusedEdge) || chart).focus();
 		}
 	}
+
+	/** Moves the end of the selection that is at the crosshair, or begins a new one there. Returns the index of the moved end. */
+	function extendSelection(current, next, direction) {
+		const { from, to } = selection ?? {};
+		const meters = distances[current];
+		const other = meters === to ? from : meters === from ? to : meters;
+		let end = next;
+		while (Math.abs(distances[end] - other) < MIN_SELECTION) {
+			end += direction;
+			if (end < 0 || end >= distances.length) {
+				return current;
+			}
+		}
+		changeSelection({ from: Math.min(other, distances[end]), to: Math.max(other, distances[end]) });
+		return end;
+	}
+
+	container.addEventListener("keydown", (event) => {
+		if (event.key === "Escape" && selection && !event.defaultPrevented) {
+			event.preventDefault();
+			changeSelection(null);
+		}
+	});
 
 	new ResizeObserver(render).observe(container);
 
@@ -351,6 +523,8 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 		 * `fromMeters` and `toMeters`, or empty if they are not known. So are the trails.
 		 */
 		update(newCoordinates, newDistances, newSurfaces, newTrails) {
+			stopSelecting?.();
+			selection = null;
 			coordinates = newCoordinates;
 			distances = newDistances;
 			useSurfaces(newSurfaces, newTrails);
@@ -365,6 +539,12 @@ export function createElevationProfile(container, { onHover, onHoverPoi, onSelec
 				coordinates.length < 2 || distances.at(-1) === 0 || coordinates.some((coordinate) => coordinate.length < 3);
 			container.inert = container.hidden;
 			render();
+		},
+		/** Ends the selection of a part. */
+		clearSelection() {
+			if (selection) {
+				changeSelection(null);
+			}
 		},
 		/** Shows surfaces that have been found after the route was updated. */
 		setSurfaces(newSurfaces, newTrails) {

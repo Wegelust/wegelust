@@ -35,6 +35,15 @@ public final class DeadEnds {
 		return result;
 	}
 
+	/** Without a detour there may be nothing left before a point, then the point is not needed and its leg is left out. */
+	public static List<Leg> removeWithEmptyLegs(List<Leg> legs) {
+		List<Leg> result = remove(legs);
+		while (result.size() > 1 && result.stream().anyMatch(leg -> leg.coordinates().size() < 2)) {
+			result = remove(result.stream().filter(leg -> leg.coordinates().size() >= 2).toList());
+		}
+		return result;
+	}
+
 	private static boolean isSamePlace(Coordinate a, Coordinate b) {
 		return a.lon() == b.lon() && a.lat() == b.lat();
 	}

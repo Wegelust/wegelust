@@ -967,9 +967,9 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			return [...new Set(linesAt(point, ["tours", "route"], (feature) => (isRoute(feature) ? Infinity : feature.properties.order))
 				.map((feature) => (isRoute(feature) ? "route" : feature.id)))];
 		},
-		/** Shows round trips, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. */
+		/** Shows round trips or other ways, each with its coordinates, color, whether it is highlighted or dimmed, and its order. The highest one is on top. One with null as `index` can not be selected. */
 		setSuggestions: (suggestions) => setData("suggestions", collection(suggestions
-			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { ...properties, index } })))),
+			.map(({ coordinates, ...properties }, index) => ({ ...line(coordinates), properties: { index, ...properties } })))),
 		/** Shows the supplies of round trips, each with its id, place, icon, title, the color and index of the round trip, whether that is dimmed, and its order. */
 		setSupplies: (supplies) => ready.then(() => {
 			const features = supplies.map(({ lon, lat, icon, ...properties }) => {

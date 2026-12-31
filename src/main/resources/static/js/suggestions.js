@@ -4,11 +4,12 @@ import { element } from "./dom.js";
 import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { cumulativeDistances } from "./line.js";
+import { createNovelty } from "./novelty.js";
 import { INCOMPLETE_PLACES, iconOf, labelOf, nameOf, titleOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
-import { createSurfacesPreview, showSurfaces, showTrails, trailsOf, unpavedMeters } from "./surfaces.js";
+import { MIN_UNPAVED, createSurfacesPreview, showSurfaces, showTrails, trailsOf, unpavedMeters } from "./surfaces.js";
 
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 
@@ -28,13 +29,6 @@ function describeSupplyProblem({ partly, reason }) {
 	);
 	return result;
 }
-
-/** From known to new ways, in the order of the slider. */
-const WAYS = ["KNOWN", "SOME_NEW", "MANY_NEW", "NEW"];
-/** Only its ends are labeled, screen readers tell all of them. */
-const WAYS_NAMES = ["Bekannt", "Etwas neu", "Viel neu", "Möglichst neu"];
-/** Less than this is hardly noticed, for example the way across a yard. */
-const MIN_UNPAVED = 100;
 
 const isSamePlace = (a, b) => a?.lon === b?.lon && a?.lat === b?.lat;
 
@@ -60,12 +54,13 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 	wantedStops, onDistance, onSearch, onOpen, onHold, onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
 }) {
 	const section = document.querySelector("#suggestions");
+	const content = document.querySelector("#suggestion-content");
 	const form = document.querySelector("#suggestion-form");
 	const button = form.querySelector("[type=submit]");
 	const buttonText = document.querySelector("#suggestion-submit");
 	const summary = document.querySelector("#suggestion-summary");
 	const measures = document.querySelector("#suggestion-measures");
-	const slider = document.querySelector("#suggestion-novelty");
+	const novelty = createNovelty(document.querySelector("#suggestion-novelty"));
 	const status = document.querySelector("#suggestion-status");
 	const animation = createSearchAnimation(routeMap);
 	const results = createResultList(routeMap, document.querySelector("#suggestion-list"), {
@@ -278,16 +273,12 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			distanceToleranceMeters: meters("distanceTolerance"),
 			ascentMeters: data.get("ascent") === "" ? null : Number(data.get("ascent")),
 			ascentToleranceMeters: Number(data.get("ascentTolerance")),
-			ways: WAYS[slider.value],
+			ways: novelty.ways(),
 			stops: wantedStops(),
 		};
 	}
 
 	const showDistance = () => onDistance(Number(form.elements.distance.value));
-
-	function showLevel() {
-		slider.setAttribute("aria-valuetext", WAYS_NAMES[slider.value]);
-	}
 
 	function showUsualDistance() {
 		form.elements.distance.value = remembered.loop[isMtb ? "mtbDistanceMeters" : "distanceMeters"] / 1000;
@@ -296,9 +287,9 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 
 	function rememberForm() {
 		if (form.checkValidity()) {
-			const { distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters, ways } = readCriteria();
+			const { distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters } = readCriteria();
 			remember("loop", {
-				[isMtb ? "mtbDistanceMeters" : "distanceMeters"]: distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters, ways,
+				[isMtb ? "mtbDistanceMeters" : "distanceMeters"]: distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters,
 			});
 		}
 	}
@@ -310,7 +301,6 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 
 	form.elements.distance.addEventListener("input", showDistance);
 	form.addEventListener("change", rememberForm);
-	slider.addEventListener("input", showLevel);
 	document.querySelector("#suggestion-edit").addEventListener("click", () => {
 		setCompact(false);
 		form.elements.distance.focus();
@@ -383,12 +373,10 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		}
 	});
 
-	const { distanceToleranceMeters, ascentMeters, ascentToleranceMeters, ways } = remembered.loop;
+	const { distanceToleranceMeters, ascentMeters, ascentToleranceMeters } = remembered.loop;
 	form.elements.distanceTolerance.value = distanceToleranceMeters / 1000;
 	form.elements.ascent.value = ascentMeters ?? "";
 	form.elements.ascentTolerance.value = ascentToleranceMeters;
-	slider.value = WAYS.indexOf(ways);
-	showLevel();
 	showUsualDistance();
 
 	return {
@@ -398,8 +386,9 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		 */
 		show(route) {
 			available = route !== null;
-			section.hidden = !available;
+			content.hidden = !available;
 			if (available) {
+				novelty.update();
 				setStart(route.start ?? null);
 			}
 			update();

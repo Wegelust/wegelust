@@ -97,6 +97,11 @@ class WebIntegrationTest {
 		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
 		 "stops": [{"types": ["BAKERY"], "meters": 20000}]}""";
 
+	/** About 22 km to the north. */
+	private static final String ALTERNATIVES_REQUEST = """
+		{"waypoints": [{"lon": 8.4, "lat": 49.0, "label": "Zuhause"}, {"lon": 8.4, "lat": 49.2, "label": "Ziel"}], "mode": "A_TO_B",
+		 "profile": "ROAD_QUIET", "fromMeters": %d, "toMeters": %d, "ways": "NEW"}""";
+
 	/** About 220 km to the north, with a day of rest. */
 	private static final String TRIP_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "destination": {"lon": 8.4, "lat": 51.0}, "profile": "ROAD_QUIET",
@@ -1107,6 +1112,25 @@ class WebIntegrationTest {
 		return IntStream.rangeClosed(0, 20).mapToObj(i -> new Coordinate(
 			from.lon() + (to.lon() - from.lon()) * i / 20 + (i % 20 == 0 ? 0 : i % 2 * 0.001),
 			from.lat() + (to.lat() - from.lat()) * i / 20)).toList();
+	}
+
+	@Test
+	void suggestsOtherWaysForAPartOfARoute() throws Exception {
+		doAnswer(call -> new RoutingProvider.Leg(IntStream.rangeClosed(0, 100)
+			.mapToObj(i -> Geo.between(call.getArgument(0), call.getArgument(1), i / 100.0)).toList(), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.alternatives", hasSize(greaterThan(0))))
+			.andExpect(jsonPath("$.alternatives[0].waypoints[0].label").value("Zuhause"))
+			.andExpect(jsonPath("$.alternatives[0].waypoints[-1].label").value("Ziel"))
+			.andExpect(jsonPath("$.alternatives[0].moreMeters").isNumber())
+			.andExpect(jsonPath("$.alternatives[0].riddenShare").value(nullValue()));
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(ALTERNATIVES_REQUEST.formatted(5_000, 5_900)))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON)
+			.content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000).replace("A_TO_B", "MULTI_DAY"))).andExpect(status().isBadRequest());
 	}
 
 	@Test

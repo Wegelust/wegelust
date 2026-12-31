@@ -93,7 +93,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 ### Phase 5: Neues entdecken
 
-War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block im Rundkurs über den Wegpunkten, zugeklappt, solange ihn niemand braucht. Es gibt ihn, solange die Runde nur einen Start hat.
+War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block im Rundkurs über den Wegpunkten, zugeklappt, solange ihn niemand braucht. Hat die Runde nur einen Start, schlägt er ganze Runden vor. Sobald es eine Route gibt, auch von A nach B, sucht er andere Wege für sie oder einen Abschnitt.
 
 - [x] Rundkurse ab einem Startpunkt vorschlagen, nach Länge und optional Höhenmetern mit Spielraum
 - [x] Start ist der erste Wegpunkt der Planung. Fehlt er beim Aufklappen, ist es der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst das Zuhause. In allen Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
@@ -110,6 +110,18 @@ War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block
 - [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
 - [x] Zu jedem Stopp gibt es eine Alternative der gleichen Art im Umkreis von 1 km, wenn es eine gibt. Stopps mit Alternative werden bevorzugt. Die Runde führt nicht hin. Nach der Übernahme ist sie vorgemerkt.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
+
+Mit einer Route:
+
+- [x] Am zugeklappten Block steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
+- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape hebt die Auswahl auf. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
+- [x] Bis zu drei andere Wege nur für diesen Abschnitt, ohne Auswahl für die ganze Route, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
+- [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
+- [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
+- [x] Die ganze Route bleibt etwa so lang und hügelig wie geplant: bis 80 km höchstens 12 km mehr oder weniger, darüber 15 %. Flacher zählt genauso als Abweichung wie steiler.
+- [ ] Rechtsklick auf die Route: in der Nähe suchen
+
+Gemessen mit gut 1.000 Fahrten um Karlsruhe, Rennrad, Abschnitt von 20 km im Albtal: 7 s, der beste Vorschlag ist je nach Stufe zu 2, 21, 24 oder 36 % neu. Die ganze Runde von 75 km dauert 21 s und wird von 14 auf 24 bis 31 % neu.
 
 ### Touren anschauen und Route planen trennen
 

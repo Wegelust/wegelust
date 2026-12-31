@@ -4,10 +4,12 @@ import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.SearchQueue;
+import de.wegelust.suggestion.AlternativeService;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
 import de.wegelust.supply.Supply;
@@ -16,6 +18,7 @@ import de.wegelust.trip.TripCriteria;
 import de.wegelust.trip.TripService;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -34,17 +37,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Searches for round trips and trips of several days, which take a while. */
+/** Searches for round trips, other ways and trips of several days, which take a while. */
 @RestController
 @RequestMapping("/api")
 class SearchApiController {
 
 	private final SuggestionService suggestions;
+	private final AlternativeService alternatives;
 	private final TripService trips;
 	private final SearchQueue searches;
 
-	SearchApiController(SuggestionService suggestions, TripService trips, SearchQueue searches) {
+	SearchApiController(SuggestionService suggestions, AlternativeService alternatives, TripService trips, SearchQueue searches) {
 		this.suggestions = suggestions;
+		this.alternatives = alternatives;
 		this.trips = trips;
 		this.searches = searches;
 	}
@@ -66,6 +71,20 @@ class SearchApiController {
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
 				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.surfaces(), suggestion.supply()))
 			.toList(), result.supplyProblem(), result.covered(), result.missingTrails());
+	}
+
+	/** Other ways for a part of a route. */
+	@PostMapping("/alternatives")
+	AlternativesResponse alternatives(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+									  @Valid @RequestBody AlternativesRequest request) {
+		AlternativeService.Wish wish = new AlternativeService.Wish(request.waypoints(), request.mode(), request.profile(),
+			request.fromMeters(), request.toMeters(), request.ways());
+		AlternativeService.Result result = searches.run(searcher(user, session), user.isDemo(), alternatives.expectedDuration(wish),
+			search -> alternatives.find(user.id(), wish, search));
+		return new AlternativesResponse(result.calculated(), result.alternatives().stream()
+			.map(way -> new AlternativeBody(way.waypoints(), LineJson.toArrays(way.coordinates()), way.moreMeters(), way.moreAscent(),
+				way.riddenShare(), way.surfaces()))
+			.toList());
 	}
 
 	/** Takes up to about a minute, {@link #searchProgress} tells how far it is. */
@@ -140,6 +159,31 @@ class SearchApiController {
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
 						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
 						  List<SurfaceSection> surfaces, SuggestionService.@Nullable SupplyResult supply) {
+	}
+
+	/** @param fromMeters where the part begins, from the start of the route */
+	record AlternativesRequest(@NotNull @Size(min = 2, max = RouteApiController.MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
+							   @NotNull RouteMode mode, @NotNull BikeProfile profile, @Min(0) int fromMeters, @Max(5_000_000) int toMeters,
+							   @NotNull Criteria.Ways ways) {
+
+		static final int MIN_METERS = 1000;
+
+		@AssertTrue
+		boolean isLongEnough() {
+			return toMeters - fromMeters >= MIN_METERS;
+		}
+	}
+
+	/** @param calculated number of ways the alternatives were chosen from */
+	record AlternativesResponse(int calculated, List<AlternativeBody> alternatives) {
+	}
+
+	/**
+	 * @param waypoints   of the whole route with this alternative
+	 * @param coordinates only of the part that is different
+	 */
+	record AlternativeBody(List<Waypoint> waypoints, List<double[]> coordinates, double moreMeters, double moreAscent,
+						   @Nullable Double riddenShare, List<SurfaceSection> surfaces) {
 	}
 
 	/** @param days including the days of rest */
