@@ -20,6 +20,7 @@ import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /** Calculates routes while they are planned. */
 @RestController
@@ -35,6 +37,7 @@ class RouteApiController {
 
 	/** Enough for a trip of three weeks with supplies. */
 	static final int MAX_WAYPOINTS = 300;
+	private static final int MAX_ID_LENGTH = 64;
 
 	private final RouteService routes;
 	private final RouteFollower follower;
@@ -53,11 +56,19 @@ class RouteApiController {
 
 	@PostMapping("/routes")
 	RouteResponse calculate(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody RouteRequest request) {
-		Route route = limit.calculate(user, () -> routes.calculate(request.waypoints(), request.mode(), request.profile()));
+		Route route = limit.calculate(user, request.id(),
+			stopped -> routes.calculate(request.waypoints(), request.mode(), request.profile(), stopped));
 		LineAnalysis.Result analysis = analyses.of(user, route.coordinates());
 		return new RouteResponse(LineJson.toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), analysis.steepest(), analysis.slopes(),
 			analysis.climbs(), route.surfaces());
+	}
+
+	/** Ends a calculation that nobody waits for any longer. */
+	@DeleteMapping("/routes/{calculation}")
+	Map<String, Object> stop(@AuthenticationPrincipal SignedInUser user, @PathVariable @Size(max = MAX_ID_LENGTH) String calculation) {
+		limit.stop(user, calculation);
+		return Map.of();
 	}
 
 	/** A new route along an imported one, which itself can not be changed. Nothing is stored. */
@@ -85,8 +96,9 @@ class RouteApiController {
 		return new DraftResponse(name, followed.mode(), profile, followed.waypoints(), remembered, LineJson.toArrays(line));
 	}
 
-	record RouteRequest(@NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints, @NotNull RouteMode mode,
-						@NotNull BikeProfile profile) {
+	/** @param id chosen by the browser to stop the calculation, null if it never does that */
+	record RouteRequest(@Nullable @Size(max = MAX_ID_LENGTH) String id, @NotNull @Size(max = MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
+						@NotNull RouteMode mode, @NotNull BikeProfile profile) {
 	}
 
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,

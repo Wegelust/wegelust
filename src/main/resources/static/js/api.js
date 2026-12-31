@@ -46,7 +46,21 @@ const request = async (url, options = {}) => answer(await call(url, options));
 const send = (method, url, body, signal) =>
 	request(url, { method, signal, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
-export const calculateRoute = (body, signal) => send("POST", "/api/routes", body, signal);
+/** Not `randomUUID`, which only exists with HTTPS. */
+const randomId = () => [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+
+/** The server does not notice when a request is aborted, so it is told to stop calculating. */
+export async function calculateRoute(body, signal) {
+	signal?.throwIfAborted();
+	const id = randomId();
+	const stop = () => request(`/api/routes/${id}`, { method: "DELETE", keepalive: true }).catch(() => {});
+	signal?.addEventListener("abort", stop, { once: true });
+	try {
+		return await send("POST", "/api/routes", { ...body, id }, signal);
+	} finally {
+		signal?.removeEventListener("abort", stop);
+	}
+}
 export const loadTour = (id) => request(`/api/tours/${id}`);
 /** A new route along an imported tour or a ride, which has the given path. */
 export const createDraft = (path) =>

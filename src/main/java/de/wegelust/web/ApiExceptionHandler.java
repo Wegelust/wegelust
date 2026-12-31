@@ -48,7 +48,7 @@ class ApiExceptionHandler {
 			"Gerade warten schon andere Suchen. Versuche es in ein paar Minuten noch einmal.");
 	}
 
-	/** Nobody waits for the answer, unless the same user searches in another tab. */
+	/** Nobody waits for the answer, unless the same user searches in another tab. A stopped route has no one left to read it. */
 	@ExceptionHandler
 	ProblemDetail handle(CancellationException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Diese Suche wurde beendet, weil du eine neue begonnen hast.");

@@ -679,15 +679,18 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		dialog.showModal();
 	}
 
-	/** With `push` the path is added to the history, otherwise the browser has already done that. */
-	function navigate(target, push) {
+	/**
+	 * With `push` the path is added to the history, otherwise the browser has already done that. With `stayOnDiscard` the
+	 * planner stays open if the changes are discarded.
+	 */
+	function navigate(target, push, stayOnDiscard = false) {
 		if (target.view === "planner" && target.path === current.path) {
 			if (dialog.open) {
 				dialog.close("stay");
 			}
 			return;
 		}
-		pending = { target, push };
+		pending = { target, push, stayOnDiscard };
 		if (dialog.open) {
 			return;
 		}
@@ -699,7 +702,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	}
 
 	dialog.addEventListener("close", () => {
-		if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view !== "tours")) {
+		if (dialog.returnValue === "discard" && pending.stayOnDiscard) {
+			// begins anew, or with what has been saved
+			planner.open(current.id, current.source);
+		} else if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view !== "tours")) {
 			goToPending();
 		} else if (dialog.returnValue === "saved") {
 			goToSavedTour();
@@ -747,7 +753,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const target = parse(opened ? PARENT_PATHS[PARENTS[current.view]] : link.pathname);
 		if (target) {
 			event.preventDefault();
-			navigate({ ...target, section: link.hash.slice(1) }, true);
+			navigate({ ...target, section: link.hash.slice(1) }, true, link.id === "cancel");
 		}
 	});
 	window.addEventListener("popstate", () => {

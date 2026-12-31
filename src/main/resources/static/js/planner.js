@@ -150,9 +150,9 @@ const profile = createElevationProfile($("#profile"), {
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
-const detours = createDetours(routeMap, calculateRoute, (descriptions) => poiSearch.setDetours(descriptions));
-const preview = createRoutePreview(routeMap, (stops) =>
-	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }));
+const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
+const preview = createRoutePreview(routeMap, (stops, signal) =>
+	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
 const routeHandle = createRouteHandle(routeMap, editableRoute, {
 	onClick: () => poiSearch.deselect(),
 	onHover: (distanceFromStart) => profile.show(distanceFromStart),
@@ -1404,6 +1404,9 @@ async function open(id, source = null) {
 	}
 	showError(problem);
 }
+
+// also when the page is loaded again, unless it is kept to come back to it
+window.addEventListener("pagehide", (event) => !event.persisted && calculation?.abort());
 
 /** Removes everything that belongs to planning from the map. Whatever has not been saved is discarded. */
 function close() {

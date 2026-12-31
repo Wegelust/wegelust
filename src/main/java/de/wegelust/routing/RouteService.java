@@ -1,5 +1,7 @@
 package de.wegelust.routing;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.WegelustProperties;
@@ -19,6 +21,7 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -33,6 +36,8 @@ public class RouteService {
 	/** Between the waypoints, as the crow flies. */
 	private static final double MAX_METERS = 5_000_000;
 	private static final Duration MAX_DURATION = Duration.ofMinutes(2);
+	/** Others are calculated again, that is hardly noticeable. */
+	private static final Duration WORTH_KEEPING = Duration.ofMillis(500);
 	private static final RoutingProvider.Leg GIVEN_UP = new RoutingProvider.Leg(List.of(), 0);
 
 	private final RoutingProvider provider;
@@ -51,6 +56,13 @@ public class RouteService {
 	/** For a short way in the background. Mostly it takes some milliseconds, but a few ones never end. */
 	private final Duration patience;
 	private final AtomicReference<@Nullable Object> givenUp = new AtomicReference<>();
+
+	/**
+	 * Legs of planned routes that are being calculated, or took long. BRouter can not be stopped, so whoever changes a route
+	 * would otherwise wait for the same legs twice.
+	 */
+	private final Cache<LegKey, CompletableFuture<RoutingProvider.Leg>> plannedLegs = Caffeine.newBuilder()
+		.expireAfterWrite(Duration.ofMinutes(10)).maximumSize(50).build();
 
 	@Autowired
 	RouteService(RoutingProvider provider, WegelustProperties properties) {
@@ -74,7 +86,15 @@ public class RouteService {
 	 * which is needed to insert further ones in the right place.
 	 */
 	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile) {
-		return urgently(() -> calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile)));
+		return calculate(waypoints, mode, profile, new CompletableFuture<>());
+	}
+
+	/**
+	 * @param stopped when this is completed the calculation ends at once with a {@link CancellationException}. Only the legs
+	 *                that BRouter is already looking for are finished.
+	 */
+	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile, CompletableFuture<Void> stopped) {
+		return urgently(() -> calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile, stopped)));
 	}
 
 	/** The same as {@link #calculate}, as a part of a search. */
@@ -257,11 +277,12 @@ public class RouteService {
 	 * A route with many waypoints must not keep others waiting. After each leg it queues up again, and it stops at the first
 	 * error or if it takes too long.
 	 */
-	private List<RoutingProvider.Leg> calculateFairly(List<Coordinate> stops, BikeProfile profile) {
+	private List<RoutingProvider.Leg> calculateFairly(List<Coordinate> stops, BikeProfile profile, CompletableFuture<Void> stopped) {
 		RoutingProvider.Leg[] legs = new RoutingProvider.Leg[stops.size() - 1];
 		AtomicInteger next = new AtomicInteger();
 		AtomicInteger missing = new AtomicInteger(legs.length);
 		CompletableFuture<Void> done = new CompletableFuture<>();
+		stopped.thenRun(() -> done.completeExceptionally(new CancellationException("The calculation has been stopped")));
 		long end = System.nanoTime() + MAX_DURATION.toNanos();
 		Runnable worker = new Runnable() {
 			@Override
@@ -274,13 +295,27 @@ public class RouteService {
 					if (System.nanoTime() > end) {
 						throw RoutingException.unavailable("Die Berechnung dauert zu lange. Versuche es mit weniger Wegpunkten.", null);
 					}
-					legs[leg] = provider.route(stops.get(leg), stops.get(leg + 1), profile);
-					if (missing.decrementAndGet() == 0) {
-						done.complete(null);
-					} else {
-						executor.execute(this);
-					}
+					// it may be calculated for another route, then this thread is free for others
+					findPlannedLeg(new LegKey(stops.get(leg), stops.get(leg + 1), profile))
+						.whenComplete((found, error) -> finish(leg, found, error));
 				} catch (Throwable e) {
+					done.completeExceptionally(e);
+				}
+			}
+
+			private void finish(int leg, RoutingProvider.@Nullable Leg found, @Nullable Throwable error) {
+				if (error != null) {
+					done.completeExceptionally(error);
+					return;
+				}
+				legs[leg] = found;
+				if (missing.decrementAndGet() == 0) {
+					done.complete(null);
+					return;
+				}
+				try {
+					executor.execute(this);
+				} catch (RejectedExecutionException e) {
 					done.completeExceptionally(e);
 				}
 			}
@@ -290,6 +325,28 @@ public class RouteService {
 		}
 		join(done);
 		return List.of(legs);
+	}
+
+	/** Calculates the leg in this thread, unless another one is already doing that or has done it. */
+	private CompletableFuture<RoutingProvider.Leg> findPlannedLeg(LegKey key) {
+		CompletableFuture<RoutingProvider.Leg> own = new CompletableFuture<>();
+		CompletableFuture<RoutingProvider.Leg> known = plannedLegs.asMap().putIfAbsent(key, own);
+		if (known != null) {
+			return known;
+		}
+		long start = System.nanoTime();
+		try {
+			RoutingProvider.Leg leg = provider.route(key.from(), key.to(), key.profile());
+			if (System.nanoTime() - start < WORTH_KEEPING.toNanos()) {
+				plannedLegs.asMap().remove(key, own);
+			}
+			own.complete(leg);
+		} catch (Throwable e) {
+			// the next one tries it again
+			plannedLegs.asMap().remove(key, own);
+			own.completeExceptionally(e);
+		}
+		return own;
 	}
 
 	private List<RoutingProvider.Leg> calculateLegs(List<Coordinate> stops, BikeProfile profile, BooleanSupplier cancelled,
@@ -317,6 +374,9 @@ public class RouteService {
 			}
 			throw e;
 		}
+	}
+
+	private record LegKey(Coordinate from, Coordinate to, BikeProfile profile) {
 	}
 
 	@PreDestroy

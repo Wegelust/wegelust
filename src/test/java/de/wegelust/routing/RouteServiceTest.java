@@ -4,11 +4,14 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -184,6 +187,70 @@ class RouteServiceTest {
 		} finally {
 			finish.countDown();
 			service.close();
+		}
+	}
+
+	@Test
+	@Timeout(20)
+	void aStoppedRouteEndsAtOnceAndStartsNoFurtherLegs() throws Exception {
+		AtomicInteger started = new AtomicInteger();
+		CountDownLatch running = new CountDownLatch(1);
+		CountDownLatch finish = new CountDownLatch(1);
+		RouteService slow = new RouteService((from, to, _) -> {
+			started.incrementAndGet();
+			running.countDown();
+			await(finish);
+			return new RoutingProvider.Leg(List.of(from, to), 0);
+		}, 2);
+		CompletableFuture<Void> stopped = new CompletableFuture<>();
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			Future<Route> route = threads.submit(() -> slow.calculate(List.of(A, B, C), RouteMode.ROUND_TRIP, BikeProfile.ROAD_QUIET, stopped));
+			running.await();
+			stopped.complete(null);
+			assertThatThrownBy(route::get).hasCauseInstanceOf(CancellationException.class);
+
+			finish.countDown();
+			Thread.sleep(100);
+			assertThat(started).hasValue(1);
+		} finally {
+			finish.countDown();
+			slow.close();
+		}
+	}
+
+	@Test
+	@Timeout(20)
+	void aChangedRouteUsesTheLegsOfTheStoppedOne() throws Exception {
+		List<Coordinate> started = new CopyOnWriteArrayList<>();
+		CountDownLatch running = new CountDownLatch(1);
+		CountDownLatch finish = new CountDownLatch(1);
+		RouteService slow = new RouteService((from, to, _) -> {
+			started.add(from);
+			running.countDown();
+			await(finish);
+			return new RoutingProvider.Leg(List.of(from, to), 0);
+		}, 4);
+		CompletableFuture<Void> stopped = new CompletableFuture<>();
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			Future<Route> first = threads.submit(() -> slow.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET, stopped));
+			running.await();
+			stopped.complete(null);
+			assertThatThrownBy(first::get).hasCauseInstanceOf(CancellationException.class);
+
+			Future<Route> second = threads.submit(() -> slow.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET));
+			Thread.sleep(600);
+			finish.countDown();
+			assertThat(second.get().waypointDistances()).hasSize(3);
+			assertThat(started).containsExactlyInAnyOrder(A.toCoordinate(), B.toCoordinate());
+
+			// they took long, so they are kept, but not for another bike
+			slow.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.ROAD_QUIET);
+			assertThat(started).hasSize(2);
+			slow.calculate(List.of(A, B), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST);
+			assertThat(started).hasSize(3);
+		} finally {
+			finish.countDown();
+			slow.close();
 		}
 	}
 
