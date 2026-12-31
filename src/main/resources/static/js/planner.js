@@ -93,7 +93,7 @@ let held = null;
 /** What has been saved of the edited tour, to recognize changes. */
 let savedState = null;
 let saving = null;
-/** The mode of the current waypoints, which are kept while looking for suggestions. */
+/** The mode of the current waypoints, which are kept while looking for a trip. */
 let routeMode = "A_TO_B";
 /** Whether a trip is still looked for, instead of refining one. */
 let choosingTrip = false;
@@ -176,7 +176,7 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 });
 const insertionPreview = createInsertionPreview(routeMap, (position) => {
 	// otherwise a click would only deselect the place, press the handle or do something else
-	if (!views.plannerVisible() || searching() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
+	if (!views.plannerVisible() || searching() || suggestions.isHolding() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
 		return null;
 	}
 	const index = clickedIndex(position);
@@ -191,7 +191,7 @@ setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
 const myLocation = setupLocation(routeMap);
-const { createField: createPlaceField, reload: reloadFrequentPlaces } = createPlaceSearch(routeMap);
+const { createField: createPlaceField, reload: reloadFrequentPlaces, home: findHome } = createPlaceSearch(routeMap);
 const home = setupHome(createPlaceField, reloadFrequentPlaces);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
@@ -209,7 +209,7 @@ const profileChoice = () => settings.elements[`profile-${settings.elements.bike.
 const bikeProfile = () => profileChoice().value;
 
 const steps = createHistory(showHistory);
-/** What can be undone. While looking for suggestions the route keeps its mode. */
+/** What can be undone. While looking for a trip the route keeps its mode. */
 const routeState = () => ({
 	waypoints: [...waypoints], pois, mode: searching() ? routeMode : mode(), profile: bikeProfile(), limits,
 });
@@ -221,12 +221,13 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 	},
 });
 
-/** Whether round trips or trips are looked for, instead of planning a route. */
-const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
+/** Whether a trip is looked for, instead of planning a route. */
+const searching = () => mode() === "MULTI_DAY" && choosingTrip;
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const searchStatus = createSearchStatus();
-const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, createPlaceField, {
+const suggestions = createSuggestions(routeMap, bikeProfile, searchStatus, {
 	wantedStops: () => supply.stops(), onDistance: (kilometers) => supply.setDistance(kilometers), onSearch: () => supply.close(),
+	onOpen: findStart, onHold: showHint,
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
 });
@@ -326,26 +327,53 @@ function planTrip() {
 	return modeChanged();
 }
 
-/** While a trip is looked for, that has its own supplies. */
-function showSupply() {
-	if (mode() === "SUGGESTIONS") {
-		supply.setMode("suggestions");
-	} else {
-		supply.setMode(searching() ? null : "route");
+/** Whether there is no round trip yet, so that whole ones can be suggested. */
+const canSuggest = () => mode() === "ROUND_TRIP" && waypoints.length < 2;
+
+/** While the browser looks for the location, to start there. */
+let locating = false;
+
+/** Suggested round trips need a start: the location if the browser does not have to ask for it, otherwise the home. */
+async function findStart() {
+	if (locating) {
+		return;
+	}
+	const opening = openings;
+	const isMissing = () => waypoints.length === 0 && canSuggest() && canPlan() && opening === openings;
+	let place = null;
+	if (isMissing() && await myLocation.isAllowed()) {
+		locating = true;
+		showHint();
+		const position = await myLocation.findStart();
+		place = position && { lon: position.lng, lat: position.lat, label: null };
+		locating = false;
+		showHint();
+	}
+	place ??= await findHome();
+	// the user may have been faster, or is about to choose another one
+	if (place && isMissing() && !waypointList.querySelector(".stop__search")?.value) {
+		addStart(foundWaypoint({ lon: place.lon, lat: place.lat, label: place.label ?? null }));
+		if (!routeMap.isVisible([place.lon, place.lat])) {
+			routeMap.focus([place.lon, place.lat]);
+		}
 	}
 }
 
-/** Either the suggestions or the current route are visible. */
+/** What depends on whether there already is a route. While a trip is looked for, that has its own supplies. */
+function showBlocks() {
+	suggestions.show(canSuggest() ? { start: waypoints[0] } : null);
+	supply.setMode(searching() ? null : canSuggest() ? "suggestions" : "route");
+}
+
+/** Either the form for a trip or the current route is visible. */
 function modeChanged() {
 	if (!searching()) {
 		routeMode = mode();
 	}
-	suggestions.setActive(mode() === "SUGGESTIONS", waypoints[0]);
 	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
 		start: waypoints[0], destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
 		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
 	});
-	showSupply();
 	$("#stops").hidden = searching() || planningTrip();
 	$("#trip-days").hidden = !planningTrip();
 	showOriginal();
@@ -593,10 +621,18 @@ function renderWaypoints() {
 	$("#clear").hidden = waypoints.length === 0;
 	showAddStop();
 
+	showHint();
+}
+
+function showHint() {
 	hint.hidden = waypoints.length > 1;
-	hint.textContent = waypoints.length === 0
-		? "Suche den Start oder klicke auf die Karte."
-		: "Suche den nächsten Wegpunkt oder klicke auf die Karte.";
+	if (locating) {
+		hint.textContent = "Dein Standort wird gesucht …";
+	} else {
+		hint.textContent = suggestions.hint() ?? (waypoints.length === 0
+			? "Suche den Start oder klicke auf die Karte."
+			: "Suche den nächsten Wegpunkt oder klicke auf die Karte.");
+	}
 }
 
 /** Whether the waypoints can be changed. The user may have done something else while the browser was looking for the location. */
@@ -1146,7 +1182,7 @@ function replacePreview() {
 
 /** Has to be called after every change of the waypoints, the mode or the profile. */
 function waypointsChanged() {
-	// the route is not visible while looking for suggestions, so there is nothing to undo
+	// the route is not visible while looking for a trip, so there is nothing to undo
 	if (!searching()) {
 		steps.record(routeState());
 	}
@@ -1208,7 +1244,6 @@ function restoreStep() {
 		suggestions.clear();
 		trips.clear();
 	}
-	showSupply();
 	$("#stops").hidden = planningTrip();
 	$("#trip-days").hidden = !planningTrip();
 	updateRoute();
@@ -1228,6 +1263,7 @@ async function updateRoute() {
 	routeHandle.hide();
 	insertionPreview.hide();
 	showClickModes();
+	showBlocks();
 	showError("");
 	showSaveError("");
 	panel.dataset.loading = "";
@@ -1585,7 +1621,7 @@ function close() {
 	steps.start(routeState());
 	supply.close();
 	suggestions.clear();
-	suggestions.setActive(false);
+	suggestions.show(null);
 	trips.clear();
 	trips.setActive(false);
 	waypointsChanged();
@@ -1675,7 +1711,7 @@ routeMap.map.on("click", (event) => {
 	}
 	if (mode() === "MULTI_DAY" && choosingTrip) {
 		trips.clickMap(event);
-	} else if (searching()) {
+	} else if (suggestions.isHolding()) {
 		suggestions.clickMap(event);
 	} else {
 		addWaypoint(event.lngLat.wrap());

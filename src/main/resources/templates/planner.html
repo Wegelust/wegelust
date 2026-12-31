@@ -358,7 +358,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<p class="hint">Damit bringt dich der Knopf unter dem Zoom zu deinem Ort. Der Browser fragt dich, ob Wegelust deinen Standort nutzen darf. Touren und Runden können dann auch dort beginnen. Wegelust speichert ihn nur, wenn du eine Tour von dort speicherst.</p>
 			<button class="button button--outline" id="location-allow" type="button">Standort erlauben</button>
 		</div>
-		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. „Auf gut Glück“ beginnt dort, solange du keinen anderen Start setzt. Wegelust speichert deinen Standort nur, wenn du eine Tour von dort speicherst.</p>
+		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. „Neues entdecken“ beginnt dort, solange du keinen anderen Start setzt. Wegelust speichert deinen Standort nur, wenn du eine Tour von dort speicherst.</p>
 		<div class="permission__content" data-permission="denied" hidden>
 			<p class="hint">Der Browser hat sich dein Nein gemerkt. Nur dort lässt es sich ändern:</p>
 			<ol class="steps" data-browser="chrome" hidden>
@@ -596,10 +596,6 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.2 15.8A6.6 6.6 0 0 0 10 3a6.6 6.6 0 0 0-5.9 9.5M1.6 10.6l2.5 2.1 2-2.6"/><circle cx="9" cy="16.2" r="2" fill="currentColor"/></svg>Rundkurs</span>
 				</label>
 				<label class="switch__option">
-					<input type="radio" name="mode" value="SUGGESTIONS" aria-label="Auf gut Glück">
-					<span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="switch__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg>Gut Glück</span>
-				</label>
-				<label class="switch__option">
 					<input type="radio" name="mode" value="MULTI_DAY" aria-label="Mehrtagestour">
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.75 17 8.5 6l6.75 11zM6.5 17l2-3.6 2 3.6"/><path d="M18 5.6A3.1 3.1 0 1 1 14.4 2a2.5 2.5 0 0 0 3.6 3.6z" fill="currentColor"/></svg>Mehrtägig</span>
 				</label>
@@ -643,37 +639,38 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="message supply__status" id="supply-status" role="status" hidden></p>
 	</section>
 
-	<section class="group" id="suggestions" hidden aria-label="Runde vorschlagen lassen">
-		<p class="hint" id="suggestion-start"></p>
-		<ol class="stops" id="suggestion-places"></ol>
+	<details class="group disclosure" id="suggestions" hidden>
+		<summary class="group__title group__bar"><span class="dice"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></span>Neues entdecken</summary>
 		<form id="suggestion-form" class="suggestions__form">
-			<div class="measure">
-				<label class="measure__label" for="suggestion-distance">Länge</label>
-				<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
-				<span class="measure__unit">±</span>
-				<input class="field__input measure__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required aria-label="Spielraum der Länge in km">
-				<span class="measure__unit">km</span>
+			<div class="suggestions__summary" id="suggestion-summary" hidden>
+				<p id="suggestion-wish"></p>
+				<button class="button button--quiet" type="button" id="suggestion-edit">Ändern</button>
 			</div>
-			<div class="measure">
-				<label class="measure__label" for="suggestion-ascent">Höhenmeter</label>
-				<input class="field__input measure__input" id="suggestion-ascent" type="number" name="ascent" min="0" max="10000" placeholder="egal">
-				<span class="measure__unit">±</span>
-				<input class="field__input measure__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required aria-label="Spielraum der Höhenmeter">
-				<span class="measure__unit">hm</span>
-			</div>
-			<fieldset class="switch switch--row">
-				<legend class="switch__legend">Strecken</legend>
-				<div class="switch__options">
-					<label class="switch__option"><input type="radio" name="ways" value="ANY" checked><span>Egal</span></label>
-					<label class="switch__option"><input type="radio" name="ways" value="NEW"><span>Neue</span></label>
-					<label class="switch__option"><input type="radio" name="ways" value="KNOWN"><span>Bekannte</span></label>
+			<div class="suggestions__form" id="suggestion-measures">
+				<div class="measure">
+					<label class="measure__label" for="suggestion-distance">Länge</label>
+					<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
+					<span class="measure__unit">±</span>
+					<input class="field__input measure__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required aria-label="Spielraum der Länge in km">
+					<span class="measure__unit">km</span>
 				</div>
-			</fieldset>
-			<button class="button" type="submit">Runden vorschlagen</button>
+				<div class="measure">
+					<label class="measure__label" for="suggestion-ascent">Höhenmeter</label>
+					<input class="field__input measure__input" id="suggestion-ascent" type="number" name="ascent" min="0" max="10000" placeholder="egal">
+					<span class="measure__unit">±</span>
+					<input class="field__input measure__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required aria-label="Spielraum der Höhenmeter">
+					<span class="measure__unit">hm</span>
+				</div>
+			</div>
+			<div class="novelty">
+				<input class="novelty__slider" type="range" id="suggestion-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
+				<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
+			</div>
+			<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="suggestion-submit">Würfeln</span></button>
 		</form>
 		<p class="message" id="suggestion-status" role="status" hidden></p>
 		<ol class="suggestions__list" id="suggestion-list"></ol>
-	</section>
+	</details>
 
 	<section class="group" id="trip" hidden aria-label="Mehrtagestour planen">
 		<button class="button button--quiet trip__return" type="button" id="trip-return" hidden>‹ Zurück zur Planung</button>

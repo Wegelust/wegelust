@@ -19,7 +19,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Suche nach Orten | Photon als eigener Dienst, für DACH und Elsass. Die Datenbank baut ein Skript einmal im Monat auf dem eigenen Rechner. | Schnell genug für Vorschläge beim Tippen, und kein Suchtext verlässt den Server. Der öffentliche Nominatim verbietet Vorschläge beim Tippen. Eine eigene Suche in PostgreSQL müsste die Reihenfolge der Treffer selbst lösen. |
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, dazu 3D-Gelände, alle drei aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Ihre Deckkraft ist neben dem Namen aufklappbar, weil das Relief in den Alpen sonst Straßen verdeckt. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. Das 3D-Gelände ist um 30 % überhöht, damit auch Mittelgebirge zu erkennen sind. Beim Einschalten kippt die Karte. |
-| Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
+| Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap, Verpflegung und die Formulare von „Neues entdecken“ und der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
 | Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md). |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Auf einem Server mit 4 Kernen und 8 GB RAM für rund 10 Leute, siehe [ONLINE.md](ONLINE.md) | Knapp ist die Rechenzeit von BRouter, nicht der Speicher. Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl, und berechnete Abschnitte geplanter Routen bleiben im Speicher. |
@@ -91,17 +91,20 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Verpflegung und Übernachtung einzeln ausblenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
 - [x] Lücken bei den Übernachtungen anzeigen (Standard: mehr als 50 km ohne eine)
 
-### Phase 5: Auf gut Glück
+### Phase 5: Neues entdecken
+
+War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block im Rundkurs über den Wegpunkten, zugeklappt, solange ihn niemand braucht. Es gibt ihn, solange die Runde nur einen Start hat.
 
 - [x] Rundkurse ab einem Startpunkt vorschlagen, nach Länge und optional Höhenmetern mit Spielraum
-- [x] Start ist der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst der erste Wegpunkt der Planung oder ein Klick auf die Karte. Gemerkt wird er nicht. In allen vier Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
+- [x] Start ist der erste Wegpunkt der Planung. Fehlt er beim Aufklappen, ist es der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst das Zuhause. In allen Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
-- [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
+- [x] Ein Regler sagt, wie viel neu sein soll: Bekannt, Etwas neu, Viel neu, Möglichst neu. Die Stufen dazwischen richten sich danach, was in der Gegend geht, denn wo man fast alles kennt, ist ein Drittel schon viel. Bei „Möglichst neu“ liegen die Punkte der Runden dort, wo ringsum am wenigsten gefahren wurde. Gemessen ab Karlsruhe mit gut 1.000 Fahrten, 60 km mit dem Rennrad, je 6 Runden: im Schnitt 18 % neu bei „Etwas neu“, 25 % bei „Viel neu“ und 34 % bei „Möglichst neu“, dort die besten bis 49 %.
+- [x] Neue Wege haben öfter Schotter. Beim Rennrad zählt er als Nachteil, und was übrig bleibt, steht am Vorschlag.
 - [x] Verpflegung als Stopps auf einer Linie vom Start bis zum Ende, jeder mit einer Stelle und einer Art. Neue verteilen sich gleichmäßig, bis einer verschoben wird. Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
-- [x] Vorschlag auswählen und als Rundkurs verfeinern
-- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche.
+- [x] Vorschlag auswählen und als Rundkurs verfeinern. „Rückgängig“ führt zurück zu den Vorschlägen.
+- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche. Zugeklappt setzt ein Klick auf die Karte wieder Wegpunkte.
 - [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu den gewünschten Stopps, höchstens 10 % der Länge früher oder später (2 bis 10 km). Fehlt einer, steht das am Vorschlag. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
 - [x] Nach der Übernahme zeigt die Planung auch die anderen Orte an der Route, mit den Arten, die dort gewählt sind. So lässt sich ein anderer nehmen.
 - [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
@@ -165,7 +168,7 @@ Schritt 5: Touren unterscheiden
 
 ### Phase 7: Mehrtagestour (fertig)
 
-Vierter Modus neben „Von A nach B“, „Rundkurs“ und „Auf gut Glück“. Entwürfe liegen auf dem Radtour-Canvas, Seite „Mehrtagestour“.
+Eigener Modus neben „Von A nach B“ und „Rundkurs“. Entwürfe liegen auf dem Radtour-Canvas, Seite „Mehrtagestour“.
 
 Entschieden:
 
@@ -220,7 +223,7 @@ Schritt 4: Varianten berechnen
 - [x] Übersicht: eine Farbe pro Variante, „Direkt“ gestrichelt. Tagesfarben erst nach „Zum Planen übernehmen“.
 - [x] „Andere Variante“ führt ohne neue Berechnung zurück zur Übersicht
 - [x] Animation während der Berechnung, mit Fortschritt und „Abbrechen“, weil sie bis zu einer Minute dauert
-- [x] Muss eine Suche auf die von anderen warten, steht das neben der Navigation, auch bei „Auf gut Glück“ und während man etwas anderes plant. Kurzes Warten unter etwa 5 s wird nicht erwähnt, und was erscheint, bleibt mindestens 3 s.
+- [x] Muss eine Suche auf die von anderen warten, steht das neben der Navigation, auch bei „Neues entdecken“ und während man etwas anderes plant. Kurzes Warten unter etwa 5 s wird nicht erwähnt, und was erscheint, bleibt mindestens 3 s.
 
 Schritt 5: Tage anpassen
 
@@ -296,7 +299,7 @@ Schritt 3: Schwierigkeit der Route
 - [x] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
 - [x] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
 
-Schritt 4: Auf gut Glück
+Schritt 4: Runden vorschlagen
 
 - [x] Kürzere Standardlänge für MTB: 30 km. Was man selbst eingetragen hat, bleibt.
 - [x] Trails mit den Orten aus den Auszügen von Geofabrik in die eigene Datenbank importieren (Tabelle `trail`): alle Wege mit `mtb:scale`, auf denen Radfahren nicht verboten ist, ohne Forstwege mit S0. Vorhandene Regionen werden nach dem Update von selbst neu importiert.
@@ -316,7 +319,7 @@ Gemessen am 30.12.2026 mit den mitgelieferten Profilen von BRouter 1.7.11, Antei
 
 Für 77 km von Karlsruhe nach Freudenstadt brauchte `mtb` 2,6 s, `gravel` 1,2 s. Das eigene Profil brauchte dafür 1,2 s.
 
-„Auf gut Glück“, 30 km mit „Schwer“ ab Durlach: Die beste Runde fährt den Strommasten-Downhill (S3) und „From DACHS Till Dawn“ (S2) ganz, zusammen rund 11 km auf Trails ab S1. Vorher kam keiner der beiden vor. Ab Bad Herrenalb mit „Mittel“ stieg der Anteil ab S1 im Schnitt von 17 auf 30 %. Die Suche vergleicht 450 Runden in 9 bis 16 Sekunden.
+Vorgeschlagene Runde, 30 km mit „Schwer“ ab Durlach: Die beste Runde fährt den Strommasten-Downhill (S3) und „From DACHS Till Dawn“ (S2) ganz, zusammen rund 11 km auf Trails ab S1. Vorher kam keiner der beiden vor. Ab Bad Herrenalb mit „Mittel“ stieg der Anteil ab S1 im Schnitt von 17 auf 30 %. Die Suche vergleicht 450 Runden in 9 bis 16 Sekunden.
 
 Im Regierungsbezirk Karlsruhe gibt es 5.240 Trails, sie belegen 1,4 MB.
 

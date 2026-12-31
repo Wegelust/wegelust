@@ -11,9 +11,9 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 - Touren und Fahrten lassen sich mit einem öffentlichen Link teilen. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Der Link lässt sich jederzeit beenden
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
-| „Auf gut Glück“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
+| „Neues entdecken“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
 |---|---|
-| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/auf-gut-glueck.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
+| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/neues-entdecken.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
 
 ## Integration
 
@@ -57,8 +57,8 @@ Weitere Kriterien zum detaillierten Planen:
 - Rundkurs
   - manuell festgelegter Startpunkt und Wegpunkte routet zurück zum Startpunkt
   - erweiterbar mit manuell gesetzten Wegpunkten
-- Auf gut Glück
-  - Startpunkt und Kriterien angeben, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
+  - „Neues entdecken“ schlägt Runden vor, solange es nur den Startpunkt gibt
+  - Kriterien angeben, auch wie viel neu sein soll, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
 - Mehrtagestour
@@ -196,7 +196,7 @@ Die Satellitenbilder von Esri sind ausgeschaltet, bis ein Admin unter „Einstel
 
 Ohne Key ist die Nutzung nicht eindeutig erlaubt. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet die Bilder trotzdem ein, das Profil `dev` ebenfalls. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
 
-#### Rechenzeit für „Auf gut Glück“
+#### Rechenzeit für „Neues entdecken“
 
 Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden. Lange Runden bekommen mehr Zeit, z. B. 60 Sekunden bei 300 km. Passt bis dahin keine zu Länge und Höhenmetern, rechnet Wegelust weiter, bis es eine gibt oder die Höchstzeit erreicht ist.
 

@@ -99,7 +99,7 @@ public class SuggestionService {
 		List<Rated> rated = new ArrayList<>();
 		for (int i = 0; i < found.best().size(); i++) {
 			Supplied supplied = i < supplies.results().size() ? supplies.results().get(i) : null;
-			rated.add(rate(found.best().get(i), criteria, supplied, ridden));
+			rated.add(rate(found.best().get(i), criteria, supplied, ridden, found.newness()));
 		}
 		return new Result(found.calculated(), rated.stream()
 			.sorted(Comparator.comparing(Rated::fits).reversed().thenComparingDouble(Rated::cost))
@@ -238,9 +238,9 @@ public class SuggestionService {
 			+ NO_ALTERNATIVES_COST * (found - supply.alternatives().size()) / (found + missing);
 	}
 
-	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden) {
-		double cost = candidate.cost();
+	private Rated rate(Candidate candidate, Criteria criteria, @Nullable Supplied supplied, RiddenWays ridden, Newness newness) {
 		if (supplied == null) {
+			double cost = candidate.cost() + newness.cost(candidate.riddenShare());
 			return new Rated(new Suggestion(candidate.waypoints().stream().map(Waypoint::of).toList(),
 				candidate.coordinates(), candidate.distance(), candidate.ascent(), candidate.distanceFits(),
 				candidate.ascentFits(), candidate.riddenShare(), candidate.surfaces(), null), candidate.fits(),
@@ -248,10 +248,10 @@ public class SuggestionService {
 		}
 		Route route = supplied.route();
 		SupplyResult supply = supplied.supply();
-		cost += supplyCost(supply);
 		boolean distanceFits = criteria.distance().fits(route.distanceMeters());
 		boolean ascentFits = criteria.ascent() == null || criteria.ascent().fits(route.ascentMeters());
 		Double riddenShare = candidate.riddenShare() == null ? null : ridden.share(route.coordinates());
+		double cost = candidate.cost() + newness.cost(riddenShare) + supplyCost(supply);
 		return new Rated(new Suggestion(supplied.waypoints(), route.coordinates(), route.distanceMeters(),
 			route.ascentMeters(), distanceFits, ascentFits, riddenShare, route.surfaces(), supply), distanceFits && ascentFits, cost);
 	}

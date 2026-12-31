@@ -391,5 +391,12 @@ export function createPlaceSearch(routeMap) {
 		return input;
 	}
 
-	return { createField, reload };
+	return {
+		createField, reload,
+		/** The home of the user as a place, or null if it is not known. */
+		async home() {
+			await loaded;
+			return frequent?.home ?? null;
+		},
+	};
 }

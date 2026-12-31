@@ -47,6 +47,10 @@ class LoopSearch {
 	/** How often a point is moved to a trail nearby, and how far compared to the length of the round trip. */
 	private static final double TRAIL_PROBABILITY = 0.5;
 	private static final double MAX_TRAIL_SHIFT = 0.1;
+	/** How far a point is moved to known or new ways, compared to the length of the round trip. */
+	private static final double MAX_WAYS_SHIFT = 0.05;
+	/** How often the points of a variation are moved to new ways, otherwise the good ones would never stay. */
+	private static final double NEW_WAYS_PROBABILITY = 0.5;
 	/** They have many legs in common, so more of them can be calculated in the same time. */
 	private static final int TRAILS_CANDIDATES_FACTOR = 3;
 	private static final int MAX_FAILURES_WITHOUT_RESULT = 12;
@@ -68,6 +72,7 @@ class LoopSearch {
 	private final @Nullable TrailLoops trailLoops;
 	/** Of the round trips that lead to known trails. */
 	private final Map<Candidate, TrailLoops.Plan> plans = new IdentityHashMap<>();
+	/** Their cost is without that of the {@link Newness}. */
 	private final List<Rated> candidates = new ArrayList<>();
 	/** Where trails begin that others have found on their way, for mountain bikes. */
 	private final Set<Coordinate> trailStarts = new LinkedHashSet<>();
@@ -145,7 +150,8 @@ class LoopSearch {
 				"In der verfügbaren Zeit wurde keine Runde fertig. Versuche es mit einer kürzeren Strecke.");
 		}
 		List<Candidate> found = best.stream().map(Rated::candidate).toList();
-		return new Result(found.stream().map(this::simplify).toList(), candidates.size(), found.stream().anyMatch(plans::containsKey));
+		return new Result(found.stream().map(this::simplify).toList(), candidates.size(), found.stream().anyMatch(plans::containsKey),
+			newness());
 	}
 
 	/** The same round trip with fewer waypoints, calculated like for planning so that it does not change afterwards. */
@@ -217,7 +223,8 @@ class LoopSearch {
 			return newShape(random.nextDouble(2 * Math.PI));
 		}
 		double scale = Math.clamp(criteria.distance().value() / parent.distance(), 0.5, 2);
-		return throughTrails(LoopShape.of(parent.waypoints()).vary(scale, random));
+		LoopShape shape = LoopShape.of(parent.waypoints()).vary(scale, random);
+		return throughTrails(prefersNewWays() && random.nextDouble() < NEW_WAYS_PROBABILITY ? throughNewWays(shape) : shape);
 	}
 
 	/** Trails are only used if they are on the way, so some of the points have to be where one begins. */
@@ -235,12 +242,27 @@ class LoopSearch {
 		return LoopShape.of(waypoints);
 	}
 
+	/** Leading round trips there for the level below as well would make both nearly the same. */
+	private boolean prefersNewWays() {
+		return !riddenWays.isEmpty() && criteria.ways() == Criteria.Ways.NEW;
+	}
+
+	private LoopShape throughNewWays(LoopShape shape) {
+		double maxShift = criteria.distance().value() * MAX_WAYS_SHIFT;
+		List<Coordinate> waypoints = new ArrayList<>(List.of(criteria.start()));
+		shape.toCoordinates(criteria.start()).forEach(point -> waypoints.add(riddenWays.leastKnownNear(point, maxShift, random)));
+		return LoopShape.of(waypoints);
+	}
+
 	private LoopShape newShape(double bearing) {
 		LoopShape shape = LoopShape.circle(bearing, criteria.distance().value(), random);
+		if (prefersNewWays()) {
+			return throughNewWays(shape);
+		}
 		if (criteria.ways() != Criteria.Ways.KNOWN || riddenWays.isEmpty()) {
 			return shape;
 		}
-		double maxShift = criteria.distance().value() * 0.05;
+		double maxShift = criteria.distance().value() * MAX_WAYS_SHIFT;
 		List<Coordinate> waypoints = new ArrayList<>(List.of(criteria.start()));
 		shape.toCoordinates(criteria.start()).forEach(point ->
 			waypoints.add(riddenWays.mostRiddenNear(point, maxShift).orElse(point)));
@@ -275,10 +297,21 @@ class LoopSearch {
 		}
 	}
 
+	/** Those with another length say little about what is possible. */
+	private Newness newness() {
+		List<Candidate> known = candidates.stream().map(Rated::candidate).filter(candidate -> candidate.riddenShare() != null).toList();
+		List<Candidate> fitting = known.stream().filter(Candidate::distanceFits).toList();
+		return Newness.of(criteria.ways(), (fitting.isEmpty() ? known : fitting).stream().map(Candidate::riddenShare).toList());
+	}
+
 	/** The best round trips that are different enough from each other. */
 	private List<Rated> selectBest() {
+		// changes with each round trip that is found
+		Newness newness = newness();
 		List<Rated> selected = new ArrayList<>();
-		for (Rated candidate : candidates.stream().sorted(BEST_FIRST).toList()) {
+		for (Rated candidate : candidates.stream()
+			.map(rated -> new Rated(rated.candidate, rated.cost + newness.cost(rated.candidate.riddenShare())))
+			.sorted(BEST_FIRST).toList()) {
 			if (selected.stream().noneMatch(other -> isSimilar(other.candidate, candidate.candidate))) {
 				selected.add(candidate);
 				if (selected.size() == maxSuggestions) {
@@ -312,6 +345,6 @@ class LoopSearch {
 	}
 
 	/** @param withTrails whether any of the best ones was led to known trails */
-	record Result(List<Candidate> best, int calculated, boolean withTrails) {
+	record Result(List<Candidate> best, int calculated, boolean withTrails, Newness newness) {
 	}
 }

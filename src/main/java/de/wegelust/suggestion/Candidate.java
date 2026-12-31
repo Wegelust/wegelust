@@ -8,6 +8,7 @@ import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.routing.Bike;
 import de.wegelust.routing.DeadEnds;
 import de.wegelust.routing.RoutingProvider.Leg;
+import de.wegelust.routing.Surface;
 import de.wegelust.routing.SurfaceSection;
 import org.jspecify.annotations.Nullable;
 
@@ -27,7 +28,7 @@ import java.util.Set;
  * @param cells       where it leads along, to compare it with others
  * @param riddenShare part that has been ridden before, null without any recording
  * @param trailStarts where trails begin, empty unless it is for a mountain bike
- * @param cost        how far it is from what was asked for, 0 is perfect
+ * @param cost        how far it is from what was asked for, 0 is perfect. {@link Newness} is not part of it.
  */
 record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, List<Coordinate> coordinates, double distance, double ascent,
 				 List<SurfaceSection> surfaces, Set<Cell> cells, @Nullable Double riddenShare, boolean distanceFits, boolean ascentFits, List<Coordinate> trailStarts,
@@ -36,7 +37,8 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 	private static final double DISTANCE_WEIGHT = 4;
 	private static final double ASCENT_WEIGHT = 2;
 	private static final double REPEATED_WEIGHT = 1.5;
-	private static final double WAYS_WEIGHT = 0.5;
+	/** With a road bike 1 km of gravel in 60 km is as bad as 8 % too many or too few kilometers. */
+	private static final double UNPAVED_WEIGHT = 20;
 	private static final double TRAILS_WEIGHT = 1.5;
 	/** Between several trails of a hill the same way up is fine. */
 	private static final double REPEATED_WITH_MTB_WEIGHT = 0.5;
@@ -92,12 +94,8 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 		if (criteria.ascent() != null) {
 			cost += ASCENT_WEIGHT * deviation(criteria.ascent(), ascent, MIN_ASCENT);
 		}
-		if (riddenShare != null) {
-			cost += WAYS_WEIGHT * switch (criteria.ways()) {
-				case ANY -> 0;
-				case NEW -> riddenShare;
-				case KNOWN -> 1 - riddenShare;
-			};
+		if (criteria.profile().bike() == Bike.ROAD) {
+			cost += UNPAVED_WEIGHT * unpavedMeters(surfaces) / Math.max(1, distance);
 		}
 		Trails trails = mountainBike ? Trails.of(legs, criteria.profile()) : Trails.NONE;
 		if (mountainBike) {
@@ -116,6 +114,12 @@ record Candidate(List<Coordinate> waypoints, List<Double> waypointDistances, Lis
 	/** Part of the shorter round trip that both have in common, from 0 to 1. */
 	double similarity(Candidate other) {
 		return Grid.similarity(cells, other.cells);
+	}
+
+	/** Where the surface is not known, it probably is paved. */
+	private static double unpavedMeters(List<SurfaceSection> surfaces) {
+		return surfaces.stream().filter(section -> section.surface() != Surface.UNKNOWN && !section.surface().isPaved())
+			.mapToDouble(section -> section.toMeters() - section.fromMeters()).sum();
 	}
 
 	private static double deviation(Criteria.Target target, double actual, double minValue) {

@@ -17,6 +17,7 @@ import de.wegelust.routing.SurfaceSection;
 import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
+import de.wegelust.suggestion.Criteria;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.user.Role;
@@ -689,15 +690,24 @@ class WebIntegrationTest {
 		remember("trip", trip);
 		assertThat(remembered.get(USER.id()).achievements().animation()).isTrue();
 		assertThat(remembered.get(USER.id()).supply())
-			.isEqualTo(new Remembered.SupplyChoice(false, Set.of(PoiType.SUPERMARKET, PoiType.BAKERY, PoiType.DRINKING_WATER)));
-		remember("supply", "{\"visible\": true, \"types\": [\"ICE_CREAM\"]}");
+			.isEqualTo(new Remembered.SupplyChoice(false, Set.of(PoiType.SUPERMARKET, PoiType.BAKERY, PoiType.DRINKING_WATER),
+				List.of(new Remembered.Stop(30, null, false))));
+		assertThat(remembered.get(USER.id()).loop())
+			.isEqualTo(new Remembered.LoopForm(60_000, 30_000, 5_000, null, 100, Criteria.Ways.MANY_NEW));
+		remember("supply", """
+			{"visible": true, "types": ["ICE_CREAM"], "stops": [{"km": 40, "type": "CAFE", "moved": true}, {"km": 60, "type": null, "moved": true}]}""");
+		remember("loop", """
+			{"distanceMeters": 80000, "mtbDistanceMeters": 25000, "distanceToleranceMeters": 10000, "ascentMeters": 900,
+			 "ascentToleranceMeters": 200, "ways": "NEW"}""");
 		remember("achievements", "{\"animation\": false}");
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0, "Karlsruhe"), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
-			new Remembered.SupplyChoice(true, Set.of(PoiType.ICE_CREAM)), new Remembered.AchievementChoice(false)));
+			new Remembered.SupplyChoice(true, Set.of(PoiType.ICE_CREAM),
+				List.of(new Remembered.Stop(40, PoiType.CAFE, true), new Remembered.Stop(60, null, true))),
+			new Remembered.LoopForm(80_000, 25_000, 10_000, 900, 200, Criteria.Ways.NEW), new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
 	}
@@ -714,6 +724,13 @@ class WebIntegrationTest {
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("""
 				{"baseMap": "STANDARD", "cycleRoutes": true, "cycleRoutesOpacity": 100, "mtbTrails": false, "mtbTrailsOpacity": 100, "hillshading": true,
 				 "hillshadingOpacity": 0, "contours": true, "contoursOpacity": 100, "terrain": false, "heatmap": "OFF"}"""))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void rejectsStopsOutsideOfAnyRoundTrip() throws Exception {
+		mvc.perform(put("/api/remembered/supply").contentType(MediaType.APPLICATION_JSON).content("""
+				{"visible": true, "types": [], "stops": [{"km": 0, "type": "CAFE", "moved": true}]}"""))
 			.andExpect(status().isBadRequest());
 	}
 

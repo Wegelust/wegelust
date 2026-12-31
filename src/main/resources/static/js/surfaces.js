@@ -43,6 +43,12 @@ export function trailsOf(route) {
 	return trails.some(({ trail }) => trail !== "NONE") ? trails : [];
 }
 
+const UNPAVED = ["FINE_GRAVEL", "COARSE_GRAVEL", "SOIL", "GRASS", "SAND"];
+
+/** How much of the route is known to be unpaved. */
+export const unpavedMeters = (route) => (route.surfaces ?? []).filter(({ surface }) => UNPAVED.includes(surface))
+	.reduce((sum, { fromMeters, toMeters }) => sum + toMeters - fromMeters, 0);
+
 const linesOf = (route, sections) => sections.map(({ fromMeters, toMeters }) => part(route, fromMeters, toMeters));
 
 /** The lines of all sections with this surface, none if it is null. */

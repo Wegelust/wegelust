@@ -24,10 +24,11 @@ public record Criteria(Coordinate start, BikeProfile profile, Target distance, @
 	}
 
 	public enum Ways {
-		ANY,
-		/** Prefers ways that have not been ridden yet. */
-		NEW,
 		/** Prefers ways that have been ridden before. */
-		KNOWN
+		KNOWN,
+		SOME_NEW,
+		MANY_NEW,
+		/** Prefers ways that have not been ridden yet. */
+		NEW
 	}
 }

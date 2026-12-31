@@ -60,6 +60,12 @@ class SettingsApiController {
 		return request;
 	}
 
+	@PutMapping("/remembered/loop")
+	Remembered.LoopForm rememberLoop(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody Remembered.LoopForm request) {
+		remembered.updateLoop(user.id(), request);
+		return request;
+	}
+
 	@PutMapping("/remembered/achievements")
 	Remembered.AchievementChoice rememberAchievements(@AuthenticationPrincipal SignedInUser user,
 													  @Valid @RequestBody Remembered.AchievementChoice request) {

@@ -560,10 +560,6 @@ a.switch__option {
 	stroke-linejoin: round;
 }
 
-.switch__pips {
-	stroke-width: 2.5;
-}
-
 /* the height of this box is fixed */
 .map-control .switch__option span {
 	overflow: hidden;
@@ -1578,6 +1574,92 @@ a.switch__option {
 .suggestions__form, .suggestions__supply {
 	display: grid;
 	gap: var(--space-3);
+}
+
+:is(.suggestions__form, .suggestions__summary)[hidden] {
+	display: none;
+}
+
+/* what was wanted, while the round trips are below */
+.suggestions__summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding-left: var(--space-3);
+	border-radius: var(--radius-control);
+	background: var(--color-ground);
+}
+
+/* dice: next to what suggests something by chance */
+.dice {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+}
+
+.dice svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.dice .dice__pips {
+	stroke-width: 2.25;
+}
+
+/* novelty: from known to new ways. The colors are those of the heatmap and the signs */
+.novelty {
+	--thumb: 1.25rem;
+	--level: var(--color-surface) 2.5px, transparent 3.5px;
+	display: grid;
+	gap: var(--space-1);
+}
+
+.novelty__slider {
+	appearance: none;
+	width: 100%;
+	height: var(--thumb);
+	margin: 0;
+	border-radius: 1rem;
+	background:
+		radial-gradient(circle at calc(var(--thumb) / 2) 50%, var(--level)),
+		radial-gradient(circle at calc(var(--thumb) / 6 + 100% / 3) 50%, var(--level)),
+		radial-gradient(circle at calc(var(--thumb) / -6 + 200% / 3) 50%, var(--level)),
+		radial-gradient(circle at calc(100% - var(--thumb) / 2) 50%, var(--level)),
+		linear-gradient(90deg, var(--color-heat-2), var(--color-sign)) 0 50% / 100% 0.5rem no-repeat;
+	cursor: pointer;
+}
+
+.novelty__slider::-webkit-slider-thumb {
+	appearance: none;
+	box-sizing: border-box;
+	width: var(--thumb);
+	height: var(--thumb);
+	border: 3px solid var(--color-sign-dark);
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+
+.novelty__slider::-moz-range-thumb {
+	box-sizing: border-box;
+	width: var(--thumb);
+	height: var(--thumb);
+	border: 3px solid var(--color-sign-dark);
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+
+.novelty__ends {
+	display: flex;
+	justify-content: space-between;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
 }
 
 .suggestions__supply {

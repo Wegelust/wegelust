@@ -5,18 +5,23 @@ import de.wegelust.routing.DayLimits;
 import de.wegelust.settings.Remembered.AchievementChoice;
 import de.wegelust.settings.Remembered.BaseMap;
 import de.wegelust.settings.Remembered.Heatmap;
+import de.wegelust.settings.Remembered.LoopForm;
 import de.wegelust.settings.Remembered.MapChoice;
 import de.wegelust.settings.Remembered.Place;
+import de.wegelust.settings.Remembered.Stop;
 import de.wegelust.settings.Remembered.SupplyChoice;
 import de.wegelust.settings.Remembered.TripForm;
+import de.wegelust.suggestion.Criteria;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 
 import static java.util.stream.Collectors.toSet;
@@ -25,9 +30,11 @@ import static java.util.stream.Collectors.toSet;
 public class RememberedRepository {
 
 	private final JdbcClient jdbc;
+	private final JsonMapper json;
 
-	RememberedRepository(JdbcClient jdbc) {
+	RememberedRepository(JdbcClient jdbc, JsonMapper json) {
 		this.jdbc = jdbc;
+		this.json = json;
 	}
 
 	public Remembered get(long userId) {
@@ -41,7 +48,7 @@ public class RememberedRepository {
 					rs.getBoolean("hillshading"), rs.getInt("hillshading_opacity"),
 					rs.getBoolean("contours"), rs.getInt("contours_opacity"), rs.getBoolean("terrain"),
 					Heatmap.valueOf(rs.getString("heatmap"))),
-				trip, new SupplyChoice(rs.getBoolean("supply"), types(rs, "supply_types")), new AchievementChoice(rs.getBoolean("animation"))))
+				trip, new SupplyChoice(rs.getBoolean("supply"), types(rs, "supply_types"), stops(rs)), loop(rs), new AchievementChoice(rs.getBoolean("animation"))))
 			.single();
 	}
 
@@ -68,10 +75,26 @@ public class RememberedRepository {
 	}
 
 	public void updateSupply(long userId, SupplyChoice supply) {
-		jdbc.sql("update settings set supply = :supply, supply_types = :types where user_id = :userId")
+		jdbc.sql("update settings set supply = :supply, supply_types = :types, supply_stops = :stops::jsonb where user_id = :userId")
 			.param("userId", userId)
 			.param("supply", supply.visible())
 			.param("types", names(supply.types()))
+			.param("stops", json.writeValueAsString(supply.stops()))
+			.update();
+	}
+
+	public void updateLoop(long userId, LoopForm loop) {
+		jdbc.sql("""
+				update settings set loop_distance_meters = :distance, loop_mtb_distance_meters = :mtbDistance,
+				  loop_distance_tolerance_meters = :distanceTolerance, loop_ascent_meters = :ascent,
+				  loop_ascent_tolerance_meters = :ascentTolerance, loop_ways = :ways where user_id = :userId""")
+			.param("userId", userId)
+			.param("distance", loop.distanceMeters())
+			.param("mtbDistance", loop.mtbDistanceMeters())
+			.param("distanceTolerance", loop.distanceToleranceMeters())
+			.param("ascent", loop.ascentMeters(), Types.INTEGER)
+			.param("ascentTolerance", loop.ascentToleranceMeters())
+			.param("ways", loop.ways().name())
 			.update();
 	}
 
@@ -111,6 +134,16 @@ public class RememberedRepository {
 			.param("supplyDistance", trip.supplyDistanceMeters())
 			.param("supplyGap", trip.supplyGapMeters())
 			.update();
+	}
+
+	private List<Stop> stops(ResultSet rs) throws SQLException {
+		return List.of(json.readValue(rs.getString("supply_stops"), Stop[].class));
+	}
+
+	private static LoopForm loop(ResultSet rs) throws SQLException {
+		return new LoopForm(rs.getInt("loop_distance_meters"), rs.getInt("loop_mtb_distance_meters"),
+			rs.getInt("loop_distance_tolerance_meters"), rs.getObject("loop_ascent_meters", Integer.class),
+			rs.getInt("loop_ascent_tolerance_meters"), Criteria.Ways.valueOf(rs.getString("loop_ways")));
 	}
 
 	private static TripForm trip(ResultSet rs) throws SQLException {

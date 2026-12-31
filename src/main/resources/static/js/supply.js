@@ -32,33 +32,30 @@ export function createSupply(onChange) {
 	/** Length of the round trip in kilometers. */
 	let distance = 60;
 	/** `type` is null if any place is fine. Those that have not been `moved` are spread evenly. */
-	let stops = [{ km: 30, type: null, moved: false }];
+	let stops = remembered.supply.stops.map((stop) => ({ ...stop }));
 	let selected = null;
 
 	const chosenTypes = () => typeInputs.filter(({ checked }) => checked).map(({ value }) => value);
 	const anyTypes = () => (chosenTypes().length > 0 ? chosenTypes() : USUAL_TYPES);
-	const describe = ({ km, type }) => `${type ? labelOf(type) : "Beliebige Verpflegung"} bei Kilometer ${km}`;
+	const describe = (stop) => `${stop.type ? labelOf(stop.type) : "Beliebige Verpflegung"} bei Kilometer ${kmOf(stop)}`;
 	const within = (km) => Math.min(Math.max(Math.round(km), 1), Math.max(1, distance - 1));
 
+	/** A shorter round trip does not change the stop, because it may become longer again. */
+	const kmOf = ({ km }) => within(km);
+
 	function changed() {
-		remember("supply", { visible: enabled.checked, types: chosenTypes() });
+		remember("supply", { visible: enabled.checked, types: chosenTypes(), stops });
 		onChange(enabled.checked ? chosenTypes() : null);
 	}
 
 	/** Whoever changes the settings wants them to apply. */
-	function enable() {
-		if (!enabled.checked) {
-			enabled.checked = true;
-			changed();
-		}
+	function apply() {
+		enabled.checked = true;
+		changed();
 	}
 
 	function spread() {
-		if (stops.some(({ moved }) => moved)) {
-			stops.forEach((stop) => {
-				stop.km = within(stop.km);
-			});
-		} else {
+		if (!stops.some(({ moved }) => moved)) {
 			stops.forEach((stop, index) => {
 				stop.km = within((distance * (index + 1)) / (stops.length + 1));
 			});
@@ -66,9 +63,9 @@ export function createSupply(onChange) {
 	}
 
 	function place(handle, stop) {
-		handle.style.setProperty("--position", `${(100 * stop.km) / distance}%`);
-		handle.dataset.km = `km ${stop.km}`;
-		handle.setAttribute("aria-valuenow", stop.km);
+		handle.style.setProperty("--position", `${(100 * kmOf(stop)) / distance}%`);
+		handle.dataset.km = `km ${kmOf(stop)}`;
+		handle.setAttribute("aria-valuenow", kmOf(stop));
 		handle.setAttribute("aria-valuetext", describe(stop));
 	}
 
@@ -95,7 +92,7 @@ export function createSupply(onChange) {
 				return;
 			}
 			const startX = event.clientX;
-			const startKm = stop.km;
+			const startKm = kmOf(stop);
 			const { width } = line.getBoundingClientRect();
 			let dragged = false;
 			handle.setPointerCapture(event.pointerId);
@@ -112,7 +109,7 @@ export function createSupply(onChange) {
 				handle.addEventListener(end, () => {
 					listeners.abort();
 					if (dragged) {
-						enable();
+						apply();
 						render(stop);
 					}
 				}, { signal });
@@ -132,8 +129,8 @@ export function createSupply(onChange) {
 			const steps = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 };
 			if (event.key in steps) {
 				event.preventDefault();
-				move(handle, stop, stop.km + steps[event.key]);
-				enable();
+				move(handle, stop, kmOf(stop) + steps[event.key]);
+				apply();
 			} else if (event.key === "Delete" || event.key === "Backspace") {
 				event.preventDefault();
 				remove(stop);
@@ -145,7 +142,7 @@ export function createSupply(onChange) {
 	function showEditor() {
 		editor.hidden = !selected;
 		if (selected) {
-			editorTitle.textContent = `Stopp bei km ${selected.km}`;
+			editorTitle.textContent = `Stopp bei km ${kmOf(selected)}`;
 			editor.querySelector(`[value="${selected.type ?? ""}"]`).checked = true;
 			anyHint.hidden = selected.type !== null;
 			anyHint.textContent = `Egal heißt ${list.format(anyTypes().map(labelOf))}.`;
@@ -172,7 +169,7 @@ export function createSupply(onChange) {
 		const type = stops.at(-1)?.type ?? null;
 		if (stops.some(({ moved }) => moved)) {
 			// in the middle of the longest part without one
-			const limits = [0, ...stops.map(({ km }) => km), distance];
+			const limits = [0, ...stops.map(kmOf), distance];
 			const gaps = limits.slice(1).map((to, index) => ({ from: limits[index], length: to - limits[index] }));
 			const { from, length } = gaps.reduce((longest, gap) => (gap.length > longest.length ? gap : longest));
 			stops.push({ km: within(from + length / 2), type, moved: true });
@@ -180,7 +177,7 @@ export function createSupply(onChange) {
 			stops.push({ km: distance, type, moved: false });
 			spread();
 		}
-		enable();
+		apply();
 		render();
 	}
 
@@ -188,7 +185,7 @@ export function createSupply(onChange) {
 		stops = stops.filter((other) => other !== stop);
 		selected = null;
 		spread();
-		enable();
+		apply();
 		render();
 		addButton.focus();
 	}
@@ -223,16 +220,13 @@ export function createSupply(onChange) {
 		}
 	});
 	enabled.addEventListener("change", changed);
-	routePart.addEventListener("change", () => {
-		enabled.checked = true;
-		changed();
-	});
+	routePart.addEventListener("change", apply);
 	routePart.addEventListener("submit", (event) => event.preventDefault());
 	addButton.addEventListener("click", add);
 	document.querySelector("#stop-remove").addEventListener("click", () => remove(selected));
 	editor.addEventListener("change", (event) => {
 		selected.type = event.target.value || null;
-		enable();
+		apply();
 		render();
 	});
 
@@ -264,7 +258,7 @@ export function createSupply(onChange) {
 			}
 		},
 		/** Where the suggested round trips should lead to. Empty if supplies do not matter. */
-		stops: () => (enabled.checked ? stops.map(({ km, type }) => ({ types: type ? [type] : anyTypes(), meters: km * 1000 })) : []),
+		stops: () => (enabled.checked ? stops.map((stop) => ({ types: stop.type ? [stop.type] : anyTypes(), meters: kmOf(stop) * 1000 })) : []),
 		close,
 	};
 }
