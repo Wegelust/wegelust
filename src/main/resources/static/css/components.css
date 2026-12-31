@@ -1285,12 +1285,14 @@ a.switch__option {
 	background: var(--color-ground);
 }
 
-.preferences--below {
-	border-top: 1px solid var(--color-line);
+/* preferences: values that are saved together */
+.preferences {
+	display: grid;
+	gap: var(--space-3);
 }
 
-.preferences--below .subpanel__intro {
-	padding-top: var(--space-3);
+.preferences--below {
+	border-top: 1px solid var(--color-line);
 }
 
 .stop__name {
