@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--/* in front of the titles of the sections of a tour or a ride */-->
+<svg class="section-icon" viewBox="0 0 20 20" aria-hidden="true" th:fragment="section(name)" th:switch="${name}">
+	<th:block th:case="'time'"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.75 1.75"/></th:block>
+	<th:block th:case="'days'"><rect x="3.25" y="4.5" width="13.5" height="12" rx="1.5"/><path d="M3.25 8.5h13.5M7 2.75V6M13 2.75V6"/></th:block>
+	<!--/* the same sign as on the map */-->
+	<th:block th:case="'pauses'"><circle cx="10" cy="10" r="7"/><path d="M8.25 7.25v5.5M11.75 7.25v5.5"/></th:block>
+	<th:block th:case="'places'"><path d="M10 17.5s5.5-4.75 5.5-9a5.5 5.5 0 0 0-11 0c0 4.25 5.5 9 5.5 9z"/><circle cx="10" cy="8.5" r="2"/></th:block>
+	<th:block th:case="'climbs'"><path d="M2.5 15.75 8 5.25l3.5 6.5 1.75-2.5 4.25 6.5z"/></th:block>
+	<th:block th:case="'surfaces'"><path d="M10 3 2.75 6.75 10 10.5l7.25-3.75zM2.75 10.25 10 14l7.25-3.75M2.75 13.5 10 17.25l7.25-3.75"/></th:block>
+	<th:block th:case="'trails'"><path d="M10 17.5V14M10 2.5 5.75 8h2L4.5 14h11l-3.25-6h2z"/></th:block>
+	<th:block th:case="'pictures'"><rect x="2.75" y="4" width="14.5" height="12" rx="1.5"/><circle cx="7" cy="8" r="1.25"/><path d="m3 14.25 4-3.5 2.75 2.25 3.5-3.75 4 4"/></th:block>
+	<th:block th:case="'rides'"><circle cx="4.75" cy="13" r="3"/><circle cx="15.25" cy="13" r="3"/><path d="M4.75 13 7.5 7.5h5L10 13zM10 13 7 5.25M5.75 5.25h2.5M15.25 13 12 5h2"/></th:block>
+	<th:block th:case="'plans'"><circle cx="5" cy="15" r="2"/><circle cx="15" cy="5" r="2"/><path d="M7 15h5.5a2.5 2.5 0 0 0 0-5h-5a2.5 2.5 0 0 1 0-5H13"/></th:block>
+</svg>
+</body>
+</html>

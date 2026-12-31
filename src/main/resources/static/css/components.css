@@ -1013,6 +1013,25 @@ a.switch__option {
 	font-weight: 600;
 }
 
+/* section-icon: tells at a glance what a section of a tour is about */
+.section-icon {
+	flex: none;
+	width: 1.125rem;
+	height: 1.125rem;
+	margin-right: var(--space-1);
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.group__title:has(> .section-icon) {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
 /* group__bar: the title stays at the top of the panel while its group is scrolled */
 .group__bar {
 	position: sticky;
@@ -2096,6 +2115,11 @@ button.day__lodging-name[aria-pressed="true"] {
 
 .disclosure > summary ~ * {
 	margin-top: var(--space-3);
+}
+
+/* begins below the icon in the title, whose drawing is a bit smaller than its box */
+.disclosure:has(> summary > .section-icon)::details-content {
+	padding-left: calc(1rem + var(--space-1) + 2px);
 }
 
 .disclosure > summary > .hint {
