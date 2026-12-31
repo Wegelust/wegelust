@@ -67,6 +67,12 @@ public class SuggestionService {
 		this.properties = properties;
 	}
 
+	/** Roughly, because it depends on what is found. */
+	public Duration expectedDuration(Criteria criteria) {
+		Duration search = properties.suggestions().timeBudgetFor(criteria.distance().value());
+		return criteria.supply() == null ? search : search.plus(properties.suggestions().supplyBudget().dividedBy(2));
+	}
+
 	/** @throws CancellationException if the search has been stopped */
 	public Result suggest(long userId, Criteria criteria, Search search) {
 		search.report(SearchStep.ROUND_TRIPS, 0);

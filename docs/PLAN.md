@@ -218,6 +218,7 @@ Schritt 4: Varianten berechnen
 - [x] Übersicht: eine Farbe pro Variante, „Direkt“ gestrichelt. Tagesfarben erst nach „Zum Planen übernehmen“.
 - [x] „Andere Variante“ führt ohne neue Berechnung zurück zur Übersicht
 - [x] Animation während der Berechnung, mit Fortschritt und „Abbrechen“, weil sie bis zu einer Minute dauert
+- [x] Muss eine Suche auf die von anderen warten, steht das neben der Navigation, auch bei „Auf gut Glück“ und während man etwas anderes plant. Kurzes Warten unter etwa 5 s wird nicht erwähnt, und was erscheint, bleibt mindestens 3 s.
 
 Schritt 5: Tage anpassen
 

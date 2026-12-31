@@ -3,6 +3,7 @@ package de.wegelust.search;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -34,12 +35,13 @@ public class SearchQueue {
 	/**
 	 * Waits until it is the turn of this search.
 	 *
-	 * @param demo for the shared account, which has only one place in the queue. Everybody else goes first.
+	 * @param demo     for the shared account, which has only one place in the queue. Everybody else goes first.
+	 * @param expected how long it will probably take, to tell those who wait
 	 * @throws CancellationException    if the search has been stopped
 	 * @throws SearchQueueFullException if too many others are waiting
 	 */
-	public <T> T run(String searcher, boolean demo, Function<Search, T> work) {
-		Search search = new Search(demo);
+	public <T> T run(String searcher, boolean demo, Duration expected, Function<Search, T> work) {
+		Search search = new Search(demo, expected);
 		lock.lock();
 		try {
 			enqueue(searcher, search);
@@ -49,6 +51,7 @@ public class SearchQueue {
 				}
 				search.checkStopped();
 				running = search;
+				search.start();
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				throw new CancellationException("Interrupted");
@@ -121,13 +124,33 @@ public class SearchQueue {
 	}
 
 	/** Of the search of this searcher, or null if there is none. */
-	public Search.@Nullable Progress progress(String searcher) {
+	public @Nullable Status status(String searcher) {
 		lock.lock();
 		try {
 			Search search = bySearcher.get(searcher);
-			return search == null ? null : search.progress();
+			if (search == null) {
+				return null;
+			}
+			int position = waiting.indexOf(search);
+			if (position == -1) {
+				return new Status(search.progress(), 0, search.remaining(), search.elapsed());
+			}
+			List<Search> before = waiting.subList(0, position);
+			Duration remaining = before.stream().map(Search::expected).reduce(Duration.ZERO, Duration::plus);
+			// one that has been stopped ends soon, mostly it is the previous one of the same searcher
+			boolean busy = running != null && !running.isStopped();
+			return new Status(search.progress(), busy ? position + 1 : position,
+				busy ? remaining.plus(running.remaining()) : remaining, search.elapsed());
 		} finally {
 			lock.unlock();
 		}
+	}
+
+	/**
+	 * @param ahead     how many searches come first, 0 if it is running
+	 * @param remaining estimated, until it begins or, if it is running, until it ends
+	 * @param elapsed   since it waits or, if it is running, since it has begun
+	 */
+	public record Status(Search.Progress progress, int ahead, Duration remaining, Duration elapsed) {
 	}
 }

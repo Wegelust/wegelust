@@ -29,10 +29,11 @@ const kilometers = (meters) => `${Math.round(meters / 1000).toLocaleString("de-D
 
 /**
  * Plans trips of several days: a form, and the variants that were found for it, in the panel and on the map.
+ * `searchStatus` tells when a search has to wait.
  * `onApply` receives the variant that should be refined and what was asked for. `onReturn` is called to go back to the trip
  * that has already been planned.
  */
-export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn }) {
+export function createTrips(routeMap, bikeProfile, location, searchStatus, { onApply, onReturn }) {
 	const section = document.querySelector("#trip");
 	const form = document.querySelector("#trip-form");
 	const placeList = document.querySelector("#trip-places");
@@ -65,6 +66,8 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 	let result = null;
 	let criteria = null;
 	let search = null;
+	/** Stops telling that the search has to wait. */
+	let endStatus = () => {};
 
 	const variants = () => result?.variants ?? [];
 
@@ -203,6 +206,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 
 	/** Forgets the variants, and ends a calculation that is still running. */
 	function clear() {
+		endStatus();
 		if (search) {
 			search.abort();
 			search = null;
@@ -364,6 +368,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 		routeMap.fit([places.start, places.destination].map(({ lon, lat }) => [lon, lat]), { animate: true });
 		showSearch();
 		followProgress(current.signal);
+		endStatus = searchStatus.follow(current.signal, clear);
 		try {
 			const found = await findTrips(wanted, current.signal);
 			if (current.signal.aborted) {
@@ -378,6 +383,7 @@ export function createTrips(routeMap, bikeProfile, location, { onApply, onReturn
 			}
 		} finally {
 			if (search === current) {
+				endStatus();
 				search = null;
 				showSearch();
 				renderPlaces();

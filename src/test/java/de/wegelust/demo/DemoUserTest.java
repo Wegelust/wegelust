@@ -101,6 +101,7 @@ class DemoUserTest {
 		for (String path : List.of("/", "/touren", "/import", "/einstellungen", "/konto")) {
 			perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("gemeinsames Testkonto")));
 		}
+		perform(get("/")).andExpect(content().string(containsString("Andere sehen, was du im Testkonto speicherst")));
 	}
 
 	@Test

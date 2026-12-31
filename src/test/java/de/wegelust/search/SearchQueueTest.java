@@ -4,6 +4,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
@@ -17,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @Timeout(20)
 class SearchQueueTest {
+
+	private static final Duration EXPECTED = Duration.ofSeconds(30);
 
 	private final SearchQueue queue = new SearchQueue();
 	private final ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor();
@@ -34,23 +37,23 @@ class SearchQueueTest {
 		CompletableFuture<String> first = start("a", false);
 		CompletableFuture<String> demo = start("demo", true);
 		CompletableFuture<String> second = start("b", false);
-		assertThat(queue.progress("b").step()).isEqualTo(SearchStep.WAITING);
+		assertThat(progress("b").step()).isEqualTo(SearchStep.WAITING);
 		assertThat(order).containsExactly("a");
 
 		finish.countDown();
 
 		CompletableFuture.allOf(first, second, demo).get();
 		assertThat(order).containsExactly("a", "b", "demo");
-		assertThat(queue.progress("a")).isNull();
+		assertThat(progress("a")).isNull();
 	}
 
 	@Test
 	void theQueueIsLimited() throws Exception {
 		start("a", false);
 		start("demo", true);
-		assertThatThrownBy(() -> queue.run("other demo", true, _ -> "")).isInstanceOf(SearchQueueFullException.class);
+		assertThatThrownBy(() -> queue.run("other demo", true, EXPECTED, _ -> "")).isInstanceOf(SearchQueueFullException.class);
 		start("b", false);
-		assertThatThrownBy(() -> queue.run("c", false, _ -> "")).isInstanceOf(SearchQueueFullException.class);
+		assertThatThrownBy(() -> queue.run("c", false, EXPECTED, _ -> "")).isInstanceOf(SearchQueueFullException.class);
 	}
 
 	@Test
@@ -71,25 +74,47 @@ class SearchQueueTest {
 	void onlyTheSameSessionStopsASearch() throws Exception {
 		CompletableFuture<String> search = start("a", false);
 		queue.stop("b");
-		assertThat(queue.progress("a")).isNotNull();
-		assertThat(queue.progress("b")).isNull();
+		assertThat(progress("a")).isNotNull();
+		assertThat(progress("b")).isNull();
 		queue.stop("a");
 		assertThatThrownBy(search::join).hasCauseInstanceOf(CancellationException.class);
-		assertThat(queue.<String>run("b", false, _ -> "next")).isEqualTo("next");
+		assertThat(queue.<String>run("b", false, EXPECTED, _ -> "next")).isEqualTo("next");
 	}
 
 	@Test
 	void continuesAfterAFailure() {
-		assertThatThrownBy(() -> queue.run("a", false, _ -> {
+		assertThatThrownBy(() -> queue.run("a", false, EXPECTED, _ -> {
 			throw new IllegalStateException("broken");
 		})).hasMessage("broken");
-		assertThat(queue.<String>run("a", false, _ -> "next")).isEqualTo("next");
+		assertThat(queue.<String>run("a", false, EXPECTED, _ -> "next")).isEqualTo("next");
+	}
+
+	@Test
+	void tellsHowLongItTakes() throws Exception {
+		CompletableFuture<String> first = start("a", false);
+		start("demo", true);
+		start("b", false);
+		assertThat(queue.status("a").ahead()).isZero();
+		assertThat(queue.status("a").remaining()).isBetween(Duration.ofSeconds(20), EXPECTED);
+		assertThat(queue.status("b").ahead()).isEqualTo(1);
+		assertThat(queue.status("b").remaining()).isBetween(Duration.ofSeconds(20), EXPECTED);
+		assertThat(queue.status("demo").ahead()).isEqualTo(2);
+		assertThat(queue.status("demo").remaining()).isBetween(Duration.ofSeconds(50), EXPECTED.multipliedBy(2));
+
+		finish.countDown();
+		first.get();
+		assertThat(queue.status("a")).isNull();
+	}
+
+	private Search.Progress progress(String session) {
+		SearchQueue.Status status = queue.status(session);
+		return status == null ? null : status.progress();
 	}
 
 	/** Returns when the search is known. It runs until {@link #finish}, or until it is stopped. */
 	private CompletableFuture<String> start(String session, boolean demo) throws InterruptedException {
-		Search.Progress before = queue.progress(session);
-		CompletableFuture<String> result = CompletableFuture.supplyAsync(() -> queue.run(session, demo, search -> {
+		Search.Progress before = progress(session);
+		CompletableFuture<String> result = CompletableFuture.supplyAsync(() -> queue.run(session, demo, EXPECTED, search -> {
 			search.report(SearchStep.WAYS, 0);
 			order.add(session);
 			while (finish.getCount() > 0 && !search.isStopped()) {
@@ -97,7 +122,7 @@ class SearchQueueTest {
 			}
 			return session;
 		}), threads);
-		while (queue.progress(session) == null || queue.progress(session) == before) {
+		while (progress(session) == null || progress(session) == before) {
 			Thread.sleep(5);
 		}
 		// the first one starts at once

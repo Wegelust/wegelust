@@ -1,0 +1,88 @@
+import { loadSearchProgress } from "./api.js";
+
+const POLL_MILLIS = 1000;
+/** A shorter wait is not worth telling. */
+const MIN_WAIT_SECONDS = 5;
+/** Without a good estimate it is told when the search has already waited for so long. */
+const MAX_SILENT_SECONDS = 3;
+/** Whatever appears can be read. */
+const MIN_VISIBLE_MILLIS = 3000;
+
+/** Only an estimate, so it does not pretend to be precise. */
+function about(seconds) {
+	if (seconds < MIN_WAIT_SECONDS) {
+		return "gleich fertig";
+	}
+	return seconds < 90 ? `etwa ${Math.max(10, Math.round(seconds / 10) * 10)} s` : `etwa ${Math.round(seconds / 60)} min`;
+}
+
+function describe({ ahead, remainingSeconds }) {
+	if (ahead === 0) {
+		return "Deine Suche beginnt gleich";
+	}
+	return `${ahead === 1 ? "Vor dir läuft eine Suche" : `Vor dir sind ${ahead} Suchen`}, ${about(remainingSeconds)}`;
+}
+
+/**
+ * Tells next to the navigation that a search has to wait for those of others, also while something else is planned. There is
+ * only one, because a new search of the same user replaces the previous one.
+ */
+export function createSearchStatus() {
+	const box = document.querySelector("#search-status");
+	const detail = document.querySelector("#search-status-detail");
+	const bar = document.querySelector("#search-status-bar");
+	const button = document.querySelector("#search-status-cancel");
+	/** The search that is followed, null if there is none. */
+	let current = null;
+
+	const pause = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
+
+	button.addEventListener("click", () => current?.onCancel());
+
+	return {
+		/** Follows a search until it begins. `onCancel` is called if the user does not want to wait. Returns how to end that earlier. */
+		follow(signal, onCancel) {
+			const search = { onCancel };
+			current = search;
+			box.hidden = true;
+			let shownAt = null;
+
+			function end() {
+				if (current === search) {
+					current = null;
+					box.hidden = true;
+				}
+			}
+
+			async function run() {
+				while (true) {
+					await pause(POLL_MILLIS);
+					// only a hint, the search tells about problems itself
+					const progress = current === search && !signal.aborted ? await loadSearchProgress(signal).catch(() => ({})) : {};
+					if (current !== search || signal.aborted) {
+						return;
+					}
+					if (progress.step === "WAITING") {
+						if (shownAt !== null || progress.remainingSeconds >= MIN_WAIT_SECONDS || progress.elapsedSeconds >= MAX_SILENT_SECONDS) {
+							shownAt ??= performance.now();
+							detail.textContent = describe(progress);
+							bar.value = progress.elapsedSeconds / Math.max(1, progress.elapsedSeconds + progress.remainingSeconds);
+							box.hidden = false;
+						}
+					} else if (progress.step) {
+						if (shownAt !== null) {
+							detail.textContent = "Deine Suche beginnt jetzt";
+							bar.value = 1;
+							await pause(Math.max(0, MIN_VISIBLE_MILLIS - (performance.now() - shownAt)));
+						}
+						end();
+						return;
+					}
+				}
+			}
+
+			run();
+			return end;
+		},
+	};
+}

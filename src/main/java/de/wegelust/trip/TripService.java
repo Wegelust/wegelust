@@ -94,6 +94,11 @@ public class TripService {
 		this.properties = properties;
 	}
 
+	/** Roughly, because it depends on what is found. */
+	public Duration expectedDuration() {
+		return properties.trips().timeBudget();
+	}
+
 	/** @throws CancellationException if the search has been stopped */
 	public Trips plan(TripCriteria criteria, Search search) {
 		long startedAt = System.nanoTime();
