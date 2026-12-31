@@ -1,6 +1,7 @@
 import mlcontour from "maplibre-contour";
 import * as maplibregl from "maplibre-gl";
 import { SEARCH_COLORS, SLOPE_COLORS, SLOPE_START, TOUR_COLORS, TRAIL_COLORS, token } from "./colors.js";
+import { addCyclingMap } from "./cycling-map.js";
 
 const VIEW_KEY = "radtour.map-view";
 /** The route is wider while it is planned, to recognize the colors of its slopes. */
@@ -412,7 +413,7 @@ function makeHoldable(map, marker, insets, hold) {
  * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours, the route and gaps in the supply.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
-export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom, scrolling }) {
+export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom, scrolling, mapStyle }) {
 	const map = new maplibregl.Map({
 		container,
 		style: styleUrl,
@@ -423,8 +424,8 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	map.addControl(new maplibregl.ScaleControl());
 	/** Whether a marker is held with the pointer. */
 	const hold = { active: false };
-	/** What scrolling does, "ZOOM" or "MOVE". */
-	const mode = { scrolling };
+	/** What scrolling does, "ZOOM" or "MOVE", and the look of the map, "CYCLING" or "CLASSIC". */
+	const mode = { scrolling, mapStyle };
 	moveMapByScrolling(map, hold, mode);
 	zoomByPinchingInSafari(map);
 	map.on("moveend", () => {
@@ -439,6 +440,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 	let sharedNames;
 	/** The satellite image and what is only drawn on top of it. */
 	const satelliteLayers = ["satellite"];
+	let satelliteShown = false;
+	/** Turns the default map into the one for bikes, or back. */
+	let showCyclingMap;
+	const applyMapStyle = () => showCyclingMap(!satelliteShown && mode.mapStyle === "CYCLING");
 	const show = (layer, visible) => map.setLayoutProperty(layer, "visibility", visible ? "visible" : "none");
 
 	const ready = new Promise((resolve) => map.once("style.load", resolve)).then(() => {
@@ -449,6 +454,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		standardLayers = layers.filter(({ layout }) => layout?.visibility !== "none").map(({ id }) => id);
 		sharedNames = layers.filter((layer) => layer.type === "symbol" && standardLayers.includes(layer.id)
 			&& ["place", "transportation_name"].includes(layer["source-layer"]));
+		showCyclingMap = addCyclingMap(map, layers, names);
 		// Tiles are only requested while their layer is visible.
 		const addTiles = (id, url, maxzoom, attribution, before) => {
 			map.addSource(id, { type: "raster", tiles: [url], tileSize: 256, maxzoom, attribution });
@@ -815,11 +821,18 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		setScrolling(value) {
 			mode.scrolling = value;
 		},
+		/** Lets the ways for bikes stand out with "CYCLING", or not with "CLASSIC". */
+		setMapStyle(value) {
+			mode.mapStyle = value;
+			ready.then(applyMapStyle);
+		},
 		/** Shows "standard" or "satellite" below all lines, with the chosen layers on top of it. */
 		setBaseMap: (name, { cycleRoutes, mtbTrails, hillshading, contours, terrain }) => ready.then(() => {
 			const satellite = name === "satellite";
 			standardLayers.forEach((layer) => show(layer, !satellite));
 			satelliteLayers.forEach((layer) => show(layer, satellite));
+			satelliteShown = satellite;
+			applyMapStyle();
 			for (const { id, paint, minzoom = 0, maxzoom = 24 } of sharedNames) {
 				show(id, true);
 				// Road numbers have no color of their own, they are on a sign that is readable everywhere.

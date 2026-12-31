@@ -53,6 +53,9 @@
 	--color-trail-s3: #8a0f3c;
 	--color-trail-s4: #1d1a1f;
 	--color-trail-unknown: #7a7f86;
+	/* ways on the map for bikes. Blue would look like water */
+	--color-map-cycleway: #0b7d4b;
+	--color-map-track: #7a5c3a;
 	/* contour lines are brown on printed maps, that is too dark for a satellite image */
 	--color-contour: #8a5424;
 	--color-contour-satellite: #ffe2b8;

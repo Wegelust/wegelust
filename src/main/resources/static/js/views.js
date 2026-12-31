@@ -116,7 +116,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		{ onRead: showKomootTours, onImported: somethingImported });
 	const achievements = setupAchievements(panels.tours, document.querySelector("#map"));
 	const preferences = setupPreferences();
-	setupMapSettings({ onChange: ({ scrolling }) => routeMap.setScrolling(scrolling) });
+	setupMapSettings({
+		onChange({ scrolling, mapStyle }) {
+			routeMap.setScrolling(scrolling);
+			routeMap.setMapStyle(mapStyle);
+		},
+	});
 
 	// a form that was sent without this script has its own address
 	let current = parse(location.pathname) ?? { path: location.pathname, view: document.body.dataset.view, id: null };

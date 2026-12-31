@@ -38,16 +38,17 @@ public class SettingsRepository {
 	}
 
 	public MapSettings getMap(long userId) {
-		return jdbc.sql("select scrolling from settings where user_id = :userId")
+		return jdbc.sql("select scrolling, map_style from settings where user_id = :userId")
 			.param("userId", userId)
 			.query(MapSettings.class)
 			.single();
 	}
 
 	public void updateMap(long userId, MapSettings settings) {
-		jdbc.sql("update settings set scrolling = :scrolling where user_id = :userId")
+		jdbc.sql("update settings set scrolling = :scrolling, map_style = :mapStyle where user_id = :userId")
 			.param("userId", userId)
 			.param("scrolling", settings.scrolling().name())
+			.param("mapStyle", settings.mapStyle().name())
 			.update();
 	}
 }

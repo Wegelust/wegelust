@@ -761,7 +761,7 @@ class WebIntegrationTest {
 	void scrollingZoomsUnlessTheUserHasChosenToMoveTheMap() throws Exception {
 		mvc.perform(get("/")).andExpect(content().string(containsString("data-scrolling=\"ZOOM\"")));
 
-		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{\"scrolling\": \"MOVE\"}"))
+		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{\"scrolling\": \"MOVE\", \"mapStyle\": \"CYCLING\"}"))
 			.andExpect(status().isOk());
 		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{}"))
 			.andExpect(status().isBadRequest());
@@ -772,6 +772,19 @@ class WebIntegrationTest {
 		mvc.perform(get("/einstellungen/karte")).andExpect(status().isOk())
 			.andExpect(content().string(containsString("data-view=\"map-settings\"")))
 			.andExpect(content().string(containsString(">Angepasst</span>")));
+	}
+
+	@Test
+	void mapIsForBikesUnlessTheUserHasChosenTheClassicOne() throws Exception {
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-map-style=\"CYCLING\"")));
+
+		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{\"scrolling\": \"ZOOM\", \"mapStyle\": \"CLASSIC\"}"))
+			.andExpect(status().isOk());
+		mvc.perform(put("/api/settings/map").contentType(MediaType.APPLICATION_JSON).content("{\"scrolling\": \"ZOOM\", \"mapStyle\": \"MOON\"}"))
+			.andExpect(status().isBadRequest());
+
+		assertThat(settings.getMap(USER.id()).mapStyle()).isEqualTo(MapSettings.MapStyle.CLASSIC);
+		mvc.perform(get("/")).andExpect(content().string(containsString("data-map-style=\"CLASSIC\"")));
 	}
 
 	@Test
