@@ -279,7 +279,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<a class="forward" th:href="@{/einstellungen/touren}" th:attrappend="aria-current=${view == 'tour-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
 		<span class="group__title">Touren</span>
-		<span class="hint">Pausen, Anstiege, Tempo</span>
+		<span class="hint">Zuhause, Pausen, Tempo</span>
 		<span class="forward__state" id="preferences-state" th:classappend="${settings.equals(defaults) ? '' : 'is-changed'}"
 			  th:text="${settings.equals(defaults) ? 'Standard' : 'Angepasst'}"></span>
 	</a>
@@ -304,7 +304,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
 		<span class="group__title">Verwaltung</span>
 		<span class="hint">Nutzer, Regionen, Karten</span>
-		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null}" th:title="${warning}">Hinweis</span></span>
+		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null || searchOutdated}" th:title="${warning ?: 'Die Daten für die Suche nach Orten sind veraltet.'}">Hinweis</span></span>
 	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
@@ -382,77 +382,98 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 </section>
 
 <section class="planner__panel subpanel" id="tour-settings" tabindex="-1" aria-labelledby="tour-settings-title" th:hidden="${view != 'tour-settings'}">
-	<header class="subpanel__head">
+	<header class="subpanel__head subpanel__head--line">
 		<h2 class="group__title" id="tour-settings-title">Touren</h2>
 		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
 			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
 		</a>
 	</header>
-	<form id="preferences-form">
-		<div class="group subpanel__intro">
-			<p class="hint">Gilt für alle Touren, auch für bereits importierte.</p>
-		</div>
-		<section class="group" aria-labelledby="preferences-pause">
-			<h3 class="group__title" id="preferences-pause">Pausen</h3>
-			<p class="hint">Kürzere Stopps, zum Beispiel an Ampeln, zählen nur zur Standzeit.</p>
-			<div class="measure">
-				<label class="measure__label" for="pause-minutes">Pause ab</label>
-				<input class="field__input measure__input" id="pause-minutes" type="number" name="pauseMinutes" min="1" max="120" required
-					   autocomplete="off" th:value="${settings.pauseMinutes}" th:data-default="${defaults.pauseMinutes}">
-				<span class="measure__unit">min</span>
-			</div>
-		</section>
-		<section class="group" aria-labelledby="preferences-climb">
-			<h3 class="group__title" id="preferences-climb">Anstiege</h3>
-			<p class="hint">Kurze flache Stücke unterbrechen einen Anstieg nicht.</p>
-			<div class="measure">
-				<label class="measure__label" for="climb-length">Länge ab</label>
-				<input class="field__input measure__input" id="climb-length" type="number" name="climbMinLengthMeters" min="200" max="10000" step="50" required
-					   autocomplete="off" th:value="${settings.climbMinLengthMeters}" th:data-default="${defaults.climbMinLengthMeters}">
-				<span class="measure__unit">m</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="climb-gradient">Steigung im Schnitt ab</label>
-				<input class="field__input measure__input" id="climb-gradient" type="number" name="climbMinGradientPercent" min="1" max="20" step="0.5" required
-					   autocomplete="off" th:value="${settings.climbMinGradientPercent % 1 == 0 ? settings.climbMinGradientPercent.intValue() : settings.climbMinGradientPercent}"
-					   th:data-default="${defaults.climbMinGradientPercent.intValue()}">
-				<span class="measure__unit">%</span>
-			</div>
-		</section>
-		<section class="group" aria-labelledby="preferences-speed">
-			<h3 class="group__title" id="preferences-speed">Geschwindigkeit</h3>
-			<p class="hint">Im Schnitt mit Anstiegen. Gilt für Touren, bei denen du beim Planen keine eigene eingibst.</p>
-			<div class="measure">
-				<label class="measure__label" for="road-speed">Rennrad</label>
-				<input class="field__input measure__input" id="road-speed" type="number" name="roadSpeed" min="5" max="60" step="0.5" required
-					   autocomplete="off" th:value="${settings.roadSpeed % 1 == 0 ? settings.roadSpeed.intValue() : settings.roadSpeed}"
-					   th:data-default="${defaults.roadSpeed.intValue()}">
-				<span class="measure__unit">km/h</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="gravel-speed">Gravel</label>
-				<input class="field__input measure__input" id="gravel-speed" type="number" name="gravelSpeed" min="5" max="60" step="0.5" required
-					   autocomplete="off" th:value="${settings.gravelSpeed % 1 == 0 ? settings.gravelSpeed.intValue() : settings.gravelSpeed}"
-					   th:data-default="${defaults.gravelSpeed.intValue()}">
-				<span class="measure__unit">km/h</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="mtb-speed">MTB</label>
-				<input class="field__input measure__input" id="mtb-speed" type="number" name="mtbSpeed" min="5" max="60" step="0.5" required
-					   autocomplete="off" th:value="${settings.mtbSpeed % 1 == 0 ? settings.mtbSpeed.intValue() : settings.mtbSpeed}"
-					   th:data-default="${defaults.mtbSpeed.intValue()}">
-				<span class="measure__unit">km/h</span>
-			</div>
-		</section>
-		<div class="group">
-			<p class="message" id="preferences-status" role="status" hidden></p>
-			<p class="message message--error" id="preferences-error" role="alert" hidden></p>
-			<div class="dialog__actions">
-				<button class="button" type="submit">Speichern</button>
-				<button class="button button--quiet" type="button" id="preferences-defaults">Standardwerte</button>
-			</div>
-		</div>
-	</form>
+	<div th:unless="${user.isDemo()}">
+		<details class="group disclosure">
+			<summary class="group__title group__bar">Mein Zuhause <span class="hint disclosure__value" id="home-value"></span></summary>
+			<p class="hint">Steht beim Planen als Start und Ziel ganz oben. Nur du siehst es.</p>
+			<div class="home-content" id="home-content"></div>
+			<p class="message message--error" id="home-error" role="alert" hidden></p>
+		</details>
+	</div>
+	<div id="preferences-groups" th:classappend="${user.isDemo() ? '' : 'preferences--below'}">
+		<details class="group disclosure">
+			<summary class="group__title group__bar">Pausen <span class="hint disclosure__value"></span></summary>
+			<form class="preferences" data-summary="ab {pauseMinutes} min">
+				<p class="hint">Kürzere Stopps, zum Beispiel an Ampeln, zählen nur zur Standzeit. Gilt auch für bereits importierte Touren.</p>
+				<div class="measure">
+					<label class="measure__label" for="pause-minutes">Pause ab</label>
+					<input class="field__input measure__input" id="pause-minutes" type="number" name="pauseMinutes" min="1" max="120" required
+						   autocomplete="off" th:value="${settings.pauseMinutes}" th:data-default="${defaults.pauseMinutes}">
+					<span class="measure__unit">min</span>
+				</div>
+				<p class="message" role="status" hidden></p>
+				<p class="message message--error" role="alert" hidden></p>
+				<div class="dialog__actions">
+					<button class="button" type="submit">Speichern</button>
+					<button class="button button--quiet" type="button" data-defaults>Standardwerte</button>
+				</div>
+			</form>
+		</details>
+		<details class="group disclosure">
+			<summary class="group__title group__bar">Anstiege <span class="hint disclosure__value"></span></summary>
+			<form class="preferences" data-summary="ab {climbMinLengthMeters} m und {climbMinGradientPercent} %">
+				<p class="hint">Kurze flache Stücke unterbrechen einen Anstieg nicht. Gilt auch für bereits importierte Touren.</p>
+				<div class="measure">
+					<label class="measure__label" for="climb-length">Länge ab</label>
+					<input class="field__input measure__input" id="climb-length" type="number" name="climbMinLengthMeters" min="200" max="10000" step="50" required
+						   autocomplete="off" th:value="${settings.climbMinLengthMeters}" th:data-default="${defaults.climbMinLengthMeters}">
+					<span class="measure__unit">m</span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="climb-gradient">Steigung im Schnitt ab</label>
+					<input class="field__input measure__input" id="climb-gradient" type="number" name="climbMinGradientPercent" min="1" max="20" step="0.5" required
+						   autocomplete="off" th:value="${settings.climbMinGradientPercent % 1 == 0 ? settings.climbMinGradientPercent.intValue() : settings.climbMinGradientPercent}"
+						   th:data-default="${defaults.climbMinGradientPercent.intValue()}">
+					<span class="measure__unit">%</span>
+				</div>
+				<p class="message" role="status" hidden></p>
+				<p class="message message--error" role="alert" hidden></p>
+				<div class="dialog__actions">
+					<button class="button" type="submit">Speichern</button>
+					<button class="button button--quiet" type="button" data-defaults>Standardwerte</button>
+				</div>
+			</form>
+		</details>
+		<details class="group disclosure">
+			<summary class="group__title group__bar">Geschwindigkeit <span class="hint disclosure__value"></span></summary>
+			<form class="preferences" data-summary="{roadSpeed} · {gravelSpeed} · {mtbSpeed} km/h">
+				<p class="hint">Im Schnitt mit Anstiegen. Gilt für Touren, bei denen du beim Planen keine eigene eingibst.</p>
+				<div class="measure">
+					<label class="measure__label" for="road-speed">Rennrad</label>
+					<input class="field__input measure__input" id="road-speed" type="number" name="roadSpeed" min="5" max="60" step="0.5" required
+						   autocomplete="off" th:value="${settings.roadSpeed % 1 == 0 ? settings.roadSpeed.intValue() : settings.roadSpeed}"
+						   th:data-default="${defaults.roadSpeed.intValue()}">
+					<span class="measure__unit">km/h</span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="gravel-speed">Gravel</label>
+					<input class="field__input measure__input" id="gravel-speed" type="number" name="gravelSpeed" min="5" max="60" step="0.5" required
+						   autocomplete="off" th:value="${settings.gravelSpeed % 1 == 0 ? settings.gravelSpeed.intValue() : settings.gravelSpeed}"
+						   th:data-default="${defaults.gravelSpeed.intValue()}">
+					<span class="measure__unit">km/h</span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="mtb-speed">MTB</label>
+					<input class="field__input measure__input" id="mtb-speed" type="number" name="mtbSpeed" min="5" max="60" step="0.5" required
+						   autocomplete="off" th:value="${settings.mtbSpeed % 1 == 0 ? settings.mtbSpeed.intValue() : settings.mtbSpeed}"
+						   th:data-default="${defaults.mtbSpeed.intValue()}">
+					<span class="measure__unit">km/h</span>
+				</div>
+				<p class="message" role="status" hidden></p>
+				<p class="message message--error" role="alert" hidden></p>
+				<div class="dialog__actions">
+					<button class="button" type="submit">Speichern</button>
+					<button class="button button--quiet" type="button" data-defaults>Standardwerte</button>
+				</div>
+			</form>
+		</details>
+	</div>
 </section>
 
 <section class="planner__panel subpanel" id="equipment" tabindex="-1" aria-labelledby="equipment-title" th:hidden="${view != 'equipment'}">
@@ -774,8 +795,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<h2 class="group__title" id="stops-title">Wegpunkte</h2>
 			<button class="button button--quiet" type="button" id="clear" hidden>Alle entfernen</button>
 		</div>
-		<p class="hint" id="hint">Klicke auf die Karte, um den Startpunkt zu setzen.</p>
+		<p class="hint" id="hint">Suche den Start oder klicke auf die Karte.</p>
 		<ol class="stops" id="waypoints"></ol>
+		<ol class="stops" id="stop-search"></ol>
+		<button class="button button--quiet stop__add" type="button" id="add-stop" hidden>+ Zwischenziel</button>
 	</section>
 
 	<section class="group" id="remembered" aria-labelledby="remembered-title" hidden>

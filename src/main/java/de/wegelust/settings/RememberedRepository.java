@@ -77,8 +77,9 @@ public class RememberedRepository {
 		Place start = trip.start();
 		Place destination = trip.destination();
 		jdbc.sql("""
-				update trip_form set start_lon = :startLon, start_lat = :startLat,
-				  destination_lon = :destinationLon, destination_lat = :destinationLat, days = :days, rest_days = :restDays,
+				update trip_form set start_lon = :startLon, start_lat = :startLat, start_label = :startLabel,
+				  destination_lon = :destinationLon, destination_lat = :destinationLat,
+				  destination_label = :destinationLabel, days = :days, rest_days = :restDays,
 				  max_day_distance_meters = :distance, max_day_ascent_meters = :ascent,
 				  lodging_types = :lodgingTypes, lodging_distance_meters = :lodgingDistance, supply = :supply,
 				  supply_types = :supplyTypes, supply_distance_meters = :supplyDistance, supply_gap_meters = :supplyGap
@@ -86,8 +87,10 @@ public class RememberedRepository {
 			.param("userId", userId)
 			.param("startLon", start == null ? null : start.lon(), Types.DOUBLE)
 			.param("startLat", start == null ? null : start.lat(), Types.DOUBLE)
+			.param("startLabel", start == null ? null : start.label(), Types.VARCHAR)
 			.param("destinationLon", destination == null ? null : destination.lon(), Types.DOUBLE)
 			.param("destinationLat", destination == null ? null : destination.lat(), Types.DOUBLE)
+			.param("destinationLabel", destination == null ? null : destination.label(), Types.VARCHAR)
 			.param("days", trip.days())
 			.param("restDays", trip.restDays())
 			.param("distance", trip.limits().distanceMeters())
@@ -110,7 +113,7 @@ public class RememberedRepository {
 
 	private static @Nullable Place place(ResultSet rs, String prefix) throws SQLException {
 		return rs.getObject(prefix + "_lon") == null ? null
-			: new Place(rs.getDouble(prefix + "_lon"), rs.getDouble(prefix + "_lat"));
+			: new Place(rs.getDouble(prefix + "_lon"), rs.getDouble(prefix + "_lat"), rs.getString(prefix + "_label"));
 	}
 
 	private static Set<PoiType> types(ResultSet rs, String column) throws SQLException {

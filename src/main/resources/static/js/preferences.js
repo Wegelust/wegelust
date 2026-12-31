@@ -1,11 +1,13 @@
 import { updateSettings } from "./api.js";
 
-/** The form with the rules for pauses and climbs. `open` forgets what has not been saved. */
+/**
+ * The groups with the rules for pauses and climbs and with the speed. Each of them is a form that only saves its own values.
+ * `open` forgets what has not been saved and closes all groups of the page.
+ */
 export function setupPreferences() {
-	const form = document.querySelector("#preferences-form");
-	const status = document.querySelector("#preferences-status");
-	const errorMessage = document.querySelector("#preferences-error");
-	const inputs = [...form.querySelectorAll("input")];
+	const page = document.querySelector("#tour-settings");
+	const forms = [...page.querySelectorAll(".preferences")];
+	const allInputs = forms.flatMap((form) => [...form.querySelectorAll("input")]);
 	const state = document.querySelector("#preferences-state");
 
 	function show(element, message) {
@@ -13,49 +15,74 @@ export function setupPreferences() {
 		element.hidden = !message;
 	}
 
-	function clearMessages() {
-		show(status, "");
-		show(errorMessage, "");
-	}
-
 	/** In the list of the settings, for the values that have been saved. */
 	function showState() {
-		const changed = inputs.some((input) => Number(input.defaultValue) !== Number(input.dataset.default));
+		const changed = allInputs.some((input) => Number(input.defaultValue) !== Number(input.dataset.default));
 		state.textContent = changed ? "Angepasst" : "Standard";
 		state.classList.toggle("is-changed", changed);
 	}
 
-	form.addEventListener("input", clearMessages);
-	document.querySelector("#preferences-defaults").addEventListener("click", () => {
-		inputs.forEach((input) => {
-			input.value = input.dataset.default;
-		});
-		show(errorMessage, "");
-		show(status, "Standardwerte eingetragen, aber noch nicht gespeichert.");
-	});
-	form.addEventListener("submit", async (event) => {
-		event.preventDefault();
-		clearMessages();
-		const button = form.querySelector("[type=submit]");
-		button.disabled = true;
-		try {
-			await updateSettings(Object.fromEntries(inputs.map((input) => [input.name, input.valueAsNumber])));
-			inputs.forEach((input) => {
-				input.defaultValue = input.value;
-			});
-			showState();
-			show(status, "Gespeichert.");
-		} catch (error) {
-			show(errorMessage, error.message);
-		} finally {
-			button.disabled = false;
+	/** Next to the title of a closed group, for the values that have been saved. */
+	function showSummary(form) {
+		form.closest("details").querySelector(".disclosure__value").textContent = form.dataset.summary.replace(/{(\w+)}/g,
+			(_, name) => Number(form.elements[name].defaultValue).toLocaleString("de-DE"));
+	}
+
+	function setupForm(form) {
+		showSummary(form);
+		const inputs = [...form.querySelectorAll("input")];
+		const buttons = [...form.querySelectorAll("button")];
+		const status = form.querySelector("[role=status]");
+		const errorMessage = form.querySelector("[role=alert]");
+
+		function clearMessages() {
+			show(status, "");
+			show(errorMessage, "");
 		}
-	});
+
+		form.addEventListener("input", clearMessages);
+		form.addEventListener("reset", clearMessages);
+		form.querySelector("[data-defaults]").addEventListener("click", () => {
+			inputs.forEach((input) => {
+				input.value = input.dataset.default;
+			});
+			show(errorMessage, "");
+			show(status, "Standardwerte eingetragen, aber noch nicht gespeichert.");
+		});
+		form.addEventListener("submit", async (event) => {
+			event.preventDefault();
+			clearMessages();
+			buttons.forEach((button) => {
+				button.disabled = true;
+			});
+			const entered = new Map(inputs.map((input) => [input, input.value]));
+			try {
+				// of the other groups what has been saved before
+				await updateSettings(Object.fromEntries(allInputs.map((input) => [input.name, Number(entered.get(input) ?? input.defaultValue)])));
+				entered.forEach((value, input) => {
+					input.defaultValue = value;
+				});
+				showState();
+				showSummary(form);
+				show(status, "Gespeichert.");
+			} catch (error) {
+				show(errorMessage, error.message);
+			} finally {
+				buttons.forEach((button) => {
+					button.disabled = false;
+				});
+			}
+		});
+	}
+
+	forms.forEach(setupForm);
 
 	return {
 		open() {
-			form.reset();
-			clearMessages();
+			forms.forEach((form) => form.reset());
+			page.querySelectorAll("details").forEach((group) => {
+				group.open = false;
+			});
 		},
 	};
 }

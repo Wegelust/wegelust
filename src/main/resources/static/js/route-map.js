@@ -31,6 +31,16 @@ const EDGE_MARGIN = 14;
 const EDGE_SPEED = 150;
 /** How fast it becomes after a while. Faster when zoomed in, where the same distance is more pixels. In between it is interpolated. */
 const EDGE_FULL_SPEED = { far: { zoom: 8, speed: 500 }, near: { zoom: 14, speed: 1600 } };
+/** Up to this distance the map only slides to a place, in widths of the map. */
+const NEAR = 1.5;
+/** How long that takes, in milliseconds and for each width. */
+const SLIDE = { base: 700, distance: 400 };
+/** How long it flies to all others: for each level of the zoom and each doubling of the distance a bit longer. */
+const FLIGHT = { max: 2000, base: 600, zoom: 130, distance: 200 };
+
+/** Starts and ends gently, without becoming too fast in between. */
+const easeInOut = (t) => (1 - Math.cos(Math.PI * t)) / 2;
+
 /** The map becomes faster after this delay, and reaches the full speed after the duration that follows, in milliseconds. */
 const EDGE_ACCELERATION = { delay: 500, duration: 1700 };
 /** A mouse wheel or trackpad may still turn for a moment. A longer pause than this ends that, in milliseconds. */
@@ -814,6 +824,30 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		return tiles()?.[0].match(/\/(\d{4})(\d{2})(\d{2})_\d+_pt\//)?.slice(1) ?? null;
 	}
 
+	/** The zoom at the end of a flight, null while the map does not fly. */
+	let flightZoom = null;
+	map.on("moveend", () => {
+		flightZoom = null;
+	});
+
+	/** How far away a place is, in widths of the map. */
+	const widthsTo = (lngLat) => map.project(lngLat).dist(map.project(map.getCenter())) / map.getContainer().clientWidth;
+
+	function fly(center, zoom, offset) {
+		const levels = Math.abs(zoom - map.getZoom());
+		const widths = widthsTo(center);
+		if (levels < 0.01 && widths <= NEAR) {
+			map.easeTo({ center, offset, duration: SLIDE.base + SLIDE.distance * widths, easing: easeInOut });
+		} else {
+			map.flyTo({
+				center, zoom, offset, easing: easeInOut,
+				duration: Math.min(FLIGHT.max, FLIGHT.base + FLIGHT.zoom * levels + FLIGHT.distance * Math.log2(1 + widths)),
+			});
+		}
+		// not if the user wants less motion, then it already is there
+		flightZoom = map.isMoving() ? zoom : null;
+	}
+
 	return {
 		map,
 		dataDate,
@@ -976,6 +1010,19 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const { top, right, bottom, left } = insets();
 			map.easeTo({ center: lngLat, zoom, offset: [(left - right) / 2, (top - bottom) / 2] });
 		},
+		/**
+		 * Like `focus`, but calmly and for any distance. To a place nearby the map slides without another zoom, unless it shows
+		 * more than `minZoom`. Otherwise it flies and shows more on the way, so that one can follow where it goes.
+		 */
+		visit(lngLat, { zoom, minZoom }) {
+			// on the way to another place the zoom is only a temporary one
+			const current = flightZoom ?? map.getZoom();
+			const near = widthsTo(lngLat) * 2 ** (current - map.getZoom()) <= NEAR;
+			const { top, right, bottom, left } = insets();
+			fly(lngLat, near && current >= minZoom ? current : Math.max(current, zoom), [(left - right) / 2, (top - bottom) / 2]);
+		},
+		/** Back to a `center` and `zoom` that the map had before. */
+		returnTo: ({ center, zoom }) => fly(center, zoom, [0, 0]),
 		isVisible(lngLat) {
 			const { x, y } = map.project(lngLat);
 			const { top, right, bottom, left } = insets();

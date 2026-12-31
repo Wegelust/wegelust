@@ -74,6 +74,7 @@ Weitere Kriterien zum detaillierten Planen:
 - Importmap, kein NodeJS Build
 - CSS Tokens und BEM
 - BRouter (Routenberechnung)
+- Photon (Suche nach Adressen und Orten)
 - MapLibre (Darstellung der Karte)
 
 ## Starten
@@ -100,7 +101,7 @@ COMMIT_ID=$(git rev-parse --short HEAD) COMMIT_TIME=$(git log -1 --format=%cI) d
 ./mvnw package -Dcommit.id=$(git rev-parse --short HEAD) -Dcommit.time=$(git log -1 --format=%cI)
 ```
 
-Darunter steht, wie alt die Daten sind und woher sie kommen: Karte (aus der Adresse der Kacheln von OpenFreeMap), Routenberechnung (Datum der Dateien in `WEGELUST_BROUTER_SEGMENTS_DIRECTORY`, Standard `data/brouter/segments4`) sowie Verpflegung und Unterkünfte (je Region).
+Darunter steht, wie alt die Daten sind und woher sie kommen: Karte (aus der Adresse der Kacheln von OpenFreeMap), Routenberechnung (Datum der Dateien in `WEGELUST_BROUTER_SEGMENTS_DIRECTORY`, Standard `data/brouter/segments4`), Suche nach Orten (Datum der Daten in Photon) sowie Verpflegung und Unterkünfte (je Region).
 
 ### Entwickeln
 
@@ -170,6 +171,24 @@ Bis der Import einer Region fertig ist, gibt es dort keine Orte. Führt eine Rou
 
 Mit dem Profil `dev` läuft `osmium` in einem Container (Dienst `osmium` in `compose.yaml`), es muss also nicht installiert sein.
 
+#### Suche nach Adressen und Orten
+
+Start, Ziel und Zwischenziele lassen sich beim Planen suchen: Adressen, Straßen, Gebäude, Orte, Berge, Postleitzahlen und Koordinaten wie `49.4797, 8.4699`. Bevor man tippt, stehen dort das Zuhause und häufige Starts oder Ziele. Wegelust erkennt sie aus den Fahrten des letzten Jahres: Zuhause ist, wo von den letzten 30 Tagen mit Fahrten mehr als die Hälfte beginnt und auch endet, ab 10 solchen Tagen. Unter „Einstellungen > Touren“ lässt es sich eintragen oder ändern. Was dort eingetragen ist, gilt immer. Beginnen die Fahrten später meist woanders, fragt Wegelust einmal, ob das das neue Zuhause ist. In einer Tour steht nur der Name der Straße. Unter den Treffern steht, in welchem Bereich gesucht wird. Dafür läuft [Photon](https://github.com/komoot/photon) als eigener Dienst. Seine Datenbank für Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass baut ein Skript:
+
+```shell
+brew install zstd ripgrep
+scripts/build-search-data.sh
+docker compose up -d photon
+```
+
+Das dauert etwa eine Stunde und braucht vorübergehend bis zu 25 GB, danach bleiben 11 GB in `data/photon`. Ohne diese Daten sagt das Suchfeld, dass die Suche nicht erreichbar ist. Alles andere funktioniert.
+
+Die Daten werden nicht von selbst neuer, das Skript soll einmal im Monat laufen. Danach muss Photon neu starten, sonst nutzt es weiter die alten: `docker compose restart photon`. Wie sie auf den Server kommen, steht in [docs/ONLINE.md](docs/ONLINE.md#daten-für-die-suche-nach-orten). Sind sie älter als zwei Monate, erscheint in der Verwaltung ein Hinweis.
+
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `WEGELUST_GEOCODING_URL` | `http://localhost:2322` | Adresse von Photon |
+
 #### Satellitenbilder
 
 Die Satellitenbilder von Esri sind ausgeschaltet, bis ein Admin unter „Einstellungen → Verwaltung → Karten“ einen API-Key einträgt. Dort steht auch, wie man ihn bekommt. 30 Tage vor dem Ablauf erscheint in der Verwaltung ein Hinweis.
@@ -232,9 +251,10 @@ Wegelust nutzt Dienste und Daten von anderen. Für sie gelten eigene Lizenzen un
 | [Mapterhorn](https://mapterhorn.com/attribution) | Höhendaten für „Relief“, „Höhenlinien“ und „3D-Gelände“ | Browser, wenn eingeblendet |
 | [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) | Satellitenbilder | Browser, wenn eingeschaltet und ausgewählt |
 | [Geofabrik](https://download.geofabrik.de) | Auszüge von OpenStreetMap für Verpflegung, Übernachtung und Trails | Server, nur beim Import |
+| [Photon](https://github.com/komoot/photon) | Suche nach Adressen und Orten | läuft lokal, nur die Daten werden geladen (von [GraphHopper](https://download1.graphhopper.com/public/)) |
 | [BRouter](https://brouter.de) | Routenberechnung | läuft lokal, nur die Routingdaten werden geladen |
 
-Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Orte und Routen berechnet Wegelust selbst, dafür verlässt keine Position den Rechner.
+Dienste, auf die der Browser zugreift, sehen die IP-Adresse und den Kartenausschnitt. Orte und Routen berechnet und sucht Wegelust selbst, dafür verlässt keine Position und kein Suchtext den Rechner.
 
 ## Lizenz
 

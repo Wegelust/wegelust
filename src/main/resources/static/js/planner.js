@@ -17,7 +17,9 @@ import { setupLocation } from "./location.js";
 import { moveMarks } from "./marks.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
-import { createMissingPlace } from "./place-rows.js";
+import { createMissingPlace, createPlace, editName } from "./place-rows.js";
+import { createPlaceSearch, showPlaces } from "./place-search.js";
+import { setupHome } from "./home.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -50,12 +52,16 @@ const undoButton = $("#undo");
 const redoButton = $("#redo");
 const resetButton = $("#reset");
 const clickModes = $("#click-mode");
+const stopSearchList = $("#stop-search");
+const addStopButton = $("#add-stop");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
 /** Counts opened tours, to ignore what belongs to a previous one. */
 let openings = 0;
 let waypoints = [];
+/** A destination that was chosen before the start. It becomes a waypoint together with that. */
+let destination = null;
 /** Remembered places, which the route does not lead to. */
 let pois = [];
 /** The places that waypoints refer to by their id. Those of removed waypoints stay, because that can be undone. */
@@ -183,6 +189,8 @@ setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
 const myLocation = setupLocation(routeMap);
+const { createField: createPlaceField, reload: reloadFrequentPlaces } = createPlaceSearch(routeMap);
+const home = setupHome(createPlaceField, reloadFrequentPlaces);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
@@ -215,7 +223,7 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const searchStatus = createSearchStatus();
-const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, {
+const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, createPlaceField, {
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
 });
@@ -261,7 +269,7 @@ function showSuggestion(suggestion) {
 	}
 }
 
-const trips = createTrips(routeMap, bikeProfile, myLocation, searchStatus, {
+const trips = createTrips(routeMap, bikeProfile, myLocation, searchStatus, createPlaceField, {
 	onApply(variant, criteria) {
 		const applied = [...variant.waypoints];
 		waypoints = applied;
@@ -474,6 +482,12 @@ function mark(index) {
 	}
 }
 
+function unmark() {
+	marked = null;
+	panel.querySelectorAll("[data-mark-waypoint]").forEach((name) => name.setAttribute("aria-pressed", false));
+	highlightMarkers();
+}
+
 function moveWaypoint(from, to) {
 	waypoints.splice(to, 0, ...waypoints.splice(from, 1));
 	waypointsChanged();
@@ -511,6 +525,10 @@ function createWaypointPin(index) {
 }
 
 function renderWaypoints() {
+	if (waypoints.length > 0) {
+		// they have another one, for example that of a suggestion
+		destination = null;
+	}
 	poiSearch.closeWaypoint();
 	markers.forEach((marker) => marker.remove());
 	markers = [];
@@ -549,10 +567,11 @@ function renderWaypoints() {
 	}
 	const items = waypoints.map((_, index) => createStop(index));
 	if (waypoints.length === 0) {
-		items.push(createMissingPlace("S", "Start", { locate: myLocation.locateStart, onLocated: startAt }));
+		items.push(createMissingPlace("S", "Start", createPlaceField({ name: "Start", role: "start", locate: myLocation.locateStart, onChoose: chooseStart })));
 	}
 	if (waypoints.length < 2 && !returnsToStart(mode())) {
-		items.push(createMissingPlace("1", "Ziel"));
+		items.push(destination ? createDestination()
+			: createMissingPlace("1", "Ziel", createPlaceField({ name: "Ziel", role: "destination", onChoose: chooseDestination })));
 	}
 	if (returnsToStart(mode())) {
 		const back = element("li", "stop stop--return");
@@ -563,18 +582,115 @@ function renderWaypoints() {
 	waypointList.replaceChildren(...items);
 	showDistances();
 	$("#clear").hidden = waypoints.length === 0;
+	showAddStop();
 
 	hint.hidden = waypoints.length > 1;
 	hint.textContent = waypoints.length === 0
-		? "Klicke auf die Karte, um den Startpunkt zu setzen."
-		: "Klicke auf die Karte, um den nächsten Wegpunkt zu setzen.";
+		? "Suche den Start oder klicke auf die Karte."
+		: "Suche den nächsten Wegpunkt oder klicke auf die Karte.";
 }
 
-/** The user may have set the start on the map or done something else, while the browser was looking for the location. */
-function startAt(position) {
-	if (waypoints.length === 0 && !searching() && !saving && views.plannerVisible()) {
-		addWaypoint(position);
+/** Whether the waypoints can be changed. The user may have done something else while the browser was looking for the location. */
+const canPlan = () => !searching() && !saving && views.plannerVisible();
+
+const foundWaypoint = ({ lon, lat, label }) => ({ lon, lat, label, poiId: null });
+
+/** The start may have been set on the map in the meantime. */
+function chooseStart(place) {
+	if (waypoints.length === 0 && canPlan()) {
+		addStart(foundWaypoint(place));
+		showPlaces(routeMap, waypoints);
+		// only there without a destination
+		waypointList.querySelector(".stop__search")?.focus();
 	}
+}
+
+function addStart(waypoint) {
+	waypoints = [waypoint, ...(destination && !returnsToStart(mode()) ? [destination] : [])];
+	destination = null;
+	waypointsChanged();
+}
+
+function chooseDestination(place) {
+	if (!canPlan()) {
+		return;
+	}
+	if (waypoints.length === 0) {
+		destination = foundWaypoint(place);
+		renderWaypoints();
+		showPlaces(routeMap, [destination]);
+		waypointList.querySelector(".stop__search")?.focus();
+	} else {
+		waypoints.push(foundWaypoint(place));
+		waypointsChanged();
+		showPlaces(routeMap, waypoints);
+		addStopButton.focus();
+	}
+}
+
+/** The row and the pin of a destination without a start. */
+function createDestination() {
+	const change = (place) => {
+		destination = place && foundWaypoint(place);
+		renderWaypoints();
+		if (destination) {
+			showPlaces(routeMap, [destination]);
+		}
+	};
+	const position = [destination.lon, destination.lat];
+	// the address of home may be unknown
+	const title = destination.label ?? "Ziel";
+	const pin = element("div", "marker", "1");
+	pin.title = title;
+	markers.push(routeMap.addMarker(pin, position));
+	return createPlace("1", "Ziel", {
+		title, createField: createPlaceField, edit: { role: "destination", onChoose: change },
+		onShow: () => routeMap.focus(position),
+		onHover: (hovered) => pin.classList.toggle("marker--highlighted", hovered),
+		onRemove: () => change(null),
+	});
+}
+
+/** Another place takes that of the waypoint, a trip still stays there. */
+function replaceWaypoint(waypoint, place) {
+	const index = waypoints.indexOf(waypoint);
+	if (index !== -1 && canPlan()) {
+		const replaced = { ...foundWaypoint(place), ...(waypoint.nights && { nights: waypoint.nights }) };
+		waypoints[index] = replaced;
+		marked = null;
+		waypointsChanged();
+		showPlaces(routeMap, waypoints);
+	}
+}
+
+/** A round trip can grow as soon as it has a start, otherwise the next place is the destination. */
+function showAddStop() {
+	stopSearchList.replaceChildren();
+	addStopButton.hidden = waypoints.length < (returnsToStart(mode()) ? 1 : 2);
+}
+
+function searchStop() {
+	const close = () => {
+		showAddStop();
+		addStopButton.focus();
+	};
+	const field = createPlaceField({
+		name: "Zwischenziel", onCancel: close, onLeave: showAddStop,
+		onChoose(place) {
+			if (canPlan()) {
+				const waypoint = foundWaypoint(place);
+				waypoints.splice(cheapestIndex(stops(), editableRoute(), [place.lon, place.lat]), 0, waypoint);
+				waypointsChanged();
+				showPlaces(routeMap, waypoints);
+			}
+			close();
+		},
+	});
+	const row = createMissingPlace("", "Zwischenziel", field);
+	row.querySelector(".stop__symbol").classList.add("stop__symbol--via");
+	stopSearchList.replaceChildren(row);
+	addStopButton.hidden = true;
+	field.focus();
 }
 
 function createStop(index) {
@@ -605,7 +721,22 @@ function createStop(index) {
 	label.title = name;
 	label.dataset.markWaypoint = index;
 	label.setAttribute("aria-pressed", waypoints[index] === marked);
-	label.addEventListener("click", () => mark(index));
+	label.addEventListener("click", () => {
+		if (day) {
+			mark(index);
+			return;
+		}
+		const waypoint = waypoints[index];
+		if (marked !== waypoint || !routeMap.isVisible([waypoint.lon, waypoint.lat])) {
+			mark(index);
+		}
+		editName(label, createPlaceField, {
+			name, value: name, locate: index === 0 ? myLocation.locateStart : null,
+			role: index === 0 ? "start" : index === waypoints.length - 1 && !returnsToStart(mode()) ? "destination" : null,
+			onChoose: (place) => replaceWaypoint(waypoint, place),
+			onClose: unmark,
+		});
+	});
 
 	const remove = element("button", "icon-button");
 	remove.innerHTML = REMOVE_ICON;
@@ -1151,6 +1282,10 @@ function showClickModes() {
 const clickedIndex = ({ lng, lat }) => (extending() ? waypoints.length : cheapestIndex(stops(), editableRoute(), [lng, lat]));
 
 function addWaypoint(position) {
+	if (waypoints.length === 0) {
+		addStart(unnamedWaypoint(position));
+		return;
+	}
 	waypoints.splice(clickedIndex(position), 0, unnamedWaypoint(position));
 	waypointsChanged();
 }
@@ -1273,12 +1408,14 @@ document.addEventListener("keydown", (event) => {
 });
 
 makeSortable(waypointList, ".stop--sortable", moveWaypoint);
+addStopButton.addEventListener("click", searchStop);
 $("#trip-other").addEventListener("click", () => {
 	choosingTrip = true;
 	modeChanged();
 });
 $("#clear").addEventListener("click", () => {
 	waypoints = [];
+	destination = null;
 	waypointsChanged();
 });
 
@@ -1333,6 +1470,7 @@ async function open(id, source = null) {
 	tripLodgings.setOptions(null);
 	tourId = null;
 	waypoints = [];
+	destination = null;
 	pois = [];
 	alternatives = new Set();
 	marked = null;
@@ -1419,6 +1557,7 @@ function close() {
 	following = false;
 	showOriginal();
 	waypoints = [];
+	destination = null;
 	pois = [];
 	marked = null;
 	limits = null;
@@ -1486,7 +1625,11 @@ const views = setupViews({
 	},
 	showImport,
 	deselectPlace: detail.deselect,
-	recordingsChanged: reloadHeatmap,
+	openHome: () => home?.open(),
+	recordingsChanged() {
+		reloadHeatmap();
+		reloadFrequentPlaces();
+	},
 });
 setupGarminSync(document.querySelector("#tours"));
 

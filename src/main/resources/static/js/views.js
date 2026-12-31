@@ -80,7 +80,7 @@ function parse(path) {
  * so that the map stays when switching between them. Leaving the planner ends planning, therefore the user
  * is asked what to do with a route that has not been saved.
  */
-export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, recordingsChanged: onRecordingsChanged }) {
+export function setupViews({ routeMap, planner, showTour, showImport, deselectPlace, openHome, recordingsChanged: onRecordingsChanged }) {
 	const panels = {
 		planner: document.querySelector("#panel"),
 		tours: document.querySelector("#tours"),
@@ -422,6 +422,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			planner.close();
 			if (target.view === "tour-settings") {
 				preferences.open();
+				openHome();
 			}
 			if (target.view === "import" || PARENTS[target.view] === "import") {
 				garminRides?.open();

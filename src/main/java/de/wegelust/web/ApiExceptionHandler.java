@@ -1,5 +1,6 @@
 package de.wegelust.web;
 
+import de.wegelust.geocoding.GeocodingException;
 import de.wegelust.poi.PoiException;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.search.SearchQueueFullException;
@@ -14,7 +15,7 @@ import java.util.concurrent.CancellationException;
 
 /** The detail of the response is shown to the user. */
 @RestControllerAdvice(assignableTypes = {RouteApiController.class, TourApiController.class, RecordingApiController.class,
-	SearchApiController.class, PoiApiController.class, SettingsApiController.class, ImportApiController.class, RidesController.class,
+	SearchApiController.class, PoiApiController.class, PlaceApiController.class, SettingsApiController.class, ImportApiController.class, RidesController.class,
 	KomootController.class})
 class ApiExceptionHandler {
 
@@ -28,6 +29,12 @@ class ApiExceptionHandler {
 	ProblemDetail handle(PoiException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Es können keine POIs angezeigt werden. "
 			+ e.problem() + " Deine Route bleibt unverändert. " + e.advice());
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(GeocodingException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+			"Die Suche ist gerade nicht erreichbar. Klicke stattdessen auf die Karte.");
 	}
 
 	@ExceptionHandler

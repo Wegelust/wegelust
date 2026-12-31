@@ -105,6 +105,17 @@ export function previewImport(file) {
 }
 /** Counts only rides with this bike, or all without one. */
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
+/** Addresses and places with this name, the best ones first. */
+export const searchPlaces = (body, signal) => send("POST", "/api/places", body, signal);
+/** The home of the user, and where their rides often start and end. */
+export const loadFrequentPlaces = () => request("/api/places/frequent");
+/** Where the user lives. Each change answers with what is known afterwards. */
+export const loadHome = () => request("/api/home");
+export const enterHome = ({ lon, lat, address }) => send("PUT", "/api/home", { lon, lat, address });
+/** From now on it is recognized from the rides again. */
+export const forgetHome = () => request("/api/home", { method: "DELETE" });
+/** The user has not moved to this place, although most rides start there now. */
+export const rejectHome = ({ lon, lat }) => send("PUT", "/api/home/rejected", { lon, lat });
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
 /** Takes up to about a minute, or longer if others are searching. */

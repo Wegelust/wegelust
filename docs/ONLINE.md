@@ -207,9 +207,10 @@ Nur Caddy ist von außen erreichbar. Alle anderen Dienste haben keine Ports auf 
 | Swap | | 4 GB |
 | app, mit `osmium` | 3,75 GB, davon Java 1 GB | |
 | brouter | 1,5 GB, davon Java 1 GB | 10,1 GB |
+| photon | 1 GB, davon Java 0,5 GB | 11 GB, beim Wechsel der Daten bis 33 GB |
 | postgres | 1 GB | ca. 1 GB |
 | Import, vorübergehend | in app enthalten | ca. 7 GB |
-| **Summe** | **6,25 GB** | **ca. 33 GB von 160** |
+| **Summe** | **7,25 GB** | **ca. 66 GB von 160** |
 
 Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [Messwerte](#messwerte).
 
@@ -221,6 +222,27 @@ Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [M
 4. Auf dem Server das Datenbankpasswort und das Passwort des Testnutzers erzeugen und den Lesezugriff auf die Registry eintragen.
 5. BRouter-Kacheln laden.
 6. Erstes Deployment starten. Der Import der Regionen beginnt von selbst, der Link für den Admin steht im Log der Anwendung.
+7. Daten für die Suche nach Orten bauen und hochladen, siehe [unten](#daten-für-die-suche-nach-orten).
+
+### Daten für die Suche nach Orten
+
+Einmal im Monat auf dem eigenen Rechner:
+
+```shell
+scripts/build-search-data.sh --upload
+```
+
+Der Server ist der Host `wegelust` aus der eigenen SSH-Konfiguration.
+
+Das Skript lädt die Daten, baut die Datenbank, prüft sie mit Testsuchen und lädt sie hoch. Erst wenn sie vollständig auf dem Server liegt, startet Photon damit neu. Die Suche fällt dafür einige Sekunden aus. Startet Photon nicht, gilt wieder die vorige Datenbank, sie bleibt bis zum nächsten Wechsel liegen.
+
+- **Beim ersten Mal** zuerst deployen, dann hochladen, denn vorher gibt es Photon auf dem Server nicht. Bis dahin sagt das Suchfeld, dass die Suche nicht erreichbar ist.
+- **Auf dem Server** muss `rsync` installiert sein. `setup-server.sh` erledigt das. Ist er schon länger eingerichtet, einmal von Hand: `sudo apt-get install rsync`
+- **Bricht das Hochladen ab** oder startet Photon nicht, lädt `scripts/build-search-data.sh --only-upload` die fertigen Daten noch einmal hoch, ohne sie neu zu bauen. Warum Photon nicht startet, zeigt auf dem Server `docker compose logs photon` in `/opt/wegelust`.
+- **Ein Deployment** gelingt auch, wenn Photon nicht startet. Im Log steht dann eine Warnung.
+- **Ein anderer Bereich** braucht mehr als das Skript: Er steht auch unter den Treffern (`place-search.js`) und in der Hilfe (`help.html`).
+
+Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 
 ## Schutz vor Angriffen
 
@@ -228,7 +250,7 @@ Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [M
 
 - Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
 - Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
-- SSH nur mit Schlüssel, kein Login als root. Datenbank und BRouter haben keine Ports auf dem Host.
+- SSH nur mit Schlüssel, kein Login als root. Datenbank, BRouter und Photon haben keine Ports auf dem Host.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
 - Sicherheitsupdates: Debian und Docker automatisch (nachts, mit kurzem Neustart), Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
 - Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
@@ -341,12 +363,20 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
    DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh
    ```
 
-5. In einem zweiten Terminal `ssh admin@SERVER` testen. Klappt es, dort den Befehl aus der Ausgabe ausführen, der root aussperrt.
+5. Den Server in der eigenen `~/.ssh/config` eintragen, alle weiteren Befehle nutzen diesen Namen:
+
+   ```
+   Host wegelust
+     HostName wegelust.de
+     User admin
+   ```
+
+   In einem zweiten Terminal `ssh wegelust` testen. Klappt es, dort den Befehl aus der Ausgabe ausführen, der root aussperrt.
 6. Kacheln laden (`systemctl start --no-block wegelust-segments`) und warten, bis sie da sind.
 7. Token bei GitHub nur mit `read:packages` erzeugen und damit auf dem Server `sudo -u deploy docker login ghcr.io`.
 8. GitHub: Environment `production` anlegen, nur für den Branch `main`. **Vorher prüfen:** Für private Repositories geht das laut GitHub nur mit Pro oder Team, nicht mit Free. Ohne Environment bleiben nur Secrets des Repositorys, und dann kommt jeder Workflow auf jedem Branch an den SSH-Schlüssel. Alternative: das Repository vorher öffentlich machen. Secrets: `SSH_KEY` (privater Schlüssel der Action), `SSH_HOST_KEY` (letzte Zeile der Ausgabe des Skripts, ab `wegelust.de ssh-ed25519`), `SSH_HOST` (`wegelust.de`).
 9. `online` nach `main` bringen, unter Actions „Deploy“ starten.
-10. Link für den Admin: `ssh admin@wegelust.de`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
+10. Link für den Admin: `ssh wegelust`, dann `cd /opt/wegelust && docker compose logs app | grep einladung`
 
 **Danach prüfen:** Zertifikat und Umleitung von `www`, Port-Scan von außen (`nmap -Pn wegelust.de`, nur 22, 80, 443), Neustart des Servers, Tempo der Suche. Auch über IPv6: Nach 11 falschen Anmeldungen von einem Rechner muss ein anderer sich noch anmelden können. Sonst sieht Wegelust nur die Adresse von Docker.
 

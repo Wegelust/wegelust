@@ -678,7 +678,7 @@ class WebIntegrationTest {
 	@Test
 	void remembersWhatHasBeenChosen() throws Exception {
 		String trip = """
-			{"start": {"lon": 8.4, "lat": 49.0}, "destination": null, "days": 6, "restDays": 1,
+			{"start": {"lon": 8.4, "lat": 49.0, "label": "Karlsruhe"}, "destination": null, "days": 6, "restDays": 1,
 			 "limits": {"distanceMeters": 80000, "ascentMeters": 1200}, "lodgingTypes": ["HOTEL"],
 			 "lodgingDistanceMeters": 1000, "supply": true, "supplyTypes": [], "supplyDistanceMeters": 300,
 			 "supplyGapMeters": 30000}""";
@@ -692,7 +692,7 @@ class WebIntegrationTest {
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
-			new Remembered.TripForm(new Remembered.Place(8.4, 49.0), null, 6, 1, new DayLimits(80_000, 1200),
+			new Remembered.TripForm(new Remembered.Place(8.4, 49.0, "Karlsruhe"), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
 			new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
@@ -840,6 +840,66 @@ class WebIntegrationTest {
 		} finally {
 			jdbc.sql("delete from region where id like 'help-%'").update();
 		}
+	}
+
+	@Test
+	void searchesPlaces() throws Exception {
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \"49.4797, 8.4699\", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$[0].lon").value(8.4699)).andExpect(jsonPath("$[0].kind").value("Koordinaten"));
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \" \", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/places").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"text\": \"Mannheim\", \"lon\": 8.4, \"lat\": 49.0, \"zoom\": 11.5}"))
+			.andExpect(status().isServiceUnavailable()).andExpect(jsonPath("$.detail", containsString("Klicke stattdessen auf die Karte")));
+	}
+
+	/** Photon does not run in tests, so home is the only place that can be recognized. */
+	@Test
+	void suggestsHome() throws Exception {
+		mvc.perform(get("/api/places/frequent")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.home").isEmpty()).andExpect(jsonPath("$.starts").isEmpty());
+		// the last one is too old
+		for (int day : List.of(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 500)) {
+			insertRide(day, 8.0);
+		}
+		mvc.perform(get("/api/places/frequent")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.home.name").value("Zuhause")).andExpect(jsonPath("$.home.label").isEmpty())
+			.andExpect(jsonPath("$.home.lon").value(8.0)).andExpect(jsonPath("$.destinations").isEmpty());
+		mvc.perform(get("/api/places/frequent").with(user(new SignedInUser(1, "demo", Role.DEMO, false, null))))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.home").isEmpty());
+	}
+
+	@Test
+	void enteredHomeCountsMoreThanTheRides() throws Exception {
+		mvc.perform(get("/api/home")).andExpect(status().isOk()).andExpect(jsonPath("$.source").value("UNKNOWN"));
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \"Hauptstraße 7\"}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.source").value("ENTERED"))
+			.andExpect(jsonPath("$.place.details").value("Hauptstraße 7")).andExpect(jsonPath("$.recognized").value(false));
+		for (int day = 0; day < 10; day++) {
+			insertRide(day, 8.0);
+		}
+		mvc.perform(get("/api/places/frequent")).andExpect(jsonPath("$.home.lon").value(8.5));
+
+		mvc.perform(delete("/api/home")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.source").value("RECOGNIZED")).andExpect(jsonPath("$.place.lon").value(8.0));
+
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \"Hauptstraße 7\"}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.recognized").value(true));
+		assertThat(jdbc.sql("select rejected_lon from home where user_id = 1").query(Double.class).single()).isEqualTo(8.0);
+
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \" \"}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(delete("/api/home").with(user(new SignedInUser(1, "demo", Role.DEMO, false, null)))).andExpect(status().isForbidden());
+	}
+
+	private void insertRide(int daysAgo, double lon) {
+		jdbc.sql("""
+				insert into recording (user_id, name, bike, started_at, coordinates, simplified, distance_meters, ascent_meters, content_hash)
+				values (1, 'Fahrt', 'ROAD', timestamptz '2026-06-01 10:00Z' - :days * interval '1 day', :line::jsonb, :line::jsonb, 1, 0, :hash)""")
+			.param("days", daysAgo).param("line", "[[%s, 49.0], [8.1, 49.0], [%s, 49.0]]".formatted(lon, lon)).param("hash", "home" + daysAgo)
+			.update();
 	}
 
 	@Test

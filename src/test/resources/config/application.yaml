@@ -9,6 +9,9 @@ wegelust:
   places:
     # Nothing is downloaded
     default-regions: []
+  geocoding:
+    # Nothing answers there, also if Photon is running on this computer.
+    url: http://localhost:9
   users:
     # All tests come from the same address.
     requests-per-minute: 1000000
