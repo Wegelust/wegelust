@@ -31,7 +31,7 @@ class MetricsTest {
 	void metricsAreOnlyOnTheirOwnPort() throws Exception {
 		HttpResponse<String> metrics = get(managementPort, "/actuator/prometheus");
 		assertThat(metrics.statusCode()).isEqualTo(200);
-		assertThat(metrics.body()).contains("jvm_memory_used_bytes", "hikaricp_connections_active");
+		assertThat(metrics.body()).contains("jvm_memory_used_bytes", "hikaricp_connections_active", "wegelust_planned_legs_total");
 		assertThat(get(managementPort, "/actuator/health").statusCode()).isEqualTo(200);
 		assertThat(get(managementPort, "/actuator/env").statusCode()).isNotEqualTo(200);
 
