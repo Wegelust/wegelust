@@ -1,4 +1,5 @@
 import { call } from "./api.js";
+import { blowFrom } from "./seasonal-breeze.js";
 
 /** How long it is visible that a link has been copied. */
 const COPIED_MILLIS = 2000;
@@ -107,6 +108,7 @@ export function setupShare(panel, { onChange }) {
 		copyButton.classList.add("is-copied");
 		clearTimeout(copied);
 		copied = setTimeout(() => copyButton.classList.remove("is-copied"), COPIED_MILLIS);
+		blowFrom(copyButton);
 		return true;
 	}
 

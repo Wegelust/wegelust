@@ -3658,6 +3658,29 @@ button.line-label {
 	margin-block: var(--space-2);
 }
 
+/* breeze: leaves, petals or snow after a link has been copied */
+.breeze {
+	position: fixed;
+	z-index: 20;
+	inset: 0;
+	overflow: hidden;
+	pointer-events: none;
+}
+
+.breeze__piece {
+	position: absolute;
+	top: 0;
+	left: 0;
+	/* so that it is scaled around its center */
+	width: 0;
+	height: 0;
+}
+
+.breeze svg {
+	display: block;
+	overflow: visible;
+}
+
 /* hidden-end: goes on with a line whose start or destination is hidden */
 .hidden-end {
 	width: 4rem;
