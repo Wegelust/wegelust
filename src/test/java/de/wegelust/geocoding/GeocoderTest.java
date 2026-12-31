@@ -121,13 +121,25 @@ class GeocoderTest {
 	}
 
 	@Test
-	void findsTheStreetAtAPosition() {
-		respond(hit(8.42, 49.0, "\"type\": \"street\", \"name\": \"Hauptstraße\", \"district\": \"Rüppurr\", \"city\": \"Karlsruhe\", \"countrycode\": \"DE\""));
+	void nearestHouseTellsTheAddress() {
+		String house = "\"type\": \"house\", \"district\": \"Rüppurr\", \"city\": \"Karlsruhe\", \"postcode\": \"76199\", \"countrycode\": \"DE\"";
+		respond(hit(8.42, 49.0, house + ", \"name\": \"Denkmal\""),
+			hit(8.42, 49.0, house + ", \"name\": \"Bäcker\", \"street\": \"Hauptstraße\", \"housenumber\": \"7\""));
 
-		assertThat(search.findStreet(new Coordinate(8.4201, 49.0001))).get()
-			.extracting(FoundPlace::name, FoundPlace::details, FoundPlace::label)
+		Address address = search.findAddress(new Coordinate(8.4201, 49.0001)).orElseThrow();
+
+		assertThat(address.text()).isEqualTo("Hauptstraße 7, Karlsruhe");
+		assertThat(address.street()).extracting(FoundPlace::name, FoundPlace::details, FoundPlace::label)
 			.containsExactly("Hauptstraße", "Rüppurr, Karlsruhe", "Hauptstraße, Karlsruhe");
-		assertThat(queries).singleElement().asString().contains("lon=8.4201", "lat=49.0001", "layer=street");
+		assertThat(queries).singleElement().asString().contains("lon=8.4201", "lat=49.0001", "layer=house");
+	}
+
+	@Test
+	void withoutAHouseTheStreetIsEnough() {
+		respond(hit(8.42, 49.0, "\"type\": \"street\", \"name\": \"Waldweg\", \"city\": \"Karlsruhe\", \"countrycode\": \"DE\""));
+
+		assertThat(search.findAddress(new Coordinate(8.4201, 49.0001))).get().extracting(Address::text).isEqualTo("Waldweg, Karlsruhe");
+		assertThat(queries).hasSize(2).last().asString().contains("layer=street");
 	}
 
 	@Test

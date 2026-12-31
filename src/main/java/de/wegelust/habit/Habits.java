@@ -8,21 +8,21 @@ import org.jspecify.annotations.Nullable;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
 /**
- * Where somebody lives and which places they ride to.
+ * Where somebody seems to live and which places they ride to.
  *
  * @param home null if the rides do not clearly tell that
  */
-record Habits(@Nullable Coordinate home, List<Coordinate> starts, List<Coordinate> destinations) {
+record Habits(@Nullable Coordinate home, List<Visits> places) {
 
 	/** Recordings of the same place differ by the way to the road and by the reception. */
 	private static final double SAME_PLACE_METERS = 200;
@@ -30,25 +30,38 @@ record Habits(@Nullable Coordinate home, List<Coordinate> starts, List<Coordinat
 	private static final double MIN_DISTANCE_METERS = 400;
 	private static final int MIN_VISITS = 5;
 	private static final int MIN_DAYS = 10;
+	/** With rides. After somebody has moved, the new home is known after half of them, but not after a vacation. */
+	private static final int RECENT_DAYS = 30;
 	private static final int MAX_PLACES = 3;
 
 	/**
 	 * Home is where most days begin and also end. The number of rides would not tell that, because those who ride to work
 	 * start there as often as at home.
 	 *
-	 * @param rides    the oldest first
-	 * @param withHome otherwise it is a place like all others
+	 * @param rides the oldest first
 	 */
-	static Habits of(List<RideEnds> rides, ZoneId zone, boolean withHome) {
+	static Habits of(List<RideEnds> rides, ZoneId zone) {
 		List<Visits> places = group(rides);
-		Visits home = withHome ? findHome(places, rides, zone) : null;
-		return new Habits(home == null ? null : home.center(),
-			mostFrequent(places, home, Visits::starts), mostFrequent(places, home, Visits::ends));
+		return new Habits(findHome(places, rides, zone), places);
 	}
 
-	private static @Nullable Visits findHome(List<Visits> places, List<RideEnds> rides, ZoneId zone) {
-		Map<LocalDate, Integer> first = new TreeMap<>();
-		Map<LocalDate, Integer> last = new TreeMap<>();
+	/** @param home not one of them, also not what is next to it */
+	List<Coordinate> starts(@Nullable Coordinate home) {
+		return mostFrequent(home, Visits::starts);
+	}
+
+	List<Coordinate> destinations(@Nullable Coordinate home) {
+		return mostFrequent(home, Visits::ends);
+	}
+
+	/** Whether they would be the same for a user. */
+	static boolean isSame(Coordinate a, Coordinate b) {
+		return Geo.distance(a, b) < MIN_DISTANCE_METERS;
+	}
+
+	private static @Nullable Coordinate findHome(List<Visits> places, List<RideEnds> rides, ZoneId zone) {
+		NavigableMap<LocalDate, Integer> first = new TreeMap<>();
+		NavigableMap<LocalDate, Integer> last = new TreeMap<>();
 		for (int i = 0; i < rides.size(); i++) {
 			LocalDate day = rides.get(i).startedAt().atZone(zone).toLocalDate();
 			first.putIfAbsent(day, i);
@@ -57,25 +70,36 @@ record Habits(@Nullable Coordinate home, List<Coordinate> starts, List<Coordinat
 		if (first.size() < MIN_DAYS) {
 			return null;
 		}
-		return places.stream()
-			.filter(place -> isMajority(place.startsOf(), first.values()) && isMajority(place.endsOf(), last.values()))
-			.findFirst().orElse(null);
+		List<Integer> starts = List.copyOf(first.descendingMap().values());
+		List<Integer> ends = List.copyOf(last.descendingMap().values());
+		int count = Math.min(RECENT_DAYS, starts.size());
+		// while it is not clear whether somebody has moved, the home is where it was before
+		for (int from = 0; from + count <= starts.size(); from++) {
+			List<Integer> recentStarts = starts.subList(from, from + count);
+			List<Integer> recentEnds = ends.subList(from, from + count);
+			Optional<Visits> home = places.stream()
+				.filter(place -> isMajority(place.startsOf(), recentStarts) && isMajority(place.endsOf(), recentEnds))
+				.findFirst();
+			if (home.isPresent()) {
+				return home.get().center();
+			}
+		}
+		return null;
 	}
 
-	private static boolean isMajority(Set<Integer> visits, Collection<Integer> rides) {
+	private static boolean isMajority(Set<Integer> visits, List<Integer> rides) {
 		return rides.stream().filter(visits::contains).count() * 2 > rides.size();
 	}
 
-	private static List<Coordinate> mostFrequent(List<Visits> places, @Nullable Visits home, ToIntFunction<Visits> count) {
+	private List<Coordinate> mostFrequent(@Nullable Coordinate home, ToIntFunction<Visits> count) {
 		List<Coordinate> chosen = new ArrayList<>();
 		places.stream()
-			.filter(place -> place != home && count.applyAsInt(place) >= MIN_VISITS)
+			.filter(place -> count.applyAsInt(place) >= MIN_VISITS)
 			.sorted(Comparator.comparingInt(count).reversed())
 			.map(Visits::center)
-			.filter(center -> home == null || Geo.distance(center, home.center()) >= MIN_DISTANCE_METERS)
+			.filter(center -> home == null || !isSame(center, home))
 			.forEach(center -> {
-				if (chosen.size() < MAX_PLACES
-						&& chosen.stream().allMatch(other -> Geo.distance(center, other) >= MIN_DISTANCE_METERS)) {
+				if (chosen.size() < MAX_PLACES && chosen.stream().noneMatch(other -> isSame(center, other))) {
 					chosen.add(center);
 				}
 			});
@@ -119,7 +143,7 @@ record Habits(@Nullable Coordinate home, List<Coordinate> starts, List<Coordinat
 	}
 
 	/** Which rides start and end at a place, by their index. */
-	private record Visits(Coordinate center, Set<Integer> startsOf, Set<Integer> endsOf) {
+	record Visits(Coordinate center, Set<Integer> startsOf, Set<Integer> endsOf) {
 
 		int starts() {
 			return startsOf.size();

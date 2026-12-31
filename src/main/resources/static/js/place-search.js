@@ -1,6 +1,6 @@
-import { loadFrequentPlaces, searchPlaces } from "./api.js";
+import { enterHome, loadFrequentPlaces, rejectHome, searchPlaces } from "./api.js";
 import { element } from "./dom.js";
-import { HOME_ICON, LOCATION_ICON } from "./icons.js";
+import { HOME_ICON, LOCATION_ICON, REMOVE_ICON } from "./icons.js";
 
 /** While somebody is typing there is no request for each letter. */
 const TYPING_MILLIS = 120;
@@ -28,7 +28,7 @@ export function showPlaces(routeMap, places) {
 
 /**
  * Fields to search places by their name. The hits are in a list below the field, the chosen one of them is shown on the map.
- * Only one field is used at a time, so all of them share the list.
+ * Only one field is used at a time, so all of them share the list. `reload` has to be called when the frequent places have changed.
  */
 export function createPlaceSearch(routeMap) {
 	const list = element("ul", "place-list");
@@ -46,9 +46,14 @@ export function createPlaceSearch(routeMap) {
 	let view = null;
 	/** Null until they are loaded. Without them everything else still works. */
 	let frequent = null;
-	const loaded = loadFrequentPlaces().catch(() => ({ home: null, starts: [], destinations: [] })).then((places) => {
-		frequent = places;
-	});
+	let loaded;
+	function reload() {
+		loaded = loadFrequentPlaces().catch(() => frequent ?? { home: null, moved: null, starts: [], destinations: [] }).then((places) => {
+			frequent = places;
+		});
+		return loaded;
+	}
+	reload();
 
 	function hidePreview() {
 		clearTimeout(previewTimer);
@@ -88,7 +93,7 @@ export function createPlaceSearch(routeMap) {
 	 * place with `lon`, `lat` and `label`, which is null for that location. `onCancel` is called after Escape, `onLeave` when
 	 * the field has lost the focus without a choice.
 	 */
-	return function createField({ name, value = "", role = null, locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
+	function createField({ name, value = "", role = null, locate = null, onChoose, onCancel = () => {}, onLeave = () => {} }) {
 		const input = element("input", "field__input stop__search");
 		input.type = "text";
 		input.value = value;
@@ -145,7 +150,8 @@ export function createPlaceSearch(routeMap) {
 			preview(options[index], move);
 		}
 
-		function createOption({ name: title, details, kind, icon }, index) {
+		/** With `onReject` it is a question, which can also be answered with no. */
+		function createOption({ name: title, details, kind, icon, onReject }, index) {
 			const item = element("li", "place-list__item");
 			item.id = `place-${index}`;
 			item.setAttribute("role", "option");
@@ -158,6 +164,20 @@ export function createPlaceSearch(routeMap) {
 			const more = [kind, details].filter(Boolean).join(" · ");
 			if (more) {
 				item.append(element("span", "place-list__details", more));
+			}
+			if (onReject) {
+				item.classList.add("place-list__item--question");
+				const reject = element("button", "icon-button");
+				reject.type = "button";
+				reject.tabIndex = -1;
+				reject.innerHTML = REMOVE_ICON;
+				reject.title = "Nein, nicht mehr fragen";
+				reject.setAttribute("aria-label", reject.title);
+				reject.addEventListener("click", (event) => {
+					event.stopPropagation();
+					answer(onReject);
+				});
+				item.append(reject);
 			}
 			item.addEventListener("pointermove", () => index !== active && activate(index, true));
 			item.addEventListener("click", () => choose(options[index]));
@@ -182,7 +202,24 @@ export function createPlaceSearch(routeMap) {
 			activate(options.length > 0 ? 0 : -1, false);
 		}
 
+		/** The field stays open, as this is not about the place that is searched. */
+		async function answer(action) {
+			try {
+				await action();
+				await reload();
+				if (document.activeElement === input && !input.value.trim()) {
+					show(ownPlaces());
+				}
+			} catch (error) {
+				show([], error.message);
+			}
+		}
+
 		async function choose(option) {
+			if (option.onConfirm) {
+				answer(option.onConfirm);
+				return;
+			}
 			stopSearch();
 			done = true;
 			close();
@@ -207,7 +244,12 @@ export function createPlaceSearch(routeMap) {
 			...home(),
 			...({ start: frequent?.starts, destination: frequent?.destinations }[role] ?? []),
 			...(locate ? [{ name: "Mein Standort", icon: LOCATION_ICON, locate: true }] : []),
+			...(role && frequent?.moved ? [moved(frequent.moved)] : []),
 		];
+		const moved = (place) => ({
+			name: `${place.name} ist mein neues Zuhause`, icon: HOME_ICON, lon: place.lon, lat: place.lat,
+			onConfirm: () => enterHome({ ...place, address: place.details }), onReject: () => rejectHome(place),
+		});
 		/** Somebody may also type it. */
 		const homeNamed = (text) => home().filter(() => "zuhause".startsWith(text.toLowerCase().replaceAll(" ", "")));
 
@@ -321,5 +363,7 @@ export function createPlaceSearch(routeMap) {
 			}
 		});
 		return input;
-	};
+	}
+
+	return { createField, reload };
 }

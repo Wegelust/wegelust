@@ -39,6 +39,9 @@ public class Geocoder {
 	/** A station consists of a point and a building, for example. */
 	private static final double SAME_PLACE_METERS = 400;
 
+	private static final double HOUSE_KILOMETERS = 0.1;
+	private static final double STREET_KILOMETERS = 0.3;
+
 	/** Nobody rides to the middle of a whole state. */
 	private static final Set<String> TOO_LARGE = Set.of("county", "state", "country");
 
@@ -88,13 +91,24 @@ public class Geocoder {
 	}
 
 	/**
-	 * The street at this position.
+	 * The address at this position. The nearest house tells the street, because long streets are only known by a point in their
+	 * middle, which can be farther away than that of the next street.
 	 *
 	 * @throws GeocodingException if that is not possible at the moment
 	 */
-	public Optional<FoundPlace> findStreet(Coordinate position) {
-		return photon.findStreet(position.lon(), position.lat()).stream()
-			.map(hit -> toPlace(hit, Set.of())).filter(Objects::nonNull).findFirst();
+	public Optional<Address> findAddress(Coordinate position) {
+		for (Hit house : photon.findNear(position.lon(), position.lat(), "house", HOUSE_KILOMETERS, 10)) {
+			if (house.street() != null && house.houseNumber() != null) {
+				FoundPlace address = toPlace(house.withoutName(), Set.of());
+				FoundPlace street = toPlace(house.toStreet(), Set.of());
+				if (address != null && street != null) {
+					return Optional.of(new Address(address.label(), street));
+				}
+			}
+		}
+		return photon.findNear(position.lon(), position.lat(), "street", STREET_KILOMETERS, 1).stream()
+			.map(hit -> toPlace(hit, Set.of())).filter(Objects::nonNull).findFirst()
+			.map(street -> new Address(street.label(), street));
 	}
 
 	/** When the data was taken from OpenStreetMap, empty if that is not known. */

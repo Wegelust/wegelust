@@ -871,6 +871,29 @@ class WebIntegrationTest {
 			.andExpect(status().isOk()).andExpect(jsonPath("$.home").isEmpty());
 	}
 
+	@Test
+	void enteredHomeCountsMoreThanTheRides() throws Exception {
+		mvc.perform(get("/api/home")).andExpect(status().isOk()).andExpect(jsonPath("$.source").value("UNKNOWN"));
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \"Hauptstraße 7\"}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.source").value("ENTERED"))
+			.andExpect(jsonPath("$.place.details").value("Hauptstraße 7")).andExpect(jsonPath("$.recognized").value(false));
+		for (int day = 0; day < 10; day++) {
+			insertRide(day, 8.0);
+		}
+		mvc.perform(get("/api/places/frequent")).andExpect(jsonPath("$.home.lon").value(8.5));
+
+		mvc.perform(delete("/api/home")).andExpect(status().isOk())
+			.andExpect(jsonPath("$.source").value("RECOGNIZED")).andExpect(jsonPath("$.place.lon").value(8.0));
+
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \"Hauptstraße 7\"}"))
+			.andExpect(status().isOk()).andExpect(jsonPath("$.recognized").value(true));
+		assertThat(jdbc.sql("select rejected_lon from home where user_id = 1").query(Double.class).single()).isEqualTo(8.0);
+
+		mvc.perform(put("/api/home").contentType(MediaType.APPLICATION_JSON).content("{\"lon\": 8.5, \"lat\": 49.0, \"address\": \" \"}"))
+			.andExpect(status().isBadRequest());
+		mvc.perform(delete("/api/home").with(user(new SignedInUser(1, "demo", Role.DEMO, false, null)))).andExpect(status().isForbidden());
+	}
+
 	private void insertRide(int daysAgo, double lon) {
 		jdbc.sql("""
 				insert into recording (user_id, name, bike, started_at, coordinates, simplified, distance_meters, ascent_meters, content_hash)

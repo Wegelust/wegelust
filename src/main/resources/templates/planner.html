@@ -279,7 +279,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<a class="forward" th:href="@{/einstellungen/touren}" th:attrappend="aria-current=${view == 'tour-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
 		<span class="group__title">Touren</span>
-		<span class="hint">Pausen, Anstiege, Tempo</span>
+		<span class="hint">Zuhause, Pausen, Tempo</span>
 		<span class="forward__state" id="preferences-state" th:classappend="${settings.equals(defaults) ? '' : 'is-changed'}"
 			  th:text="${settings.equals(defaults) ? 'Standard' : 'Angepasst'}"></span>
 	</a>
@@ -388,7 +388,13 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
 		</a>
 	</header>
-	<form id="preferences-form">
+	<section class="group" aria-labelledby="home-title" th:unless="${user.isDemo()}">
+		<h3 class="group__title" id="home-title">Mein Zuhause</h3>
+		<p class="hint">Steht beim Planen als Start und Ziel ganz oben. Nur du siehst es.</p>
+		<div class="home-content" id="home-content"></div>
+		<p class="message message--error" id="home-error" role="alert" hidden></p>
+	</section>
+	<form id="preferences-form" th:classappend="${user.isDemo() ? '' : 'preferences--below'}">
 		<div class="group subpanel__intro">
 			<p class="hint">Gilt für alle Touren, auch für bereits importierte.</p>
 		</div>

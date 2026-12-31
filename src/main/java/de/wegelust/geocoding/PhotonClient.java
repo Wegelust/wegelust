@@ -36,8 +36,6 @@ class PhotonClient {
 		"highway:motorway_link", "amenity:bicycle_rental", "amenity:car_sharing", "amenity:parking", "amenity:bicycle_parking",
 		"amenity:charging_station");
 
-	private static final double STREET_KILOMETERS = 0.3;
-
 	/** Answers are read as bytes, because the encoding of a text would depend on the header. */
 	private static final byte[] NOTHING = {'{', '}'};
 
@@ -73,14 +71,15 @@ class PhotonClient {
 	}
 
 	/**
-	 * The nearest street, if there is one around the corner.
+	 * What is around the corner, the nearest one first.
 	 *
+	 * @param layer house or street
 	 * @throws GeocodingException if Photon does not answer
 	 */
-	List<Hit> findStreet(double lon, double lat) {
+	List<Hit> findNear(double lon, double lat, String layer, double kilometers, int limit) {
 		return find(uri -> uri.path("/reverse")
-			.queryParam("lon", lon).queryParam("lat", lat).queryParam("radius", STREET_KILOMETERS)
-			.queryParam("layer", "street").queryParam("lang", "de").queryParam("limit", 1)
+			.queryParam("lon", lon).queryParam("lat", lat).queryParam("radius", kilometers)
+			.queryParam("layer", layer).queryParam("lang", "de").queryParam("limit", limit)
 			.build());
 	}
 
@@ -133,5 +132,15 @@ class PhotonClient {
 			   @Nullable String name, @Nullable String street, @Nullable String houseNumber, @Nullable String postcode,
 			   @Nullable String district, @Nullable String city, @Nullable String county, @Nullable String state,
 			   @Nullable String country, @Nullable String countryCode) {
+
+		/** Only its address, without the name of the shop in it. */
+		Hit withoutName() {
+			return new Hit(lon, lat, key, value, layer, null, street, houseNumber, postcode, district, city, county, state, country, countryCode);
+		}
+
+		/** The street in which it is. */
+		Hit toStreet() {
+			return new Hit(lon, lat, null, null, "street", street, null, null, postcode, district, city, county, state, country, countryCode);
+		}
 	}
 }

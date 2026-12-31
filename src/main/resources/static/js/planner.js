@@ -19,6 +19,7 @@ import { createPictures } from "./pictures.js";
 import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace, editName } from "./place-rows.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
+import { setupHome } from "./home.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -188,7 +189,8 @@ setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
 const myLocation = setupLocation(routeMap);
-const createPlaceField = createPlaceSearch(routeMap);
+const { createField: createPlaceField, reload: reloadFrequentPlaces } = createPlaceSearch(routeMap);
+const home = setupHome(createPlaceField, reloadFrequentPlaces);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
 const mode = () => settings.elements.mode.value;
@@ -1623,7 +1625,11 @@ const views = setupViews({
 	},
 	showImport,
 	deselectPlace: detail.deselect,
-	recordingsChanged: reloadHeatmap,
+	openHome: () => home?.open(),
+	recordingsChanged() {
+		reloadHeatmap();
+		reloadFrequentPlaces();
+	},
 });
 setupGarminSync(document.querySelector("#tours"));
 

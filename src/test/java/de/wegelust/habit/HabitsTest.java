@@ -2,6 +2,7 @@ package de.wegelust.habit;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.recording.RideEnds;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -32,11 +33,7 @@ class HabitsTest {
 			ride(day, 12, WORK, WORK);
 		}
 
-		Habits habits = habits(true);
-
-		assertThat(habits.home()).isEqualTo(HOME);
-		assertThat(habits.starts()).containsExactly(WORK);
-		assertThat(habits.destinations()).containsExactly(WORK);
+		assertHabits(HOME, List.of(WORK), List.of(WORK));
 	}
 
 	@Test
@@ -46,7 +43,7 @@ class HabitsTest {
 			ride(day, 17, HOME, HOME);
 		}
 
-		assertThat(habits(true)).isEqualTo(new Habits(HOME, List.of(), List.of(LAKE)));
+		assertHabits(HOME, List.of(), List.of(LAKE));
 	}
 
 	@Test
@@ -55,7 +52,7 @@ class HabitsTest {
 			ride(day, 10, HOME, HOME);
 		}
 
-		assertThat(habits(true)).isEqualTo(new Habits(null, List.of(HOME), List.of(HOME)));
+		assertHabits(null, List.of(HOME), List.of(HOME));
 	}
 
 	@Test
@@ -65,19 +62,24 @@ class HabitsTest {
 			ride(day, 10, place, place);
 		}
 
-		Habits habits = habits(true);
-
-		assertThat(habits.home()).isNull();
-		assertThat(habits.starts()).containsExactlyInAnyOrder(HOME, LAKE);
+		assertThat(habits().home()).isNull();
+		assertThat(habits().starts(null)).containsExactlyInAnyOrder(HOME, LAKE);
 	}
 
 	@Test
-	void sharedAccountHasNoHome() {
-		for (int day = 1; day <= 12; day++) {
+	void homeMovesAfterSomeWeeks() {
+		for (int day = 1; day <= 60; day++) {
 			ride(day, 10, HOME, HOME);
 		}
+		// a vacation
+		for (int day = 61; day <= 75; day++) {
+			ride(day, 10, LAKE, LAKE);
+		}
+		assertThat(habits().home()).isEqualTo(HOME);
+		assertThat(habits().starts(HOME)).containsExactly(LAKE);
 
-		assertThat(habits(false)).isEqualTo(new Habits(null, List.of(HOME), List.of(HOME)));
+		ride(76, 10, LAKE, LAKE);
+		assertThat(habits().home()).isEqualTo(LAKE);
 	}
 
 	@Test
@@ -88,19 +90,26 @@ class HabitsTest {
 			ride(day, 10, start, HOME);
 		}
 
-		assertThat(habits(true)).isEqualTo(new Habits(HOME, List.of(), List.of()));
+		assertHabits(HOME, List.of(), List.of());
 	}
 
 	@Test
 	void nothingWithoutRides() {
-		assertThat(habits(true)).isEqualTo(new Habits(null, List.of(), List.of()));
+		assertHabits(null, List.of(), List.of());
 	}
 
-	private Habits habits(boolean withHome) {
-		return Habits.of(rides.stream().sorted(Comparator.comparing(RideEnds::startedAt)).toList(), ZONE, withHome);
+	private void assertHabits(@Nullable Coordinate home, List<Coordinate> starts, List<Coordinate> destinations) {
+		Habits habits = habits();
+		assertThat(habits.home()).isEqualTo(home);
+		assertThat(habits.starts(home)).isEqualTo(starts);
+		assertThat(habits.destinations(home)).isEqualTo(destinations);
+	}
+
+	private Habits habits() {
+		return Habits.of(rides.stream().sorted(Comparator.comparing(RideEnds::startedAt)).toList(), ZONE);
 	}
 
 	private void ride(int day, int hour, Coordinate start, Coordinate end) {
-		rides.add(new RideEnds(LocalDateTime.of(2026, 5, day, hour, 0).atZone(ZONE).toInstant(), start, end));
+		rides.add(new RideEnds(LocalDateTime.of(2026, 5, 1, hour, 0).plusDays(day - 1).atZone(ZONE).toInstant(), start, end));
 	}
 }
