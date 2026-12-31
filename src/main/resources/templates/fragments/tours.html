@@ -21,6 +21,7 @@
 	</div>
 	<th:block th:case="'planned'"><section th:replace="~{:: planned}"></section></th:block>
 	<th:block th:case="'ridden'"><section th:replace="~{:: ridden}"></section></th:block>
+	<th:block th:case="'shared'"><section th:replace="~{:: shared}"></section></th:block>
 	<th:block th:case="'tour'"><article th:replace="~{:: tour}"></article></th:block>
 	<th:block th:case="'recording'"><article th:replace="~{:: recording}"></article></th:block>
 </div>
@@ -30,11 +31,13 @@
 		<div class="switch__options">
 			<a class="switch__option" th:href="@{/aufzeichnungen}" th:attrappend="aria-current=${active == 'ridden' ? 'page' : null}"><span>Gefahren</span></a>
 			<a class="switch__option" th:href="@{/touren}" th:attrappend="aria-current=${active == 'planned' ? 'page' : null}"><span>Geplant</span></a>
+			<!--/* only as long as something is shared. The script knows whether that has changed, so the placeholder always has it. */-->
+			<a class="switch__option" th:if="${hasShares or active == null}" th:href="@{/touren/geteilt}" th:attrappend="aria-current=${active == 'shared' ? 'page' : null}" data-shared-list><span>Geteilt</span></a>
 		</div>
 	</nav>
 	<input class="field__input" type="search" id="tour-search" autocomplete="off" placeholder="Nach Namen suchen"
 		   aria-label="Nach Namen suchen" th:if="${count > 5}">
-	<div class="tour-filter__choices" th:if="${count > 5}">
+	<div class="tour-filter__choices" th:if="${count > 5 and active != 'shared'}" data-choices>
 		<select class="field__input" id="tour-year" aria-label="Jahr" autocomplete="off" th:unless="${active == 'planned'}" data-ridden>
 			<option value="">Alle Jahre</option>
 			<option th:each="year : ${filterYears}" th:value="${year}" th:text="${year}"></option>
@@ -70,6 +73,28 @@
 				</span>
 			</li>
 		</ul>
+	</div>
+</section>
+
+<section th:fragment="shared" aria-label="Geteilte Touren">
+	<div th:replace="~{:: listHead('shared', ${#lists.size(shared)})}"></div>
+	<div class="group">
+		<ul class="tour-list">
+			<li class="tour-list__item tour-list__item--shared" th:each="share : ${shared}" th:data-path="@{${share.target.path()}}">
+				<a class="tour-list__name" th:href="@{${share.target.path()}}" th:text="${share.name}"></a>
+				<span class="tour-list__distance" th:text="${@format.kilometers(share.distanceMeters)}"></span>
+				<button class="icon-button tour-list__copy" type="button" th:with="path=@{${share.path}}, link=${@site.address(path)}" th:data-copy-link="${link}"
+						th:aria-label="${'Link kopieren: ' + share.name}" title="Link kopieren">
+					<svg th:replace="~{fragments/share :: copyIcon}"></svg>
+				</button>
+				<span class="tour-list__detail">
+					<span th:text="${share.target.isTour ? 'Geplant' : 'Gefahren'}"></span>
+					<span th:text="${@format.since(share.createdAt)}"></span>
+					<span th:if="${share.showPictures}">mit Bildern</span>
+				</span>
+			</li>
+		</ul>
+		<p class="visually-hidden" role="status" data-copy-status></p>
 	</div>
 </section>
 
@@ -132,7 +157,7 @@
 
 <!--/* loaded after the page of a tour or a ride */-->
 <details th:fragment="rides" class="group disclosure">
-	<summary class="group__title group__bar" th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></summary>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('rides')}"></svg><span th:text="${'Fahrten (' + #lists.size(rides) + ')'}"></span></summary>
 	<p class="hint" th:if="${#lists.isEmpty(rides)}">Noch nicht gefahren.</p>
 	<ul class="tour-list" th:unless="${#lists.isEmpty(rides)}">
 		<th:block th:each="ride : ${rides}" th:with="title=${ride.startedAt == null ? ride.name : @format.date(ride.startedAt)}"><li th:replace="~{:: ride(${ride}, ${title}, true)}"></li></th:block>
@@ -140,7 +165,7 @@
 </details>
 
 <details th:fragment="plans" class="group disclosure" th:unless="${#lists.isEmpty(plans)}">
-	<summary class="group__title group__bar">Geplant als</summary>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('plans')}"></svg>Geplant als</summary>
 	<ul class="tour-list">
 		<li class="tour-list__item" th:each="plan : ${plans}" th:data-path="@{/touren/{id}(id=${plan.id})}">
 			<a class="tour-list__name" th:href="@{/touren/{id}(id=${plan.id})}" th:text="${plan.name}"></a>
@@ -183,8 +208,7 @@
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 	</header>
 	<section class="group" th:if="${#lists.size(tour.days) > 1}" aria-labelledby="days-title">
-		<h3 class="group__title" id="days-title" th:with="total=${tour.days[tour.days.size() - 1].number}, rest=${total - tour.days.size()}"
-			th:text="${total + ' Tage' + (rest == 0 ? '' : ', davon ' + rest + (rest == 1 ? ' Ruhetag' : ' Ruhetage'))}"></h3>
+		<h3 class="group__title" id="days-title" th:with="total=${tour.days[tour.days.size() - 1].number}, rest=${total - tour.days.size()}"><svg th:replace="~{fragments/icons :: section('days')}"></svg><span th:text="${total + ' Tage' + (rest == 0 ? '' : ', davon ' + rest + (rest == 1 ? ' Ruhetag' : ' Ruhetage'))}"></span></h3>
 		<ol class="places">
 			<li th:each="day, position : ${tour.days}">
 				<!--/* the script knows the colors, which are also on the map */-->
@@ -199,8 +223,9 @@
 			</li>
 		</ol>
 	</section>
+	<th:block th:replace="~{:: sharing}"></th:block>
 	<details class="group disclosure" th:unless="${#lists.isEmpty(tour.pois)}">
-		<summary class="group__title group__bar" th:text="${(tour.mode.name() == 'IMPORTED' ? 'POIs' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></summary>
+		<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('places')}"></svg><span th:text="${(tour.mode.name() == 'IMPORTED' ? 'POIs' : 'Vorgemerkt') + ' (' + #lists.size(tour.pois) + ')'}"></span></summary>
 		<p class="hint" th:if="${tour.mode.name() != 'IMPORTED'}">Die Route führt nicht dorthin. So viel länger wäre sie mit dem jeweiligen POI.</p>
 		<!--/* filled by the script, which also shows them on the map */-->
 		<ul class="pois__list" id="tour-pois"></ul>
@@ -210,7 +235,7 @@
 	<th:block th:if="${tour.bike.name() == 'MTB'}"><details th:replace="~{:: trails}"></details></th:block>
 	<th:block th:replace="~{:: pictures(${'/touren/' + tour.id})}"></th:block>
 	<details class="group disclosure" th:data-related="@{/touren/{id}/fahrten(id=${tour.id})}">
-		<summary class="group__title group__bar">Fahrten</summary>
+		<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('rides')}"></svg>Fahrten</summary>
 		<p class="hint" role="status">Wird geladen …</p>
 	</details>
 	<footer class="group tour-foot">
@@ -241,7 +266,7 @@
 	</header>
 
 	<section class="group" aria-labelledby="times-title">
-		<h3 class="group__title" id="times-title">Zeit</h3>
+		<h3 class="group__title" id="times-title"><svg th:replace="~{fragments/icons :: section('time')}"></svg>Zeit</h3>
 		<p class="hint" th:if="${ride == null}">Die Datei enthält keine Zeiten. Fahrzeit und Pausen sind deshalb nicht bekannt.</p>
 		<th:block th:if="${ride != null}">
 			<div class="timeline" aria-hidden="true">
@@ -256,8 +281,10 @@
 		</th:block>
 	</section>
 
+	<th:block th:replace="~{:: sharing}"></th:block>
 	<details class="group disclosure" th:if="${ride != null}">
 		<summary class="group__title group__bar">
+			<svg th:replace="~{fragments/icons :: section('pauses')}"></svg>
 			<span th:text="${'Pausen (' + #lists.size(ride.pauses) + ')'}"></span>
 			<span class="hint" th:unless="${#lists.isEmpty(ride.pauses)}" th:text="${'zusammen ' + @format.duration(ride.pausing())}"></span>
 		</summary>
@@ -287,10 +314,18 @@
 	</footer>
 </article>
 
+<!--/* tells at a glance who can see it, also while it is closed */-->
+<th:block th:fragment="sharing">
+	<details class="group disclosure" id="tour-share" th:unless="${user.isDemo()}" th:data-share="@{${target.path() + '/teilen'}}">
+		<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('share')}"></svg>Teilen <span class="hint share__state" data-share-state th:classappend="${share != null ? 'share__state--public' : ''}" th:text="${share != null ? 'Öffentlicher Link' : 'Nur du'}"></span></summary>
+		<div th:replace="~{fragments/share :: share}"></div>
+	</details>
+</th:block>
+
 <th:block th:fragment="pictures(path)" th:unless="${user.isDemo() and #lists.isEmpty(pictures)}">
 <!--/* open if they have just been changed */-->
 <details class="group disclosure" id="pictures" th:open="${picturesChanged}">
-	<summary class="group__title group__bar" th:text="${'Bilder (' + #lists.size(pictures) + ')'}"></summary>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('pictures')}"></svg><span th:text="${'Bilder (' + #lists.size(pictures) + ')'}"></span></summary>
 	<div class="message message--error" role="alert" th:if="${failedPictures != null and !#lists.isEmpty(failedPictures)}">
 		Kein lesbares Bild (JPEG oder PNG):
 		<ul><li th:each="file : ${failedPictures}" th:text="${file}"></li></ul>
@@ -323,7 +358,7 @@
 	</form>
 </details>
 <!--/* also opened from the map while the pictures are folded */-->
-<dialog class="dialog picture" id="picture" aria-label="Bild">
+<dialog class="dialog picture" id="picture" aria-label="Bild" th:fragment="pictureDialog">
 	<img class="picture__image" alt="">
 	<div class="picture__bar">
 		<p data-picture-text></p>
@@ -335,7 +370,7 @@
 </th:block>
 
 <details class="group disclosure" th:fragment="climbs">
-	<summary class="group__title group__bar" th:text="${'Anstiege (' + #lists.size(climbs) + ')'}"></summary>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('climbs')}"></svg><span th:text="${'Anstiege (' + #lists.size(climbs) + ')'}"></span></summary>
 	<p class="hint" th:if="${steepest == null}">Die Strecke enthält keine Höhen.</p>
 	<th:block th:if="${steepest != null}">
 		<button class="place place--steepest" type="button" th:data-from="${steepest.fromMeters}" th:data-to="${steepest.toMeters}">
@@ -357,15 +392,15 @@
 	</th:block>
 </details>
 
-<!--/* filled by the script */-->
-<details class="group disclosure" id="tour-surfaces" th:fragment="surfaces" hidden>
-	<summary class="group__title group__bar">Untergrund <span class="hint surfaces__short"></span></summary>
+<!--/* filled by the script, closed unless the page sets "opened" */-->
+<details class="group disclosure" id="tour-surfaces" th:fragment="surfaces" th:open="${opened}" hidden>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('surfaces')}"></svg>Untergrund <span class="hint surfaces__short"></span></summary>
 	<p class="hint" data-surfaces-pending hidden>Wegelust sucht noch die passenden Wege. Der Untergrund erscheint hier von selbst.</p>
 </details>
 
-<!--/* filled by the script, for mountain bikes */-->
-<details class="group disclosure" id="tour-trails" th:fragment="trails" hidden>
-	<summary class="group__title group__bar">Trails <span class="hint surfaces__hardest"></span></summary>
+<!--/* filled by the script, for mountain bikes, closed unless the page sets "opened" */-->
+<details class="group disclosure" id="tour-trails" th:fragment="trails" th:open="${opened}" hidden>
+	<summary class="group__title group__bar"><svg th:replace="~{fragments/icons :: section('trails')}"></svg>Trails <span class="hint surfaces__hardest"></span></summary>
 </details>
 
 <th:block th:fragment="actions(path, title)">

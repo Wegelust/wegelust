@@ -1,2 +1,4 @@
+# shared tours tell on their own that they must not be listed, for that they have to be read
 User-agent: *
 Disallow: /
+Allow: /geteilt/

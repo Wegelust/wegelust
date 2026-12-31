@@ -73,8 +73,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		/** The parts of the route without any place. */
 		gapLines: [],
 	}));
-	const rememberedSection = document.querySelector("#remembered");
-	const rememberedList = document.querySelector("#remembered-list");
+	// a shared tour has no planner
+	const rememberedSection = document.querySelector("#remembered") ?? element("section", "");
+	const rememberedList = document.querySelector("#remembered-list") ?? element("ul", "");
 
 	let route = null;
 	let remembered = [];

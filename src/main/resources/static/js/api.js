@@ -62,6 +62,7 @@ export async function calculateRoute(body, signal) {
 	}
 }
 export const loadTour = (id) => request(`/api/tours/${id}`);
+export const isTourShared = async (id) => (await request(`/api/shares/tours/${id}`)).shared;
 /** A new route along an imported tour or a ride, which has the given path. */
 export const createDraft = (path) =>
 	request(path.replace("/touren", "/api/tours").replace("/aufzeichnungen", "/api/recordings") + "/draft", { method: "POST" });
@@ -88,6 +89,7 @@ function keptLines(url) {
 }
 export const tourLines = keptLines("/api/tours/lines");
 export const recordingLines = keptLines("/api/recordings/lines");
+export const sharedLines = keptLines("/api/shares/lines");
 export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);

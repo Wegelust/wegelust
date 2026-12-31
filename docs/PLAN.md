@@ -343,6 +343,18 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 - Phase 6: Bilder und der Import von Komoot sind fertig, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md).
 - Zu Phase 7: Rundreisen über mehrere Tage.
 
+## Teilen
+
+- [x] Touren und Fahrten bekommen auf Wunsch einen öffentlichen Link. Wer ihn kennt, sieht die Strecke ohne Konto und kann sie als GPX herunterladen.
+- [x] „Teilen“ lässt sich bei der Tour aufklappen, bei Fahrten unter der Zeit. Auch zugeklappt steht dort, ob nur du sie siehst.
+- [x] Es gibt immer nur einen Link. Endet er, gilt er nie wieder, ein neuer lautet anders. Er endet auch mit der Tour, und solange das Konto gesperrt ist.
+- [x] Das Formular fragt, was zusätzlich sichtbar sein soll. Ein Haken gibt also immer etwas frei, anfangs ist keiner gesetzt. Start und Ziel sind einzeln wählbar. Um sie liegt ein Kreis mit 1200 m Radius, dessen Mitte zufällig um bis zu 500 m versetzt ist. Die Linie beginnt erst, wo sie ihn verlässt. Er gilt für alle Links, sonst ließe sich der Ort aus den Überschneidungen ableiten. Gespeichert ist nur die versetzte Mitte. Auslaufende Punkte am Ende der Linie zeigen, dass dort etwas fehlt. Geschnitten wird auf dem Server, auch Zahlen, Anstiege, Orte und Bilder verraten nichts. Führt die Strecke unterwegs noch einmal am Start vorbei, bleibt das sichtbar.
+- [x] Bilder sind anfangs verborgen. Werden sie gezeigt, dann alle außer denen vom verborgenen Start und Ziel. Bei Bildern ohne Standort ist das nicht erkennbar, deshalb bittet das Formular, vorher nachzusehen.
+- [x] Von Fahrten ist der Tag sichtbar, aber keine Uhrzeit und keine Pausen. Die Punkte aufgezeichneter Linien haben gleiche Abstände, damit sie weder Pausen noch Tempo verraten. Das GPX enthält nur Name, Strecke und Höhe.
+- [x] „Geteilt“ steht unter „Touren“ neben „Gefahren“ und „Geplant“ und listet beide Arten auf, solange es öffentliche Links gibt. Jeder Link lässt sich dort direkt kopieren. Danach weht etwas zur Jahreszeit davon: Blüten, Blätter oder Schnee.
+- [x] Beim Bearbeiten einer geteilten Tour steht neben „Speichern“, dass andere die Änderungen sofort sehen.
+- Das gemeinsame Testkonto kann nicht teilen.
+
 ## Datenschutz
 
 Orte, Routen und die Suche nach Adressen kommen vom eigenen Server, dafür geht keine Position und kein Suchtext an andere. Von Geofabrik lädt er nur ganze Regionen.

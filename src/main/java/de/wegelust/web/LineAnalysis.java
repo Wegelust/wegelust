@@ -23,8 +23,12 @@ class LineAnalysis {
 	}
 
 	Result of(SignedInUser user, List<Coordinate> line) {
+		return of(user.id(), line);
+	}
+
+	Result of(long userId, List<Coordinate> line) {
 		ElevationProfile profile = ElevationProfile.of(line);
-		Settings rules = settings.get(user.id());
+		Settings rules = settings.get(userId);
 		return new Result(profile.steepest().orElse(null), profile.slopes(),
 			profile.climbs(rules.climbMinLengthMeters(), rules.climbMinGradientPercent() / 100));
 	}

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Geteilte Strecke')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<div class="entry__form">
+		<h2 class="group__title">Dieser Link gilt nicht mehr</h2>
+		<p>Die Strecke wird nicht mehr geteilt. Frag die Person, von der du den Link hast, nach einem neuen.</p>
+	</div>
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
+</main>
+</body>
+</html>
