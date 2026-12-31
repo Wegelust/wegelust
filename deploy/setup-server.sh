@@ -68,6 +68,10 @@ fi
 echo "vm.swappiness = 10" > /etc/sysctl.d/90-wegelust.conf
 sysctl -q -p /etc/sysctl.d/90-wegelust.conf
 
+echo "Logs"
+install -D -m 644 "$source/journald.conf" /etc/systemd/journald.conf.d/wegelust.conf
+systemctl restart systemd-journald
+
 echo "Users"
 add_user() {
   local name="$1" key="$2"

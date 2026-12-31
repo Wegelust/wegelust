@@ -25,11 +25,9 @@ services:
     read_only: true
     mem_limit: 256m
     cpus: 2
+    # They outlive the containers, and are deleted after 14 days, see journald.conf.
     logging: &logging
-      driver: json-file
-      options:
-        max-size: 10m
-        max-file: "3"
+      driver: journald
 
   app:
     restart: unless-stopped

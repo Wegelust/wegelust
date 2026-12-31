@@ -80,7 +80,7 @@ Der Admin sieht in der Oberfläche keine Touren anderer. Den letzten Admin kann 
 | `map_key` | neu: API-Key von Esri mit Ablaufdatum |
 | `region`, `place` | neu, ohne Nutzer, siehe unten |
 
-Wird ein Account gelöscht, verschwinden alle seine Zeilen. Logs enthalten weder Koordinaten noch Tokens, das gilt auch für die Fehlermeldungen von BRouter. Einzige Ausnahme ist der Link für den ersten Admin.
+Wird ein Account gelöscht, verschwinden alle seine Zeilen. Logs sind höchstens 14 Tage alt, auch über Deployments hinweg. Sie enthalten weder Koordinaten noch Tokens, das gilt auch für die Fehlermeldungen von BRouter. Einzige Ausnahme ist der Link für den ersten Admin.
 
 ## Testnutzer
 
@@ -256,6 +256,7 @@ Bis Phase F abgeschlossen ist, verlangt Caddy ein gemeinsames Passwort (Basic Au
 | `.github/workflows/deploy.yml` | Deployment, von Hand gestartet |
 | `deploy/compose.yaml` | Dienste auf dem Server |
 | `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt |
+| `deploy/journald.conf` | Logs aller Container im Journal, nach spätestens 14 Tagen gelöscht |
 | `deploy/setup-server.sh` | Einrichtung des Servers |
 
 ### Ablauf der Action
@@ -335,7 +336,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 4. Dateien kopieren und das Skript in einer Sitzung als root ausführen, die offen bleibt. Es prüft die Schlüssel und zeigt am Ende, was noch zu tun ist, und einmalig das Passwort für die ganze Seite:
 
    ```
-   scp deploy/setup-server.sh scripts/download-segments.sh root@SERVER:
+   scp deploy/setup-server.sh deploy/journald.conf scripts/download-segments.sh root@SERVER:
    ssh root@SERVER
    DOMAIN=wegelust.de ADMIN_KEY="ssh-ed25519 …" DEPLOY_KEY="ssh-ed25519 …" ./setup-server.sh
    ```
