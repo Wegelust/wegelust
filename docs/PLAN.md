@@ -21,7 +21,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
 | Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md). |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
-| Betrieb | Später auf einem Synology DS720+, nur für eine Person | Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl. |
+| Betrieb | Auf einem Server mit 4 Kernen und 8 GB RAM für rund 10 Leute, siehe [ONLINE.md](ONLINE.md) | Knapp ist die Rechenzeit von BRouter, nicht der Speicher. Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl, und berechnete Abschnitte geplanter Routen bleiben im Speicher. |
 | Name | Wegelust, bis Ende 2026 Radtour. Package, Klassen, Maven, Konfiguration (`WEGELUST_*`), Datenbank und Docker-Volumes heißen `wegelust`. Nur die Schlüssel im Browser behalten `radtour`. | Der Name lädt zum Entdecken ein. Kartenausschnitt und gemerkter Garmin-Ordner bleiben im Browser erhalten. |
 | Logo | Ein Herz auf zwei Rädern, 12° nach vorn geneigt, in der Navigation (`layout.html`) als `favicon.svg` und in der Vorschau von Links (`social-preview.png`) | Das Rad fehlt im Namen, deshalb zeigt es das Logo. |
 | Technik | Java 25 LTS, Spring Boot 4.2, Maven Wrapper, Flyway, Testcontainers | UI auf Deutsch, Code auf Englisch. |
@@ -122,6 +122,7 @@ Schritt 2: Planen verlassen
 - [x] Keine Abfrage ohne Änderungen oder mit weniger als 2 Wegpunkten. Nicht übernommene Vorschläge verfallen.
 - [x] „Abbrechen“ neben „Speichern“. „Verwerfen“ im Dialog danach bleibt in der Planung: Eine neue Route beginnt von vorn, eine gespeicherte Tour hat wieder ihren gespeicherten Stand.
 - [x] Ändert sich eine Route, während sie berechnet wird, endet die alte Berechnung auch auf dem Server. BRouter lässt sich nicht stoppen, deshalb nutzt die neue Route die Abschnitte mit, die schon berechnet werden.
+- [x] Nach einer Änderung berechnet BRouter nur die neuen Abschnitte zwischen zwei Wegpunkten. Die anderen merkt sich der Server bis zehn Minuten nach der letzten Nutzung, zusammen höchstens eine Million Punkte (rund 65 MB).
 - [x] Nach dem Speichern erscheint die Tour ausgewählt unter Touren
 
 Schritt 3: Touren auf der Karte
@@ -239,7 +240,7 @@ Rechenzeit, gemessen am 29.12.2026 auf dem Entwicklungsrechner für eine Strecke
 
 Die Alternativen von BRouter sind damit zu langsam, eigene Zwischenpunkte dagegen schnell: fünf Wege hatten 335 bis 399 km und 2171 bis 3559 hm. Die Suche bekommt eine eigene, konfigurierbare Rechenzeit (Standard: 60 s, unabhängig von „Auf gut Glück“) und nutzt sie, um mehr Wege zu vergleichen und die besten weiter zu verbessern.
 
-Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tagen. Auf dem Synology ist noch nichts gemessen.
+Die ganze Berechnung dauerte 36 bis 50 s, auch für Karlsruhe–Hamburg in 8 Tagen. Auf dem Server ist noch nichts gemessen.
 
 Tests: Wahl der Tagesgrenzen, der Ruhetage und der Alternativen als Unit-Tests ohne Netz, `/api/trips` und das Speichern der Tage im `WebIntegrationTest`.
 

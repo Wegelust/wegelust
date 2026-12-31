@@ -1,6 +1,6 @@
 package de.wegelust.routing;
 
-import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.AsyncCache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
@@ -36,8 +36,8 @@ public class RouteService {
 	/** Between the waypoints, as the crow flies. */
 	private static final double MAX_METERS = 5_000_000;
 	private static final Duration MAX_DURATION = Duration.ofMinutes(2);
-	/** Others are calculated again, that is hardly noticeable. */
-	private static final Duration WORTH_KEEPING = Duration.ofMillis(500);
+	/** About 65 MB. A route of 100 km has 4,600. */
+	private static final int MAX_REMEMBERED_POINTS = 1_000_000;
 	private static final RoutingProvider.Leg GIVEN_UP = new RoutingProvider.Leg(List.of(), 0);
 
 	private final RoutingProvider provider;
@@ -58,11 +58,15 @@ public class RouteService {
 	private final AtomicReference<@Nullable Object> givenUp = new AtomicReference<>();
 
 	/**
-	 * Legs of planned routes that are being calculated, or took long. BRouter can not be stopped, so whoever changes a route
-	 * would otherwise wait for the same legs twice.
+	 * Legs of planned routes, so that a change only calculates those that are new. They are already shared while they are being
+	 * calculated, because BRouter can not be stopped. Failed ones are not kept.
 	 */
-	private final Cache<LegKey, CompletableFuture<RoutingProvider.Leg>> plannedLegs = Caffeine.newBuilder()
-		.expireAfterWrite(Duration.ofMinutes(10)).maximumSize(50).build();
+	private final AsyncCache<LegKey, RoutingProvider.Leg> plannedLegs = Caffeine.newBuilder()
+		.expireAfterAccess(Duration.ofMinutes(10))
+		.maximumWeight(MAX_REMEMBERED_POINTS).weigher((LegKey _, RoutingProvider.Leg leg) -> leg.coordinates().size())
+		// makes room at once, not some time later
+		.executor(Runnable::run)
+		.buildAsync();
 
 	@Autowired
 	RouteService(RoutingProvider provider, WegelustProperties properties) {
@@ -334,16 +338,9 @@ public class RouteService {
 		if (known != null) {
 			return known;
 		}
-		long start = System.nanoTime();
 		try {
-			RoutingProvider.Leg leg = provider.route(key.from(), key.to(), key.profile());
-			if (System.nanoTime() - start < WORTH_KEEPING.toNanos()) {
-				plannedLegs.asMap().remove(key, own);
-			}
-			own.complete(leg);
+			own.complete(provider.route(key.from(), key.to(), key.profile()));
 		} catch (Throwable e) {
-			// the next one tries it again
-			plannedLegs.asMap().remove(key, own);
 			own.completeExceptionally(e);
 		}
 		return own;
@@ -374,6 +371,11 @@ public class RouteService {
 			}
 			throw e;
 		}
+	}
+
+	/** For tests, in which the same leg has different answers. */
+	public void forgetLegs() {
+		plannedLegs.synchronous().invalidateAll();
 	}
 
 	private record LegKey(Coordinate from, Coordinate to, BikeProfile profile) {
