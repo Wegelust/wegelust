@@ -39,6 +39,9 @@ services:
       SERVER_FORWARD_HEADERS_STRATEGY: native
       SERVER_SERVLET_SESSION_COOKIE_SECURE: "true"
       JAVA_TOOL_OPTIONS: -Xmx1g
+      # Not published and unknown to Caddy, for the monitoring in the repository wegelust-ops.
+      MANAGEMENT_SERVER_PORT: 8081
+      MANAGEMENT_ENDPOINTS_WEB_EXPOSURE_INCLUDE: health,prometheus
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/wegelust
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?}
       WEGELUST_BASE_URL: https://${DOMAIN:?}
@@ -54,7 +57,7 @@ services:
       - places:/places
       # only to show how old they are
       - ${SEGMENTS_DIRECTORY:-./segments4}:/segments:ro
-    networks: [public, internal]
+    networks: [public, internal, metrics]
     depends_on:
       postgres:
         condition: service_healthy
@@ -62,7 +65,7 @@ services:
         condition: service_healthy
     healthcheck:
       # the image has no curl
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8081 && printf 'GET /actuator/health HTTP/1.0\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
       interval: 10s
       timeout: 5s
       retries: 3
@@ -122,6 +125,10 @@ networks:
     enable_ipv6: true
   # not connected to the internet
   internal:
+    internal: true
+  # The monitoring joins it, so that it reaches the app but not the database.
+  metrics:
+    name: wegelust-metrics
     internal: true
 
 volumes:
