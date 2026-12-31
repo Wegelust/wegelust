@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Public links to tours and rides. */
@@ -291,6 +292,27 @@ class ShareTest {
 
 	private String page(String path) throws Exception {
 		return mvc.perform(get(path)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+	}
+
+	/** Tours and rides are in one list, which does not exist as long as nothing is shared. */
+	@Test
+	void everythingSharedIsInOneList() throws Exception {
+		mvc.perform(get("/touren/geteilt").with(user(anna))).andExpect(redirectedUrl("/touren"));
+		String none = mvc.perform(get("/touren").with(user(anna))).andReturn().getResponse().getContentAsString();
+		assertThat(none).contains("data-shares=\"false\"").containsOnlyOnce("href=\"/touren/geteilt\"");
+
+		String tourLink = share(Share.Target.tour(tour), "showStart", "showEnd");
+		String rideLink = share(Share.Target.recording(ride), "showStart", "showEnd", "showPictures");
+		SignedInUser ben = new SignedInUser(users.insert("ben", "", Role.USER), "ben", Role.USER, false, null);
+		mvc.perform(get("/touren/geteilt").with(user(ben))).andExpect(redirectedUrl("/touren"));
+		mvc.perform(get("/api/shares/lines").with(user(ben))).andExpect(jsonPath("$.features", hasSize(0)));
+
+		String list = mvc.perform(get("/touren/geteilt").with(user(anna))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+		assertThat(list).contains("data-shares=\"true\"", "data-path=\"/touren/" + tour + "\"", "data-path=\"/aufzeichnungen/" + ride + "\"",
+			"seit heute").containsOnlyOnce(">mit Bildern<").containsSubsequence("Frühe Runde", rideLink + "\"", "Zur Burg", tourLink + "\"");
+		mvc.perform(get("/api/shares/lines").with(user(anna))).andExpect(jsonPath("$.features", hasSize(2)))
+			.andExpect(jsonPath("$.features[0].properties.paths[0]").value("/touren/" + tour))
+			.andExpect(jsonPath("$.features[1].properties.paths[0]").value("/aufzeichnungen/" + ride));
 	}
 
 	@Test

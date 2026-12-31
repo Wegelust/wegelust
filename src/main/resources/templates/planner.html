@@ -6,7 +6,7 @@
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}">
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}" th:data-shares="${hasShares}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">

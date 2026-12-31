@@ -21,6 +21,7 @@
 	</div>
 	<th:block th:case="'planned'"><section th:replace="~{:: planned}"></section></th:block>
 	<th:block th:case="'ridden'"><section th:replace="~{:: ridden}"></section></th:block>
+	<th:block th:case="'shared'"><section th:replace="~{:: shared}"></section></th:block>
 	<th:block th:case="'tour'"><article th:replace="~{:: tour}"></article></th:block>
 	<th:block th:case="'recording'"><article th:replace="~{:: recording}"></article></th:block>
 </div>
@@ -30,11 +31,13 @@
 		<div class="switch__options">
 			<a class="switch__option" th:href="@{/aufzeichnungen}" th:attrappend="aria-current=${active == 'ridden' ? 'page' : null}"><span>Gefahren</span></a>
 			<a class="switch__option" th:href="@{/touren}" th:attrappend="aria-current=${active == 'planned' ? 'page' : null}"><span>Geplant</span></a>
+			<!--/* only as long as something is shared. The script knows whether that has changed, so the placeholder always has it. */-->
+			<a class="switch__option" th:if="${hasShares or active == null}" th:href="@{/touren/geteilt}" th:attrappend="aria-current=${active == 'shared' ? 'page' : null}" data-shared-list><span>Geteilt</span></a>
 		</div>
 	</nav>
 	<input class="field__input" type="search" id="tour-search" autocomplete="off" placeholder="Nach Namen suchen"
 		   aria-label="Nach Namen suchen" th:if="${count > 5}">
-	<div class="tour-filter__choices" th:if="${count > 5}">
+	<div class="tour-filter__choices" th:if="${count > 5 and active != 'shared'}" data-choices>
 		<select class="field__input" id="tour-year" aria-label="Jahr" autocomplete="off" th:unless="${active == 'planned'}" data-ridden>
 			<option value="">Alle Jahre</option>
 			<option th:each="year : ${filterYears}" th:value="${year}" th:text="${year}"></option>
@@ -70,6 +73,28 @@
 				</span>
 			</li>
 		</ul>
+	</div>
+</section>
+
+<section th:fragment="shared" aria-label="Geteilte Touren">
+	<div th:replace="~{:: listHead('shared', ${#lists.size(shared)})}"></div>
+	<div class="group">
+		<ul class="tour-list">
+			<li class="tour-list__item tour-list__item--shared" th:each="share : ${shared}" th:data-path="@{${share.target.path()}}">
+				<a class="tour-list__name" th:href="@{${share.target.path()}}" th:text="${share.name}"></a>
+				<span class="tour-list__distance" th:text="${@format.kilometers(share.distanceMeters)}"></span>
+				<button class="icon-button tour-list__copy" type="button" th:with="path=@{${share.path}}, link=${@site.address(path)}" th:data-copy-link="${link}"
+						th:aria-label="${'Link kopieren: ' + share.name}" title="Link kopieren">
+					<svg th:replace="~{fragments/share :: copyIcon}"></svg>
+				</button>
+				<span class="tour-list__detail">
+					<span th:text="${share.target.isTour ? 'Geplant' : 'Gefahren'}"></span>
+					<span th:text="${@format.since(share.createdAt)}"></span>
+					<span th:if="${share.showPictures}">mit Bildern</span>
+				</span>
+			</li>
+		</ul>
+		<p class="visually-hidden" role="status" data-copy-status></p>
 	</div>
 </section>
 

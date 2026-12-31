@@ -1,4 +1,4 @@
-import { loadRecording, loadTour, recordingLines, tourLines } from "./api.js";
+import { loadRecording, loadTour, recordingLines, sharedLines, tourLines } from "./api.js";
 import { ROUTE_COLOR, TOUR_COLORS } from "./colors.js";
 import { formatKilometers } from "./format.js";
 
@@ -14,14 +14,18 @@ const MAX_CHOICE = 10;
 const NEAR_ZOOM = 13;
 const ZOOM_STEP = 2.5;
 
-const toLine = (paths) => ({ id, properties, geometry }) => ({
-	id, name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
+/** `path` is that of the tour or the ride whose line this is. */
+const toLine = (path, paths) => ({ id, properties, geometry }) => ({
+	id, path: path(id, properties), name: properties.name, color: TOUR_COLORS[properties.color], coordinates: geometry.coordinates, paths: paths(id, properties),
 	rides: properties.rides, distance: properties.distance,
 });
 /** Each kind of tours has its lines. Rides along the same way share one, so a line has the paths of all its entries. */
 const KINDS = {
-	planned: { source: tourLines, toLine: toLine((id) => [`/touren/${id}`]), list: "/touren" },
-	ridden: { source: recordingLines, toLine: toLine((_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)), list: "/aufzeichnungen" },
+	planned: { source: tourLines, toLine: toLine((id) => `/touren/${id}`, (id) => [`/touren/${id}`]) },
+	ridden: {
+		source: recordingLines, toLine: toLine((id) => `/aufzeichnungen/${id}`, (_, { rides }) => rides.map((id) => `/aufzeichnungen/${id}`)),
+	},
+	shared: { source: sharedLines, toLine: toLine((_, { paths }) => paths[0], (_, { paths }) => paths) },
 };
 
 /**
@@ -47,8 +51,6 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	let preview = null;
 	/** The paths of the entries that are left by a filter, null for all. Lines without any of them are not shown. */
 	let filter = null;
-	/** The path of the shown list. */
-	let list = null;
 	let highlighted = null;
 	/** The popup that asks which one of several lines is meant. */
 	let choice = null;
@@ -201,7 +203,7 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	/** Replaces the previewed line as soon as all its points are there, those of the overview are only close to the way. */
 	async function showExactly(line) {
 		// a common line is that of one of the rides, which is not always the first in the list
-		const tour = line && !selected && await load(`${list}/${line.id}`).catch(() => null);
+		const tour = line && !selected && await load(line.path).catch(() => null);
 		if (tour && preview && !selected && line === activeLine()) {
 			routeMap.setRoute(tour.coordinates);
 		}
@@ -338,19 +340,18 @@ export function createTourLines(routeMap, panel, { onPreview, onBackground }) {
 	return {
 		load,
 		forgetRecordings,
-		/** Shows the current "planned" or "ridden" tours. Has to be called again after they have changed. */
+		/** Shows the current "planned", "ridden" or "shared" tours. Has to be called again after they have changed. */
 		async show(kind) {
 			visible = true;
 			highlight(null);
 			const current = ++loading;
-			const { source, toLine, list: path } = KINDS[kind];
+			const { source, toLine } = KINDS[kind];
 			const use = (loaded) => {
 				if (loaded !== data) {
 					data = loaded;
 					lines = data.features.map(toLine);
 					applyFilter();
 				}
-				list = path;
 				showActive();
 				showRides();
 				showExactly(activeLine());

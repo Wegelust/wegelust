@@ -44,8 +44,8 @@ const NOTICES = ["#settings-notice", "#services-state", "#administration-state"]
 const PARENT_PATHS = { import: "/import", settings: "/einstellungen" };
 const ACCOUNT = "/konto";
 const KOMOOT_TOURS = "/import/komoot/touren";
-/** There is a list of planned and one of ridden tours. */
-const LISTS = { planned: "/touren", ridden: "/aufzeichnungen" };
+/** There is a list of planned and one of ridden tours, and one of both with a public link. */
+const LISTS = { planned: "/touren", ridden: "/aufzeichnungen", shared: "/touren/geteilt" };
 /** Covers the list of the ridden tours. */
 const ACHIEVEMENTS = "/erfolge";
 /** What the panel of the tours contains for a path. */
@@ -61,6 +61,9 @@ function parse(path) {
 	}
 	if (path === ACHIEVEMENTS) {
 		return { path, view: "tours", id: null, kind: "ridden", selected: false, achievements: true };
+	}
+	if (path === LISTS.shared) {
+		return { path, view: "tours", id: null, kind: "shared", selected: false };
 	}
 	const edited = path.match(/^\/touren\/(\d+)\/bearbeiten$/);
 	if (edited) {
@@ -116,7 +119,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const komootImport = komootBlock && setupKomootImport(komootBlock, panels["komoot-tours"], document.querySelector("#komoot-map"),
 		{ onRead: showKomootTours, onImported: somethingImported });
 	const achievements = setupAchievements(panels.tours, document.querySelector("#map"));
-	setupShare(panels.tours);
+	setupShare(panels.tours, { onChange: showBackLink });
 	const preferences = setupPreferences();
 	setupMapSettings({
 		onChange({ scrolling, mapStyle }) {
@@ -131,6 +134,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	let content = current.view === "tours" ? contentPath(current) : null;
 	/** The paths of the only rides in the list, after their common line has been clicked. Null for all. */
 	let group = null;
+	/** Whether the selected tour was opened from the list of the shared ones, which is where it leads back to. */
+	let fromShared = false;
 	/** Search, group and scroll position of the lists, to find them unchanged after looking at a tour. */
 	const listStates = {};
 	/** Where to go once the dialog is answered. */
@@ -229,6 +234,9 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 					document.querySelector(selector)?.replaceWith(notice);
 				}
 			});
+			if (page.body.dataset.shares) {
+				document.body.dataset.shares = page.body.dataset.shares;
+			}
 			return {
 				url: response.url, path: new URL(response.url).pathname, element: page.querySelector(content),
 				satelliteUrl: page.body.dataset.satelliteUrl,
@@ -249,10 +257,24 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 	}
 
+	/** The list of the shared tours only exists as long as there are any. */
+	const hasShares = () => document.body.dataset.shares === "true";
+	const listOfSelected = () => LISTS[fromShared && hasShares() ? "shared" : current.kind];
+
+	function showBackLink() {
+		const link = panels.tours.querySelector(".tour-head__back");
+		if (link && fromShared) {
+			const list = listOfSelected();
+			link.setAttribute("href", list);
+			link.textContent = `← ${{ [LISTS.shared]: "Geteilt", [LISTS.ridden]: "Gefahren", [LISTS.planned]: "Geplant" }[list]}`;
+		}
+	}
+
 	function showContent({ path, element }) {
 		const hadFocus = panels.tours.contains(document.activeElement);
 		document.querySelector("#tours-content").replaceWith(element);
 		content = path;
+		showBackLink();
 		if (hadFocus) {
 			// what had the focus is gone
 			panels.tours.focus({ preventScroll: true });
@@ -263,6 +285,13 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	function showSkeleton({ path }) {
 		const element = document.querySelector("#tours-skeleton").content.firstElementChild.cloneNode(true);
 		[...element.querySelectorAll(".switch__option")].find((option) => option.getAttribute("href") === path).setAttribute("aria-current", "page");
+		if (!hasShares()) {
+			element.querySelector("[data-shared-list]").remove();
+		}
+		if (path === LISTS.shared) {
+			// usually they are few
+			element.querySelectorAll("#tour-search, [data-choices]").forEach((field) => field.remove());
+		}
 		element.querySelectorAll("input, select").forEach((field) => {
 			field.disabled = true;
 		});
@@ -388,6 +417,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		rememberList();
 		const previous = current;
 		current = target;
+		if (target.view !== "tours" || !target.selected) {
+			fromShared = false;
+		} else if (previous.kind === "shared") {
+			fromShared = true;
+		}
 		showImport(null);
 		if (target.view === "tours" && toursVisible() && content === contentPath(target)
 			&& Boolean(previous.achievements) !== Boolean(target.achievements)) {
@@ -461,6 +495,12 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		const next = loaded ?? await load(contentPath(target));
 		if (navigation !== navigations) {
 			return;
+		}
+		if (next && target.kind === "shared" && next.path !== target.path) {
+			// nothing is shared any longer
+			target = parse(next.path);
+			current = target;
+			history.replaceState(null, "", target.path);
 		}
 		if (!toursVisible()) {
 			planner.close();
@@ -797,7 +837,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				lines.closePreview();
 			}
 		} else if (!deselectPlace()) {
-			navigate(parse(LISTS[current.kind]), true);
+			navigate(parse(listOfSelected()), true);
 		}
 	});
 

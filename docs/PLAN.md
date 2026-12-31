@@ -351,6 +351,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 - [x] Das Formular fragt, was zusätzlich sichtbar sein soll. Ein Haken gibt also immer etwas frei, anfangs ist keiner gesetzt. Start und Ziel sind einzeln wählbar. Um sie liegt ein Kreis mit 1200 m Radius, dessen Mitte zufällig um bis zu 500 m versetzt ist. Die Linie beginnt erst, wo sie ihn verlässt. Er gilt für alle Links, sonst ließe sich der Ort aus den Überschneidungen ableiten. Gespeichert ist nur die versetzte Mitte. Auslaufende Punkte am Ende der Linie zeigen, dass dort etwas fehlt. Geschnitten wird auf dem Server, auch Zahlen, Anstiege, Orte und Bilder verraten nichts. Führt die Strecke unterwegs noch einmal am Start vorbei, bleibt das sichtbar.
 - [x] Bilder sind anfangs verborgen. Werden sie gezeigt, dann alle außer denen vom verborgenen Start und Ziel. Bei Bildern ohne Standort ist das nicht erkennbar, deshalb bittet das Formular, vorher nachzusehen.
 - [x] Von Fahrten ist der Tag sichtbar, aber keine Uhrzeit und keine Pausen. Die Punkte aufgezeichneter Linien haben gleiche Abstände, damit sie weder Pausen noch Tempo verraten. Das GPX enthält nur Name, Strecke und Höhe.
+- [x] „Geteilt“ steht unter „Touren“ neben „Gefahren“ und „Geplant“ und listet beide Arten auf, solange es öffentliche Links gibt. Jeder Link lässt sich dort direkt kopieren.
 - [x] Beim Bearbeiten einer geteilten Tour steht neben „Speichern“, dass andere die Änderungen sofort sehen.
 - Das gemeinsame Testkonto kann nicht teilen.
 

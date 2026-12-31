@@ -25,6 +25,7 @@ import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.share.Share;
 import de.wegelust.share.ShareRepository;
+import de.wegelust.share.SharedTour;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
@@ -173,6 +174,17 @@ class PageController {
 		model.addAttribute("tours", planned);
 		model.addAttribute("filterBikes", RideMonth.bikes(planned.stream().map(TourSummary::bike).toList()));
 		return toursPage("planned", user, model);
+	}
+
+	/** Tours and rides with a public link. The list only exists as long as there are any. */
+	@GetMapping("/touren/geteilt")
+	String shared(@AuthenticationPrincipal SignedInUser user, Model model) {
+		List<SharedTour> shared = shares.findAll(user.id());
+		if (shared.isEmpty()) {
+			return "redirect:/touren";
+		}
+		model.addAttribute("shared", shared);
+		return toursPage("shared", user, model);
 	}
 
 	@GetMapping("/aufzeichnungen")

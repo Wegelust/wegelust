@@ -14,6 +14,10 @@ public record Share(String token, long userId, @Nullable Long tourId, @Nullable 
 					boolean showPictures, Instant createdAt) {
 
 	public String path() {
+		return path(token);
+	}
+
+	static String path(String token) {
 		return "/geteilt/" + token;
 	}
 

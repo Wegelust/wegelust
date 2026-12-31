@@ -97,6 +97,7 @@ class ShareController {
 		Share share = shares.find(user.id(), target).orElse(null);
 		model.addAttribute("target", target);
 		model.addAttribute("share", share);
+		model.addAttribute("hasShares", shares.existsAny(user.id()));
 		model.addAttribute("options", share == null ? Options.DEFAULTS : share.options());
 		model.addAttribute("endsAtStart", VisibleLine.endsAtStart(line));
 	}

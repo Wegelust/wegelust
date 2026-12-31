@@ -2,13 +2,13 @@
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
 <body>
 <!--/* part of the page of a tour or a ride, and loaded again after creating or ending a link */-->
-<div class="share" id="share-content" th:fragment="share" th:data-shared="${share != null}">
+<div class="share" id="share-content" th:fragment="share" th:data-shared="${share != null}" th:data-shares="${hasShares}">
 	<p class="message message--error" role="alert" data-share-problem th:if="${tooShort}">Diese Strecke ist zu kurz, um Start und Ziel so zu verbergen.</p>
 	<th:block th:if="${share != null}">
 		<div class="copy" th:with="path=@{${share.path()}}, link=${@site.address(path)}">
 			<input class="field__input" type="text" readonly aria-label="Öffentlicher Link" id="share-link" th:value="${link}">
 			<button class="button copy__button" type="button" th:data-copy-link="${link}" aria-label="Link kopieren" title="Link kopieren">
-				<svg class="copy-icon" viewBox="0 0 20 20" aria-hidden="true"><g class="copy-icon__link"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v6.5A1.5 1.5 0 0 0 5 13h2"/></g><path class="copy-icon__done" d="m4 10.5 4 4 8-9"/></svg>
+				<svg class="copy-icon" th:fragment="copyIcon" viewBox="0 0 20 20" aria-hidden="true"><g class="copy-icon__link"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V5a1.5 1.5 0 0 0-1.5-1.5H5A1.5 1.5 0 0 0 3.5 5v6.5A1.5 1.5 0 0 0 5 13h2"/></g><path class="copy-icon__done" d="m4 10.5 4 4 8-9"/></svg>
 			</button>
 		</div>
 		<p class="visually-hidden" role="status" data-copy-status></p>

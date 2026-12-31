@@ -5,6 +5,7 @@ import org.springframework.stereotype.Repository;
 
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -29,6 +30,27 @@ public class ShareRepository {
 	public Optional<Share> find(long userId, Share.Target target) {
 		return jdbc.sql("select %s from share where user_id = :userId and %s = :id".formatted(COLUMNS, target.column()))
 			.param("userId", userId).param("id", target.id()).query(Share.class).optional();
+	}
+
+	/** Tours and rides, those that were shared last come first. */
+	public List<SharedTour> findAll(long userId) {
+		return jdbc.sql("""
+				select token, tour_id, recording_id, coalesce(tour.name, recording.name) as name,
+				  coalesce(tour.distance_meters, recording.distance_meters) as distance_meters, show_pictures, share.created_at
+				from share left join tour on tour.id = tour_id left join recording on recording.id = recording_id
+				where share.user_id = :userId order by share.created_at desc, token""")
+			.param("userId", userId)
+			.query((row, _) -> {
+				long tour = row.getLong("tour_id");
+				Share.Target target = row.wasNull() ? Share.Target.recording(row.getLong("recording_id")) : Share.Target.tour(tour);
+				return new SharedTour(target, Share.path(row.getString("token")), row.getString("name"), row.getDouble("distance_meters"),
+					row.getBoolean("show_pictures"), row.getTimestamp("created_at").toInstant());
+			})
+			.list();
+	}
+
+	public boolean existsAny(long userId) {
+		return jdbc.sql("select exists (select from share where user_id = :userId)").param("userId", userId).query(Boolean.class).single();
 	}
 
 	/** Creates the link, or changes what the existing one shows. The target has to belong to the user. */

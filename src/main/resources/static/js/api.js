@@ -89,6 +89,7 @@ function keptLines(url) {
 }
 export const tourLines = keptLines("/api/tours/lines");
 export const recordingLines = keptLines("/api/recordings/lines");
+export const sharedLines = keptLines("/api/shares/lines");
 export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);

@@ -118,6 +118,11 @@ public class Format {
 		return SHORT_DATE.format(instant.atZone(zone));
 	}
 
+	/** For example "seit 28.12.2026". */
+	public String since(Instant instant) {
+		return LocalDate.ofInstant(instant, zone).equals(LocalDate.now(zone)) ? "seit heute" : "seit " + shortDate(instant);
+	}
+
 	public String day(OffsetDateTime time) {
 		return DAY.format(time.atZoneSameInstant(zone));
 	}

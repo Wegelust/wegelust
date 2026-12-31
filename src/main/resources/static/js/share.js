@@ -6,10 +6,11 @@ const COPIED_MILLIS = 2000;
 const STATES = { true: "Öffentlicher Link", false: "Nur du" };
 
 /**
- * The section of a tour or a ride where its public link is created and ended. What others see can also be changed later, that is
- * saved at once and the link stays the same. Has to be set up before what handles all other forms of the panel.
+ * The section of a tour or a ride where its public link is created and ended, and the links in the list of everything that is
+ * shared. What others see can also be changed later, that is saved at once and the link stays the same. `onChange` is called
+ * when a link has been created or ended. Has to be set up before what handles all other forms of the panel.
  */
-export function setupShare(panel) {
+export function setupShare(panel, { onChange }) {
 	/** Changes are sent one after the other, so that the last one counts. */
 	let sending = Promise.resolve();
 	let copied = null;
@@ -43,6 +44,8 @@ export function setupShare(panel) {
 		const state = section.querySelector("[data-share-state]");
 		state.textContent = STATES[isShared];
 		state.classList.toggle("share__state--public", isShared);
+		document.body.dataset.shares = element.dataset.shares;
+		onChange();
 		if (hadFocus) {
 			// a new link is there to be copied
 			(element.querySelector("[data-copy-link]") ?? section.querySelector("summary")).focus({ preventScroll: true });
@@ -89,20 +92,38 @@ export function setupShare(panel) {
 		});
 	}
 
-	async function copyLink(section, copyButton) {
-		const announcement = section.querySelector("[data-copy-status]");
+	/** Returns whether that worked. */
+	async function copyLink(copyButton) {
+		const announcement = panel.querySelector("[data-copy-status]");
 		announcement.textContent = "";
 		try {
 			await navigator.clipboard.writeText(copyButton.dataset.copyLink);
 		} catch {
-			// ready to be copied with the keyboard
-			section.querySelector("#share-link")?.select();
-			return;
+			return false;
 		}
 		announcement.textContent = "Link kopiert";
+		// only the last one is in the clipboard
+		panel.querySelectorAll(".is-copied").forEach((other) => other.classList.remove("is-copied"));
 		copyButton.classList.add("is-copied");
 		clearTimeout(copied);
 		copied = setTimeout(() => copyButton.classList.remove("is-copied"), COPIED_MILLIS);
+		return true;
+	}
+
+	async function copyFromList(copyButton) {
+		const problem = document.querySelector("#tours-error");
+		problem.hidden = true;
+		if (!await copyLink(copyButton)) {
+			problem.textContent = "Der Link ließ sich nicht kopieren. Öffne die Tour und kopiere ihn unter „Teilen“.";
+			problem.hidden = false;
+		}
+	}
+
+	async function copyFromSection(section, copyButton) {
+		if (!await copyLink(copyButton)) {
+			// ready to be copied with the keyboard
+			section.querySelector("#share-link")?.select();
+		}
 	}
 
 	panel.addEventListener("click", ({ target }) => {
@@ -110,7 +131,11 @@ export function setupShare(panel) {
 		const copyButton = target.closest("[data-copy-link]");
 		const more = target.closest("[data-share-more]");
 		if (copyButton) {
-			copyLink(section, copyButton);
+			if (section) {
+				copyFromSection(section, copyButton);
+			} else {
+				copyFromList(copyButton);
+			}
 		} else if (more) {
 			const choice = section.querySelector("#share-ends");
 			choice.hidden = !choice.hidden;

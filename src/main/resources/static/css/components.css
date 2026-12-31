@@ -465,6 +465,11 @@ select.field__input {
 	}
 }
 
+/* no matter how long their names are */
+.tour-filter .switch__option {
+	flex: 1 1 0;
+}
+
 a.switch__option {
 	color: inherit;
 	text-decoration: none;
@@ -3276,6 +3281,21 @@ button.line-label {
 	font-size: var(--font-size-s);
 	color: var(--color-text-muted);
 	font-variant-numeric: tabular-nums;
+}
+
+.tour-list__item--shared {
+	grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.tour-list__copy {
+	align-self: start;
+	font: inherit;
+	/* in the middle of the first line without making it higher, and the symbol lines up with the content above */
+	margin: calc((1lh - 2rem) / 2) calc(-1 * var(--space-2) + 1px) calc((1lh - 2rem) / 2) 0;
+}
+
+.tour-list__copy.is-copied {
+	color: var(--color-sign-dark);
 }
 
 /* skeleton: bars where the texts of a list will be, only visible if loading takes long enough to notice */

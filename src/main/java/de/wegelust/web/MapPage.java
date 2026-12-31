@@ -8,6 +8,7 @@ import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.RememberedRepository;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
+import de.wegelust.share.ShareRepository;
 import de.wegelust.user.SignedInUser;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
@@ -29,10 +30,11 @@ class MapPage {
 	private final GarminService garmin;
 	private final ServiceNotices serviceNotices;
 	private final Geocoder places;
+	private final ShareRepository shares;
 
 	MapPage(WegelustProperties properties, SettingsRepository settings, RememberedRepository remembered, JsonMapper mapper,
 			ImportMap importMap, Version version, SatelliteImages satellite, GarminService garmin,
-			ServiceNotices serviceNotices, Geocoder places) {
+			ServiceNotices serviceNotices, Geocoder places, ShareRepository shares) {
 		this.properties = properties;
 		this.settings = settings;
 		this.remembered = remembered;
@@ -43,6 +45,7 @@ class MapPage {
 		this.garmin = garmin;
 		this.serviceNotices = serviceNotices;
 		this.places = places;
+		this.shares = shares;
 	}
 
 	/** Returns the name of the template. */
@@ -57,6 +60,7 @@ class MapPage {
 		model.addAttribute("serviceNotices", notices);
 		model.addAttribute("servicesNotice", ServiceNotices.summarize(notices).orElse(null));
 		model.addAttribute("view", view);
+		model.addAttribute("hasShares", shares.existsAny(user.id()));
 		model.addAttribute("settings", settings.get(user.id()));
 		model.addAttribute("defaults", Settings.DEFAULTS);
 		model.addAttribute("mapSettings", settings.getMap(user.id()));
