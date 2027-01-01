@@ -1,4 +1,5 @@
 import { updateSettings } from "./api.js";
+import { panelMessage } from "./reachability.js";
 
 /**
  * The groups with the rules for pauses and climbs and with the speed. Each of them is a form that only saves its own values.
@@ -66,7 +67,7 @@ export function setupPreferences() {
 				showSummary(form);
 				show(status, "Gespeichert.");
 			} catch (error) {
-				show(errorMessage, error.message);
+				show(errorMessage, panelMessage(error, "Nicht gespeichert."));
 			} finally {
 				buttons.forEach((button) => {
 					button.disabled = false;

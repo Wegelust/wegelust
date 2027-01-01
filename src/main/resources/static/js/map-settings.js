@@ -1,4 +1,5 @@
 import { updateMapSettings } from "./api.js";
+import { panelMessage } from "./reachability.js";
 
 /** The page with the look and behavior of the map. Each choice applies and is saved at once. `onChange` receives the values. */
 export function setupMapSettings({ onChange }) {
@@ -25,6 +26,6 @@ export function setupMapSettings({ onChange }) {
 		const values = Object.fromEntries(new FormData(form));
 		onChange(values);
 		showState();
-		saving = saving.then(() => updateMapSettings(values)).then(() => showError(""), (error) => showError(error.message));
+		saving = saving.then(() => updateMapSettings(values)).then(() => showError(""), (error) => showError(panelMessage(error, "Nicht gespeichert.")));
 	});
 }

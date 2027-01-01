@@ -1,4 +1,5 @@
 import { call } from "./api.js";
+import { panelMessage, watchReachability } from "./reachability.js";
 
 const URL = "/api/import/garmin";
 const REFRESH_MILLIS = 3000;
@@ -106,8 +107,12 @@ export function setupGarminRides(block, onImported) {
 		}
 	}
 
+	/** Whether Wegelust could not be reached. The import may still be running there. */
+	let isInterrupted = false;
+
 	async function request(method) {
 		const current = ++requests;
+		isInterrupted = false;
 		clearTimeout(timer);
 		try {
 			const response = await call(URL, { method, cache: "no-store" });
@@ -124,10 +129,17 @@ export function setupGarminRides(block, onImported) {
 				start.disabled = false;
 				stop.hidden = true;
 				find("progress").hidden = true;
-				showProblem(error.message);
+				isInterrupted = Boolean(error.isTold);
+				showProblem(panelMessage(error));
 			}
 		}
 	}
+
+	watchReachability((problem) => {
+		if (!problem && isInterrupted) {
+			request("GET");
+		}
+	});
 
 	start.addEventListener("click", () => {
 		// the answer takes up to three seconds, and may already be the result

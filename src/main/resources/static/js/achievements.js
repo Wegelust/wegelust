@@ -503,6 +503,7 @@ export function setupAchievements(tours, background) {
 		} catch (error) {
 			if (loading === request) {
 				loading = null;
+				// this page covers what is told next to the navigation
 				reason.textContent = error.message;
 			}
 		}

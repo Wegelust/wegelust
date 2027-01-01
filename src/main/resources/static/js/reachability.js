@@ -89,5 +89,8 @@ export async function unreachableError() {
 	return error;
 }
 
-/** What a panel says about an error. Nothing if it is already told next to the navigation. */
-export const panelMessage = (error) => (error.isTold ? "" : error.message);
+/**
+ * What a panel says about an error. If it is already told next to the navigation, only the `consequence`, in case there is one
+ * that can not be seen otherwise.
+ */
+export const panelMessage = (error, consequence = "") => (error.isTold ? consequence : error.message);

@@ -1,4 +1,5 @@
 import { call } from "./api.js";
+import { panelMessage } from "./reachability.js";
 import { blowFrom } from "./seasonal-breeze.js";
 
 /** How long it is visible that a link has been copied. */
@@ -87,7 +88,7 @@ export function setupShare(panel, { onChange }) {
 					if (element) {
 						show(section, element);
 					}
-					showProblem(section, error.message);
+					showProblem(section, panelMessage(error, change ? "Nicht gespeichert." : ""));
 				}
 			}
 		});

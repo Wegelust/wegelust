@@ -11,7 +11,7 @@ import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
-import { panelMessage } from "./reachability.js";
+import { panelMessage, watchReachability } from "./reachability.js";
 import { setupShare } from "./share.js";
 import { isEnded } from "./sign-in.js";
 import { setupTourEdit } from "./tour-edit.js";
@@ -146,6 +146,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	let savedId = null;
 	/** Counts navigations, to ignore answers that belong to a previous one. */
 	let navigations = 0;
+	/** The navigation whose content could not be loaded. */
+	let failedNavigation = null;
 
 	function recordingsChanged() {
 		achievements.forget();
@@ -245,8 +247,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				satelliteUrl: page.body.dataset.satelliteUrl,
 			};
 		} catch (error) {
-			// a dialog covers what is told next to the navigation
-			showError(errorElement, errorElement === errorMessage ? panelMessage(error) : error.message);
+			showError(errorElement, panelMessage(error));
 			return null;
 		}
 	}
@@ -447,6 +448,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			if (navigation !== navigations) {
 				return;
 			}
+			failedNavigation = next ? null : navigation;
 			showPage(target.view, next?.element);
 			openSection(target.section);
 			if (target.view === "help") {
@@ -508,6 +510,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		if (navigation !== navigations) {
 			return;
 		}
+		failedNavigation = next ? null : navigation;
 		if (next && target.kind === "shared" && next.path !== target.path) {
 			// nothing is shared any longer
 			target = parse(next.path);
@@ -622,7 +625,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			panels.import.focus({ preventScroll: true });
 		} catch (error) {
 			if (navigation === navigations) {
-				showError(importError, error.message);
+				showError(importError, panelMessage(error));
 			}
 		}
 	}
@@ -696,7 +699,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			}
 		} catch (error) {
 			const hint = placeholder.querySelector(".hint");
-			if (hint) {
+			// otherwise it is loaded as soon as Wegelust can be reached again
+			if (hint && !error.isTold) {
 				hint.textContent = error.message;
 			}
 		}
@@ -793,6 +797,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				tourSaved(id);
 			}
 		} catch (error) {
+			// the dialog covers what is told next to the navigation
 			showError(dialogError, error.message);
 		} finally {
 			button.disabled = false;
@@ -926,6 +931,17 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			sendForm(form, importPreview.body(event.submitter.value), importError, true);
 		} else if (await sendForm(form, importFiles.body(), importError, false)) {
 			form.reset();
+		}
+	});
+
+	watchReachability((problem) => {
+		if (problem) {
+			return;
+		}
+		if (failedNavigation === navigations) {
+			open(current);
+		} else {
+			showRelated();
 		}
 	});
 
