@@ -25,6 +25,23 @@ class OwnLines {
 		return tours.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}
 
+	/** To rename or delete it. */
+	Tour changeableTour(SignedInUser user, long id) {
+		Tour tour = tour(user, id);
+		if (tours.isPrepared(user.id(), id)) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
+		return tour;
+	}
+
+	/** To rename or delete it. Nobody can add rides to the demo account, so all of them are part of the application. */
+	Recording changeableRecording(SignedInUser user, long id) {
+		if (user.isDemo()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
+		return recording(user, id);
+	}
+
 	Recording recording(SignedInUser user, long id) {
 		return recordings.findById(user.id(), id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
 	}

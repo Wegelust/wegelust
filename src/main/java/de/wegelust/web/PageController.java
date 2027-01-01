@@ -207,6 +207,7 @@ class PageController {
 	String tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
 		Tour tour = own.tour(user, id);
 		model.addAttribute("tour", tour);
+		model.addAttribute("changeable", !tours.isPrepared(user.id(), id));
 		ShareController.addShare(shares, user, Share.Target.tour(id), tour.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", TourExport.lodgingNames(tour));
@@ -237,6 +238,7 @@ class PageController {
 		Recording recording = own.recording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
+		model.addAttribute("changeable", !user.isDemo());
 		ShareController.addShare(shares, user, Share.Target.recording(id), recording.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
@@ -350,7 +352,7 @@ class PageController {
 	@PostMapping("/touren/{id}/details")
 	String changeTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 					  @RequestParam(required = false) @Nullable Bike bike) {
-		Tour tour = own.tour(user, id);
+		Tour tour = own.changeableTour(user, id);
 		String newName = validName(name);
 		if (bike != null && tour.mode() != RouteMode.IMPORTED) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -365,7 +367,7 @@ class PageController {
 	@PostMapping("/aufzeichnungen/{id}/details")
 	String changeRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 						   @RequestParam Bike bike) {
-		Recording recording = own.recording(user, id);
+		Recording recording = own.changeableRecording(user, id);
 		recordings.rename(user.id(), id, validName(name));
 		// the heatmap has to be drawn again
 		if (bike != recording.bike()) {
@@ -383,13 +385,13 @@ class PageController {
 
 	@PostMapping("/touren/{id}/delete")
 	String deleteTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		tours.delete(user.id(), own.tour(user, id).id());
+		tours.delete(user.id(), own.changeableTour(user, id).id());
 		return "redirect:/touren";
 	}
 
 	@PostMapping("/aufzeichnungen/{id}/delete")
 	String deleteRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		recordings.delete(user.id(), own.recording(user, id).id());
+		recordings.delete(user.id(), own.changeableRecording(user, id).id());
 		return "redirect:/aufzeichnungen";
 	}
 }

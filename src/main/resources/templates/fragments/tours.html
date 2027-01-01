@@ -407,7 +407,7 @@
 	<a class="icon-button" th:href="@{${path + '/gpx'}}" aria-label="GPX herunterladen" title="GPX herunterladen" data-tour-read>
 		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9.75M6.25 9 10 12.75 13.75 9M3.75 16.25h12.5"/></svg>
 	</a>
-	<button class="icon-button" type="button" th:aria-label="${title}" th:title="${title}" data-tour-edit data-tour-read>
+	<button class="icon-button" type="button" th:if="${changeable}" th:aria-label="${title}" th:title="${title}" data-tour-edit data-tour-read>
 		<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12.75 4.25 3 3L7 16H4v-3zM10.75 6.25l3 3"/></svg>
 	</button>
 </th:block>
@@ -419,7 +419,7 @@
 </a>
 
 <!--/* the bike is null if it can not be changed */-->
-<th:block th:fragment="edit(path, name, bike, question)">
+<th:block th:fragment="edit(path, name, bike, question)" th:if="${changeable}">
 	<form class="tour-edit" id="tour-edit" method="post" th:action="@{${path + '/details'}}" hidden>
 		<label class="field">
 			<span class="field__label">Name</span>

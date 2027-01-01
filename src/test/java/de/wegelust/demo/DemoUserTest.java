@@ -2,9 +2,12 @@ package de.wegelust.demo;
 
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.recording.RecordingRepository;
+import de.wegelust.routing.Route;
 import de.wegelust.routing.RouteMode;
+import de.wegelust.routing.RoutingProvider;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
+import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.tour.TourSummary;
@@ -23,16 +26,20 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 import java.util.List;
+import java.util.Objects;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -68,6 +75,9 @@ class DemoUserTest {
 	private RecordingRepository recordings;
 	@Autowired
 	private SettingsRepository settings;
+
+	@MockitoBean
+	private RoutingProvider routing;
 
 	private long id;
 	private Cookie session;
@@ -138,30 +148,78 @@ class DemoUserTest {
 	}
 
 	@Test
-	void everythingIsAsBeforeTheNextDay() throws Exception {
-		tours.delete(id, tours.findAll(id).getFirst().id());
-		tours.rename(id, tours.findAll(id).getFirst().id(), "Hier war ich");
-		recordings.delete(id, recordings.findAll(id).getFirst().id());
+	void everythingIsAsBeforeAfterAnHour() throws Exception {
+		long prepared = tours.findAll(id).getFirst().id();
+		perform(put("/api/tours/" + prepared).contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+		long own = storeOwnTour();
 		perform(put("/api/settings").contentType(MediaType.APPLICATION_JSON).content("""
 			{"pauseMinutes": 9, "climbMinLengthMeters": 800, "climbMinGradientPercent": 4, "roadSpeed": 30, "gravelSpeed": 20, "mtbSpeed": 13}"""))
 			.andExpect(status().isOk());
 
-		demo.reset();
+		demo.clean();
 
 		hasToursAndRides();
-		assertThat(tours.findAll(id)).noneMatch(tour -> tour.name().equals("Hier war ich"));
+		assertThat(tours.findById(id, own)).isEmpty();
+		// links to it still work
+		assertThat(tours.findById(id, prepared)).isPresent();
 		assertThat(settings.get(id)).isEqualTo(Settings.DEFAULTS);
 		perform(get("/touren")).andExpect(status().isOk());
 	}
 
 	@Test
-	void aRestartKeepsWhatIsThereAndTheLock() throws Exception {
-		tours.rename(id, tours.findAll(id).getFirst().id(), "Hier war ich");
+	void aRestartKeepsTheLockAndReplacesTheData() throws Exception {
+		storeOwnTour();
 		accounts.setLocked(id, true);
 		demo.start();
 		assertThat(account.find()).contains(id);
-		assertThat(tours.findAll(id)).anyMatch(tour -> tour.name().equals("Hier war ich"));
+		hasToursAndRides();
 		assertThat(users.findById(id).orElseThrow().locked()).isTrue();
+	}
+
+	@Test
+	void whatIsPreparedCanNotBeChanged() throws Exception {
+		long tour = tours.findAll(id).getFirst().id();
+		long ride = recordings.findAll(id).getFirst().id();
+		for (String path : List.of("/touren/" + tour, "/aufzeichnungen/" + ride)) {
+			perform(get(path)).andExpect(status().isOk()).andExpect(content().string(not(containsString("data-tour-edit"))));
+			perform(post(path + "/details").param("name", "Hier war ich").param("bike", "ROAD")).andExpect(status().isForbidden());
+			perform(post(path + "/delete")).andExpect(status().isForbidden());
+		}
+		hasToursAndRides();
+	}
+
+	@Test
+	void ownToursCanBeChanged() throws Exception {
+		String path = "/touren/" + storeOwnTour();
+		perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("data-tour-edit")));
+		perform(post(path + "/details").param("name", "Hier war ich")).andExpect(redirectedUrl(path));
+		perform(post(path + "/delete")).andExpect(redirectedUrl("/touren"));
+		hasToursAndRides();
+	}
+
+	@Test
+	void changingAPreparedTourCreatesAnotherOne() throws Exception {
+		when(routing.route(any(), any(), any())).thenAnswer(call -> new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 10));
+		long prepared = tours.findAll(id).getFirst().id();
+		String body = """
+			{"name": "Meine", "mode": "A_TO_B", "profile": "ROAD_QUIET", "pois": [], "waypointPois": [],
+			 "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8.1, "lat": 49}]}""";
+
+		perform(put("/api/tours/" + prepared).contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
+
+		assertThat(tours.findById(id, prepared).orElseThrow().name()).isEqualTo("Karlsruhe: Turmberg");
+		long created = tours.findAll(id).stream().filter(tour -> tour.name().equals("Meine")).findAny().orElseThrow().id();
+		perform(put("/api/tours/" + created).contentType(MediaType.APPLICATION_JSON).content(body.replace("Meine", "Andere"))).andExpect(status().isOk());
+		assertThat(tours.findAll(id)).hasSize(15);
+		assertThat(tours.findById(id, created).orElseThrow().name()).isEqualTo("Andere");
+	}
+
+	/** As a visitor would do it, without calculating the route. */
+	private long storeOwnTour() {
+		Tour tour = tours.findAll(id).stream().map(summary -> tours.findById(id, summary.id()).orElseThrow())
+			.filter(other -> other.mode() == RouteMode.ROUND_TRIP).findFirst().orElseThrow();
+		return tours.insert(id, new PlannedTour("Eigene", tour.mode(), Objects.requireNonNull(tour.profile()), tour.waypoints(), tour.pois(),
+			tour.waypointPois(), null, null, new Route(tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), List.of(), List.of(), List.of())));
 	}
 
 	/** The application has to start nevertheless. */

@@ -92,8 +92,9 @@ Wer die Zugangsdaten kennt, kann sich anmelden und Wegelust mit fertigen Touren 
 ### Ein Konto für mehrere Leute
 
 - **Gesperrt:** Passwort ändern, Account löschen, GPX und Bilder hochladen, Touren öffentlich teilen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
-- **Erlaubt:** alles andere, auch Touren planen, ändern und löschen. Jede Nacht werden alle Daten auf den Ausgangszustand zurückgesetzt.
-- Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und nachts wird es gelöscht.
+- **Erlaubt:** alles andere, auch eigene Touren planen, ändern und löschen. Jede Stunde werden sie gelöscht und die Einstellungen zurückgesetzt.
+- **Die fertigen Touren und Fahrten** kann niemand umbenennen oder löschen. Wer eine solche Tour bearbeitet, speichert eine neue. Bei jedem Start der Anwendung werden sie neu angelegt.
+- Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und jede Stunde wird es gelöscht.
 - Suchen werden pro Sitzung verwaltet, nicht pro Nutzer. Sonst würden sich Leute mit demselben Konto die Suche abbrechen.
 - Fehlversuche bremsen hier nur die IP, damit niemand das Konto für alle blockiert.
 - Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
@@ -452,7 +453,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Key von Esri:** Der Dienst für die Kacheln liefert auch bei erfundenen Keys Bilder. Deshalb prüft Wegelust einen neuen Key zusätzlich bei einem anderen Dienst von Esri. Mit einem gültigen Key ist das noch nicht getestet, dafür braucht es einen von Benjamin.
 - **Demodaten:** `scripts/create-demo-data.py` erzeugt sie mit einer laufenden Anwendung. Beim Ansehen fielen Stichwege auf, weil einige Wegpunkte neben der Strecke lagen, und die Silvretta-Tour fuhr nicht über die Hochalpenstraße. Die Wegpunkte sind verlegt, die Tabelle oben nennt die neuen Werte. Emmental und Kraichgau sind jetzt echte Runden. Ob Straßen gerade gesperrt sind, z. B. Pässe im Winter, ist nicht geprüft.
 - **Bilder der Demo-Strecken** liegen in `data/demo-bilder` (nicht in Git).
-- **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird um 3:30 Uhr.
+- **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird jede Stunde.
 - **Prüfung von Phase D:** Behoben sind unter anderem: ein Passkey, der sich aus einer alten Sitzung einem Admin zuordnen ließ, ein unvollständiger Export ohne Fehlermeldung und Anmeldungen, die eine gleichzeitige Sperre überlebten. Bei jeder Anfrage wird jetzt geprüft, ob der Account noch gilt.
 - **Begrenzung der Anfragen** macht die Anwendung, denn Caddy kann es nur mit einer Erweiterung und einem eigenen Image: 600 pro Minute und Adresse, 30 bei Anmeldung und Links. Skripte und Ähnliches zählen nicht.
 - **Content Security Policy** kommt aus der Anwendung, damit sie auch beim Entwickeln gilt. `style-src-attr 'unsafe-inline'` ist für Breiten und Farben nötig, die von Daten abhängen.

@@ -122,6 +122,7 @@ class TourApiController {
 		return Map.of("id", tours.insert(user.id(), plan(user, session, request)));
 	}
 
+	/** A prepared tour of the demo account stays as it is, the result is another one. */
 	@PutMapping("/tours/{id}")
 	Map<String, Long> update(@AuthenticationPrincipal SignedInUser user, HttpSession session, @PathVariable long id,
 							 @Valid @RequestBody TourRequest request) {
@@ -130,6 +131,9 @@ class TourApiController {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
 		checkPlaces(request);
+		if (tours.isPrepared(user.id(), id)) {
+			return create(user, session, request);
+		}
 		storage.check(user.id());
 		tours.update(user.id(), id, plan(user, session, request));
 		return Map.of("id", id);
