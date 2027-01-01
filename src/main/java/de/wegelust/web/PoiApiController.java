@@ -9,13 +9,16 @@ import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.trip.NightService;
 import de.wegelust.trip.TripCriteria;
+import de.wegelust.user.SignedInUser;
 import de.wegelust.web.SearchApiController.LodgingRequest;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -32,31 +35,36 @@ class PoiApiController {
 
 	private final PoiService pois;
 	private final NightService nights;
+	private final WorkLimit limit;
 
-	PoiApiController(PoiService pois, NightService nights) {
+	PoiApiController(PoiService pois, NightService nights, WorkLimit limit) {
 		this.pois = pois;
 		this.nights = nights;
+		this.limit = limit;
 	}
 
 	@PostMapping("/pois/supplies")
-	PoiService.SupplyResult supplies(@Valid @RequestBody AlongRequest request) {
-		return pois.findSupplies(line(request.coordinates()), request.types());
+	PoiService.SupplyResult supplies(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+									   @Valid @RequestBody AlongRequest request) {
+		return limit.run(user, session.getId(), () -> pois.findSupplies(line(request.coordinates()), request.types()));
 	}
 
 	/** Lodgings along a route, with those that are offered for a night anywhere on it. */
 	@PostMapping("/pois/lodgings")
-	NightService.Along lodgings(@Valid @RequestBody AlongRequest request) {
-		return nights.findAlong(line(request.coordinates()), request.types());
+	NightService.Along lodgings(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+								 @Valid @RequestBody AlongRequest request) {
+		return limit.run(user, session.getId(), () -> nights.findAlong(line(request.coordinates()), request.types()));
 	}
 
 	/** Where the nights of a trip can be moved to. */
 	@PostMapping("/pois/nights")
-	NightService.Moves nights(@Valid @RequestBody NightsRequest request) {
+	NightService.Moves nights(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+							  @Valid @RequestBody NightsRequest request) {
 		LodgingRequest lodging = request.lodging();
-		return nights.findMoves(line(request.coordinates()),
+		return limit.run(user, session.getId(), () -> nights.findMoves(line(request.coordinates()),
 			lodging == null ? null : new TripCriteria.Lodging(lodging.types(), lodging.maxDistanceMeters()),
 			request.nights().stream().map(NightRequest::toNight)
-				.sorted(Comparator.comparingDouble(NightService.Night::distanceFromStart)).toList());
+				.sorted(Comparator.comparingDouble(NightService.Night::distanceFromStart)).toList()));
 	}
 
 	private static List<Coordinate> line(List<double[]> coordinates) {
@@ -68,9 +76,11 @@ class PoiApiController {
 	}
 
 	@PostMapping("/pois/area")
-	PoiService.AreaResult poisInArea(@Valid @RequestBody AreaRequest request) {
-		return pois.findIn(new Area(request.west(), request.south(), request.east(), request.north()), request.types(),
-			Coordinate.fromArray(request.center()));
+	PoiService.AreaResult poisInArea(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+									 @Valid @RequestBody AreaRequest request) {
+		return limit.run(user, session.getId(), () -> pois.findIn(
+			new Area(request.west(), request.south(), request.east(), request.north()), request.types(),
+			Coordinate.fromArray(request.center())));
 	}
 
 	/** @param center the places closest to it come first, after those that suit cyclists */
