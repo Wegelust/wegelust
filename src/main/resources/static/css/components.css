@@ -2641,17 +2641,17 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.disclosure > summary::before, .option__head::after, .ride-way__count::before {
+	.disclosure > summary::before, .option__head::after, .area-menu__title::after, .ride-way__count::before {
 		transition: rotate 0.12s;
 	}
 
 	/* The box around it grows along. Browsers that cannot animate to an automatic height open it at once. */
 	@supports (interpolate-size: allow-keywords) {
-		.disclosure, .option, .ride-way > details {
+		.disclosure, .option, .area-menu__more, .ride-way > details {
 			interpolate-size: allow-keywords;
 		}
 
-		:is(.disclosure, .option, .ride-way > details)::details-content {
+		:is(.disclosure, .option, .area-menu__more, .ride-way > details)::details-content {
 			height: 0;
 			overflow-y: clip;
 			/* leaves room for the focus ring */
@@ -2659,8 +2659,18 @@ button.day__lodging-name[aria-pressed="true"] {
 			transition: height 0.12s, content-visibility 0.12s allow-discrete;
 		}
 
-		:is(.disclosure, .option, .ride-way > details)[open]::details-content {
+		:is(.disclosure, .option, .area-menu__more, .ride-way > details)[open]::details-content {
 			height: auto;
+		}
+
+		/* the popup may have to move at the same time, see popup-details.js */
+		details.area-menu__more::details-content {
+			transition-duration: 0.25s;
+			transition-timing-function: ease-out;
+		}
+
+		details.area-menu__more.is-measured::details-content {
+			transition: none;
 		}
 
 		/* closing is quick, however long the list is */
@@ -3076,6 +3086,12 @@ button.line-label {
 	width: 100%;
 	margin-top: var(--space-1);
 	border-top: 1px solid var(--color-line);
+	padding-top: var(--space-1);
+}
+
+/* a margin would not shrink while it is closed */
+.area-menu__more > .area-menu {
+	margin-top: 0;
 	padding-top: var(--space-1);
 }
 

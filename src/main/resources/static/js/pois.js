@@ -4,6 +4,7 @@ import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
 import { project } from "./line.js";
 import { clusterPlaces, clusterZoom, SEPARATE_ZOOM } from "./place-clusters.js";
+import { animateDetails } from "./popup-details.js";
 import { panelMessage } from "./reachability.js";
 
 const TYPES = {
@@ -582,12 +583,11 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		lodgings.append(element("summary", "area-menu__title", ALONG_ROUTE.lodging.title),
 			// where to sleep often matters more than what kind of place it is
 			createChoices(createChoice(LODGINGS, ANY_LODGING_ICON, "Alle Arten", "Unterkünfte"), ...LODGINGS.map(ofType)));
-		// the popup may have to be on the other side of the clicked place now
-		lodgings.addEventListener("toggle", () => content.isConnected && opened?.popup.setLngLat(lngLat));
 		content.append(element("strong", "poi-popup__name", "Im Kartenausschnitt suchen"),
 			createChoices(...AREA_SUPPLIES.map(ofType)), lodgings);
 		// like that of a waypoint it closes when the route changes
 		showPopup(content, lngLat, { waypoint: {} });
+		animateDetails(lodgings, opened.popup, lngLat);
 	}
 
 	/** Nothing found means something else where there is no data. */
