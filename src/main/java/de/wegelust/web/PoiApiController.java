@@ -1,5 +1,7 @@
 package de.wegelust.web;
 
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
@@ -80,10 +82,15 @@ class PoiApiController {
 						@NotNull @Size(min = 1) Set<PoiType> types) {
 	}
 
-	/** @param lodging what the user wants, null for the usual */
+	/**
+	 * Nights that are null are refused while reading the request. A constraint for the elements could be checked before the one
+	 * for the size, and always for all of them.
+	 *
+	 * @param lodging what the user wants, null for the usual
+	 */
 	record NightsRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,
 						 @Nullable @Valid LodgingRequest lodging,
-						 @NotNull @Size(max = RouteApiController.MAX_WAYPOINTS) List<@NotNull @Valid NightRequest> nights) {
+						 @NotNull @Size(max = RouteApiController.MAX_WAYPOINTS) @JsonSetter(contentNulls = Nulls.FAIL) List<@Valid NightRequest> nights) {
 	}
 
 	/** @param poiId null if the night is somewhere without a lodging */
