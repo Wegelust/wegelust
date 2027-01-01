@@ -16,11 +16,15 @@ import org.springframework.security.web.savedrequest.SavedRequest;
 import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.Collection;
 
 /** The last step of signing in. */
 @Component
 public class SignIn {
+
+	/** Without any request for so long. Everybody can start another one at once, and most visitors only come once. */
+	static final Duration DEMO_SESSION = Duration.ofHours(4);
 
 	private final UserRepository users;
 	private final Usage usage;
@@ -48,6 +52,14 @@ public class SignIn {
 		context.setAuthentication(withAuthorities(user, user.getAuthorities(), authentication.getDetails()));
 		SecurityContextHolder.setContext(context);
 		contexts.saveContext(context, request, response);
+		signedIn(request, user);
+	}
+
+	/** Whatever way somebody has signed in. */
+	void signedIn(HttpServletRequest request, SignedInUser user) {
+		if (user.isDemo()) {
+			request.getSession().setMaxInactiveInterval((int) DEMO_SESSION.toSeconds());
+		}
 		users.loggedIn(user.id());
 		usage.signedIn(user.isDemo());
 	}

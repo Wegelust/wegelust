@@ -26,6 +26,8 @@ import java.util.regex.Pattern;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 class RequestLimit extends OncePerRequestFilter {
 
+	/** So much more is allowed for a large network of IPv6 addresses, see {@link LoginAttempts#largeNetwork}. */
+	static final int LARGE_NETWORK = 5;
 	private static final Duration WINDOW = Duration.ofMinutes(1);
 	/** Cheap, and a single page needs many of them. */
 	static final Pattern STATIC = Pattern.compile("/(css|js|vendor|webjars|images)/.*");
@@ -48,9 +50,8 @@ class RequestLimit extends OncePerRequestFilter {
 		// decoded, otherwise /%61nmelden would not be recognized
 		String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
 		if (!STATIC.matcher(path).matches()) {
-			String network = LoginAttempts.network(request.getRemoteAddr());
-			boolean allowed = count(requests, network, limits.requestsPerMinute())
-				&& (!SIGN_IN.matcher(path).matches() || count(signIns, network, limits.signInRequestsPerMinute()));
+			boolean allowed = count(requests, request, limits.requestsPerMinute())
+				&& (!SIGN_IN.matcher(path).matches() || count(signIns, request, limits.signInRequestsPerMinute()));
 			if (!allowed) {
 				response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
 				response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(WINDOW.toSeconds()));
@@ -60,6 +61,12 @@ class RequestLimit extends OncePerRequestFilter {
 			}
 		}
 		chain.doFilter(request, response);
+	}
+
+	private static boolean count(Cache<String, AtomicInteger> counters, HttpServletRequest request, int max) {
+		String address = request.getRemoteAddr();
+		return count(counters, LoginAttempts.network(address), max)
+			&& count(counters, "large " + LoginAttempts.largeNetwork(address), LARGE_NETWORK * max);
 	}
 
 	private static boolean count(Cache<String, AtomicInteger> counters, String network, int max) {

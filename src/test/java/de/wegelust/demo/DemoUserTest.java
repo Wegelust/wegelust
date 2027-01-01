@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -76,6 +77,8 @@ class DemoUserTest {
 	private AccountService accounts;
 	@Autowired
 	private UserRepository users;
+	@Autowired
+	private PasswordEncoder encoder;
 	@Autowired
 	private TourRepository tours;
 	@Autowired
@@ -130,6 +133,19 @@ class DemoUserTest {
 		perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("data-view=\"planner\"")));
 		perform(get("/api/session")).andExpect(status().isOk());
 		mvc.perform(get("/datenschutz")).andExpect(content().string(containsString("Alle Besucher teilen sich ein Konto")));
+	}
+
+	/** Scripts and search engines could start many of them. */
+	@Test
+	void sessionsEndAfterAFewHours() throws Exception {
+		mvc.perform(post("/demo").with(csrf())).andExpect(redirectedUrl("/"));
+		assertThat(jdbc.sql("select max_inactive_interval from spring_session where principal_name = 'demo'").query(Integer.class).list())
+			.containsExactly(4 * 60 * 60, 4 * 60 * 60);
+
+		users.insert("anna", encoder.encode(PASSWORD), Role.USER);
+		mvc.perform(post("/anmelden").with(csrf()).param("username", "anna").param("password", PASSWORD)).andExpect(redirectedUrl("/"));
+		assertThat(jdbc.sql("select max_inactive_interval from spring_session where principal_name = 'anna'").query(Integer.class).single())
+			.isNotEqualTo(4 * 60 * 60);
 	}
 
 	@Test

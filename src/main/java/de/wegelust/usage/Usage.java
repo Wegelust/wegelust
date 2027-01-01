@@ -74,7 +74,7 @@ public class Usage {
 
 	/**
 	 * Comes from the sessions, so it does not start again after a deployment. Many people share the demo account, so there each
-	 * session counts. Who has signed out is missing.
+	 * session counts. Who has signed out is missing, and so are visitors of the demo after some hours, when their session has ended.
 	 */
 	@Scheduled(fixedDelayString = "PT1M")
 	void countActive() {
