@@ -17,6 +17,7 @@ import de.wegelust.routing.SurfaceSection;
 import de.wegelust.settings.MapSettings;
 import de.wegelust.settings.Remembered;
 import de.wegelust.settings.RememberedRepository;
+import de.wegelust.suggestion.Criteria;
 import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.user.Role;
@@ -94,7 +95,12 @@ class WebIntegrationTest {
 	private static final String SUGGESTION_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
 		 "distanceToleranceMeters": 5000, "ascentMeters": null, "ascentToleranceMeters": 100, "ways": "NEW",
-		 "supply": {"types": ["BAKERY"], "maxDistanceMeters": 500, "maxGapMeters": 20000, "halfway": true}}""";
+		 "stops": [{"types": ["BAKERY"], "meters": 20000}]}""";
+
+	/** About 22 km to the north. */
+	private static final String ALTERNATIVES_REQUEST = """
+		{"waypoints": [{"lon": 8.4, "lat": 49.0, "label": "Zuhause"}, {"lon": 8.4, "lat": 49.2, "label": "Ziel"}], "mode": "A_TO_B",
+		 "profile": "ROAD_QUIET", "fromMeters": %d, "toMeters": %d, "ways": "NEW"}""";
 
 	/** About 220 km to the north, with a day of rest. */
 	private static final String TRIP_REQUEST = """
@@ -688,13 +694,25 @@ class WebIntegrationTest {
 			 "hillshadingOpacity": 45, "contours": true, "contoursOpacity": 10, "terrain": true, "heatmap": "GRAVEL"}""");
 		remember("trip", trip);
 		assertThat(remembered.get(USER.id()).achievements().animation()).isTrue();
+		assertThat(remembered.get(USER.id()).supply())
+			.isEqualTo(new Remembered.SupplyChoice(false, Set.of(PoiType.SUPERMARKET, PoiType.BAKERY, PoiType.DRINKING_WATER),
+				List.of(new Remembered.Stop(30, null, false))));
+		assertThat(remembered.get(USER.id()).loop())
+			.isEqualTo(new Remembered.LoopForm(60_000, 30_000, 5_000, null, 100, Criteria.Ways.MANY_NEW));
+		remember("supply", """
+			{"visible": true, "types": ["ICE_CREAM"], "stops": [{"km": 40, "type": "CAFE", "moved": true}, {"km": 60, "type": null, "moved": true}]}""");
+		remember("loop", """
+			{"distanceMeters": 80000, "mtbDistanceMeters": 25000, "distanceToleranceMeters": 10000, "ascentMeters": 900,
+			 "ascentToleranceMeters": 200, "ways": "NEW"}""");
 		remember("achievements", "{\"animation\": false}");
 
 		assertThat(remembered.get(USER.id())).isEqualTo(new Remembered(
 			new Remembered.MapChoice(Remembered.BaseMap.SATELLITE, true, 80, true, 70, false, 45, true, 10, true, Remembered.Heatmap.GRAVEL),
 			new Remembered.TripForm(new Remembered.Place(8.4, 49.0, "Karlsruhe"), null, 6, 1, new DayLimits(80_000, 1200),
 				Set.of(PoiType.HOTEL), 1000, true, Set.of(), 300, 30_000),
-			new Remembered.AchievementChoice(false)));
+			new Remembered.SupplyChoice(true, Set.of(PoiType.ICE_CREAM),
+				List.of(new Remembered.Stop(40, PoiType.CAFE, true), new Remembered.Stop(60, null, true))),
+			new Remembered.LoopForm(80_000, 25_000, 10_000, 900, 200, Criteria.Ways.NEW), new Remembered.AchievementChoice(false)));
 		mvc.perform(get("/")).andExpect(header().string("Cache-Control", "no-store"))
 			.andExpect(content().string(containsString("&quot;baseMap&quot;:&quot;SATELLITE&quot;")));
 	}
@@ -711,6 +729,13 @@ class WebIntegrationTest {
 		mvc.perform(put("/api/remembered/map").contentType(MediaType.APPLICATION_JSON).content("""
 				{"baseMap": "STANDARD", "cycleRoutes": true, "cycleRoutesOpacity": 100, "mtbTrails": false, "mtbTrailsOpacity": 100, "hillshading": true,
 				 "hillshadingOpacity": 0, "contours": true, "contoursOpacity": 100, "terrain": false, "heatmap": "OFF"}"""))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void rejectsStopsOutsideOfAnyRoundTrip() throws Exception {
+		mvc.perform(put("/api/remembered/supply").contentType(MediaType.APPLICATION_JSON).content("""
+				{"visible": true, "types": [], "stops": [{"km": 0, "type": "CAFE", "moved": true}]}"""))
 			.andExpect(status().isBadRequest());
 	}
 
@@ -948,10 +973,26 @@ class WebIntegrationTest {
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+				 "maxDistanceMeters": 500}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"));
+	}
+
+	@Test
+	void findsPlacesInAnArea() throws Exception {
+		when(poiCoverage.covers(any())).thenReturn(true);
+		when(poiProvider.findIn(any(), any(), any(), anyInt())).thenReturn(List.of(
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
+		String request = """
+			{"west": 8, "south": %s, "east": 8.1, "north": 49.1, "center": [8, 49], "types": ["BAKERY"]}""";
+
+		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("49")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
-			.andExpect(jsonPath("$.gaps", hasSize(2)));
+			.andExpect(jsonPath("$.more").value(false))
+			.andExpect(jsonPath("$.coverage").value("ALL"));
+		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("50")))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -961,8 +1002,8 @@ class WebIntegrationTest {
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.suggestions[0].waypoints", hasSize(4)))
 			.andExpect(jsonPath("$.suggestions[0].waypoints[0].lon").value(8.4))
-			.andExpect(jsonPath("$.suggestions[0].supply.halfway").value(false))
-			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(false));
+			.andExpect(jsonPath("$.suggestions[0].supply.stops").isEmpty())
+			.andExpect(jsonPath("$.suggestions[0].supply.missing[0].meters").value(20_000));
 	}
 
 	@Test
@@ -978,7 +1019,7 @@ class WebIntegrationTest {
 				.content(SUGGESTION_REQUEST.formatted(40_000)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.supplyProblem").value(nullValue()))
-			.andExpect(jsonPath("$.suggestions[0].supply.fits").value(true))
+			.andExpect(jsonPath("$.suggestions[0].supply.missing").isEmpty())
 			.andExpect(jsonPath("$.suggestions[0].supply.stops[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.suggestions[0].supply.alternatives[0].name").value("Backstube"))
 			.andExpect(jsonPath("$.suggestions[0].waypoints[?(@.poiId)]", hasSize(greaterThan(0))))
@@ -1053,7 +1094,7 @@ class WebIntegrationTest {
 		when(poiCoverage.covers(any())).thenAnswer(call -> call.<Coordinate>getArgument(0).lat() < 49.05);
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+				 "maxDistanceMeters": 500}"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.uncovered", hasSize(1)))
 			.andExpect(jsonPath("$.uncovered[0].from").value(greaterThan(7000.0)));
@@ -1087,6 +1128,25 @@ class WebIntegrationTest {
 		return IntStream.rangeClosed(0, 20).mapToObj(i -> new Coordinate(
 			from.lon() + (to.lon() - from.lon()) * i / 20 + (i % 20 == 0 ? 0 : i % 2 * 0.001),
 			from.lat() + (to.lat() - from.lat()) * i / 20)).toList();
+	}
+
+	@Test
+	void suggestsOtherWaysForAPartOfARoute() throws Exception {
+		doAnswer(call -> new RoutingProvider.Leg(IntStream.rangeClosed(0, 100)
+			.mapToObj(i -> Geo.between(call.getArgument(0), call.getArgument(1), i / 100.0)).toList(), 12))
+			.when(routing).route(any(), any(), any());
+
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.alternatives", hasSize(greaterThan(0))))
+			.andExpect(jsonPath("$.alternatives[0].waypoints[0].label").value("Zuhause"))
+			.andExpect(jsonPath("$.alternatives[0].waypoints[-1].label").value("Ziel"))
+			.andExpect(jsonPath("$.alternatives[0].moreMeters").isNumber())
+			.andExpect(jsonPath("$.alternatives[0].riddenShare").value(nullValue()));
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(ALTERNATIVES_REQUEST.formatted(5_000, 5_900)))
+			.andExpect(status().isBadRequest());
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON)
+			.content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000).replace("A_TO_B", "MULTI_DAY"))).andExpect(status().isBadRequest());
 	}
 
 	@Test

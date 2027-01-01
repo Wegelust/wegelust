@@ -358,7 +358,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<p class="hint">Damit bringt dich der Knopf unter dem Zoom zu deinem Ort. Der Browser fragt dich, ob Wegelust deinen Standort nutzen darf. Touren und Runden können dann auch dort beginnen. Wegelust speichert ihn nur, wenn du eine Tour von dort speicherst.</p>
 			<button class="button button--outline" id="location-allow" type="button">Standort erlauben</button>
 		</div>
-		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. „Auf gut Glück“ beginnt dort, solange du keinen anderen Start setzt. Wegelust speichert deinen Standort nur, wenn du eine Tour von dort speicherst.</p>
+		<p class="hint" data-permission="granted" hidden>Der Knopf unter dem Zoom bringt dich zu deinem Ort. Neue Touren beginnen dort, solange du keinen anderen Start setzt. Wegelust speichert deinen Standort nur, wenn du eine Tour von dort speicherst.</p>
 		<div class="permission__content" data-permission="denied" hidden>
 			<p class="hint">Der Browser hat sich dein Nein gemerkt. Nur dort lässt es sich ändern:</p>
 			<ol class="steps" data-browser="chrome" hidden>
@@ -596,167 +596,235 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.2 15.8A6.6 6.6 0 0 0 10 3a6.6 6.6 0 0 0-5.9 9.5M1.6 10.6l2.5 2.1 2-2.6"/><circle cx="9" cy="16.2" r="2" fill="currentColor"/></svg>Rundkurs</span>
 				</label>
 				<label class="switch__option">
-					<input type="radio" name="mode" value="SUGGESTIONS" aria-label="Auf gut Glück">
-					<span><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="switch__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg>Gut Glück</span>
-				</label>
-				<label class="switch__option">
 					<input type="radio" name="mode" value="MULTI_DAY" aria-label="Mehrtagestour">
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.75 17 8.5 6l6.75 11zM6.5 17l2-3.6 2 3.6"/><path d="M18 5.6A3.1 3.1 0 1 1 14.4 2a2.5 2.5 0 0 0 3.6 3.6z" fill="currentColor"/></svg>Mehrtägig</span>
 				</label>
 			</div>
 		</fieldset>
-		<fieldset class="switch switch--row">
-			<legend class="switch__legend">Rad</legend>
-			<div class="switch__options">
-				<label class="switch__option"><input type="radio" name="bike" value="ROAD" checked><span>Rennrad</span></label>
-				<label class="switch__option"><input type="radio" name="bike" value="GRAVEL"><span>Gravel</span></label>
-				<label class="switch__option"><input type="radio" name="bike" value="MTB"><span>MTB</span></label>
+		<!--/* only one option is open at a time, because they have the same name */-->
+		<details class="option" id="bike-options" name="option">
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="4.7" cy="13.3" r="3.2"/><circle cx="15.3" cy="13.3" r="3.2"/><path d="M4.7 13.3 7.5 7.5h5.7l-3.4 5.8H4.7M7 5.8l2.8 7.5M5.8 5.8h2.5M15.3 13.3 12.8 5.5H15"/></svg>Rad<span class="option__value" id="bike-value"></span></summary>
+			<div class="option__content">
+				<fieldset class="switch switch--row">
+					<legend class="switch__legend">Rad</legend>
+					<div class="switch__options">
+						<label class="switch__option"><input type="radio" name="bike" value="ROAD" checked><span>Rennrad</span></label>
+						<label class="switch__option"><input type="radio" name="bike" value="GRAVEL"><span>Gravel</span></label>
+						<label class="switch__option"><input type="radio" name="bike" value="MTB"><span>MTB</span></label>
+					</div>
+				</fieldset>
+				<fieldset class="switch switch--row" data-bike="ROAD">
+					<legend class="switch__legend">Wege</legend>
+					<div class="switch__options">
+						<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_QUIET" checked><span>Ruhig</span></label>
+						<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_FAST"><span>Schnell</span></label>
+					</div>
+				</fieldset>
+				<fieldset class="switch switch--row" data-bike="GRAVEL" hidden>
+					<legend class="switch__legend">Wege</legend>
+					<div class="switch__options">
+						<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_UNPAVED" checked><span>Mehr Schotter</span></label>
+						<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_FAST"><span>Schnell</span></label>
+					</div>
+				</fieldset>
+				<fieldset class="switch switch--row" data-bike="MTB" hidden>
+					<legend class="switch__legend">Trails</legend>
+					<div class="switch__options">
+						<label class="switch__option" title="Trails bis S1"><input type="radio" name="profile-MTB" value="MTB_EASY"><span>Leicht S1</span></label>
+						<label class="switch__option" title="Trails bis S2"><input type="radio" name="profile-MTB" value="MTB_MEDIUM" checked><span>Mittel S2</span></label>
+						<label class="switch__option" title="Trails bis S3"><input type="radio" name="profile-MTB" value="MTB_HARD"><span>Schwer S3</span></label>
+					</div>
+				</fieldset>
 			</div>
-		</fieldset>
-		<fieldset class="switch switch--row" data-bike="ROAD">
-			<legend class="switch__legend">Wege</legend>
-			<div class="switch__options">
-				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_QUIET" checked><span>Ruhig</span></label>
-				<label class="switch__option"><input type="radio" name="profile-ROAD" value="ROAD_FAST"><span>Schnell</span></label>
-			</div>
-		</fieldset>
-		<fieldset class="switch switch--row" data-bike="GRAVEL" hidden>
-			<legend class="switch__legend">Wege</legend>
-			<div class="switch__options">
-				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_UNPAVED" checked><span>Mehr Schotter</span></label>
-				<label class="switch__option"><input type="radio" name="profile-GRAVEL" value="GRAVEL_FAST"><span>Schnell</span></label>
-			</div>
-		</fieldset>
-		<fieldset class="switch switch--row" data-bike="MTB" hidden>
-			<legend class="switch__legend">Trails</legend>
-			<div class="switch__options">
-				<label class="switch__option" title="Trails bis S1"><input type="radio" name="profile-MTB" value="MTB_EASY"><span>Leicht S1</span></label>
-				<label class="switch__option" title="Trails bis S2"><input type="radio" name="profile-MTB" value="MTB_MEDIUM" checked><span>Mittel S2</span></label>
-				<label class="switch__option" title="Trails bis S3"><input type="radio" name="profile-MTB" value="MTB_HARD"><span>Schwer S3</span></label>
-			</div>
-		</fieldset>
+		</details>
 	</form>
 
-	<section class="group" id="suggestions" hidden aria-label="Runde vorschlagen lassen">
-		<p class="hint" id="suggestion-start"></p>
-		<ol class="stops" id="suggestion-places"></ol>
-		<form id="suggestion-form" class="suggestions__form">
-			<div class="measure">
-				<label class="measure__label" for="suggestion-distance">Länge</label>
-				<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
-				<span class="measure__unit">±</span>
-				<input class="field__input measure__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required aria-label="Spielraum der Länge in km">
-				<span class="measure__unit">km</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="suggestion-ascent">Höhenmeter</label>
-				<input class="field__input measure__input" id="suggestion-ascent" type="number" name="ascent" min="0" max="10000" placeholder="egal">
-				<span class="measure__unit">±</span>
-				<input class="field__input measure__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required aria-label="Spielraum der Höhenmeter">
-				<span class="measure__unit">hm</span>
-			</div>
-			<fieldset class="switch switch--row">
-				<legend class="switch__legend">Strecken</legend>
-				<div class="switch__options">
-					<label class="switch__option"><input type="radio" name="ways" value="ANY" checked><span>Egal</span></label>
-					<label class="switch__option"><input type="radio" name="ways" value="NEW"><span>Neue</span></label>
-					<label class="switch__option"><input type="radio" name="ways" value="KNOWN"><span>Bekannte</span></label>
-				</div>
-			</fieldset>
-			<label class="check"><input type="checkbox" name="supply"> Verpflegung beachten</label>
-			<fieldset class="suggestions__supply" id="suggestion-supply" hidden disabled>
-				<legend class="visually-hidden">Verpflegung</legend>
-				<div class="pois__types">
-					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="CONVENIENCE" checked> Minimarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-					<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-					<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-					<label class="check"><input type="checkbox" name="types" value="HUT" checked> Hütte</label>
-					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER" checked> Trinkwasser</label>
-				</div>
-				<div class="measure">
-					<label class="measure__label" for="suggestion-max-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="suggestion-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-					<span class="measure__unit">m</span>
-				</div>
-				<div class="measure">
-					<label class="check measure__label"><input type="checkbox" name="regular" checked> Spätestens alle</label>
-					<input class="field__input measure__input" type="number" name="maxGap" value="20" min="1" max="300" required aria-label="Größter Abstand der Verpflegung in km">
-					<span class="measure__unit">km</span>
-				</div>
-				<label class="check"><input type="checkbox" name="halfway"> Etwa zur Hälfte der Tour</label>
-			</fieldset>
-			<button class="button" type="submit">Runden vorschlagen</button>
-		</form>
-		<p class="message" id="suggestion-status" role="status" hidden></p>
-		<ol class="suggestions__list" id="suggestion-list"></ol>
-	</section>
-
-	<section class="group" id="trip" hidden aria-label="Mehrtagestour planen">
-		<button class="button button--quiet trip__return" type="button" id="trip-return" hidden>‹ Zurück zur Planung</button>
-		<p class="hint" id="trip-hint"></p>
-		<ol class="stops" id="trip-places"></ol>
-		<form id="trip-form" class="suggestions__form">
-			<div class="measure">
-				<label class="measure__label" for="trip-days-count">Tage</label>
-				<input class="field__input measure__input" id="trip-days-count" type="number" name="days" min="2" max="21" required>
-				<span class="measure__unit"></span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="trip-rest-days">davon Ruhetage</label>
-				<input class="field__input measure__input" id="trip-rest-days" type="number" name="restDays" min="0" max="19" required>
-				<span class="measure__unit"></span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="trip-distance">Länge pro Tag bis</label>
-				<input class="field__input measure__input" id="trip-distance" type="number" name="distance" min="10" max="400" required>
-				<span class="measure__unit">km</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="trip-ascent">Höhenmeter pro Tag bis</label>
-				<input class="field__input measure__input" id="trip-ascent" type="number" name="ascent" min="100" max="10000" required>
-				<span class="measure__unit">hm</span>
-			</div>
-			<p class="hint" id="trip-riding-days"></p>
-			<fieldset class="trip__lodging">
-				<legend class="group__title">Übernachtung</legend>
-				<div class="pois__types">
-					<label class="check"><input type="checkbox" name="lodgings" value="HOTEL"> Hotel</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="GUEST_HOUSE"> Pension</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="HOSTEL"> Hostel</label>
-					<label class="check"><input type="checkbox" name="lodgings" value="CAMP_SITE"> Campingplatz</label>
-				</div>
-				<div class="measure">
-					<label class="measure__label" for="trip-lodging-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="trip-lodging-distance" type="number" name="lodgingDistance" min="50" max="5000" step="50" required>
-					<span class="measure__unit">m</span>
-				</div>
-				<p class="hint">Für jede Nacht gibt es mindestens eine Alternative im Umkreis von 5 km.</p>
-			</fieldset>
-			<label class="check trip__supply"><input type="checkbox" name="supply"> Verpflegung beachten</label>
-			<fieldset class="suggestions__supply" id="trip-supply" hidden disabled>
-				<legend class="visually-hidden">Verpflegung</legend>
-				<div class="pois__types">
+	<div class="options">
+		<details class="option" id="supply" name="option">
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M3.8 3v4.2a2.2 2.2 0 0 0 4.4 0V3M14 17v-6M14 11c-2 0-2.6-2-2.6-4S12.5 3 14 3z"/></svg>Verpflegung<input class="toggle__input" type="checkbox" role="switch" id="supply-switch" aria-label="Verpflegung"></summary>
+			<!--/* the button appears when something was found, so it is last and the choices do not move */-->
+			<div class="option__content" id="supply-route" data-pois="supply">
+				<fieldset class="pois__types">
+					<legend class="visually-hidden">Was soll an der Route erscheinen?</legend>
 					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
-					<label class="check"><input type="checkbox" name="types" value="CONVENIENCE"> Minimarkt</label>
 					<label class="check"><input type="checkbox" name="types" value="BAKERY"> Bäckerei</label>
+					<label class="check"><input type="checkbox" name="types" value="CAFE"> Café</label>
+					<label class="check"><input type="checkbox" name="types" value="ICE_CREAM"> Eisdiele</label>
+					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER"> Trinkwasser</label>
 					<label class="check"><input type="checkbox" name="types" value="FUEL"> Tankstelle</label>
+					<label class="check"><input type="checkbox" name="types" value="CONVENIENCE"> Minimarkt</label>
 					<label class="check"><input type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
 					<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
-					<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER"> Trinkwasser</label>
+				</fieldset>
+				<p class="hint">Bis 500 m neben der Route. Für mehr klicke rechts auf die Karte.</p>
+				<button class="forward side-panel__open" type="button" id="supply-open" aria-expanded="false" aria-controls="supply-panel" hidden>An der Route<span class="hint" id="supply-count"></span></button>
+			</div>
+		</details>
+		<p class="message option__status" id="supply-status" role="status" hidden></p>
+		<details class="option" id="trip-supply" name="option" hidden>
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M3.8 3v4.2a2.2 2.2 0 0 0 4.4 0V3M14 17v-6M14 11c-2 0-2.6-2-2.6-4S12.5 3 14 3z"/></svg>Verpflegung<input class="toggle__input" type="checkbox" role="switch" name="supply" form="trip-form" aria-label="Verpflegung beachten"></summary>
+			<fieldset class="option__content">
+				<legend class="visually-hidden">Verpflegung</legend>
+				<div class="pois__types">
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="CONVENIENCE"> Minimarkt</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="BAKERY"> Bäckerei</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="CAFE"> Café</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="ICE_CREAM"> Eisdiele</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="FUEL"> Tankstelle</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="HUT"> Hütte</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="types" value="DRINKING_WATER"> Trinkwasser</label>
 				</div>
 				<div class="measure">
 					<label class="measure__label" for="trip-max-distance">Höchstens entfernt</label>
-					<input class="field__input measure__input" id="trip-max-distance" type="number" name="maxDistance" min="50" max="5000" step="50" required>
+					<input form="trip-form" class="field__input measure__input" id="trip-max-distance" type="number" name="maxDistance" min="50" max="5000" step="50" required>
 					<span class="measure__unit">m</span>
 				</div>
 				<div class="measure">
 					<label class="measure__label" for="trip-max-gap">Spätestens alle</label>
-					<input class="field__input measure__input" id="trip-max-gap" type="number" name="maxGap" min="5" max="300" required>
+					<input form="trip-form" class="field__input measure__input" id="trip-max-gap" type="number" name="maxGap" min="5" max="300" required>
 					<span class="measure__unit">km</span>
 				</div>
 			</fieldset>
+		</details>
+		<details class="option" id="suggestions" name="option" hidden>
+			<summary class="option__head"><span class="dice"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></span>Neues entdecken<span class="option__value" id="route-novelty" hidden></span></summary>
+			<div class="suggestions__content" id="suggestion-content">
+				<form id="suggestion-form" class="option__content">
+					<div class="suggestions__form">
+						<div class="measure">
+							<label class="measure__label" for="suggestion-distance">Länge</label>
+							<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
+							<span class="measure__unit">±</span>
+							<input class="field__input measure__input" type="number" name="distanceTolerance" value="5" min="1" max="100" required aria-label="Spielraum der Länge in km">
+							<span class="measure__unit">km</span>
+						</div>
+						<div class="measure">
+							<label class="measure__label" for="suggestion-ascent">Höhenmeter</label>
+							<input class="field__input measure__input" id="suggestion-ascent" type="number" name="ascent" min="0" max="10000" placeholder="egal">
+							<span class="measure__unit">±</span>
+							<input class="field__input measure__input" type="number" name="ascentTolerance" value="100" min="10" max="5000" required aria-label="Spielraum der Höhenmeter">
+							<span class="measure__unit">hm</span>
+						</div>
+						<!--/* where the round trips should lead to, if supplies are switched on */-->
+						<div class="stop-options" id="supply-stops" hidden>
+							<div class="group__head">
+								<h3 class="measure__label">Stopps</h3>
+								<button class="button button--quiet" type="button" id="stop-line-add">+ Stopp</button>
+							</div>
+							<div class="stop-line">
+								<div class="stop-line__track" id="stop-line"></div>
+								<span class="stop-line__end">Start</span>
+								<span class="stop-line__end" id="stop-line-end"></span>
+							</div>
+							<p class="hint" id="stop-line-hint"></p>
+							<fieldset class="stop-editor" id="stop-editor" hidden>
+								<legend class="visually-hidden">Art des Stopps</legend>
+								<div class="group__head">
+									<h3 class="group__title" id="stop-editor-title"></h3>
+									<button class="button button--quiet" type="button" id="stop-remove">Entfernen</button>
+								</div>
+								<div class="choices">
+									<label class="choice"><input type="radio" name="stop-type" value=""><span aria-hidden="true">🍴</span> Egal</label>
+									<label class="choice"><input type="radio" name="stop-type" value="SUPERMARKET"><span aria-hidden="true">🛒</span> Supermarkt</label>
+									<label class="choice"><input type="radio" name="stop-type" value="BAKERY"><span aria-hidden="true">🥐</span> Bäckerei</label>
+									<label class="choice"><input type="radio" name="stop-type" value="CAFE"><span aria-hidden="true">☕</span> Café</label>
+									<label class="choice"><input type="radio" name="stop-type" value="ICE_CREAM"><span aria-hidden="true">🍦</span> Eisdiele</label>
+									<label class="choice"><input type="radio" name="stop-type" value="DRINKING_WATER"><span aria-hidden="true">🚰</span> Trinkwasser</label>
+									<label class="choice"><input type="radio" name="stop-type" value="FUEL"><span aria-hidden="true">⛽</span> Tankstelle</label>
+									<label class="choice"><input type="radio" name="stop-type" value="CONVENIENCE"><span aria-hidden="true">🏪</span> Minimarkt</label>
+									<label class="choice"><input type="radio" name="stop-type" value="CEMETERY"><span aria-hidden="true">💧</span> Friedhof</label>
+									<label class="choice"><input type="radio" name="stop-type" value="HUT"><span aria-hidden="true">🛖</span> Hütte</label>
+								</div>
+								<p class="hint" id="stop-any" hidden></p>
+							</fieldset>
+						</div>
+					</div>
+					<div class="novelty">
+						<input class="novelty__slider" type="range" id="suggestion-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
+						<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
+					</div>
+					<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="suggestion-submit">Würfeln</span></button>
+					<button class="forward side-panel__open" type="button" id="suggestion-open" aria-expanded="false" aria-controls="suggestion-panel" hidden>Vorschläge<span class="hint" id="suggestion-count"></span></button>
+				</form>
+				<p class="message" id="suggestion-status" role="status" hidden></p>
+			</div>
+			<div class="suggestions__content" id="alternatives" hidden>
+				<form id="alternative-form" class="option__content">
+					<p class="hint" id="alternative-missing" role="status">Setze zuerst Start und Ziel</p>
+					<div class="novelty">
+						<input class="novelty__slider" type="range" id="alternative-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
+						<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
+					</div>
+					<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="alternative-submit">Würfeln</span></button>
+					<button class="forward side-panel__open" type="button" id="alternative-open" aria-expanded="false" aria-controls="alternative-panel" hidden>Andere Wege<span class="hint" id="alternative-count"></span></button>
+				</form>
+				<p class="message" id="alternative-status" role="status" hidden></p>
+			</div>
+		</details>
+		<details class="option" id="trip-length" name="option" hidden>
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.8v3M13 2.8v3"/></svg>Tage<span class="option__value" id="trip-length-value"></span></summary>
+			<div class="option__content">
+				<div class="measure">
+					<label class="measure__label" for="trip-days-count">Tage</label>
+					<input form="trip-form" class="field__input measure__input" id="trip-days-count" type="number" name="days" min="2" max="21" required>
+					<span class="measure__unit"></span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="trip-rest-days">davon Ruhetage</label>
+					<input form="trip-form" class="field__input measure__input" id="trip-rest-days" type="number" name="restDays" min="0" max="19" required>
+					<span class="measure__unit"></span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="trip-distance">Länge pro Tag bis</label>
+					<input form="trip-form" class="field__input measure__input" id="trip-distance" type="number" name="distance" min="10" max="400" required>
+					<span class="measure__unit">km</span>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="trip-ascent">Höhenmeter pro Tag bis</label>
+					<input form="trip-form" class="field__input measure__input" id="trip-ascent" type="number" name="ascent" min="100" max="10000" required>
+					<span class="measure__unit">hm</span>
+				</div>
+				<p class="hint" id="trip-riding-days"></p>
+			</div>
+		</details>
+		<details class="option" id="trip-lodging" name="option" hidden>
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16V5M2.5 13.5h15V16M17.5 13.5V11A2.5 2.5 0 0 0 15 8.5H8.5v5M5.5 10.5h0"/></svg>Übernachtung<span class="option__value" id="trip-lodging-value"></span></summary>
+			<fieldset class="option__content">
+				<legend class="visually-hidden">Übernachtung</legend>
+				<div class="pois__types">
+					<label class="check"><input form="trip-form" type="checkbox" name="lodgings" value="HOTEL"> Hotel</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="lodgings" value="GUEST_HOUSE"> Pension</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="lodgings" value="HOSTEL"> Hostel</label>
+					<label class="check"><input form="trip-form" type="checkbox" name="lodgings" value="CAMP_SITE"> Campingplatz</label>
+				</div>
+				<div class="measure">
+					<label class="measure__label" for="trip-lodging-distance">Höchstens entfernt</label>
+					<input form="trip-form" class="field__input measure__input" id="trip-lodging-distance" type="number" name="lodgingDistance" min="50" max="5000" step="50" required>
+					<span class="measure__unit">m</span>
+				</div>
+				<p class="hint">Für jede Nacht gibt es mindestens eine Alternative im Umkreis von 5 km.</p>
+			</fieldset>
+		</details>
+	</div>
+
+	<!--/* one kind of place on the visible part of the map */-->
+	<section class="group" data-pois="area" aria-labelledby="area-title" hidden>
+		<div class="group__head">
+			<h2 class="group__title" id="area-title"></h2>
+			<button class="icon-button pois__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+		</div>
+		<p class="message pois__status" role="status" hidden></p>
+		<ol class="pois__list"></ol>
+	</section>
+
+	<section class="group" id="trip" hidden aria-label="Mehrtagestour planen">
+		<button class="button button--quiet trip__return" type="button" id="trip-return" hidden>‹ Zurück zur Planung</button>
+		<h2 class="group__title" id="trip-places-title">Start und Ziel</h2>
+		<p class="hint" id="trip-hint"></p>
+		<ol class="stops" id="trip-places"></ol>
+		<form id="trip-form" class="suggestions__form">
 			<button class="button" type="submit">Varianten berechnen</button>
 			<button class="button button--quiet" type="button" id="trip-show-variants" hidden>Zurück zu den Varianten</button>
 		</form>
@@ -807,109 +875,79 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<ul class="pois__list" id="remembered-list"></ul>
 	</section>
 
-	<details class="group disclosure" data-pois="Verpflegung" hidden>
-		<summary class="group__title group__bar">
-			Verpflegung an der Route
-			<span class="pois__info" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9.25v4.25M10 6.5v.01"/></svg></span>
-			<button class="icon-button pois__end" type="button" title="Suche nach Verpflegung beenden" aria-label="Suche nach Verpflegung beenden" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
-		</summary>
-		<form class="pois__form">
-			<fieldset class="pois__types">
-				<legend class="visually-hidden">Was soll gesucht werden?</legend>
-				<label class="check"><input type="checkbox" name="types" value="SUPERMARKET" checked> Supermarkt</label>
-				<label class="check"><input type="checkbox" name="types" value="CONVENIENCE" checked> Minimarkt</label>
-				<label class="check"><input type="checkbox" name="types" value="BAKERY" checked> Bäckerei</label>
-				<label class="check"><input type="checkbox" name="types" value="FUEL" checked> Tankstelle</label>
-				<label class="check"><input type="checkbox" name="types" value="CEMETERY" checked> Friedhof</label>
-				<label class="check"><input type="checkbox" name="types" value="HUT" checked> Hütte</label>
-				<label class="check"><input type="checkbox" name="types" value="DRINKING_WATER" checked> Trinkwasser</label>
-			</fieldset>
-			<div class="measure">
-				<label class="measure__label" for="poi-max-distance">Höchstens entfernt</label>
-				<input class="field__input measure__input" id="poi-max-distance" type="number" name="maxDistance" value="500" min="50" max="5000" step="50" required>
-				<span class="measure__unit">m</span>
+	<!--/* the night is moved along the route, so it comes after the waypoints */-->
+	<section class="options options--after" id="lodging-block" aria-label="Übernachtung" hidden>
+		<details class="option" id="lodging" name="option">
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16V5M2.5 13.5h15V16M17.5 13.5V11A2.5 2.5 0 0 0 15 8.5H8.5v5M5.5 10.5h0"/></svg>Übernachtung<input class="toggle__input" type="checkbox" role="switch" id="lodging-switch" aria-label="Übernachtung"></summary>
+			<div class="option__content" data-pois="lodging">
+				<fieldset class="pois__types">
+					<legend class="visually-hidden">Was soll an der Route erscheinen?</legend>
+					<label class="check"><input type="checkbox" name="types" value="HOTEL"> Hotel</label>
+					<label class="check"><input type="checkbox" name="types" value="GUEST_HOUSE"> Pension</label>
+					<label class="check"><input type="checkbox" name="types" value="HOSTEL"> Hostel</label>
+					<label class="check"><input type="checkbox" name="types" value="CAMP_SITE"> Campingplatz</label>
+				</fieldset>
+				<div class="stop-line">
+					<div class="stop-line__track" id="lodging-line"></div>
+					<span class="stop-line__end">Start</span>
+					<span class="stop-line__end" id="lodging-line-end"></span>
+				</div>
+				<p class="hint" id="lodging-hint"></p>
+				<button class="forward side-panel__open" type="button" id="lodging-open" aria-expanded="false" aria-controls="lodging-panel" hidden><span id="lodging-open-label"></span><span class="hint" id="lodging-count"></span></button>
 			</div>
-			<div class="measure">
-				<label class="measure__label" for="poi-max-gap">Spätestens alle</label>
-				<input class="field__input measure__input" id="poi-max-gap" type="number" name="maxGap" value="20" min="1" max="500" required>
-				<span class="measure__unit">km</span>
-			</div>
-			<button class="button" type="submit">Verpflegung suchen</button>
-		</form>
-		<p class="message pois__status" role="status" hidden></p>
-		<ul class="pois__gaps"></ul>
-		<ol class="pois__list"></ol>
-	</details>
-
-	<details class="group disclosure" data-pois="Übernachtung" hidden>
-		<summary class="group__title group__bar">
-			Übernachtung an der Route
-			<span class="pois__info" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9.25v4.25M10 6.5v.01"/></svg></span>
-			<button class="icon-button pois__end" type="button" title="Suche nach Übernachtung beenden" aria-label="Suche nach Übernachtung beenden" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
-		</summary>
-		<form class="pois__form">
-			<fieldset class="pois__types">
-				<legend class="visually-hidden">Was soll gesucht werden?</legend>
-				<label class="check"><input type="checkbox" name="types" value="HOTEL" checked> Hotel</label>
-				<label class="check"><input type="checkbox" name="types" value="GUEST_HOUSE" checked> Pension</label>
-				<label class="check"><input type="checkbox" name="types" value="HOSTEL" checked> Hostel</label>
-				<label class="check"><input type="checkbox" name="types" value="CAMP_SITE" checked> Campingplatz</label>
-			</fieldset>
-			<div class="measure">
-				<label class="measure__label" for="lodging-max-distance">Höchstens entfernt</label>
-				<input class="field__input measure__input" id="lodging-max-distance" type="number" name="maxDistance" value="2000" min="50" max="5000" step="50" required>
-				<span class="measure__unit">m</span>
-			</div>
-			<div class="measure">
-				<label class="measure__label" for="lodging-max-gap">Spätestens alle</label>
-				<input class="field__input measure__input" id="lodging-max-gap" type="number" name="maxGap" value="50" min="1" max="500" required>
-				<span class="measure__unit">km</span>
-			</div>
-			<button class="button" type="submit">Übernachtung suchen</button>
-		</form>
-		<p class="message pois__status" role="status" hidden></p>
-		<ul class="pois__gaps"></ul>
-		<ol class="pois__list"></ol>
-	</details>
-
-	<section class="group group--sticky" id="summary" aria-label="Route" hidden>
-		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
-			<li>flach</li>
-			<li>ab 3 %</li>
-			<li>ab 6 %</li>
-			<li>ab 10 %</li>
-		</ul>
-		<dl class="summary__figures" aria-live="polite">
-			<div class="summary__row" id="climb-row"><dt>Stärkste Steigung</dt><dd id="climb"></dd></div>
-			<div class="summary__row"><dt>Länge</dt><dd id="distance"></dd></div>
-			<div class="summary__row"><dt>Höhenmeter</dt><dd id="ascent"></dd></div>
-			<div class="summary__row">
-				<dt>
-					<label for="speed">Dauer bei</label>
-					<input class="field__input summary__speed" id="speed" type="number" min="5" max="60" step="0.5" autocomplete="off">
-					<span>km/h</span>
-				</dt>
-				<dd id="duration"></dd>
-			</div>
-		</dl>
-		<!--/* filled by the script */-->
-		<section class="surfaces surfaces--compact" id="surfaces" aria-labelledby="surfaces-title" hidden>
-			<h3 class="surfaces__title" id="surfaces-title">Untergrund</h3>
-		</section>
-		<!--/* filled by the script, for mountain bikes */-->
-		<section class="surfaces surfaces--compact" id="trails" aria-labelledby="trails-title" hidden>
-			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
-		</section>
-		<form id="save" class="save">
-			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
-			<button class="button" type="submit">Speichern</button>
-			<p class="message message--error save__error" id="save-error" role="alert" hidden></p>
-			<p class="hint save__error" id="save-shared" role="status" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
-			<p class="hint save__error" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
-			<a class="button button--quiet save__cancel" id="cancel" th:href="@{/touren}">Abbrechen</a>
-		</form>
+		</details>
+		<p class="message option__status" id="lodging-status" role="status" hidden></p>
 	</section>
+
+	<div class="group group--sticky plan-actions" id="plan-actions" hidden>
+		<button class="button" type="button" id="save">Speichern</button>
+		<a class="button button--quiet" id="cancel" th:href="@{/touren}">Abbrechen</a>
+	</div>
 </main>
+
+<!--/* the supplies along the route, they are chosen in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="supply-panel" tabindex="-1" aria-labelledby="supply-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="supply-title">Verpflegung an der Route</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<ol class="pois__list" id="supply-list"></ol>
+	</div>
+</section>
+
+<!--/* the lodgings for the night, which is moved in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="lodging-panel" tabindex="-1" aria-labelledby="lodging-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="lodging-title"></h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<p class="message" id="lodging-far" hidden></p>
+		<ol class="pois__list" id="lodging-list"></ol>
+	</div>
+</section>
+
+<!--/* the suggested round trips, what they should be like is chosen in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="suggestion-panel" tabindex="-1" aria-labelledby="suggestion-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="suggestion-title">Vorschläge</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<p class="message" id="suggestion-note" role="status"></p>
+	</div>
+	<ol class="suggestions__list suggestions__list--profiles" id="suggestion-list"></ol>
+</section>
+
+<!--/* other ways for the route or a section of it */-->
+<section class="planner__panel subpanel side-panel" id="alternative-panel" tabindex="-1" aria-labelledby="alternative-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="alternative-title">Andere Wege</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<ol class="suggestions__list suggestions__list--profiles" id="alternative-list"></ol>
+</section>
 
 <dialog class="dialog" id="leave" aria-labelledby="leave-title">
 	<form class="dialog__form" id="leave-form">
@@ -919,6 +957,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
 		</label>
 		<p class="message message--error" id="leave-error" role="alert" hidden></p>
+		<p class="hint" id="save-shared" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
 		<p class="hint" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
 		<div class="dialog__actions">
 			<button class="button" type="submit">Speichern</button>
@@ -1015,7 +1054,54 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<label class="switch__option" title="Ein Klick auf die Karte fügt einen Wegpunkt dazwischen ein (Esc wechselt)"><input type="radio" name="click-mode" value="insert"><span>Einfügen</span></label>
 	</div>
 </fieldset>
-<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+<section class="profile" id="profile" aria-label="Strecke" hidden>
+	<!--/* only while a route is planned */-->
+	<header class="profile__head" id="route-figures" hidden>
+		<dl class="route-figures" aria-live="polite">
+			<div class="route-figures__item"><dt class="visually-hidden">Länge</dt><dd id="distance"></dd></div>
+			<div class="route-figures__item"><dt class="visually-hidden">Höhenmeter</dt><dd id="ascent"></dd></div>
+			<div class="route-figures__item">
+				<dt class="visually-hidden">Dauer</dt>
+				<dd id="duration"></dd>
+				<dd class="route-figures__detail">
+					<label for="speed">bei</label>
+					<input class="field__input route-figures__speed" id="speed" type="number" min="5" max="60" step="0.5" autocomplete="off">
+					<span>km/h</span>
+				</dd>
+			</div>
+			<div class="route-figures__item" id="climb-row"><dt><span class="visually-hidden">Stärkste Steigung</span><span class="route-figures__detail" aria-hidden="true">bis</span></dt><dd id="climb"></dd></div>
+		</dl>
+		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
+			<li>flach</li>
+			<li>ab 3 %</li>
+			<li>ab 6 %</li>
+			<li>ab 10 %</li>
+		</ul>
+	</header>
+	<div class="profile__content"></div>
+	<footer class="profile__foot" id="route-ways" hidden>
+		<!--/* filled by the script */-->
+		<section class="surfaces surfaces--line" id="surfaces" aria-labelledby="surfaces-title" hidden>
+			<h3 class="visually-hidden" id="surfaces-title">Untergrund</h3>
+		</section>
+		<!--/* filled by the script, for mountain bikes */-->
+		<section class="surfaces surfaces--line" id="trails" aria-labelledby="trails-title" hidden>
+			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
+		</section>
+	</footer>
+</section>
+<!--/* other ways for the section that is selected in the elevation profile */-->
+<div class="section-dice" id="section-dice" hidden>
+	<button class="button dice section-dice__open" type="button" id="section-dice-open" title="Abschnitt neu würfeln" aria-label="Abschnitt neu würfeln"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></button>
+	<form class="section-dice__form" id="section-dice-form" aria-label="Abschnitt neu würfeln" hidden>
+		<div class="novelty">
+			<input class="novelty__slider" type="range" id="section-dice-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
+			<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
+		</div>
+		<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="section-dice-submit">Würfeln</span></button>
+		<p class="message" id="section-dice-status" role="status" hidden></p>
+	</form>
+</div>
 
 <div class="file-drop" id="file-drop" hidden><p class="file-drop__text">Dateien oder Komoot-Ordner hier ablegen</p></div>
 

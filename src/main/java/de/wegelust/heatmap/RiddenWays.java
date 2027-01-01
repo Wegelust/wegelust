@@ -11,9 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 /** Tells which ways have been ridden before. */
 public final class RiddenWays {
+
+	private static final int TRIED_PLACES = 12;
+	/** In each direction, about 500 m. */
+	private static final int CELLS_AROUND = 16;
 
 	private final Map<Cell, Integer> ridesByCell;
 	/** Includes the neighbouring cells, because GPS positions are not exact. */
@@ -49,6 +54,34 @@ public final class RiddenWays {
 		List<Coordinate> points = Grid.resample(line).stream().flatMap(List::stream).toList();
 		return points.isEmpty() ? 0
 			: (double) points.stream().filter(point -> known.contains(Cell.of(point))).count() / points.size();
+	}
+
+	/** One of some random places in the surroundings, with the fewest known ways around it. */
+	public Coordinate leastKnownNear(Coordinate point, double maxDistanceMeters, RandomGenerator random) {
+		Coordinate best = point;
+		int fewest = knownAround(point);
+		for (int i = 0; i < TRIED_PLACES && fewest > 0; i++) {
+			Coordinate place = Geo.move(point, maxDistanceMeters * Math.sqrt(random.nextDouble()), random.nextDouble(2 * Math.PI));
+			int around = knownAround(place);
+			if (around < fewest) {
+				best = place;
+				fewest = around;
+			}
+		}
+		return best;
+	}
+
+	private int knownAround(Coordinate point) {
+		Cell center = Cell.of(point);
+		int count = 0;
+		for (int x = -CELLS_AROUND; x <= CELLS_AROUND; x++) {
+			for (int y = -CELLS_AROUND; y <= CELLS_AROUND; y++) {
+				if (known.contains(new Cell(center.x() + x, center.y() + y))) {
+					count++;
+				}
+			}
+		}
+		return count;
 	}
 
 	/** The place in the surroundings that was visited by most rides. */

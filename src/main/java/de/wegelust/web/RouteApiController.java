@@ -3,6 +3,8 @@ package de.wegelust.web;
 import de.wegelust.analysis.Climb;
 import de.wegelust.analysis.Slope;
 import de.wegelust.geo.Coordinate;
+import de.wegelust.heatmap.HeatmapService;
+import de.wegelust.heatmap.RiddenWays;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.Recording;
 import de.wegelust.routing.Bike;
@@ -44,14 +46,16 @@ class RouteApiController {
 	private final OwnLines own;
 	private final RouteLimit limit;
 	private final LineAnalysis analyses;
+	private final HeatmapService heatmap;
 
 	RouteApiController(RouteService routes, RouteFollower follower, OwnLines own, RouteLimit limit,
-					   LineAnalysis analyses) {
+					   LineAnalysis analyses, HeatmapService heatmap) {
 		this.routes = routes;
 		this.follower = follower;
 		this.own = own;
 		this.limit = limit;
 		this.analyses = analyses;
+		this.heatmap = heatmap;
 	}
 
 	@PostMapping("/routes")
@@ -59,9 +63,10 @@ class RouteApiController {
 		Route route = limit.calculate(user, request.id(),
 			stopped -> routes.calculate(request.waypoints(), request.mode(), request.profile(), stopped));
 		LineAnalysis.Result analysis = analyses.of(user, route.coordinates());
+		RiddenWays ridden = heatmap.riddenWays(user.id());
 		return new RouteResponse(LineJson.toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),
 			route.waypointDistances(), route.legAscents(), analysis.steepest(), analysis.slopes(),
-			analysis.climbs(), route.surfaces());
+			analysis.climbs(), route.surfaces(), ridden.isEmpty() ? null : ridden.share(route.coordinates()));
 	}
 
 	/** Ends a calculation that nobody waits for any longer. */
@@ -101,9 +106,10 @@ class RouteApiController {
 						@NotNull RouteMode mode, @NotNull BikeProfile profile) {
 	}
 
+	/** @param riddenShare part that has been ridden before, null without any recording */
 	record RouteResponse(List<double[]> coordinates, double distanceMeters, double ascentMeters,
 						 List<Double> waypointDistances, List<Double> legAscents, @Nullable Climb steepest, List<Slope> slopes,
-						 List<Climb> climbs, List<SurfaceSection> surfaces) {
+						 List<Climb> climbs, List<SurfaceSection> surfaces, @Nullable Double riddenShare) {
 	}
 
 	/** @param original the line that the route follows as far as possible */

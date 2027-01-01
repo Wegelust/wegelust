@@ -19,7 +19,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 | Suche nach Orten | Photon als eigener Dienst, für DACH und Elsass. Die Datenbank baut ein Skript einmal im Monat auf dem eigenen Rechner. | Schnell genug für Vorschläge beim Tippen, und kein Suchtext verlässt den Server. Der öffentliche Nominatim verbietet Vorschläge beim Tippen. Eine eigene Suche in PostgreSQL müsste die Reihenfolge der Treffer selbst lösen. |
 | Kartenkacheln | OpenFreeMap, URL konfigurierbar | Kostenlos und ohne API-Key. Der Kartenstil beschriftet englisch, der Browser stellt ihn auf deutsche Namen um. |
 | Weitere Karten | Satellit von Esri (standardmäßig ausgeschaltet), darauf Orts- und Straßennamen, Straßennummern sowie Länder- und Bundeslandgrenzen aus den Daten der Standardkarte. Ausgeschilderte Radrouten (Waymarked Trails), Relief (Schattierung) und Höhenlinien als eigene Ebenen, dazu 3D-Gelände, alle drei aus Höhendaten von Mapterhorn. URLs konfigurierbar | Die Ebenen lassen sich auf jeder Karte anzeigen. Ihre Deckkraft ist neben dem Namen aufklappbar, weil das Relief in den Alpen sonst Straßen verdeckt. Höhenlinien berechnet der Browser mit maplibre-contour. Dafür gibt es kein WebJar, die Datei liegt unter `static/vendor`. Das 3D-Gelände ist um 30 % überhöht, damit auch Mittelgebirge zu erkennen sind. Beim Einschalten kippt die Karte. |
-| Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap und das Formular der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
+| Gemerkte Auswahl | In der Datenbank: Karte, Ebenen mit Deckkraft, Heatmap, Verpflegung und die Formulare von „Neues entdecken“ und der Mehrtagestour. Nur der Kartenausschnitt bleibt im Browser. | Daten im Browser lassen sich nicht migrieren. Der Ausschnitt ändert sich ständig, und sein Verlust stört nicht. |
 | Import | Upload von GPX und FIT (auch als ZIP aus Garmin Connect), mehrere Dateien auf einmal | Komoot bietet keinen offiziellen Massen-Export, siehe [KOMOOT-IMPORT.md](KOMOOT-IMPORT.md). |
 | Datenmodell | Geplante Route und gefahrene Aufzeichnung sind getrennt | Nur Aufzeichnungen gehören in die Heatmap. |
 | Betrieb | Auf einem Server mit 4 Kernen und 8 GB RAM für rund 10 Leute, siehe [ONLINE.md](ONLINE.md) | Knapp ist die Rechenzeit von BRouter, nicht der Speicher. Die Suche nach Runden ist deshalb durch Zeit begrenzt und nicht durch eine feste Anzahl, und berechnete Abschnitte geplanter Routen bleiben im Speicher. |
@@ -49,6 +49,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell
 - [x] Distanz, Höhenmeter und Höhenprofil, in dem die Anstiege hinterlegt sind. Der Mauszeiger auf der Route zeigt die Stelle im Höhenprofil und umgekehrt, auch unter „Touren“.
+- [x] Beim Planen stehen Länge, Höhenmeter, Dauer und stärkste Steigung über dem Höhenprofil, Untergrund und Trails darunter. Seine Linie hat die Farben der Steigung wie die Route auf der Karte, daneben steht die Legende. Im Panel bleibt nur, was man einstellt.
 - [x] Untergrund aus OpenStreetMap: als Band unter dem Höhenprofil und als Liste nach Anteil sortiert, beim Planen und unter „Touren“, dort zum Aufklappen nach den Anstiegen. Zugeklappt nennt der Block den größten Anteil, und den zweiten ab 10 %. Zeigt der Mauszeiger auf einen Untergrund in der Liste, sind seine Abschnitte im Band und auf der Karte hervorgehoben. Bei importierten Strecken und Fahrten sucht Wegelust ihn nach dem Import im Hintergrund: Es berechnet die Strecke in Stücken von 1 km nach und übernimmt den Untergrund, wo die Route höchstens 20 m entfernt ist. Alle anderen Berechnungen gehen vor, und wer eine Strecke öffnet, bekommt ihren Untergrund als Nächstes.
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
@@ -75,7 +76,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 ### Phase 4: POIs
 
-- [x] Supermärkte, Bäckereien, Tankstellen und Friedhöfe entlang der Route, Abstand einstellbar (Standard 500 m)
+- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. Darunter klappt die Auswahl der Arten auf, und von dort öffnet sich die Liste daneben. Beides ist gemerkt.
 - [x] Bewirtschaftete Hütten, auch Almen und Jausenstationen, die in OpenStreetMap nur als Restaurant erfasst sind (erkannt am Namen). Unbewirtschaftete zählen nicht.
 - [x] Trinkwasser: Brunnen, Quellen und Wasserhähne, aber nur wenn sie in OpenStreetMap als trinkbar erfasst und öffentlich sind
 - [x] Hotels, Pensionen, Hostels und Campingplätze als zweite Gruppe mit eigener Suche (Standard: 2 km Abstand, Lücken ab 50 km). Die Karte zeigt die Lücken der letzten Suche.
@@ -86,27 +87,44 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Die Detailansicht einer Tour zeigt ihre vorgemerkten POIs genauso, auf der Karte und über den Anstiegen, nur ohne sie ändern zu können. Importierte Strecken haben keine Wegpunkte, dort steht statt des Umwegs die Entfernung zur Strecke.
 - [x] Jeder POI ist einmal gespeichert, Touren verweisen nur auf ihn, vorgemerkt wie als Wegpunkt. So hat er überall dieselben Angaben, und die zuletzt gespeicherten gelten für alle Touren. Orte aus GPX-Dateien gehören nur zu ihrer Datei.
 - [x] POIs, die Wegpunkte sind, haben auf der Karte ihr Icon mit der Nummer des Wegpunkts, auch in der Detailansicht. Ein Klick zeigt ihre Angaben. Vorgemerkte haben stattdessen eine Stecknadel.
-- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
+- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Alle anderen Wegpunkte haben beim Planen ihre Nummer, außer bei Mehrtagestouren. Gefundene Verpflegung an der Route erscheint auch, solange genug Platz ist, andere Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt. Start und Ziel gehen vor, dann Orte, zuletzt Wegpunkte, die nur eine Nummer haben.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
-- [x] Die Suche nach Verpflegung oder Übernachtung einzeln beenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
-- [x] Lücken in der Versorgung anzeigen (Standard: mehr als 20 km ohne POI)
+- [x] Verpflegung und Übernachtung einzeln ausblenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
+- [x] Übernachtung ist unter den Wegpunkten eine Zeile wie Verpflegung, mit Schalter. Sie ist anfangs immer zu und aus, das wird nicht gemerkt. Eine Nacht lässt sich auf einer Linie vom Start bis zum Ende der Route verschieben. Angeboten werden die 8 nächsten Unterkünfte bis 2 km neben der Route und 10 km davor oder danach, sonst die letzte davor und die erste danach. Punkte auf der Linie zeigen, wo es welche gibt.
 
-### Phase 5: Auf gut Glück
+### Phase 5: Neues entdecken
+
+War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block im Rundkurs über den Wegpunkten, zugeklappt, solange ihn niemand braucht. Hat die Runde nur einen Start, schlägt er ganze Runden vor. Sobald es eine Route gibt, auch von A nach B, sucht er andere Wege für sie oder einen Abschnitt.
 
 - [x] Rundkurse ab einem Startpunkt vorschlagen, nach Länge und optional Höhenmetern mit Spielraum
-- [x] Start ist der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst der erste Wegpunkt der Planung oder ein Klick auf die Karte. Gemerkt wird er nicht. In allen vier Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
+- [x] Start ist der erste Wegpunkt der Planung. Bei jeder neuen Planung, auch einer Mehrtagestour, ist er schon gesetzt: der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst das Zuhause. In allen Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
-- [x] Neue oder bekannte Strecken bevorzugen (Heatmap)
-- [x] Verpflegung regelmäßig oder etwa zur Hälfte, Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
+- [x] Ein Regler sagt, wie viel neu sein soll: Bekannt, Etwas neu, Viel neu, Möglichst neu. Die Stufen dazwischen richten sich danach, was in der Gegend geht, denn wo man fast alles kennt, ist ein Drittel schon viel. Bei „Möglichst neu“ liegen die Punkte der Runden dort, wo ringsum am wenigsten gefahren wurde. Gemessen ab Karlsruhe mit gut 1.000 Fahrten, 60 km mit dem Rennrad, je 6 Runden: im Schnitt 18 % neu bei „Etwas neu“, 25 % bei „Viel neu“ und 34 % bei „Möglichst neu“, dort die besten bis 49 %.
+- [x] Neue Wege haben öfter Schotter. Beim Rennrad zählt er als Nachteil, und was übrig bleibt, steht am Vorschlag.
+- [x] Ist Verpflegung eingeschaltet, stehen unter der Länge der Runde die Stopps auf einer Linie vom Start bis zum Ende, jeder mit einer Stelle und einer Art. Neue verteilen sich gleichmäßig, bis einer verschoben wird. Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
-- [x] Vorschlag auswählen und als Rundkurs verfeinern
-- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche.
-- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu so wenigen Stellen wie nötig: eine etwa zur Hälfte, weitere im gewünschten Abstand. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
-- [x] Nach der Übernahme zeigt die Planung auch die anderen Stellen an der Route, gesucht mit denselben Einstellungen. So lässt sich eine andere wählen.
-- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
-- [x] Zu jeder Stelle mit Verpflegung gibt es eine Alternative in der Nähe, wenn es eine gibt. Die Runde führt nicht hin, höchstens so weit weg wie eingestellt darf sie sein. Nach der Übernahme ist sie vorgemerkt.
+- [x] Vorschlag auswählen und als Rundkurs verfeinern. „Rückgängig“ führt zurück zu den Vorschlägen.
+- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Die Liste öffnet sich in einem Panel neben der Planung, ein Knopf im Block holt sie nach dem Schließen zurück. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche. Zugeklappt setzt ein Klick auf die Karte wieder Wegpunkte.
+- [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu den gewünschten Stopps, höchstens 10 % der Länge früher oder später (2 bis 10 km). Fehlt einer, steht das am Vorschlag. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
+- [x] Nach der Übernahme zeigt die Planung auch die anderen Orte an der Route, mit den Arten, die dort gewählt sind. So lässt sich ein anderer nehmen.
+- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und darunter seinen Untergrund als Streifen, beides über die ganze Breite. Text und „Übernehmen“ stehen darüber. Andere Wege sehen genauso aus, auch sie listen ausgewählt ihren Untergrund und die Trails auf. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
+- [x] Zu jedem Stopp gibt es eine Alternative der gleichen Art im Umkreis von 1 km, wenn es eine gibt. Stopps mit Alternative werden bevorzugt. Die Runde führt nicht hin. Nach der Übernahme ist sie vorgemerkt.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
+
+Mit einer Route:
+
+- [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
+- [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
+- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
+- [x] Bis zu drei andere Wege für die ganze Route oder nur für diesen Abschnitt, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
+- [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
+- [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
+- [x] Die ganze Route bleibt etwa so lang und hügelig wie geplant: bis 80 km höchstens 12 km mehr oder weniger, darüber 15 %. Flacher zählt genauso als Abweichung wie steiler.
+- [x] Rechtsklick auf die Karte, auch ohne Route: eine Art von Verpflegung im sichtbaren Ausschnitt suchen, höchstens 1.000. Alle stehen auf der Karte, die 8 nächsten zum Klick auch über den Wegpunkten, bis die Liste geschlossen wird. Der Schalter für die Verpflegung ändert sich dadurch nicht.
+- [x] Gefundene Orte, die sich auf der Karte verdecken würden, teilen sich einen Kreis mit ihrer Anzahl. Ein Klick darauf zoomt heran, ab Zoomstufe 16 steht jeder für sich. Ein ausgewählter oder vorgemerkter Ort bleibt immer sichtbar und trägt dann die Anzahl. Unterkünfte und Verpflegung werden getrennt gebündelt.
+
+Gemessen mit gut 1.000 Fahrten um Karlsruhe, Rennrad, Abschnitt von 20 km im Albtal: 7 s, der beste Vorschlag ist je nach Stufe zu 2, 21, 24 oder 36 % neu. Die ganze Runde von 75 km dauert 21 s und wird von 14 auf 24 bis 31 % neu.
 
 ### Touren anschauen und Route planen trennen
 
@@ -121,6 +139,7 @@ Schritt 2: Planen verlassen
 
 - [x] Abfrage bei ungespeicherter Route: speichern, verwerfen oder weiter planen. Sie erscheint bei jedem Ausstieg, auch bei der Zurück-Taste. Beim Neuladen oder Schließen warnt nur der Browser.
 - [x] Keine Abfrage ohne Änderungen oder mit weniger als 2 Wegpunkten. Nicht übernommene Vorschläge verfallen.
+- [x] „Speichern“ fragt in demselben Dialog nach dem Namen der Tour, dort ohne „Verwerfen“.
 - [x] „Abbrechen“ neben „Speichern“. „Verwerfen“ im Dialog danach bleibt in der Planung: Eine neue Route beginnt von vorn, eine gespeicherte Tour hat wieder ihren gespeicherten Stand.
 - [x] Ändert sich eine Route, während sie berechnet wird, endet die alte Berechnung auch auf dem Server. BRouter lässt sich nicht stoppen, deshalb nutzt die neue Route die Abschnitte mit, die schon berechnet werden.
 - [x] Nach einer Änderung berechnet BRouter nur die neuen Abschnitte zwischen zwei Wegpunkten. Die anderen merkt sich der Server bis zehn Minuten nach der letzten Nutzung, zusammen höchstens eine Million Punkte (rund 65 MB).
@@ -165,7 +184,7 @@ Schritt 5: Touren unterscheiden
 
 ### Phase 7: Mehrtagestour (fertig)
 
-Vierter Modus neben „Von A nach B“, „Rundkurs“ und „Auf gut Glück“. Entwürfe liegen auf dem Radtour-Canvas, Seite „Mehrtagestour“.
+Eigener Modus neben „Von A nach B“ und „Rundkurs“. Entwürfe liegen auf dem Radtour-Canvas, Seite „Mehrtagestour“.
 
 Entschieden:
 
@@ -220,7 +239,7 @@ Schritt 4: Varianten berechnen
 - [x] Übersicht: eine Farbe pro Variante, „Direkt“ gestrichelt. Tagesfarben erst nach „Zum Planen übernehmen“.
 - [x] „Andere Variante“ führt ohne neue Berechnung zurück zur Übersicht
 - [x] Animation während der Berechnung, mit Fortschritt und „Abbrechen“, weil sie bis zu einer Minute dauert
-- [x] Muss eine Suche auf die von anderen warten, steht das neben der Navigation, auch bei „Auf gut Glück“ und während man etwas anderes plant. Kurzes Warten unter etwa 5 s wird nicht erwähnt, und was erscheint, bleibt mindestens 3 s.
+- [x] Muss eine Suche auf die von anderen warten, steht das neben der Navigation, auch bei „Neues entdecken“ und während man etwas anderes plant. Kurzes Warten unter etwa 5 s wird nicht erwähnt, und was erscheint, bleibt mindestens 3 s.
 
 Schritt 5: Tage anpassen
 
@@ -296,7 +315,7 @@ Schritt 3: Schwierigkeit der Route
 - [x] Band unter dem Höhenprofil und Liste nach Anteil wie beim Untergrund, beim Planen und unter „Touren“, dazu die schwerste Stelle mit ihrer Länge
 - [x] Mit der Tour speichern, für importierte Strecken und Fahrten im Hintergrund suchen
 
-Schritt 4: Auf gut Glück
+Schritt 4: Runden vorschlagen
 
 - [x] Kürzere Standardlänge für MTB: 30 km. Was man selbst eingetragen hat, bleibt.
 - [x] Trails mit den Orten aus den Auszügen von Geofabrik in die eigene Datenbank importieren (Tabelle `trail`): alle Wege mit `mtb:scale`, auf denen Radfahren nicht verboten ist, ohne Forstwege mit S0. Vorhandene Regionen werden nach dem Update von selbst neu importiert.
@@ -316,7 +335,7 @@ Gemessen am 30.12.2026 mit den mitgelieferten Profilen von BRouter 1.7.11, Antei
 
 Für 77 km von Karlsruhe nach Freudenstadt brauchte `mtb` 2,6 s, `gravel` 1,2 s. Das eigene Profil brauchte dafür 1,2 s.
 
-„Auf gut Glück“, 30 km mit „Schwer“ ab Durlach: Die beste Runde fährt den Strommasten-Downhill (S3) und „From DACHS Till Dawn“ (S2) ganz, zusammen rund 11 km auf Trails ab S1. Vorher kam keiner der beiden vor. Ab Bad Herrenalb mit „Mittel“ stieg der Anteil ab S1 im Schnitt von 17 auf 30 %. Die Suche vergleicht 450 Runden in 9 bis 16 Sekunden.
+Vorgeschlagene Runde, 30 km mit „Schwer“ ab Durlach: Die beste Runde fährt den Strommasten-Downhill (S3) und „From DACHS Till Dawn“ (S2) ganz, zusammen rund 11 km auf Trails ab S1. Vorher kam keiner der beiden vor. Ab Bad Herrenalb mit „Mittel“ stieg der Anteil ab S1 im Schnitt von 17 auf 30 %. Die Suche vergleicht 450 Runden in 9 bis 16 Sekunden.
 
 Im Regierungsbezirk Karlsruhe gibt es 5.240 Trails, sie belegen 1,4 MB.
 
@@ -352,7 +371,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 - [x] Bilder sind anfangs verborgen. Werden sie gezeigt, dann alle außer denen vom verborgenen Start und Ziel. Bei Bildern ohne Standort ist das nicht erkennbar, deshalb bittet das Formular, vorher nachzusehen.
 - [x] Von Fahrten ist der Tag sichtbar, aber keine Uhrzeit und keine Pausen. Die Punkte aufgezeichneter Linien haben gleiche Abstände, damit sie weder Pausen noch Tempo verraten. Das GPX enthält nur Name, Strecke und Höhe.
 - [x] „Geteilt“ steht unter „Touren“ neben „Gefahren“ und „Geplant“ und listet beide Arten auf, solange es öffentliche Links gibt. Jeder Link lässt sich dort direkt kopieren. Danach weht etwas zur Jahreszeit davon: Blüten, Blätter oder Schnee.
-- [x] Beim Bearbeiten einer geteilten Tour steht neben „Speichern“, dass andere die Änderungen sofort sehen.
+- [x] Beim Bearbeiten einer geteilten Tour steht im Dialog zum Speichern, dass andere die Änderungen sofort sehen.
 - Das gemeinsame Testkonto kann nicht teilen.
 
 ## Datenschutz

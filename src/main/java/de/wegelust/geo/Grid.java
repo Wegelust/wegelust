@@ -1,7 +1,9 @@
 package de.wegelust.geo;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -13,6 +15,8 @@ public final class Grid {
 	private static final double CELL_LON = 0.00042;
 	/** Larger jumps are pauses in the recording, not a way that was ridden. */
 	private static final double MAX_JUMP_METERS = 1000;
+	/** Coming back to a place sooner than this is a bend, not a repeated way. */
+	private static final double MIN_LOOP_METERS = 300;
 
 	private Grid() {
 	}
@@ -50,6 +54,21 @@ public final class Grid {
 	/** The cells a line leads through. */
 	public static Set<Cell> cells(List<Coordinate> line) {
 		return resample(line).stream().flatMap(List::stream).map(Cell::of).collect(Collectors.toUnmodifiableSet());
+	}
+
+	/** How much of the line leads along a way that it has already used. */
+	public static double repeatedMeters(List<Coordinate> line) {
+		Map<Cell, Integer> firstVisit = new HashMap<>();
+		int steps = 0;
+		int repeated = 0;
+		for (Coordinate point : resample(line).stream().flatMap(List::stream).toList()) {
+			Integer first = firstVisit.putIfAbsent(Cell.of(point), steps);
+			if (first != null && (steps - first) * STEP_METERS > MIN_LOOP_METERS) {
+				repeated++;
+			}
+			steps++;
+		}
+		return repeated * STEP_METERS;
 	}
 
 	/** Part of the shorter line that both have in common, from 0 to 1. */

@@ -28,8 +28,8 @@ class Osmium {
 
 	/** Everything {@link de.wegelust.poi.PlaceTags} may recognize as a place. */
 	private static final List<String> FILTERS = List.of(
-		"nwr/shop=supermarket,convenience,bakery",
-		"nwr/amenity=fuel,grave_yard,drinking_water,restaurant,cafe,biergarten,pub,fast_food",
+		"nwr/shop=supermarket,convenience,bakery,ice_cream",
+		"nwr/amenity=fuel,grave_yard,drinking_water,restaurant,cafe,ice_cream,biergarten,pub,fast_food",
 		"nwr/landuse=cemetery",
 		"nwr/tourism=alpine_hut,hotel,motel,guest_house,hostel,camp_site",
 		"nwr/drinking_water=yes",

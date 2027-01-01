@@ -14,10 +14,11 @@ const RISE = 0.5;
  * `editableRoute` returns the route, or null if it cannot be changed at the moment.
  * `onInsert` receives the position of the new waypoint, and how far from the start the handle has been on the route.
  * `onClick` is called when the handle is pressed without being moved, and returns whether that already had another effect. Then nothing is inserted.
+ * `onMenu` receives the place on the route after a click with the right button.
  * `onHover` receives how far from the start the handle is on the route, or null when it disappears.
  * `onDrag` receives the same whenever the handle is dragged somewhere else, and `onCancel` is called if it will not be inserted after all.
  */
-export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, onHover, onDrag, onCancel }) {
+export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, onMenu, onHover, onDrag, onCancel }) {
 	const { map } = routeMap;
 	let marker = null;
 	let distanceFromStart = 0;
@@ -54,6 +55,14 @@ export function createRouteHandle(routeMap, editableRoute, { onInsert, onClick, 
 				held = true;
 				pin.classList.add("is-held");
 			}
+		});
+		// the map does not notice it, because the handle can be dragged
+		pin.addEventListener("contextmenu", (event) => {
+			event.preventDefault();
+			event.stopPropagation();
+			const place = marker.getLngLat().wrap();
+			hide();
+			onMenu(place);
 		});
 		// without having been moved
 		pin.addEventListener("click", (event) => {

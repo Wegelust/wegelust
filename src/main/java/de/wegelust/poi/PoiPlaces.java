@@ -29,7 +29,7 @@ public final class PoiPlaces {
 	private static String symbolOf(PoiType type) {
 		return switch (type) {
 			case SUPERMARKET, CONVENIENCE -> "Shopping Center";
-			case BAKERY, HUT -> "Restaurant";
+			case BAKERY, CAFE, ICE_CREAM, HUT -> "Restaurant";
 			case FUEL -> "Gas Station";
 			// they are of interest because of their water
 			case CEMETERY, DRINKING_WATER -> "Drinking Water";
@@ -81,6 +81,8 @@ public final class PoiPlaces {
 			case SUPERMARKET -> "Supermarkt";
 			case CONVENIENCE -> "Minimarkt";
 			case BAKERY -> "Bäckerei";
+			case CAFE -> "Café";
+			case ICE_CREAM -> "Eisdiele";
 			case FUEL -> "Tankstelle";
 			case CEMETERY -> "Friedhof";
 			case HUT -> "Hütte";

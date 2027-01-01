@@ -3,6 +3,7 @@ package de.wegelust.region;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.poi.PoiCoverage;
 import de.wegelust.poi.PoiProvider;
@@ -205,6 +206,18 @@ class RegionServiceTest {
 		try (var files = Files.list(directory.resolve("work"))) {
 			assertThat(files.map(file -> file.getFileName().toString())).containsExactly("osmium.log");
 		}
+	}
+
+	@Test
+	void findsPlacesInAnArea() throws Exception {
+		request("north", "south");
+		Area area = new Area(8.12, 49.1, 8.3, 49.2);
+
+		assertThat(places.findIn(area, Set.of(PoiType.BAKERY), new Coordinate(8.2, 49.15), 10)).extracting(Place::name)
+			.containsExactly("Am Rand", "Mühle");
+		assertThat(places.findIn(area, Set.of(PoiType.BAKERY), new Coordinate(8.13, 49.15), 1)).extracting(Place::name)
+			.containsExactly("Mühle");
+		assertThat(places.findIn(area, Set.of(PoiType.CAFE), new Coordinate(8.2, 49.15), 10)).isEmpty();
 	}
 
 	@Test

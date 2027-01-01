@@ -560,10 +560,6 @@ a.switch__option {
 	stroke-linejoin: round;
 }
 
-.switch__pips {
-	stroke-width: 2.5;
-}
-
 /* the height of this box is fixed */
 .map-control .switch__option span {
 	overflow: hidden;
@@ -657,7 +653,11 @@ a.switch__option {
 	--history-height: 2.5rem;
 	/* room for what is between the navigation and the panel */
 	--panel-offset: 0rem;
-	--profile-height: 9rem;
+	/* the elevation profile, with what is above and below its chart */
+	--profile-chart-height: 9rem;
+	--profile-head-height: 0rem;
+	--profile-foot-height: 0rem;
+	--profile-height: calc(var(--profile-chart-height) + var(--profile-head-height) + var(--profile-foot-height));
 	/* of the box for the map and of the buttons next to it */
 	--map-control-height: 5.75rem;
 	/* of what is next to the navigation: as wide as that, if there is enough room up to the box for the map */
@@ -786,8 +786,9 @@ a.switch__option {
 		}
 	}
 
-	#panel {
-		transition: top 0.25s ease-out, max-height 0.25s ease-out;
+	main.planner__panel {
+		interpolate-size: allow-keywords;
+		transition: top 0.25s ease-out, height 0.25s ease-out, max-height 0.25s ease-out;
 	}
 }
 
@@ -835,11 +836,13 @@ a.switch__option {
 }
 
 .planner__panel {
+	--panel-max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2) - var(--panel-offset));
+
 	position: absolute;
 	top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--panel-offset));
 	left: var(--gap);
 	width: var(--panel-width);
-	max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2) - var(--panel-offset));
+	max-height: var(--panel-max-height);
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	border-radius: var(--radius-sign);
@@ -885,8 +888,29 @@ a.switch__option {
 	outline: none;
 }
 
+/* is-filled: set by the script when the content needs a good part of the height */
+@media (width > 48rem) {
+	.planner__panel.is-filled {
+		height: var(--panel-max-height);
+	}
+
+	/* the buttons are at the bottom then, not in the middle */
+	.planner__panel.is-filled:has(> .group--sticky) {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.planner__panel.is-filled:has(> .group--sticky) > * {
+		flex: none;
+	}
+
+	.planner__panel.is-filled > .group--sticky {
+		margin-top: auto;
+	}
+}
+
 /* subpanel: a page of the panel, next to it */
-.planner__panel:has(.forward) {
+.planner__panel:has(.forward), #panel {
 	anchor-name: --parent;
 	/* titles that stay at the top must not cover the page, when that is above the panel */
 	isolation: isolate;
@@ -1202,7 +1226,28 @@ a.switch__option {
 
 .stop__add {
 	justify-self: start;
-	margin-left: 1.25rem;
+	/* its text begins where the names do */
+	margin-left: 1.375rem;
+}
+
+/* The symbols begin at the same edge as everything else. The handles are in the space next to it, and only visible when needed. */
+:is(#waypoints, #stop-search) {
+	margin-left: calc(-1 * var(--space-4));
+}
+
+:is(#waypoints, #stop-search) .stop {
+	grid-template-columns: var(--space-2) 1.5rem minmax(0, 1fr) auto 2rem;
+}
+
+#waypoints .stop__handle {
+	width: var(--space-4);
+	padding-inline: 2px;
+}
+
+@media (hover: hover) {
+	#waypoints:not(.is-sorting) .stop:not(:hover, :focus-within) .stop__handle {
+		opacity: 0;
+	}
 }
 
 /* place-list: the places that a search has found, below its field. As a popover it is not cut off by the panel */
@@ -1411,13 +1456,6 @@ a.switch__option {
 	font-variant-numeric: tabular-nums;
 }
 
-.summary__speed {
-	width: 3.75rem;
-	padding: 0 var(--space-1);
-	color: var(--color-text);
-	text-align: right;
-}
-
 /* slopes */
 .slopes {
 	display: grid;
@@ -1574,14 +1612,458 @@ a.switch__option {
 	grid-template-columns: 0.75rem 1fr auto;
 }
 
+/* below the elevation profile, which has a fixed height. What does not fit can be scrolled */
+.surfaces--line {
+	display: flex;
+	/* the first line stays visible if there are too many */
+	align-items: start;
+	gap: var(--space-4);
+	overflow: auto;
+	height: 1.5rem;
+	scrollbar-width: none;
+	font-size: var(--font-size-s);
+	line-height: 1.5rem;
+	white-space: nowrap;
+}
+
+.surfaces--line .surfaces__bar, .surfaces--line .surfaces__length {
+	display: none;
+}
+
+#surfaces.surfaces--line {
+	height: calc(var(--surface-lines, 1) * 1.5rem);
+}
+
+.surfaces--line .surfaces__list {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-3);
+}
+
+.surfaces--line .surfaces__item {
+	grid-template-columns: 0.75rem auto auto;
+	gap: var(--space-1);
+	margin-inline: 0;
+}
+
 /* suggestions */
-.suggestions__form, .suggestions__supply {
+.suggestions__form {
 	display: grid;
 	gap: var(--space-3);
 }
 
-.suggestions__supply {
-	padding-left: var(--space-6);
+.suggestions__form[hidden] {
+	display: none;
+}
+
+.suggestions__content {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.suggestions__content[hidden] {
+	display: none;
+}
+
+/* dice: next to what suggests something by chance */
+.dice {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+}
+
+.dice svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.dice .dice__pips {
+	stroke-width: 2.25;
+}
+
+/* novelty: from known to new ways. The colors are those of the heatmap and the signs */
+.novelty {
+	--thumb: 1.25rem;
+	--level: var(--color-surface) 2.5px, transparent 3.5px;
+	display: grid;
+	gap: var(--space-1);
+}
+
+.novelty__slider {
+	appearance: none;
+	width: 100%;
+	height: var(--thumb);
+	margin: 0;
+	border-radius: 1rem;
+	background:
+		radial-gradient(circle at calc(var(--thumb) / 2) 50%, var(--level)),
+		radial-gradient(circle at calc(var(--thumb) / 6 + 100% / 3) 50%, var(--level)),
+		radial-gradient(circle at calc(var(--thumb) / -6 + 200% / 3) 50%, var(--level)),
+		radial-gradient(circle at calc(100% - var(--thumb) / 2) 50%, var(--level)),
+		linear-gradient(90deg, var(--color-heat-2), var(--color-sign)) 0 50% / 100% 0.5rem no-repeat;
+	cursor: pointer;
+}
+
+.novelty__slider::-webkit-slider-thumb {
+	appearance: none;
+	box-sizing: border-box;
+	width: var(--thumb);
+	height: var(--thumb);
+	border: 3px solid var(--color-sign-dark);
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+
+.novelty__slider::-moz-range-thumb {
+	box-sizing: border-box;
+	width: var(--thumb);
+	height: var(--thumb);
+	border: 3px solid var(--color-sign-dark);
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+
+.novelty__ends {
+	display: flex;
+	justify-content: space-between;
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+/* toggle: switches something on or off at once */
+.toggle__input {
+	appearance: none;
+	flex: none;
+	width: 2.125rem;
+	height: 1.25rem;
+	margin: 0;
+	padding: 2px;
+	border-radius: 1rem;
+	background: var(--color-text-muted);
+}
+
+.toggle__input::before {
+	content: "";
+	display: block;
+	width: 1rem;
+	height: 1rem;
+	border-radius: 50%;
+	background: var(--color-surface);
+}
+
+.toggle__input:checked {
+	background: var(--color-sign);
+}
+
+.toggle__input:checked::before {
+	translate: 0.875rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.toggle__input, .toggle__input::before {
+		transition: background-color 0.15s, translate 0.15s;
+	}
+}
+
+/* the system colors would make both states look the same */
+@media (forced-colors: active) {
+	.toggle__input {
+		border: 1px solid;
+		padding: 1px;
+	}
+
+	.toggle__input::before {
+		background: CanvasText;
+	}
+}
+
+/* options: what a route is planned with. Each is a row with its current value, and opens below it */
+#settings {
+	gap: var(--space-1);
+	padding-bottom: 0;
+}
+
+.options {
+	padding: 0 var(--space-4) var(--space-1);
+}
+
+.options--after {
+	padding-top: var(--space-1);
+	border-top: 1px solid var(--color-line);
+}
+
+.option__head {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	height: 2.75rem;
+	/* the background on hover is a bit wider than the text */
+	margin-inline: calc(-1 * var(--space-2));
+	padding-inline: var(--space-2);
+	border-radius: var(--radius-control);
+	cursor: pointer;
+}
+
+.option__head::-webkit-details-marker {
+	display: none;
+}
+
+.option__head:hover {
+	background: var(--color-ground);
+}
+
+.option__head svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-right: var(--space-1);
+	fill: none;
+	stroke: var(--color-sign-dark);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* points to where it opens */
+.option__head::after {
+	content: "";
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	background: var(--color-text-muted);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.option[open] > .option__head::after {
+	rotate: 180deg;
+}
+
+.option__value, .option__head .toggle__input {
+	margin-left: auto;
+}
+
+.option__value {
+	color: var(--color-text-muted);
+}
+
+.option__value[hidden] {
+	display: none;
+}
+
+/* without a value the arrow still is on the right */
+.option__head:not(:has(.option__value:not([hidden]), .toggle__input))::after {
+	margin-left: auto;
+}
+
+.option__content {
+	display: grid;
+	gap: var(--space-3);
+	margin-block: var(--space-1) var(--space-3);
+	padding: var(--space-3);
+	border-radius: var(--radius-control);
+	background: var(--color-ground);
+}
+
+.option__content :is(.switch__options, .button--outline, .stop-line__stop) {
+	background: var(--color-surface);
+}
+
+.option__status {
+	margin-block: var(--space-1) var(--space-3);
+}
+
+/* side-panel: what has been found, next to the panel of the planner. A low sign opens it, which is white because the ground is
+   around it. */
+.side-panel__open {
+	--forward-color: var(--color-surface);
+	--forward-tip: 1rem;
+
+	grid-template-columns: 1fr auto;
+	height: 2.75rem;
+	margin: 0;
+	border: 0;
+	background: none;
+	text-align: left;
+	cursor: pointer;
+}
+
+.side-panel__open[hidden] {
+	display: none;
+}
+
+.side-panel__open:hover, .side-panel__open[aria-expanded="true"] {
+	--forward-color: var(--color-surface);
+
+	color: var(--color-sign-dark);
+}
+
+/* the elevation profile stays visible */
+@media (width > 48rem) {
+	.planner:has(.profile:not([hidden])) .side-panel {
+		min-height: 0;
+		max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - 2 * var(--space-2) - var(--panel-offset) - var(--profile-height));
+	}
+}
+
+.stop-options {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.stop-options[hidden] {
+	display: none;
+}
+
+.stop-options .measure__label {
+	font-size: inherit;
+	font-weight: inherit;
+}
+
+.option__content .stop-line__stop::after {
+	background: var(--color-ground);
+}
+
+/* stop-line: the stops of a round trip from its start to its end */
+.stop-line {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	row-gap: 2px;
+}
+
+.stop-line__track {
+	position: relative;
+	z-index: 1;
+	grid-column: 1 / -1;
+	height: 2.125rem;
+	/* half of a stop, so that those at the ends do not leave the panel */
+	margin: 0 1.0625rem;
+	background: linear-gradient(var(--color-line) 0 0) center / 100% 3px no-repeat;
+}
+
+/* where there is something along the line */
+.stop-line__place {
+	position: absolute;
+	top: 50%;
+	left: var(--position);
+	width: 5px;
+	height: 5px;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--color-sign) 55%, transparent);
+}
+
+/* the part of the line whose places are offered */
+.stop-line__range {
+	position: absolute;
+	top: 50%;
+	left: var(--from);
+	width: calc(var(--to) - var(--from));
+	height: 9px;
+	translate: 0 -50%;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--color-sign) 28%, transparent);
+}
+
+/* below the kilometers of the stops, which cover it */
+.stop-line__end {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	line-height: 1.5;
+}
+
+.stop-line__end:last-child {
+	text-align: right;
+}
+
+.stop-line__stop {
+	position: absolute;
+	left: var(--position);
+	width: 2.125rem;
+	height: 2.125rem;
+	padding: 0;
+	translate: -50%;
+	border: 2px solid var(--color-sign);
+	border-radius: 50%;
+	background: var(--color-surface);
+	font-size: 1rem;
+	line-height: 1;
+	cursor: grab;
+	touch-action: none;
+}
+
+.stop-line__stop:active {
+	cursor: grabbing;
+}
+
+.stop-line__stop.is-selected {
+	background: color-mix(in srgb, var(--color-sign) 18%, var(--color-surface));
+	box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-sign) 30%, transparent);
+}
+
+/* its kilometer */
+.stop-line__stop::after {
+	content: attr(data-km);
+	position: absolute;
+	top: calc(100% + 2px);
+	left: 50%;
+	translate: -50%;
+	padding: 0 2px;
+	background: var(--color-surface);
+	font-size: var(--font-size-s);
+	font-weight: 600;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.stop-editor {
+	display: grid;
+	gap: var(--space-2);
+	padding-top: var(--space-3);
+	border-top: 1px solid var(--color-line);
+}
+
+/* choice: one of several options with an icon */
+.choices {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: var(--space-1);
+}
+
+.choice {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-1) var(--space-2);
+	border: 1px solid var(--color-line);
+	border-radius: var(--radius-control);
+	cursor: pointer;
+}
+
+.choice:hover {
+	border-color: var(--color-sign);
+}
+
+.choice:has(:checked) {
+	border-color: var(--color-sign);
+	box-shadow: inset 0 0 0 1px var(--color-sign);
+	font-weight: 600;
+}
+
+.choice input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	appearance: none;
+	border-radius: inherit;
+	cursor: pointer;
 }
 
 .suggestions__list {
@@ -1614,6 +2096,15 @@ a.switch__option {
 	margin: 0 var(--space-2) var(--space-3) var(--space-3);
 }
 
+/* only that of the selected one stands out. The frame is there already, so that nothing moves */
+.suggestions__apply.button--outline:not(:hover) {
+	border-color: transparent;
+}
+
+.suggestions__apply.button--outline:hover {
+	background: var(--color-surface);
+}
+
 .suggestions__figures {
 	color: var(--color-sign-dark);
 	font-size: var(--font-size-l);
@@ -1635,8 +2126,7 @@ a.switch__option {
 
 /* the elevation, and below it the surfaces along the round trip */
 .suggestions__elevation {
-	height: 2rem;
-	margin-top: var(--space-1);
+	height: 2.75rem;
 }
 
 /* space for the icons of the supplies */
@@ -1692,8 +2182,7 @@ a.switch__option {
 
 .suggestions__surfaces {
 	display: flex;
-	height: 0.375rem;
-	margin-block: 2px var(--space-1);
+	height: 0.3125rem;
 }
 
 .suggestions__surface {
@@ -1701,9 +2190,36 @@ a.switch__option {
 	background: var(--way-color);
 }
 
-/* the selected round trip lists all of them instead */
-.is-selected .suggestions__main-surfaces, .suggestions__item:not(.is-selected) .suggestions__ways {
+/* only the selected result shows it */
+.suggestions__item:not(.is-selected) .suggestions__more {
 	display: none;
+}
+
+/* The items below move along. Browsers that cannot animate to an automatic height open it at once. */
+@media (prefers-reduced-motion: no-preference) {
+	@supports (interpolate-size: allow-keywords) {
+		.suggestions__more {
+			interpolate-size: allow-keywords;
+			height: 0;
+			overflow-y: clip;
+			opacity: 0;
+			/* closing is quicker */
+			transition: height 0.14s ease-out, opacity 0.1s ease-out, display 0.14s allow-discrete;
+		}
+
+		.is-selected > .suggestions__more {
+			height: auto;
+			opacity: 1;
+			transition: height 0.28s ease-in-out, opacity 0.28s ease-in, display 0.28s allow-discrete;
+		}
+
+		@starting-style {
+			.is-selected > .suggestions__more {
+				height: 0;
+				opacity: 0;
+			}
+		}
+	}
 }
 
 .suggestions__ways {
@@ -1718,6 +2234,63 @@ a.switch__option {
 .suggestions__detail--deviates {
 	color: var(--color-gap);
 	font-weight: 600;
+}
+
+.suggestions__details {
+	display: contents;
+}
+
+/* suggestions__list--profiles: below the text and the button, each result has its elevation and surfaces from edge to edge */
+.suggestions__list--profiles {
+	--apply-width: 8.5rem;
+}
+
+.suggestions__list--profiles .suggestions__item {
+	position: relative;
+}
+
+.suggestions__list--profiles .suggestions__item:last-child {
+	border-bottom: 0;
+}
+
+.suggestions__list--profiles .suggestions__figures::before {
+	display: none;
+}
+
+.suggestions__list--profiles .suggestions__item.is-selected {
+	box-shadow: none;
+}
+
+.suggestions__list--profiles .suggestions__choose {
+	padding: var(--space-2) 0 0;
+}
+
+.suggestions__list--profiles :is(.suggestions__figures, .suggestions__details) {
+	padding: 0 var(--apply-width) 0 var(--space-4);
+}
+
+.suggestions__list--profiles .suggestions__details {
+	display: block;
+	min-height: 1.5rem;
+	line-height: 1.35;
+}
+
+.suggestions__list--profiles .suggestions__detail + .suggestions__detail::before {
+	content: " · ";
+	color: var(--color-text-muted);
+	font-weight: 400;
+}
+
+.suggestions__list--profiles .suggestions__apply {
+	position: absolute;
+	top: var(--space-2);
+	right: var(--space-3);
+	margin: 0;
+}
+
+.suggestions__list--profiles .suggestions__ways {
+	margin: 0;
+	padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
 }
 
 /* trip: what a trip of several days should be like, and its variants */
@@ -1744,17 +2317,9 @@ a.switch__option {
 	cursor: pointer;
 }
 
-.trip__lodging, .trip__progress, .trip__problem {
+.trip__progress, .trip__problem {
 	display: grid;
 	gap: var(--space-3);
-}
-
-.trip__lodging legend {
-	margin-bottom: var(--space-2);
-}
-
-.trip__supply {
-	font-weight: 600;
 }
 
 .trip__progress-bar {
@@ -2006,20 +2571,10 @@ button.day__lodging-name[aria-pressed="true"] {
 	opacity: 0.4;
 }
 
-/* save */
-.save {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+/* plan-actions: what to do with the planned route */
+.plan-actions {
+	grid-template-columns: 1fr auto;
 	gap: var(--space-2);
-}
-
-.save__error {
-	grid-column: 1 / -1;
-}
-
-.save__cancel {
-	grid-column: 2;
-	text-align: center;
 }
 
 /* dialog */
@@ -2079,17 +2634,17 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.disclosure > summary::before, .ride-way__count::before {
+	.disclosure > summary::before, .option__head::after, .ride-way__count::before {
 		transition: rotate 0.12s;
 	}
 
 	/* The box around it grows along. Browsers that cannot animate to an automatic height open it at once. */
 	@supports (interpolate-size: allow-keywords) {
-		.disclosure, .ride-way > details {
+		.disclosure, .option, .ride-way > details {
 			interpolate-size: allow-keywords;
 		}
 
-		:is(.disclosure, .ride-way > details)::details-content {
+		:is(.disclosure, .option, .ride-way > details)::details-content {
 			height: 0;
 			overflow-y: clip;
 			/* leaves room for the focus ring */
@@ -2097,7 +2652,7 @@ button.day__lodging-name[aria-pressed="true"] {
 			transition: height 0.12s, content-visibility 0.12s allow-discrete;
 		}
 
-		:is(.disclosure, .ride-way > details)[open]::details-content {
+		:is(.disclosure, .option, .ride-way > details)[open]::details-content {
 			height: auto;
 		}
 
@@ -2154,51 +2709,14 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 /* pois */
-.pois__form {
-	display: grid;
-	gap: var(--space-3);
-}
-
 .pois__types {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: var(--space-1) var(--space-4);
 }
 
-.pois__gaps, .pois__list {
+.pois__list {
 	list-style: none;
-}
-
-.pois__gap {
-	color: var(--color-gap);
-	font-weight: 600;
-}
-
-/* tells about the gaps, also while the group is closed or scrolled */
-.pois__info {
-	margin-left: auto;
-	color: var(--color-gap);
-}
-
-.pois__info svg {
-	display: block;
-	width: 1.25rem;
-	height: 1.25rem;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.75;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-/* the title keeps its height when the button appears */
-.pois__end {
-	margin: calc(-1 * var(--space-2));
-	margin-left: 0;
-}
-
-.pois__info[hidden] + .pois__end {
-	margin-left: auto;
 }
 
 .pois__item {
@@ -2393,6 +2911,22 @@ button.day__lodging-name[aria-pressed="true"] {
 	content: none;
 }
 
+/* stands for several places, their number is below the badge */
+.marker--bundle::before {
+	content: attr(data-count);
+	position: absolute;
+	right: -0.625rem;
+	bottom: -0.5rem;
+	min-width: 1.125rem;
+	padding: 0 0.25rem;
+	border-radius: 0.5625rem;
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-size: 0.6875rem;
+	line-height: 1.125rem;
+	text-align: center;
+}
+
 /* only leads the route of a trip somewhere */
 .marker--via {
 	width: 0.875rem;
@@ -2447,6 +2981,14 @@ button.line-label {
 	width: 2.25rem;
 	height: 2.25rem;
 	box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.marker--section-end {
+	width: 1rem;
+	height: 1rem;
+	border: 4px solid var(--color-sign);
+	background: var(--color-surface);
+	pointer-events: none;
 }
 
 .marker--position {
@@ -2512,6 +3054,32 @@ button.line-label {
 	width: 0.875em;
 	height: 0.875em;
 	vertical-align: -0.1em;
+}
+
+/* area-menu: what can be looked for on the visible part of the map */
+.area-menu {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	width: 100%;
+	margin-top: var(--space-1);
+}
+
+.area-menu__choice {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.area-menu__choice:hover {
+	background: var(--color-ground);
 }
 
 /* popups lift off the map like the other controls */
@@ -2956,7 +3524,7 @@ button.line-label {
 	padding-inline: var(--space-4);
 }
 
-/* profile: elevation chart */
+/* profile: elevation chart. While planning with the figures of the route above it and what its ways are made of below it */
 .profile {
 	position: absolute;
 	right: var(--gap);
@@ -2987,6 +3555,156 @@ button.line-label {
 	}
 }
 
+/* the chart has some space at the top, which the figures share */
+.planner:has(.profile__head:not([hidden])) {
+	--profile-head-height: 1.5rem;
+}
+
+/* the names of the days are there */
+.planner:has(.profile--days > .profile__head:not([hidden])) {
+	--profile-head-height: 2.25rem;
+}
+
+.profile--days > .profile__head {
+	margin-bottom: 0;
+}
+
+.profile--days > .profile__head:not([hidden]) + .profile__content::after {
+	top: 0;
+}
+
+.planner:has(.profile__foot:not([hidden]) > :not([hidden])) {
+	--surface-lines: 1;
+	--trail-lines: 0;
+	--profile-foot-height: calc((var(--surface-lines) + var(--trail-lines)) * 1.5rem + var(--space-1));
+}
+
+.planner:has(.profile__foot:not([hidden]) > #trails:not([hidden])) {
+	--trail-lines: 1;
+}
+
+/* more than usually fit in one line */
+.planner:has(#surfaces .surfaces__item:nth-child(7)) {
+	--surface-lines: 2;
+}
+
+@media (width <= 80rem) {
+	.planner:has(#surfaces .surfaces__item:nth-child(5)) {
+		--surface-lines: 2;
+	}
+}
+
+.profile {
+	container-type: inline-size;
+}
+
+.profile__head {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	height: 2.25rem;
+	margin-bottom: -0.75rem;
+	padding: var(--space-1) var(--space-4) 0;
+	/* only the chart below it is for the pointer where it is empty */
+	pointer-events: none;
+}
+
+.profile__head > * {
+	pointer-events: auto;
+}
+
+.profile__head .slopes {
+	flex: 0 1 14rem;
+	font-size: 0.75rem;
+	line-height: 1.25;
+}
+
+.profile__content {
+	position: relative;
+	height: var(--profile-chart-height);
+}
+
+/* the border of the focus does not cross the figures */
+.profile__head:not([hidden]) + .profile__content:has(> .profile__chart:focus-visible)::after {
+	content: "";
+	position: absolute;
+	inset: 0.75rem 0 0;
+	border: 3px solid var(--color-route);
+	pointer-events: none;
+}
+
+.profile__head:not([hidden]) + .profile__content > .profile__chart:focus-visible {
+	outline: none;
+}
+
+.profile__foot {
+	padding: 0 var(--space-4);
+}
+
+.route-figures {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	white-space: nowrap;
+}
+
+.route-figures__item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.route-figures dd {
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.planner:has(#panel[data-loading]) .route-figures dd {
+	opacity: 0.4;
+}
+
+.route-figures .route-figures__detail {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	font-weight: 400;
+}
+
+.route-figures__speed {
+	width: 3.25rem;
+	padding: 0 var(--space-1);
+	color: var(--color-text);
+	text-align: right;
+}
+
+@container (width < 42rem) {
+	.route-figures {
+		gap: var(--space-3);
+	}
+
+	.profile__head .slopes {
+		flex-basis: 10rem;
+	}
+}
+
+@container (width < 38rem) {
+	.profile__head .slopes {
+		display: none;
+	}
+}
+
+@container (width < 28rem) {
+	#climb-row {
+		display: none;
+	}
+}
+
 .profile__chart {
 	display: block;
 	width: 100%;
@@ -3009,12 +3727,28 @@ button.line-label {
 /* the space for the band with the surfaces */
 @media (width > 48rem) {
 	.planner:has(.profile--surfaces:not([hidden])) {
-		--profile-height: 9.75rem;
+		--profile-chart-height: 9.75rem;
 	}
 
 	.planner:has(.profile--trails:not([hidden])) {
-		--profile-height: 10.5rem;
+		--profile-chart-height: 10.5rem;
 	}
+}
+
+.profile__slope--0 {
+	stop-color: var(--color-route);
+}
+
+.profile__slope--1 {
+	stop-color: var(--color-slope-1);
+}
+
+.profile__slope--2 {
+	stop-color: var(--color-slope-2);
+}
+
+.profile__slope--3 {
+	stop-color: var(--color-slope-3);
 }
 
 .profile__surface {
@@ -3071,7 +3805,65 @@ button.line-label {
 	font-variant-numeric: tabular-nums;
 }
 
+/* browsers show the focus on a drawing after a click, too */
+.profile__chart:focus:not(:focus-visible) {
+	outline: none;
+}
+
+.profile__chart:focus-visible {
+	outline-offset: -3px;
+}
+
+.profile__chart--selectable {
+	cursor: col-resize;
+	user-select: none;
+}
+
+/* the selected part, green like all that can be used */
+.profile__selection {
+	fill: var(--color-sign);
+	fill-opacity: 0.15;
+}
+
+.profile__chart--selectable .profile__selection--movable {
+	cursor: grab;
+}
+
+/* the chart holds the pointer */
+.profile__chart--moving,
+.profile__chart--moving .profile__selection--movable {
+	cursor: grabbing;
+}
+
+.profile__selection-end {
+	stroke: var(--color-sign);
+	stroke-width: 2;
+}
+
+.profile__selection-length {
+	pointer-events: none;
+	fill: var(--color-sign-dark);
+	font-size: var(--font-size-s);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.profile__handle {
+	z-index: 2;
+	position: absolute;
+	width: 0.75rem;
+	height: 1.625rem;
+	padding: 0;
+	border: 2px solid var(--color-sign);
+	border-radius: 0.375rem;
+	background: var(--color-surface);
+	translate: -50% -50%;
+	cursor: ew-resize;
+	touch-action: none;
+}
+
 .profile__crosshair {
+	pointer-events: none;
 	stroke: var(--color-text);
 }
 
@@ -3161,6 +3953,64 @@ button.line-label {
 	pointer-events: none;
 }
 
+/* section-dice: above the center of the section that is selected in the elevation profile, and never beyond its edges */
+.section-dice {
+	--half-width: 1.25rem;
+
+	position: absolute;
+	right: var(--gap);
+	bottom: calc(var(--gap) + var(--profile-height));
+	left: calc(2 * var(--gap) + var(--panel-width));
+	height: 0;
+}
+
+.section-dice:has(.section-dice__form:not([hidden])) {
+	--half-width: 7.5rem;
+}
+
+.section-dice[hidden], .section-dice > [hidden] {
+	display: none;
+}
+
+.section-dice > * {
+	position: absolute;
+	left: clamp(var(--half-width), var(--section-center, 50%), 100% - var(--half-width));
+	width: calc(2 * var(--half-width));
+	translate: -50% 0;
+}
+
+/* touches the elevation profile, but does not cover what that tells about the place below the pointer */
+.section-dice__open {
+	bottom: -0.25rem;
+	height: 2.5rem;
+	padding: 0;
+	border-radius: 50%;
+	box-shadow: var(--shadow-floating);
+}
+
+.section-dice__form {
+	bottom: var(--space-3);
+	display: grid;
+	gap: var(--space-3);
+	padding: var(--space-3);
+	border-radius: var(--radius-sign);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+}
+
+/* points to the section */
+.section-dice__form::after {
+	content: "";
+	position: absolute;
+	bottom: -0.375rem;
+	left: 50%;
+	width: 0.75rem;
+	height: 0.75rem;
+	background: var(--color-surface);
+	rotate: 45deg;
+	translate: -50% 0;
+}
+
 /* On small screens the panel covers the lower half of the map. */
 @media (max-width: 48rem) {
 	.planner {
@@ -3170,7 +4020,8 @@ button.line-label {
 	}
 
 	.planner:has(.profile:not([hidden])) {
-		--profile-height: 6rem;
+		--profile-chart-height: 6rem;
+		--profile-height: calc(var(--profile-chart-height) + var(--profile-head-height) + var(--profile-foot-height));
 	}
 
 	.planner__nav {

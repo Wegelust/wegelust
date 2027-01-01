@@ -3,7 +3,7 @@ import { SUGGESTION_COLORS, SUGGESTION_TEXT_COLORS } from "./colors.js";
 import { element } from "./dom.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { createLineLabels } from "./line-labels.js";
-import { INCOMPLETE_PLACES, iconOf, isLodging, titleOf } from "./pois.js";
+import { INCOMPLETE_PLACES, iconOf, isLodging, labelOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { showPlaces } from "./place-search.js";
 import { remember, remembered } from "./remembered.js";
@@ -46,7 +46,13 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 	const hint = document.querySelector("#trip-hint");
 	const ridingDays = document.querySelector("#trip-riding-days");
 	const supply = form.elements.supply;
-	const supplyOptions = document.querySelector("#trip-supply");
+	const placesTitle = document.querySelector("#trip-places-title");
+	/** These are above the form, next to what each tour needs. */
+	const supplyOption = document.querySelector("#trip-supply");
+	const lengthOption = document.querySelector("#trip-length");
+	const lengthValue = document.querySelector("#trip-length-value");
+	const lodgingOption = document.querySelector("#trip-lodging");
+	const lodgingValue = document.querySelector("#trip-lodging-value");
 	const message = document.querySelector("#trip-message");
 	const progressBox = document.querySelector("#trip-progress");
 	const progressText = document.querySelector("#trip-progress-text");
@@ -132,7 +138,11 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 		const searching = search !== null;
 		const showResult = !searching && Boolean(result) && !editing && variants().length > 0;
 		form.hidden = searching || showResult;
+		for (const option of [supplyOption, lengthOption, lodgingOption]) {
+			option.hidden = !active || form.hidden;
+		}
 		placeList.hidden = showResult;
+		placesTitle.hidden = showResult;
 		progressBox.hidden = !searching;
 		resultBox.hidden = !showResult;
 		problemBox.hidden = searching || !result?.problem;
@@ -307,6 +317,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 			button.addEventListener("click", () => {
 				form.elements.days.value = problem.fittingDays;
 				showRidingDays();
+				showValues();
 				form.requestSubmit();
 			});
 			problemBox.append(button);
@@ -345,10 +356,13 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 		ridingDays.textContent = `${count > 1 ? `${count} Fahrtage. ` : ""}Bis zu 10 % darüber ist möglich und wird markiert.`;
 	}
 
-	function showSupplyOptions() {
-		supplyOptions.hidden = !supply.checked;
-		// hidden fields must not prevent the form from being submitted
-		supplyOptions.disabled = !supply.checked;
+	/** What is set, next to the names of the options. */
+	function showValues() {
+		const { days, distance, lodgings } = form.elements;
+		lengthValue.textContent = `${days.value} Tage, bis ${distance.value} km`;
+		const types = [...lodgings].filter(({ checked }) => checked).map(({ value }) => value);
+		lodgingValue.textContent = types.length === lodgings.length ? "Alle Arten"
+			: types.length === 1 ? labelOf(types[0]) : types.length === 0 ? "Keine Art" : `${types.length} Arten`;
 	}
 
 	function showProgress({ step, done }) {
@@ -432,16 +446,27 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 		showView();
 	});
 	returnButton.addEventListener("click", onReturn);
-	supply.addEventListener("change", showSupplyOptions);
-	form.addEventListener("input", showRidingDays);
+	lengthOption.addEventListener("input", () => {
+		showRidingDays();
+		showValues();
+	});
+	lodgingOption.addEventListener("change", showValues);
+	supplyOption.addEventListener("change", ({ target }) => {
+		// whoever changes the settings wants them to apply
+		supply.checked ||= target !== supply;
+	});
 
 	restore();
-	showSupplyOptions();
+	showValues();
 	showRidingDays();
 
 	return {
-		/** The variants are kept while hidden, unless the trip starts or ends somewhere else. */
-		setActive(newActive, { start, destination, planned = false } = {}) {
+		/**
+		 * The variants are kept while hidden, unless the trip starts or ends somewhere else. Nobody has chosen the `presetStart`,
+		 * so it does not replace another one.
+		 */
+		setActive(newActive, { start: chosenStart, presetStart, destination, planned = false } = {}) {
+			const start = chosenStart ?? (places.start ? null : presetStart);
 			if (active && !newActive) {
 				results.endHover();
 			}

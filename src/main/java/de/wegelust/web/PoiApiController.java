@@ -1,5 +1,6 @@
 package de.wegelust.web;
 
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.poi.PoiService;
@@ -17,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Set;
 
-/** Places along a line. */
+/** Places along a line or in an area. */
 @RestController
 @RequestMapping("/api")
 class PoiApiController {
@@ -34,12 +35,22 @@ class PoiApiController {
 		if (Geo.isTooLong(line)) {
 			throw new IllegalArgumentException("The line is too long");
 		}
-		return pois.findAlong(line, request.types(), request.maxDistanceMeters(), request.maxGapMeters());
+		return pois.findAlong(line, request.types(), request.maxDistanceMeters());
+	}
+
+	@PostMapping("/pois/area")
+	PoiService.AreaResult poisInArea(@Valid @RequestBody AreaRequest request) {
+		return pois.findIn(new Area(request.west(), request.south(), request.east(), request.north()), request.types(),
+			Coordinate.fromArray(request.center()));
+	}
+
+	/** @param center the places closest to it come first */
+	record AreaRequest(double west, double south, double east, double north, @NotNull double[] center,
+					   @NotNull @Size(min = 1) Set<PoiType> types) {
 	}
 
 	record PoiRequest(@NotNull @Size(min = 2, max = 200_000) List<double[]> coordinates,
 					  @NotNull @Size(min = 1) Set<PoiType> types,
-					  @Min(50) @Max(5000) int maxDistanceMeters,
-					  @Min(1000) @Max(500_000) int maxGapMeters) {
+					  @Min(50) @Max(5000) int maxDistanceMeters) {
 	}
 }

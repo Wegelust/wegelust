@@ -1,10 +1,11 @@
+import { createAlternatives } from "./alternatives.js";
 import { calculateRoute, createDraft, createTour, isTourShared, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
 import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
 import { element } from "./dom.js";
 import { createElevationProfile } from "./elevation-profile.js";
-import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
+import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupGarminSync } from "./garmin-sync.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
@@ -15,9 +16,11 @@ import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
 import { moveMarks } from "./marks.js";
+import { setupPanelHeight } from "./panel-height.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace, editName } from "./place-rows.js";
+import { setupOptions } from "./options.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
 import { setupHome } from "./home.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -30,6 +33,8 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions, suppliesOf } from "./suggestions.js";
+import { createLodging } from "./lodging.js";
+import { createSupply } from "./supply.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
@@ -40,11 +45,10 @@ import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
-const saveForm = $("#save");
-const saveError = $("#save-error");
 const panel = $("#panel");
 const errorMessage = $("#error");
-const summary = $("#summary");
+const planActions = $("#plan-actions");
+const figures = $("#route-figures");
 const waypointList = $("#waypoints");
 const hint = $("#hint");
 const historyButtons = $("#history");
@@ -57,6 +61,8 @@ const addStopButton = $("#add-stop");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
+/** Its name, empty for a new route. */
+let tourName = "";
 /** Counts opened tours, to ignore what belongs to a previous one. */
 let openings = 0;
 let waypoints = [];
@@ -78,7 +84,7 @@ let original = [];
 /** Whether the route along this line is still calculated. */
 let following = false;
 let markers = [];
-/** The named waypoints in the elevation profile by their index. */
+/** The waypoints in the elevation profile by their index. */
 let stopPlaces = {};
 /** The places the saved tour that is looked at leads to, with their markers, by the index of their waypoint. */
 let tourStops = new Map();
@@ -92,7 +98,7 @@ let held = null;
 /** What has been saved of the edited tour, to recognize changes. */
 let savedState = null;
 let saving = null;
-/** The mode of the current waypoints, which are kept while looking for suggestions. */
+/** The mode of the current waypoints, which are kept while looking for a trip. */
 let routeMode = "A_TO_B";
 /** Whether a trip is still looked for, instead of refining one. */
 let choosingTrip = false;
@@ -102,11 +108,15 @@ let limits = null;
 let ownSpeed = null;
 /** The index of the day that is looked at, or null for the whole trip. */
 let selectedDay = null;
+/** The part of the route that is selected in the elevation profile with its distances `from` and `to`, or null. */
+let section = null;
 /** The new lodging while a night is dragged in the elevation profile. */
 let nightTarget = null;
 
 setupTooltips();
 moveMarks();
+setupOptions();
+document.querySelectorAll("main.planner__panel").forEach(setupPanelHeight);
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
@@ -119,6 +129,9 @@ function showPosition(lngLat) {
 }
 
 const profile = createElevationProfile($("#profile"), {
+	canSelect: canSelectSection,
+	onSelect: selectSection,
+	onPlaceSelection: (center) => otherWays.placeSection(center),
 	onDragNight: dragNight,
 	onMoveNight: dropNight,
 	onHover: (index) => showPosition(index === null ? null : (suggested ?? route).coordinates[index].slice(0, 2)),
@@ -157,11 +170,19 @@ const profile = createElevationProfile($("#profile"), {
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
+const supply = createSupply((types, onFound) => poiSearch.setSupplies(types, onFound));
+const lodging = createLodging({
+	onChange: (types, onFound) => poiSearch.setLodgings(types, onFound),
+	onShow: (pois) => poiSearch.showLodgings(pois),
+	onDrop: (pois) => routeMap.fit(pois.map(({ lon, lat }) => [lon, lat]), { animate: true, maxZoom: 13 }),
+});
 const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops, signal) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
-const routeHandle = createRouteHandle(routeMap, editableRoute, {
+// a click on one of the alternatives selects it
+const routeHandle = createRouteHandle(routeMap, () => (otherWays.isHolding() ? null : editableRoute()), {
 	onClick: () => poiSearch.deselect(),
+	onMenu: openMapMenu,
 	onHover: (distanceFromStart) => profile.show(distanceFromStart),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
 	onDrag(position, distanceFromStart) {
@@ -174,7 +195,7 @@ const routeHandle = createRouteHandle(routeMap, editableRoute, {
 });
 const insertionPreview = createInsertionPreview(routeMap, (position) => {
 	// otherwise a click would only deselect the place, press the handle or do something else
-	if (!views.plannerVisible() || searching() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
+	if (!views.plannerVisible() || searching() || suggestions.isHolding() || otherWays.isHolding() || saving || panel.inert || poiSearch.hasSelection() || routeHandle.isVisible()) {
 		return null;
 	}
 	const index = clickedIndex(position);
@@ -189,7 +210,7 @@ setupBaseMap(routeMap);
 const reloadHeatmap = setupHeatmap(routeMap);
 setupLayerList();
 const myLocation = setupLocation(routeMap);
-const { createField: createPlaceField, reload: reloadFrequentPlaces } = createPlaceSearch(routeMap);
+const { createField: createPlaceField, reload: reloadFrequentPlaces, home: findHome } = createPlaceSearch(routeMap);
 const home = setupHome(createPlaceField, reloadFrequentPlaces);
 const detail = createTourDetail(routeMap, profile, $("#tours"));
 
@@ -200,14 +221,15 @@ const editedTour = (name) => ({
 });
 /** What tells between which waypoints a new one belongs. */
 const stops = () => ({ waypoints, mode: mode() });
-const editorState = () => JSON.stringify(editedTour(enteredName()));
-const enteredName = () => saveForm.elements.name.value.trim();
+const editorState = () => JSON.stringify(editedTour(tourName));
 /** Each kind of bike has its own choice of profiles. */
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
 
 const steps = createHistory(showHistory);
-/** What can be undone. While looking for suggestions the route keeps its mode. */
+/** Also known before the views are set up, which already show the route of the first one. */
+const isPlanning = () => document.body.dataset.view === "planner";
+/** What can be undone. While looking for a trip the route keeps its mode. */
 const routeState = () => ({
 	waypoints: [...waypoints], pois, mode: searching() ? routeMode : mode(), profile: bikeProfile(), limits,
 });
@@ -219,16 +241,18 @@ const speed = setupSpeed(() => settings.elements.bike.value, {
 	},
 });
 
-/** Whether round trips or trips are looked for, instead of planning a route. */
-const searching = () => mode() === "SUGGESTIONS" || (mode() === "MULTI_DAY" && choosingTrip);
+/** Whether a trip is looked for, instead of planning a route. */
+const searching = () => mode() === "MULTI_DAY" && choosingTrip;
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const searchStatus = createSearchStatus();
-const suggestions = createSuggestions(routeMap, bikeProfile, myLocation, searchStatus, createPlaceField, {
+const suggestions = createSuggestions(routeMap, bikeProfile, searchStatus, {
+	wantedStops: () => supply.stops(), onDistance: (kilometers) => supply.setDistance(kilometers),
+	onOpen: findStart, onHold: showHint,
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
 });
 
-function applySuggestion(suggestion, supply) {
+function applySuggestion(suggestion) {
 	settings.elements.mode.value = "ROUND_TRIP";
 	clickMode("insert").checked = true;
 	const applied = [...suggestion.waypoints];
@@ -242,15 +266,62 @@ function applySuggestion(suggestion, supply) {
 	pois = [...kept, ...added];
 	modeChanged().then(() => {
 		// something else may have been opened or changed in the meantime
-		if (!route || searching() || waypoints !== applied) {
-			return;
-		}
-		routeMap.fit(route.coordinates);
-		if (supply) {
-			poiSearch.search("Verpflegung", supply);
+		if (route && !searching() && waypoints === applied) {
+			routeMap.fit(route.coordinates);
 		}
 	});
 }
+
+const otherWays = createAlternatives(routeMap, searchStatus, {
+	onApply(alternative) {
+		waypoints = [...alternative.waypoints];
+		clickMode("insert").checked = true;
+		waypointsChanged();
+	},
+	onClear: () => profile.clearSelection(),
+	onChange() {
+		drawSlopes();
+		insertionPreview.refresh();
+	},
+});
+/** Its ends on the map. */
+const sectionEnds = [0, 1].map(() => element("div", "marker marker--section-end"));
+let sectionMarkers = [];
+
+/** Whether a part of the route can be led somewhere else. */
+function canSelectSection() {
+	return Boolean(editableRoute()) && !planningTrip() && !suggested && !panel.inert;
+}
+
+/** `isFinal` tells that it is not being dragged any longer. */
+function selectSection(newSection, isFinal = true) {
+	section = newSection;
+	showSectionEnds();
+	otherWays.setSection(section, isFinal);
+	showClickModes();
+	drawSlopes();
+}
+
+function showSectionEnds() {
+	if (!section) {
+		sectionMarkers.forEach((marker) => marker.remove());
+		sectionMarkers = [];
+		return;
+	}
+	const places = [section.from, section.to].map((meters) => part(route, meters, meters)[0].slice(0, 2));
+	if (sectionMarkers.length === 0) {
+		sectionMarkers = places.map((place, index) => routeMap.addMarker(sectionEnds[index], place));
+	} else {
+		sectionMarkers.forEach((marker, index) => marker.setLngLat(places[index]));
+	}
+}
+
+/** The rest of the route steps back. While there are alternatives the section, or the whole route, is one of their lines. */
+const sectionParts = () => (!section ? [] : [
+	{ coordinates: part(route, 0, section.from), slope: 0, faded: true },
+	...(otherWays.isComparing() ? [] : [{ coordinates: part(route, section.from, section.to), slope: 0 }]),
+	{ coordinates: part(route, section.to, route.distances.at(-1)), slope: 0, faded: true },
+]);
 
 /** The supply of the selected round trip with this id, or null. */
 const suggestedSupply = (id) => suppliesOf(suggested).find((poi) => poi.id === id) ?? null;
@@ -302,13 +373,17 @@ const dayLabels = createLineLabels(routeMap);
 /** Pixels on each side of the map that are hidden behind the floating controls. */
 function coveredByControls() {
 	const map = $("#map").getBoundingClientRect();
-	const panel = $(".planner__panel:not([hidden])").getBoundingClientRect();
+	const panels = [...document.querySelectorAll(".planner__panel:not([hidden])")].map((visible) => visible.getBoundingClientRect());
+	// another one may be next to it
+	const panel = panels.reduce((a, b) => (b.right > a.right ? b : a));
 	const chart = $("#profile");
 	// where it will be, it may still be moving there
 	const chartTop = chart.hidden ? map.bottom : chart.offsetTop;
 	// on small screens the panel is at the bottom and as wide as the map
 	const below = panel.width > map.width / 2;
-	const bottom = clickModes.hidden ? chartTop : Math.min(chartTop, clickModes.getBoundingClientRect().top);
+	// one of them may be above the elevation profile
+	const bottom = Math.min(chartTop, ...[clickModes, $("#section-dice-form")].filter((box) => box.checkVisibility())
+		.map((box) => box.getBoundingClientRect().top));
 	return {
 		top: $("#navigation").getBoundingClientRect().bottom - map.top,
 		right: 0,
@@ -327,14 +402,81 @@ function planTrip() {
 	return modeChanged();
 }
 
-/** Either the suggestions or the current route are visible. */
+/** Whether there is no round trip yet, so that whole ones can be suggested. */
+const canSuggest = () => mode() === "ROUND_TRIP" && waypoints.length < 2;
+
+/** The opening for which a start is being looked for, and the one for which the browser looks for the location. */
+let findingStart = null;
+let locating = null;
+/** The start that was set without being asked for. */
+let presetStart = null;
+
+/** Planning begins at the location if the browser does not have to ask for it, otherwise at home. */
+async function findStart() {
+	const opening = openings;
+	if (findingStart === opening) {
+		return;
+	}
+	const isMissing = () => waypoints.length === 0 && isPlanning() && !saving && opening === openings;
+	findingStart = opening;
+	let place = null;
+	if (isMissing() && await myLocation.isAllowed() && isMissing()) {
+		locating = opening;
+		showHint();
+		const position = await myLocation.findStart();
+		place = position && { lon: position.lng, lat: position.lat, label: null };
+		if (locating === opening) {
+			locating = null;
+			showHint();
+		}
+	}
+	place ??= await findHome();
+	if (findingStart === opening) {
+		findingStart = null;
+	}
+	// the user may have been faster, or is about to choose another one
+	const isChoosing = [...panel.querySelectorAll(".stop__search")].some((field) => field.value || field === document.activeElement);
+	if (place && isMissing() && !isChoosing) {
+		presetStart = foundWaypoint({ lon: place.lon, lat: place.lat, label: place.label ?? null });
+		if (searching()) {
+			waypoints = [presetStart];
+			modeChanged();
+		} else {
+			addStart(presetStart);
+		}
+		if (!routeMap.isVisible([place.lon, place.lat])) {
+			routeMap.focus([place.lon, place.lat]);
+		}
+	}
+}
+
+/** What depends on whether there already is a route. While a trip is looked for, that has its own supplies. */
+function showBlocks() {
+	suggestions.show(canSuggest() ? { start: waypoints[0] } : null);
+	showOtherWays();
+	$("#suggestions").hidden = searching() || planningTrip();
+	supply.setVisible(!searching());
+	// the days of a trip have their own nights
+	lodging.setVisible(!searching() && !planningTrip());
+}
+
+/** `isReady` tells that the route belongs to the current waypoints. */
+function showOtherWays(isReady = false) {
+	const isRoute = !searching() && !planningTrip() && !canSuggest();
+	otherWays.show(isRoute ? { waypoints, mode: mode(), profile: bikeProfile() } : null, route, isReady);
+}
+
+/** Either the form for a trip or the current route is visible. */
 function modeChanged() {
-	if (!searching()) {
+	if (searching()) {
+		poiSearch.endAreaSearch();
+	} else {
 		routeMode = mode();
 	}
-	suggestions.setActive(mode() === "SUGGESTIONS", waypoints[0]);
+	const isPreset = waypoints.length === 1 && waypoints[0] === presetStart;
 	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
-		start: waypoints[0], destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
+		start: isPreset ? null : waypoints[0], presetStart: isPreset ? presetStart : null,
+		destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
 		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
 	});
 	$("#stops").hidden = searching() || planningTrip();
@@ -348,6 +490,10 @@ function showProfileChoice() {
 	settings.querySelectorAll("[data-bike]").forEach((choice) => {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
+	const nameOf = (input) => input.labels[0].textContent;
+	const chosen = [settings.querySelector("[name=bike]:checked"), settings.querySelector(`[name=profile-${settings.elements.bike.value}]:checked`)];
+	const [bikeName, ways] = chosen.map(nameOf);
+	$("#bike-value").textContent = `${bikeName}, ${ways[0].toLowerCase()}${ways.slice(1)}`;
 	speed.show(ownSpeed);
 	suggestions.setBike(settings.elements.bike.value);
 }
@@ -363,9 +509,10 @@ function showError(message) {
 	errorMessage.hidden = !message;
 }
 
-function showSaveError(message) {
-	saveError.textContent = message;
-	saveError.hidden = !message;
+/** While a route is loaded or saved, changes would be lost. */
+function setInert(inert) {
+	panel.inert = inert;
+	figures.inert = inert;
 }
 
 const NIGHT_ICON = "🌙";
@@ -584,10 +731,18 @@ function renderWaypoints() {
 	$("#clear").hidden = waypoints.length === 0;
 	showAddStop();
 
+	showHint();
+}
+
+function showHint() {
 	hint.hidden = waypoints.length > 1;
-	hint.textContent = waypoints.length === 0
-		? "Suche den Start oder klicke auf die Karte."
-		: "Suche den nächsten Wegpunkt oder klicke auf die Karte.";
+	if (locating !== null && locating === openings) {
+		hint.textContent = "Dein Standort wird gesucht …";
+	} else {
+		hint.textContent = suggestions.hint() ?? (waypoints.length === 0
+			? "Suche den Start oder klicke auf die Karte."
+			: "Suche den nächsten Wegpunkt oder klicke auf die Karte.");
+	}
 }
 
 /** Whether the waypoints can be changed. The user may have done something else while the browser was looking for the location. */
@@ -897,6 +1052,10 @@ function drawSlopes() {
 		routeMap.setRouteParts(dayParts(route, days, selectedDay, routeMap.metersPerPixel()));
 		return;
 	}
+	if (section || otherWays.isComparing()) {
+		routeMap.setRouteParts(sectionParts());
+		return;
+	}
 	const slopes = route?.slopes ?? [];
 	$("#slopes").hidden = slopes.length === 0;
 	if (slopes.length === 0) {
@@ -919,10 +1078,29 @@ function drawRoute(newRoute, mountainBike = false) {
 	showProfile();
 }
 
+/** The figures belong to the planned route, not to a suggestion or a saved tour. Those of the last one stay while the box fades out. */
+function showFigures() {
+	if (route || suggested) {
+		const hidden = Boolean(suggested) || !isPlanning();
+		figures.hidden = hidden;
+		$("#route-ways").hidden = hidden;
+	}
+}
+
 function showProfile() {
 	const shown = suggested ?? route;
+	// it belongs to what has been visible
+	if (section) {
+		section = null;
+		otherWays.setSection(null);
+		showClickModes();
+	}
+	showSectionEnds();
+	showFigures();
 	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
-	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
+	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? [],
+		// in the same colors as on the map
+		!suggested && (previewingImport || isPlanning()) ? route?.slopes : []);
 	profile.setStops((suggested ? suppliesOf(suggested) : []).map((poi) => ({
 		id: poi.id, icon: iconOf(poi), label: poi.isAlternative ? `Alternative: ${titleOf(poi)}` : titleOf(poi),
 		distanceFromStart: poi.distanceFromStart, isAlternative: poi.isAlternative,
@@ -935,18 +1113,20 @@ const STOP_ID = "waypoint/";
 /** The index of the waypoint with this id in the elevation profile, or -1 if it is another place. */
 const stopIndex = (id) => (id?.startsWith(STOP_ID) ? Number(id.slice(STOP_ID.length)) : -1);
 
-/** Shows the waypoints that are places in the elevation profile. Of those with nothing but a name the type is not known. */
+/** Shows the waypoints in the elevation profile. Of those with nothing but a name the type is not known. */
 function showStops(stops, places, distanceOf, isTrip) {
 	stopPlaces = {};
 	stops.forEach((stop, index) => {
 		const poi = places.get(stop.poiId);
 		const night = isTrip && isNight(stops, index);
-		if (poi || stop.label || night) {
+		// those of a trip have no number, and of a saved tour only the ones with a name are on the map
+		if (poi || stop.label || night || (isPlanning() && !isTrip)) {
 			stopPlaces[index] = {
 				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index, stops, isTrip), isNumber: !poi && !night,
-				night, movable: night && views.plannerVisible(),
+				isEnd: index === 0 || index === stops.length - 1, night, movable: night && views.plannerVisible(),
 				label: [poi ? titleOf(poi) : stop.label, stopName(index, stops, isTrip)].filter(Boolean).join(", "),
-				distanceFromStart: distanceOf(stop, index),
+				// the server may round the length differently
+				distanceFromStart: Math.min(distanceOf(stop, index), route.distances.at(-1)),
 			};
 		}
 	});
@@ -1012,16 +1192,20 @@ function highlightTrail(trail) {
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute, settings.elements.bike.value === "MTB");
+	showOtherWays(Boolean(route?.waypointDistances));
 	drawSlopes();
+	lodging.setLength(route?.distances.at(-1) ?? 0);
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
-	summary.hidden = !route;
-	showSurfaces($("#surfaces"), route, highlightSurface);
-	showTrails($("#trails"), route, highlightTrail);
+	planActions.hidden = !route;
 	if (!route) {
+		highlightSurface(null);
+		highlightTrail(null);
 		showNights();
 		return;
 	}
+	showSurfaces($("#surfaces"), route, highlightSurface);
+	showTrails($("#trails"), route, highlightTrail);
 	markClimbs();
 	// a saved route does not tell where its waypoints are until it is calculated again
 	if (route.waypointDistances) {
@@ -1030,7 +1214,8 @@ function showRoute(newRoute) {
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
 	$("#climb-row").hidden = !route.steepest;
-	$("#climb").textContent = describeClimb(route.steepest) ?? "";
+	$("#climb").textContent = route.steepest ? formatGradient(route.steepest.gradient) : "";
+	$("#climb-row").title = `Stärkste Steigung: ${describeClimb(route.steepest)}`;
 	showDuration();
 	showNights();
 }
@@ -1137,7 +1322,7 @@ function replacePreview() {
 
 /** Has to be called after every change of the waypoints, the mode or the profile. */
 function waypointsChanged() {
-	// the route is not visible while looking for suggestions, so there is nothing to undo
+	// the route is not visible while looking for a trip, so there is nothing to undo
 	if (!searching()) {
 		steps.record(routeState());
 	}
@@ -1218,8 +1403,8 @@ async function updateRoute() {
 	routeHandle.hide();
 	insertionPreview.hide();
 	showClickModes();
+	showBlocks();
 	showError("");
-	showSaveError("");
 	panel.dataset.loading = "";
 	showPois();
 	if (waypoints.length < 2 || searching()) {
@@ -1270,12 +1455,12 @@ const clickMode = (value) => clickModes.querySelector(`[value="${value}"]`);
 /** Whether a click on the map extends the route instead of inserting a waypoint into it. A trip already has a destination. */
 const extending = () => !planningTrip() && clickMode("extend").checked;
 
-/** The choice only makes a difference once there is something to insert a waypoint into. */
+/** The choice only makes a difference once there is something to insert a waypoint into. The dice of a section needs its place. */
 function showClickModes() {
 	if (waypoints.length < 2) {
 		clickMode("extend").checked = true;
 	}
-	clickModes.hidden = searching() || planningTrip() || waypoints.length < 2;
+	clickModes.hidden = searching() || planningTrip() || waypoints.length < 2 || section !== null;
 }
 
 /** Where a click on the map adds a waypoint. */
@@ -1424,13 +1609,13 @@ async function storeTour(name) {
 	const edited = tourId;
 	const saved = openings;
 	// changes made from now on would be lost
-	panel.inert = true;
+	setInert(true);
 	try {
 		const { id } = edited ? await updateTour(edited, tour) : await createTour(tour);
 		return saved === openings ? String(id) : null;
 	} finally {
 		if (saved === openings) {
-			panel.inert = false;
+			setInert(false);
 		}
 	}
 }
@@ -1443,19 +1628,6 @@ function save(name) {
 	return saving;
 }
 
-saveForm.addEventListener("submit", async (event) => {
-	event.preventDefault();
-	showSaveError("");
-	try {
-		const id = await save(enteredName());
-		if (id) {
-			views.tourSaved(id);
-		}
-	} catch (error) {
-		showSaveError(error.message);
-	}
-});
-
 /**
  * Opens a saved tour, or starts a new route if there is no id. It may follow a `source`, the path of an imported tour or
  * a ride. Otherwise the settings stay for a new route.
@@ -1463,11 +1635,13 @@ saveForm.addEventListener("submit", async (event) => {
 async function open(id, source = null) {
 	const opening = ++openings;
 	calculation?.abort();
+	poiSearch.endAreaSearch();
 	held = null;
 	preview.remove();
 	suggestions.clear();
 	trips.clear();
 	tripLodgings.setOptions(null);
+	lodging.reset();
 	tourId = null;
 	$("#save-shared").hidden = true;
 	waypoints = [];
@@ -1485,7 +1659,7 @@ async function open(id, source = null) {
 	let tour = null;
 	let problem = "";
 	if (id || source) {
-		panel.inert = true;
+		setInert(true);
 		if (source) {
 			showRoute(null);
 			renderWaypoints();
@@ -1502,7 +1676,7 @@ async function open(id, source = null) {
 			return;
 		}
 	}
-	panel.inert = false;
+	setInert(false);
 	tourId = tour ? id : null;
 	if (tourId) {
 		// only a hint, the tour can be changed without it
@@ -1518,7 +1692,7 @@ async function open(id, source = null) {
 	waypoints = tour?.waypoints ?? [];
 	pois = tour?.pois ?? [];
 	waypointPois = poisById(tour?.waypointPois);
-	saveForm.elements.name.value = tour?.name ?? "";
+	tourName = tour?.name ?? "";
 	$("#cancel").href = source ?? (tour ? `/touren/${id}` : "/touren");
 	limits = tour?.limits ?? null;
 	ownSpeed = tour?.speed ?? null;
@@ -1552,6 +1726,9 @@ async function open(id, source = null) {
 		routeMap.fit(tour.coordinates);
 	}
 	showError(problem);
+	if (!id && !source) {
+		findStart();
+	}
 }
 
 // also when the page is loaded again, unless it is kept to come back to it
@@ -1560,7 +1737,8 @@ window.addEventListener("pagehide", (event) => !event.persisted && calculation?.
 /** Removes everything that belongs to planning from the map. Whatever has not been saved is discarded. */
 function close() {
 	openings++;
-	panel.inert = false;
+	poiSearch.endAreaSearch();
+	setInert(false);
 	tourId = null;
 	original = [];
 	following = false;
@@ -1574,7 +1752,8 @@ function close() {
 	selectedDay = null;
 	steps.start(routeState());
 	suggestions.clear();
-	suggestions.setActive(false);
+	suggestions.show(null);
+	otherWays.show(null, null);
 	trips.clear();
 	trips.setActive(false);
 	waypointsChanged();
@@ -1613,7 +1792,7 @@ async function awaitSurfaces(tour, path, delay = FIRST_SURFACES_MILLIS) {
 const pictures = createPictures(routeMap, $("#tours"));
 const views = setupViews({
 	routeMap,
-	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
+	planner: { open, close, save, hasUnsavedChanges, name: () => tourName },
 	showTour(tour, animate, path) {
 		clearTimeout(surfacesTimer);
 		detail.show(null);
@@ -1649,6 +1828,16 @@ routeMap.map.on("zoomend", () => {
 	}
 });
 
+/** What can be searched on the visible part of the map. While results of the dice are compared they are in the way. */
+function openMapMenu(lngLat) {
+	if (canChangePois() && !searching() && !suggestions.isHolding() && !otherWays.isHolding()) {
+		poiSearch.openAreaMenu(lngLat);
+	}
+}
+
+// the handle on the route tells about a click itself
+routeMap.map.on("contextmenu", ({ lngLat }) => openMapMenu(lngLat.wrap()));
+
 routeMap.map.on("click", (event) => {
 	const supply = views.plannerVisible() ? suggestions.selectSupply(event.point) : null;
 	if (supply) {
@@ -1664,8 +1853,10 @@ routeMap.map.on("click", (event) => {
 	}
 	if (mode() === "MULTI_DAY" && choosingTrip) {
 		trips.clickMap(event);
-	} else if (searching()) {
+	} else if (suggestions.isHolding()) {
 		suggestions.clickMap(event);
+	} else if (otherWays.isHolding()) {
+		otherWays.clickMap(event);
 	} else {
 		addWaypoint(event.lngLat.wrap());
 	}

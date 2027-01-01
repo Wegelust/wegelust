@@ -4,17 +4,21 @@ import de.wegelust.poi.PoiService;
 import de.wegelust.poi.PoiType;
 import de.wegelust.routing.BikeProfile;
 import de.wegelust.routing.DayLimits;
+import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.SearchQueue;
+import de.wegelust.suggestion.AlternativeService;
 import de.wegelust.suggestion.Criteria;
 import de.wegelust.suggestion.SuggestionService;
 import de.wegelust.supply.Supply;
+import de.wegelust.supply.WantedStop;
 import de.wegelust.trip.TripCriteria;
 import de.wegelust.trip.TripService;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -33,17 +37,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Searches for round trips and trips of several days, which take a while. */
+/** Searches for round trips, other ways and trips of several days, which take a while. */
 @RestController
 @RequestMapping("/api")
 class SearchApiController {
 
 	private final SuggestionService suggestions;
+	private final AlternativeService alternatives;
 	private final TripService trips;
 	private final SearchQueue searches;
 
-	SearchApiController(SuggestionService suggestions, TripService trips, SearchQueue searches) {
+	SearchApiController(SuggestionService suggestions, AlternativeService alternatives, TripService trips, SearchQueue searches) {
 		this.suggestions = suggestions;
+		this.alternatives = alternatives;
 		this.trips = trips;
 		this.searches = searches;
 	}
@@ -51,15 +57,13 @@ class SearchApiController {
 	@PostMapping("/suggestions")
 	SuggestionResponse suggestions(@AuthenticationPrincipal SignedInUser user, HttpSession session,
 								   @Valid @RequestBody SuggestionRequest request) {
-		SupplyRequest supply = request.supply();
 		Criteria criteria = new Criteria(
 			request.start().toCoordinate(), request.profile(),
 			new Criteria.Target(request.distanceMeters(), request.distanceToleranceMeters()),
 			request.ascentMeters() == null ? null
 				: new Criteria.Target(request.ascentMeters(), request.ascentToleranceMeters()),
 			request.ways(),
-			supply == null ? null : new Supply(supply.types(), supply.maxDistanceMeters(),
-				supply.maxGapMeters(), supply.halfway()));
+			request.stops().stream().map(stop -> new WantedStop(stop.types(), stop.meters())).toList());
 		SuggestionService.Result result = searches.run(searcher(user, session), user.isDemo(), suggestions.expectedDuration(criteria),
 			search -> suggestions.suggest(user.id(), criteria, search));
 		return new SuggestionResponse(result.calculated(), result.suggestions().stream()
@@ -67,6 +71,20 @@ class SearchApiController {
 				suggestion.distanceMeters(), suggestion.ascentMeters(), suggestion.distanceFits(),
 				suggestion.ascentFits(), suggestion.riddenShare(), suggestion.surfaces(), suggestion.supply()))
 			.toList(), result.supplyProblem(), result.covered(), result.missingTrails());
+	}
+
+	/** Other ways for a part of a route. */
+	@PostMapping("/alternatives")
+	AlternativesResponse alternatives(@AuthenticationPrincipal SignedInUser user, HttpSession session,
+									  @Valid @RequestBody AlternativesRequest request) {
+		AlternativeService.Wish wish = new AlternativeService.Wish(request.waypoints(), request.mode(), request.profile(),
+			request.fromMeters(), request.toMeters(), request.ways());
+		AlternativeService.Result result = searches.run(searcher(user, session), user.isDemo(), alternatives.expectedDuration(wish),
+			search -> alternatives.find(user.id(), wish, search));
+		return new AlternativesResponse(result.calculated(), result.alternatives().stream()
+			.map(way -> new AlternativeBody(way.waypoints(), LineJson.toArrays(way.coordinates()), way.moreMeters(), way.moreAscent(),
+				way.riddenShare(), way.surfaces()))
+			.toList());
 	}
 
 	/** Takes up to about a minute, {@link #searchProgress} tells how far it is. */
@@ -77,7 +95,7 @@ class SearchApiController {
 			request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
 			new TripCriteria.Lodging(request.lodging().types(), request.lodging().maxDistanceMeters()),
 			supply == null ? null
-				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters(), false));
+				: new Supply(supply.types(), supply.maxDistanceMeters(), supply.maxGapMeters()));
 		TripService.Trips result = searches.run(searcher(user, session), user.isDemo(), trips.expectedDuration(),
 			search -> trips.plan(criteria, search));
 		TripService.Problem problem = result.problem();
@@ -111,18 +129,20 @@ class SearchApiController {
 		return Map.of();
 	}
 
-	/** @param ascentMeters null if any ascent is fine */
+	/**
+	 * @param ascentMeters null if any ascent is fine
+	 * @param stops        empty if supplies do not matter
+	 */
 	record SuggestionRequest(@NotNull @Valid Waypoint start, @NotNull BikeProfile profile,
 							 @Min(5_000) @Max(300_000) int distanceMeters,
 							 @Min(500) @Max(100_000) int distanceToleranceMeters,
 							 @Nullable @Min(0) @Max(10_000) Integer ascentMeters,
 							 @Min(10) @Max(5_000) int ascentToleranceMeters,
-							 @NotNull Criteria.Ways ways, @Nullable @Valid SupplyRequest supply) {
+							 @NotNull Criteria.Ways ways, @NotNull @Size(max = 10) List<@Valid StopRequest> stops) {
 	}
 
-	/** @param maxGapMeters null if the distance between supplies does not matter */
-	record SupplyRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(50) @Max(5000) int maxDistanceMeters,
-						 @Nullable @Min(1000) @Max(300_000) Integer maxGapMeters, boolean halfway) {
+	/** @param meters roughly where the round trip should lead to one of these places, from the start */
+	record StopRequest(@NotNull @Size(min = 1) Set<PoiType> types, @Min(0) @Max(300_000) int meters) {
 	}
 
 	/**
@@ -139,6 +159,31 @@ class SearchApiController {
 	record SuggestionBody(List<Waypoint> waypoints, List<double[]> coordinates, double distanceMeters,
 						  double ascentMeters, boolean distanceFits, boolean ascentFits, @Nullable Double riddenShare,
 						  List<SurfaceSection> surfaces, SuggestionService.@Nullable SupplyResult supply) {
+	}
+
+	/** @param fromMeters where the part begins, from the start of the route */
+	record AlternativesRequest(@NotNull @Size(min = 2, max = RouteApiController.MAX_WAYPOINTS) List<@Valid Waypoint> waypoints,
+							   @NotNull RouteMode mode, @NotNull BikeProfile profile, @Min(0) int fromMeters, @Max(5_000_000) int toMeters,
+							   @NotNull Criteria.Ways ways) {
+
+		static final int MIN_METERS = 1000;
+
+		@AssertTrue
+		boolean isLongEnough() {
+			return toMeters - fromMeters >= MIN_METERS;
+		}
+	}
+
+	/** @param calculated number of ways the alternatives were chosen from */
+	record AlternativesResponse(int calculated, List<AlternativeBody> alternatives) {
+	}
+
+	/**
+	 * @param waypoints   of the whole route with this alternative
+	 * @param coordinates only of the part that is different
+	 */
+	record AlternativeBody(List<Waypoint> waypoints, List<double[]> coordinates, double moreMeters, double moreAscent,
+						   @Nullable Double riddenShare, List<SurfaceSection> surfaces) {
 	}
 
 	/** @param days including the days of rest */

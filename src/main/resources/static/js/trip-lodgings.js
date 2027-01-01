@@ -68,7 +68,7 @@ export function createTripLodgings(onChange) {
 		search = current;
 		try {
 			const { pois, uncovered: parts } = await findPois({
-				coordinates: route.coordinates, types: options.types, maxDistanceMeters: ALTERNATIVE_METERS, maxGapMeters: 500_000,
+				coordinates: route.coordinates, types: options.types, maxDistanceMeters: ALTERNATIVE_METERS,
 			}, current.signal);
 			lodgings = pois.toSorted((a, b) => a.distanceFromStart - b.distanceFromStart);
 			uncovered = parts;

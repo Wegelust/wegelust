@@ -5,15 +5,15 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 
 - Eine Heatmap welche bereits gefahrene Routen kennzeichnet, hilft beim Entdecken der Umgebung.
 - Bilder zu Orten sind schnell auf der Landkarte zu sehen und Touren zugeordnet
-- Supermärkte, Friedhöfe, Bäckerei, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
+- Supermärkte, Bäckereien, Cafés, Eisdielen, Friedhöfe, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen, oder mit einem Rechtsklick im sichtbaren Teil der Karte suchen
 - Mit dem MTB lässt sich wählen, wie schwer die Trails sein dürfen, und Karte und Route zeigen ihre Schwierigkeit
 - „Deine Erfolge“ zeigt die eigenen Fahrten als Bergpanorama, mit dem höchsten Punkt, dem längsten Anstieg und einem Titel, der zur Fahrweise passt
 - Touren und Fahrten lassen sich mit einem öffentlichen Link teilen. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Der Link lässt sich jederzeit beenden
 - Übernachtungsmöglichkeiten bei mehrtägigen Bikepacking Reisen werden vorgeschlagen und in der Route beachtet
 
-| „Auf gut Glück“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
+| „Neues entdecken“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
 |---|---|
-| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/auf-gut-glueck.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
+| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/neues-entdecken.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
 
 ## Integration
 
@@ -57,10 +57,13 @@ Weitere Kriterien zum detaillierten Planen:
 - Rundkurs
   - manuell festgelegter Startpunkt und Wegpunkte routet zurück zum Startpunkt
   - erweiterbar mit manuell gesetzten Wegpunkten
-- Auf gut Glück
-  - Startpunkt und Kriterien angeben, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
+  - „Neues entdecken“ schlägt Runden vor, solange es nur den Startpunkt gibt
+  - Kriterien angeben, auch wie viel neu sein soll, die Richtung ergibt sich daraus: Höhenmeter führen z. B. von selbst in die Berge
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
+- Andere Wege, von A nach B und im Rundkurs
+  - „Neues entdecken“ schlägt bis zu drei andere Wege für die ganze Route vor. Für einen Abschnitt geht das mit dem Würfel, der erscheint, wenn man ihn im Höhenprofil mit der Maus auswählt. Der Abschnitt lässt sich danach verschieben
+  - daneben steht, wie viel der Route neu für dich ist
 - Mehrtagestour
   - Start, Ziel, Anzahl Tage und Ruhetage angeben, dazu Länge und Höhenmeter pro Tag
   - der direkte Weg und bis zu drei Vorschläge, die sich den Höchstwerten nähern, mit einer Übernachtung an jeder Tagesgrenze und einer Alternative im Umkreis von 5 km
@@ -174,7 +177,7 @@ Mit dem Profil `dev` läuft `osmium` in einem Container (Dienst `osmium` in `com
 
 #### Suche nach Adressen und Orten
 
-Start, Ziel und Zwischenziele lassen sich beim Planen suchen: Adressen, Straßen, Gebäude, Orte, Berge, Postleitzahlen und Koordinaten wie `49.4797, 8.4699`. Bevor man tippt, stehen dort das Zuhause und häufige Starts oder Ziele. Wegelust erkennt sie aus den Fahrten des letzten Jahres: Zuhause ist, wo von den letzten 30 Tagen mit Fahrten mehr als die Hälfte beginnt und auch endet, ab 10 solchen Tagen. Unter „Einstellungen > Touren“ lässt es sich eintragen oder ändern. Was dort eingetragen ist, gilt immer. Beginnen die Fahrten später meist woanders, fragt Wegelust einmal, ob das das neue Zuhause ist. In einer Tour steht nur der Name der Straße. Unter den Treffern steht, in welchem Bereich gesucht wird. Dafür läuft [Photon](https://github.com/komoot/photon) als eigener Dienst. Seine Datenbank für Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass baut ein Skript:
+Start, Ziel und Zwischenziele lassen sich beim Planen suchen: Adressen, Straßen, Gebäude, Orte, Berge, Postleitzahlen und Koordinaten wie `49.4797, 8.4699`. Eine neue Planung beginnt am eigenen Standort, wenn der Browser ihn schon freigegeben hat, sonst am Zuhause. Bevor man tippt, stehen dort das Zuhause und häufige Starts oder Ziele. Wegelust erkennt sie aus den Fahrten des letzten Jahres: Zuhause ist, wo von den letzten 30 Tagen mit Fahrten mehr als die Hälfte beginnt und auch endet, ab 10 solchen Tagen. Unter „Einstellungen > Touren“ lässt es sich eintragen oder ändern. Was dort eingetragen ist, gilt immer. Beginnen die Fahrten später meist woanders, fragt Wegelust einmal, ob das das neue Zuhause ist. In einer Tour steht nur der Name der Straße. Unter den Treffern steht, in welchem Bereich gesucht wird. Dafür läuft [Photon](https://github.com/komoot/photon) als eigener Dienst. Seine Datenbank für Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass baut ein Skript:
 
 ```shell
 brew install zstd ripgrep
@@ -196,15 +199,15 @@ Die Satellitenbilder von Esri sind ausgeschaltet, bis ein Admin unter „Einstel
 
 Ohne Key ist die Nutzung nicht eindeutig erlaubt. `WEGELUST_MAP_SATELLITE_ENABLED=true` schaltet die Bilder trotzdem ein, das Profil `dev` ebenfalls. Bitte prüfe vorher die Nutzungsbedingungen von Esri.
 
-#### Rechenzeit für „Auf gut Glück“
+#### Rechenzeit für „Neues entdecken“
 
 Wegelust berechnet Runden, bis die Zeit um ist, und zeigt die besten der bis dahin fertigen. Ein langsamer Rechner vergleicht also weniger Runden. Lange Runden bekommen mehr Zeit, z. B. 60 Sekunden bei 300 km. Passt bis dahin keine zu Länge und Höhenmetern, rechnet Wegelust weiter, bis es eine gibt oder die Höchstzeit erreicht ist.
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
-| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden bis 100 km, bei längeren entsprechend mehr |
+| `WEGELUST_SUGGESTIONS_TIME_BUDGET` | `20s` | Zeit für die Berechnung der Runden bis 100 km, bei längeren entsprechend mehr. Andere Wege für eine Route oder einen Abschnitt unter 60 km bekommen weniger, mindestens 30 % |
 | `WEGELUST_SUGGESTIONS_MAX_TIME_BUDGET` | `110s` | Höchstzeit, wenn noch keine Runde passt |
-| `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden |
+| `WEGELUST_SUGGESTIONS_MAX_CANDIDATES` | `150` | Höchstzahl berechneter Runden, oder Wege für einen Abschnitt |
 | `WEGELUST_SUGGESTIONS_SUPPLY_BUDGET` | `30s` | Zusätzliche Zeit für die Suche nach Verpflegung |
 | `WEGELUST_BROUTER_PARALLELISM` | `0` | Gleichzeitige Berechnungen, höchstens 4. `0` richtet sich nach den CPU-Kernen |
 

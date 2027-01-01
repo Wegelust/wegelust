@@ -119,7 +119,11 @@ export const forgetHome = () => request("/api/home", { method: "DELETE" });
 /** The user has not moved to this place, although most rides start there now. */
 export const rejectHome = ({ lon, lat }) => send("PUT", "/api/home/rejected", { lon, lat });
 export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
+/** Those in a part of the map, at most 1000. The closest ones to its `center` come first. */
+export const findPoisInArea = (body, signal) => send("POST", "/api/pois/area", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
+/** Other ways for a section of a route. */
+export const findAlternatives = (body, signal) => send("POST", "/api/alternatives", body, signal);
 /** Takes up to about a minute, or longer if others are searching. */
 export const findTrips = (body, signal) => send("POST", "/api/trips", body, signal);
 /** Of the suggestions or trips. The step is "WAITING" as long as others are searching. */

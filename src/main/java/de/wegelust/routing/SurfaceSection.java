@@ -46,4 +46,10 @@ public record SurfaceSection(Surface surface, @Nullable Trail trail, double from
 		}
 		return result;
 	}
+
+	/** Where the surface is not known, it probably is paved. */
+	public static double unpavedMeters(List<SurfaceSection> sections) {
+		return sections.stream().filter(section -> section.surface() != Surface.UNKNOWN && !section.surface().isPaved())
+			.mapToDouble(section -> section.toMeters() - section.fromMeters()).sum();
+	}
 }
