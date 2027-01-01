@@ -46,7 +46,7 @@ services:
     build:
       context: .
       args:
-        # Shown as version in the help, see README.
+        # Shown as version in the help, see docs/BETRIEB.md.
         COMMIT_ID: ${COMMIT_ID:-}
         COMMIT_TIME: ${COMMIT_TIME:-}
     profiles: [app]
