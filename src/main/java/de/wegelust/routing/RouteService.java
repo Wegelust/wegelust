@@ -204,12 +204,17 @@ public class RouteService implements MeterBinder {
 		});
 	}
 
-	/** Routes between each pair of stops, for a search. Null where there is no way. */
-	List<RoutingProvider.@Nullable Leg> findLegs(List<List<Coordinate>> pairs, BikeProfile profile) {
+	/**
+	 * Routes between each pair of stops, for a search. Null where there is no way.
+	 *
+	 * @param forDemo whether it is for the shared account, whose visitors only get a part of the threads altogether
+	 */
+	List<RoutingProvider.@Nullable Leg> findLegs(List<List<Coordinate>> pairs, BikeProfile profile, boolean forDemo) {
+		ExecutorService share = forDemo ? demo : searches;
 		return urgently(() -> {
 			List<CompletableFuture<RoutingProvider.@Nullable Leg>> futures = pairs.stream()
 				.map(pair -> CompletableFuture.<RoutingProvider.@Nullable Leg>supplyAsync(() -> findLeg(pair, profile),
-					task -> searches.execute(() -> CompletableFuture.runAsync(task, executor).join())))
+					task -> share.execute(() -> CompletableFuture.runAsync(task, executor).join())))
 				.toList();
 			return futures.stream().map(RouteService::join).toList();
 		});

@@ -39,7 +39,8 @@ public class RouteFollower {
 		this.routes = routes;
 	}
 
-	public Followed follow(List<Coordinate> line, BikeProfile profile) {
+	/** @param forDemo whether it is for the shared account, whose visitors only get a part of the threads altogether */
+	public Followed follow(List<Coordinate> line, BikeProfile profile, boolean forDemo) {
 		if (line.size() < 2) {
 			throw RoutingException.noRoute("Die Strecke hat zu wenige Punkte.");
 		}
@@ -50,7 +51,7 @@ public class RouteFollower {
 			points.add(points.getFirst());
 		}
 		long end = System.nanoTime() + MAX_DURATION.toNanos();
-		List<Section> sections = simplify(split(points, profile, end), points, profile, end);
+		List<Section> sections = simplify(split(points, profile, end, forDemo), points, profile, end, forDemo);
 
 		List<Waypoint> waypoints = new ArrayList<>();
 		sections.forEach(section -> waypoints.add(Waypoint.of(points.get(section.from))));
@@ -61,14 +62,14 @@ public class RouteFollower {
 	}
 
 	/** Splits where the route is farthest away, until it follows the line or the parts are too short. */
-	private List<Section> split(List<Coordinate> points, BikeProfile profile, long end) {
+	private List<Section> split(List<Coordinate> points, BikeProfile profile, long end, boolean forDemo) {
 		double[] distances = Geo.cumulativeDistances(points);
 		// otherwise the shortest way of a round trip would be to stay at the start
 		int count = Math.min(points.size() - 1, Math.clamp((int) Math.ceil(distances[points.size() - 1] / MAX_SECTION_METERS), 4, MAX_WAYPOINTS / 2));
 		List<int[]> ranges = IntStream.range(0, count)
 			.mapToObj(i -> new int[]{(int) ((long) i * (points.size() - 1) / count), (int) ((long) (i + 1) * (points.size() - 1) / count)})
 			.toList();
-		List<Section> roots = route(ranges, points, profile);
+		List<Section> roots = route(ranges, points, profile, forDemo);
 		List<Section> open = roots;
 		int waypoints = count + 1;
 		while (System.nanoTime() < end) {
@@ -85,7 +86,7 @@ public class RouteFollower {
 				.<int[]>mapMulti((section, ranged) -> {
 					ranged.accept(new int[]{section.from, section.cut});
 					ranged.accept(new int[]{section.cut, section.to});
-				}).toList(), points, profile);
+				}).toList(), points, profile, forDemo);
 			for (int i = 0; i < worst.size(); i++) {
 				worst.get(i).halves = halves.subList(2 * i, 2 * i + 2);
 			}
@@ -96,7 +97,7 @@ public class RouteFollower {
 	}
 
 	/** Removes the waypoints that are not needed, or lead to a detour because they are next to the way. */
-	private List<Section> simplify(List<Section> sections, List<Coordinate> points, BikeProfile profile, long end) {
+	private List<Section> simplify(List<Section> sections, List<Coordinate> points, BikeProfile profile, long end, boolean forDemo) {
 		List<Section> result = new ArrayList<>(sections);
 		int unchanged = 0;
 		// neighbors can not be removed at the same time. Each round removes some, so this ends.
@@ -106,7 +107,7 @@ public class RouteFollower {
 				candidates.add(i);
 			}
 			List<Section> merged = route(candidates.stream()
-				.map(i -> new int[]{result.get(i).from, result.get(i + 1).to}).toList(), points, profile);
+				.map(i -> new int[]{result.get(i).from, result.get(i + 1).to}).toList(), points, profile, forDemo);
 			boolean changed = false;
 			for (int i = candidates.size() - 1; i >= 0; i--) {
 				int index = candidates.get(i);
@@ -121,9 +122,9 @@ public class RouteFollower {
 		return result;
 	}
 
-	private List<Section> route(List<int[]> ranges, List<Coordinate> points, BikeProfile profile) {
+	private List<Section> route(List<int[]> ranges, List<Coordinate> points, BikeProfile profile, boolean forDemo) {
 		List<RoutingProvider.@Nullable Leg> legs = routes.findLegs(ranges.stream()
-			.map(range -> List.of(points.get(range[0]), points.get(range[1]))).toList(), profile);
+			.map(range -> List.of(points.get(range[0]), points.get(range[1]))).toList(), profile, forDemo);
 		return IntStream.range(0, ranges.size())
 			.mapToObj(i -> compare(ranges.get(i)[0], ranges.get(i)[1], points, legs.get(i))).toList();
 	}

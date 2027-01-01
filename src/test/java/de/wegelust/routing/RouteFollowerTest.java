@@ -78,7 +78,7 @@ class RouteFollowerTest {
 
 	private RouteFollower.Followed follow(RoutingProvider provider, List<Coordinate> line) {
 		routes = new RouteService(provider, 4);
-		return new RouteFollower(routes).follow(line, BikeProfile.ROAD_QUIET);
+		return new RouteFollower(routes).follow(line, BikeProfile.ROAD_QUIET, false);
 	}
 
 	private static RoutingProvider.Leg leg(Coordinate... points) {

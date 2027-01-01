@@ -105,7 +105,7 @@ class RouteApiController {
 	private DraftResponse draft(SignedInUser user, HttpSession session, String name, Bike bike, List<Coordinate> line,
 								List<RememberedPoi> remembered) {
 		BikeProfile profile = BikeProfile.toFollow(bike);
-		RouteFollower.Followed followed = limit.calculate(user, session.getId(), () -> follower.follow(line, profile));
+		RouteFollower.Followed followed = limit.calculate(user, session.getId(), () -> follower.follow(line, profile, user.isDemo()));
 		return new DraftResponse(name, followed.mode(), profile, followed.waypoints(), remembered, LineJson.toArrays(line));
 	}
 

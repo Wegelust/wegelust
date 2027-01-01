@@ -5,6 +5,7 @@ import de.wegelust.poi.PoiType;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.routing.Route;
+import de.wegelust.routing.RouteFollower;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RoutingProvider;
 import de.wegelust.settings.Settings;
@@ -31,6 +32,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -46,6 +48,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -88,6 +92,8 @@ class DemoUserTest {
 
 	@MockitoBean
 	private RoutingProvider routing;
+	@MockitoSpyBean
+	private RouteFollower follower;
 
 	private long id;
 	private Cookie session;
@@ -302,6 +308,15 @@ class DemoUserTest {
 
 	private static RememberedPoi changed(RememberedPoi poi) {
 		return new RememberedPoi(poi.id(), PoiType.HOTEL, "Anders " + poi.name(), "24/7", "https://anders.example", true, true, 1, 2);
+	}
+
+	@Test
+	void newRoutesAlongARideUseTheShareOfTheDemo() throws Exception {
+		when(routing.route(any(), any(), any())).thenAnswer(call -> new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 10));
+
+		perform(post("/api/recordings/" + recordings.findAll(id).getFirst().id() + "/draft")).andExpect(status().isOk());
+
+		verify(follower).follow(any(), any(), eq(true));
 	}
 
 	/** As a visitor would do it, without calculating the route. */
