@@ -1,14 +1,12 @@
 package de.wegelust.poi;
 
-import de.wegelust.poi.PoiService.Poi;
-
 import java.util.Comparator;
 import java.util.function.ToDoubleFunction;
 
 /**
  * Which places are preferred: those that suit cyclists, and campsites that are known to have space for tents. This only decides
  * about the order, because the tags are often missing or outdated. Whatever chooses places has to use this, with what "close"
- * means there. The same rules are in pois.js, so both have to be changed together.
+ * means there. The client only shows the result.
  */
 public final class PoiPreference {
 
@@ -23,7 +21,7 @@ public final class PoiPreference {
 	}
 
 	/** To choose a single place: the distance, longer for places that are less suitable. Only to compare them with each other. */
-	public static double ratedMeters(Poi poi, double meters) {
+	public static double ratedMeters(Preferable poi, double meters) {
 		if (poi.bikeFriendly()) {
 			return meters;
 		}
@@ -33,8 +31,18 @@ public final class PoiPreference {
 	}
 
 	/** To offer several places: those that suit cyclists are rare, so they always come first. */
-	public static Comparator<Poi> bikeFriendlyFirst(ToDoubleFunction<Poi> meters) {
-		return Comparator.comparing(Poi::bikeFriendly).reversed()
+	public static <P extends Preferable> Comparator<P> bikeFriendlyFirst(ToDoubleFunction<P> meters) {
+		return Comparator.comparing(P::bikeFriendly).reversed()
 			.thenComparingDouble(poi -> ratedMeters(poi, meters.applyAsDouble(poi)));
+	}
+
+	/** What decides about the preference for a place. */
+	public interface Preferable {
+
+		PoiType type();
+
+		boolean bikeFriendly();
+
+		boolean tents();
 	}
 }

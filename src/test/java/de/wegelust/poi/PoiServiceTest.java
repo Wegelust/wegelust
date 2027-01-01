@@ -98,6 +98,20 @@ class PoiServiceTest {
 		PoiService.AreaResult some = service(places).findIn(AREA, Set.of(PoiType.BAKERY), new Coordinate(8, 49));
 		assertThat(some.pois()).hasSize(1000);
 		assertThat(some.more()).isTrue();
+		assertThat(some.listed()).isEqualTo(8);
+	}
+
+	@Test
+	void theBestPlacesInAnAreaComeFirst() {
+		PoiService.AreaResult result = service(campsite("unknown", 49.001, false, false), campsite("tents", 49.004, false, true),
+			campsite("certified", 49.5, true, false)).findIn(AREA, Set.of(PoiType.CAMP_SITE), new Coordinate(8, 49));
+
+		assertThat(result.pois()).extracting(PoiService.AreaPoi::id).containsExactly("certified", "tents", "unknown");
+		assertThat(result.listed()).isEqualTo(3);
+	}
+
+	private static PoiProvider.Place campsite(String id, double lat, boolean bikeFriendly, boolean tents) {
+		return new PoiProvider.Place(id, PoiType.CAMP_SITE, null, null, null, bikeFriendly, tents, new Coordinate(8, lat), 0);
 	}
 
 	@Test

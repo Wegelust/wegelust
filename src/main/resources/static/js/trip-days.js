@@ -4,9 +4,6 @@ import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./
 import { REMOVE_ICON, SWAP_ICON, UP_ICON, DOWN_ICON } from "./icons.js";
 import { nameOf } from "./pois.js";
 
-/** A day is not made shorter than this. */
-export const MIN_DAY = 5000;
-
 /** `key` identifies the button, to give the focus back when the list has been rendered again. */
 function button(className, key, onClick, text = "") {
 	const result = element("button", className, text);
@@ -29,9 +26,6 @@ export function excess(value, limit, unit) {
 	const above = Math.round(value / unit) - Math.round(limit / unit);
 	return above > 0 ? ` (+${above.toLocaleString("de-DE")})` : "";
 }
-
-/** Between which distances from the start the night may be moved, without making a day shorter than possible. */
-export const nightRange = (days, index) => [days[index].from + MIN_DAY, days[index + 1].to - MIN_DAY];
 
 /**
  * The days of the planned trip in the panel. `onSelect` receives the index of a day or null, `onMoveNight` the index of the
@@ -67,16 +61,16 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		return choose;
 	}
 
-	function adjustButton(day, days, night, direction, shorter) {
-		const { last: waypoint, to: position } = days[night];
-		const poi = lodgings.next(position, direction, ...nightRange(days, night));
+	function adjustButton(day, { days, waypoints }, night, isLater, shorter) {
+		const { last: waypoint } = days[night];
+		const moves = lodgings.movesOf(waypoints[waypoint]);
+		const poi = isLater ? moves?.later : moves?.earlier;
 		const text = shorter ? "‹ Kürzer" : "Länger ›";
 		const result = button("day__adjust", shorter ? "shorter" : "longer", () => onMoveNight(waypoint, poi));
 		result.append(element("strong", "", text));
 		result.disabled = !poi;
 		if (!poi) {
-			const [first, last] = nightRange(days, night);
-			const missing = lodgings.isIncomplete(direction > 0 ? position : first, direction > 0 ? last : position);
+			const missing = isLater ? moves?.laterIncomplete : moves?.earlierIncomplete;
 			result.append(element("span", "", lodgings.state() === "loading" ? "Suche läuft …"
 				: missing ? "Keine Daten zu POIs" : "Keine Übernachtung"));
 			return result;
@@ -96,7 +90,8 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 	}
 
 	/** Moves the night after the day, or the one before the last day. */
-	function adjustment(day, { days, waypoints }) {
+	function adjustment(day, model) {
+		const { days, waypoints } = model;
 		const result = element("div", "day__adjustment");
 		if (days.length < 2 || day.from === undefined) {
 			return result;
@@ -108,7 +103,7 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		} else {
 			const other = days[isLast ? night : night + 1];
 			const buttons = element("div", "day__adjust-buttons");
-			buttons.append(adjustButton(day, days, night, isLast ? 1 : -1, true), adjustButton(day, days, night, isLast ? -1 : 1, false));
+			buttons.append(adjustButton(day, model, night, isLast, true), adjustButton(day, model, night, !isLast, false));
 			result.append(element("p", "hint", `Früher oder später übernachten, Tag ${other.number} gleicht aus`), buttons);
 		}
 		if (!isLast) {
@@ -129,16 +124,16 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		name.setAttribute("aria-pressed", waypoint === marked);
 		const label = element("span", "day__lodging-label");
 		label.append(name, day.nights > 1 ? `, ${day.nights} Nächte` : "");
-		const alternative = lodgings.state() === "ready" ? lodgings.alternative(poiAt(index) ?? waypoint) : undefined;
+		const moves = lodgings.movesOf(waypoint);
 		const detail = element("span", "day__detail");
 		const actions = element("span", "day__actions");
-		if (alternative) {
-			const { poi, meters } = alternative;
+		if (moves?.alternative) {
+			const { alternative: poi, alternativeMeters: meters } = moves;
 			// the night may be somewhere without a lodging
 			detail.textContent = `${poiAt(index) ? "Alternative" : "In der Nähe"}: ${nameOf(poi)}, ${meters < 1000 ? formatMeters(meters) : formatKilometers(meters)}`;
 			actions.append(iconButton(SWAP_ICON, `Stattdessen in ${nameOf(poi)} übernachten`, `swap-${index}`, () => onMoveNight(index, poi)));
-		} else if (lodgings.state() === "ready") {
-			if (lodgings.isIncomplete(day.to, day.to)) {
+		} else if (moves) {
+			if (moves.incomplete) {
 				detail.textContent = "Keine Daten zu POIs in diesem Gebiet";
 			} else {
 				detail.textContent = `Keine ${poiAt(index) ? "Alternative" : "Unterkunft"} im Umkreis von 5 km`;

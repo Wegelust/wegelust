@@ -40,7 +40,7 @@ import { createSupply } from "./supply.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
-import { createTripDays, excess, nightRange } from "./trip-days.js";
+import { createTripDays, excess } from "./trip-days.js";
 import { createTripLodgings } from "./trip-lodgings.js";
 import { createTrips } from "./trips.js";
 import { setupViews } from "./views.js";
@@ -1071,7 +1071,7 @@ function dragNight(id, meters) {
 		return null;
 	}
 	const days = shownDays();
-	const poi = tripLodgings.nearest(meters, ...nightRange(days, day.index));
+	const poi = tripLodgings.target(waypoints[day.last], meters);
 	if (!poi) {
 		showPosition(null);
 		return null;
@@ -1091,7 +1091,8 @@ function dragNight(id, meters) {
 /** Moves a night to where it has been dragged, or to the next lodging in the direction. */
 function dropNight(id, direction) {
 	const day = dayBefore(id);
-	const poi = direction && day ? tripLodgings.next(day.to, direction, ...nightRange(shownDays(), day.index)) : nightTarget;
+	const moves = direction && day ? tripLodgings.movesOf(waypoints[day.last]) : undefined;
+	const poi = direction ? (direction > 0 ? moves?.later : moves?.earlier) : nightTarget;
 	nightTarget = null;
 	showPosition(null);
 	if (day && poi) {
@@ -1267,6 +1268,15 @@ function highlightTrail(trail) {
 	routeMap.setSections(trailsWith(suggested ?? route, trail));
 }
 
+/** Where the trip stays overnight, as far as it matters for other lodgings. */
+const nightsOf = ({ waypointDistances }) => waypoints.flatMap((waypoint, index) => {
+	const { lon, lat, poiId } = waypoint;
+	return isNight(waypoints, index) ? [{
+		distanceFromStart: waypointDistances[index], lon, lat,
+		poiId: waypointPois.has(poiId) ? poiId : null, name: waypointPois.get(poiId)?.name ?? null,
+	}] : [];
+});
+
 /** Shows the route that is being planned. */
 function showRoute(newRoute) {
 	drawRoute(newRoute, settings.elements.bike.value === "MTB");
@@ -1274,7 +1284,7 @@ function showRoute(newRoute) {
 	drawSlopes();
 	lodging.setLength(route?.distances.at(-1) ?? 0);
 	poiSearch.setRoute(route);
-	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
+	tripLodgings.setRoute(...(planningTrip() && route?.waypointDistances ? [route, nightsOf(route)] : [null, []]));
 	planActions.hidden = !route;
 	if (!route) {
 		highlightSurface(null);

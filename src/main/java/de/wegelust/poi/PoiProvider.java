@@ -23,6 +23,6 @@ public interface PoiProvider {
 	 * @param radius of the area around the position that belongs to the place in meters, 0 if it is only a point
 	 */
 	record Place(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-				 @Nullable String website, boolean bikeFriendly, boolean tents, Coordinate position, double radius) {
+				 @Nullable String website, boolean bikeFriendly, boolean tents, Coordinate position, double radius) implements PoiPreference.Preferable {
 	}
 }

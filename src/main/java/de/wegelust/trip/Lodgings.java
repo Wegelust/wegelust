@@ -4,13 +4,16 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.poi.PoiPreference;
 import de.wegelust.poi.PoiService.Poi;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.ToDoubleFunction;
 
 /** Chooses the lodgings that are suitable for a night. */
 final class Lodgings {
@@ -23,6 +26,8 @@ final class Lodgings {
 	/** Of many lodgings in a town a few are enough. */
 	private static final double SECTION = 1000;
 	private static final int PER_SECTION = 3;
+	/** Lodgings this close behind each other along the way are in the same town. */
+	private static final double SAME_TOWN = 2000;
 	private static final double DEGREES = ALTERNATIVE_METERS / 111_000;
 
 	private Lodgings() {
@@ -50,17 +55,46 @@ final class Lodgings {
 			.toList();
 	}
 
+	/**
+	 * The best lodging in the same town as the closest one.
+	 *
+	 * @param lodgings sorted by their distance from the start
+	 * @param closest  index of the closest one
+	 * @param meters   what "close" means
+	 * @return null if there are no lodgings
+	 */
+	static @Nullable Poi bestInTown(List<Poi> lodgings, int closest, ToDoubleFunction<Poi> meters) {
+		if (lodgings.isEmpty()) {
+			return null;
+		}
+		double town = lodgings.get(closest).distanceFromStart();
+		int from = closest;
+		while (from > 0 && town - lodgings.get(from - 1).distanceFromStart() < SAME_TOWN) {
+			from--;
+		}
+		int to = closest + 1;
+		while (to < lodgings.size() && lodgings.get(to).distanceFromStart() - town < SAME_TOWN) {
+			to++;
+		}
+		return Collections.min(lodgings.subList(from, to),
+			Comparator.comparingDouble(poi -> PoiPreference.ratedMeters(poi, meters.applyAsDouble(poi))));
+	}
+
 	static boolean hasAlternative(Poi lodging, Collection<Poi> all) {
 		return all.stream().anyMatch(other -> isAlternative(lodging, other));
 	}
 
 	private static boolean isAlternative(Poi lodging, Poi other) {
+		return isAlternative(lodging.id(), lodging.name(), new Coordinate(lodging.lon(), lodging.lat()), other);
+	}
+
+	static boolean isAlternative(String id, @Nullable String name, Coordinate position, Poi other) {
 		// much faster than the exact distance
-		if (Math.abs(lodging.lat() - other.lat()) > DEGREES || lodging.id().equals(other.id())) {
+		if (Math.abs(position.lat() - other.lat()) > DEGREES || id.equals(other.id())) {
 			return false;
 		}
-		double distance = Geo.distance(new Coordinate(lodging.lon(), lodging.lat()), new Coordinate(other.lon(), other.lat()));
-		boolean sameName = lodging.name() != null && lodging.name().equalsIgnoreCase(other.name());
+		double distance = Geo.distance(position, new Coordinate(other.lon(), other.lat()));
+		boolean sameName = name != null && name.equalsIgnoreCase(other.name());
 		return distance <= ALTERNATIVE_METERS && distance > (sameName ? SAME_NAME : SAME_PLACE);
 	}
 }

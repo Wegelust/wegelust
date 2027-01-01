@@ -46,8 +46,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.contains;
@@ -974,11 +976,41 @@ class WebIntegrationTest {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
 			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, false, false, new Coordinate(8.001, 49.05), 0)));
 
-		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
-				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500}"""))
+		mvc.perform(post("/api/pois/supplies").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"]}"""))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.pois[0].name").value("Backstube"));
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.maxDistanceMeters").value(500));
+		mvc.perform(post("/api/pois/supplies").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.1]], "types": ["HOTEL"]}"""))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void choosesLodgingsForNights() throws Exception {
+		when(poiCoverage.covers(any())).thenReturn(true);
+		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(Stream.of(49.1, 49.108, 49.3, 49.31)
+			.map(lat -> new PoiProvider.Place("node/" + lat, PoiType.HOTEL, "Hotel " + lat, null, null, lat == 49.108, false, new Coordinate(8.001, lat), 0))
+			.toList());
+		String line = "\"coordinates\": [[8, 49], [8, 49.1], [8, 49.2], [8, 49.3], [8, 49.4]]";
+
+		mvc.perform(post("/api/pois/lodgings").contentType(MediaType.APPLICATION_JSON).content("{" + line + ", \"types\": [\"HOTEL\"]}"))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pois", hasSize(4)))
+			.andExpect(jsonPath("$.maxDistanceMeters").value(2000))
+			.andExpect(jsonPath("$.offers[0].fromKilometer").value(0))
+			.andExpect(jsonPath("$.offers[0].ids[0]").value("node/49.108"));
+		mvc.perform(post("/api/pois/nights").contentType(MediaType.APPLICATION_JSON).content("{" + line + """
+				, "lodging": null, "nights": [{"distanceFromStart": 33400, "lon": 8.001, "lat": 49.3, "poiId": "node/49.3", "name": "Hotel 49.3"}]}"""))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.nights[0].earlier").value("node/49.108"))
+			.andExpect(jsonPath("$.nights[0].later").value(nullValue()))
+			.andExpect(jsonPath("$.nights[0].alternative").value("node/49.31"))
+			.andExpect(jsonPath("$.nights[0].targets[0].id").value("node/49.108"))
+			.andExpect(jsonPath("$.lodgings[*].id", hasItem("node/49.108")));
+		mvc.perform(post("/api/pois/nights").contentType(MediaType.APPLICATION_JSON).content("{" + line + """
+				, "nights": [{"distanceFromStart": -1, "lon": 8, "lat": 49}]}"""))
+			.andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -992,6 +1024,7 @@ class WebIntegrationTest {
 		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("49")))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.listed").value(1))
 			.andExpect(jsonPath("$.more").value(false))
 			.andExpect(jsonPath("$.coverage").value("ALL"));
 		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("50")))
@@ -1095,9 +1128,8 @@ class WebIntegrationTest {
 	@Test
 	void tellsWhereDataAboutPlacesIsMissing() throws Exception {
 		when(poiCoverage.covers(any())).thenAnswer(call -> call.<Coordinate>getArgument(0).lat() < 49.05);
-		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
-				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500}"""))
+		mvc.perform(post("/api/pois/supplies").contentType(MediaType.APPLICATION_JSON).content("""
+				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"]}"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.uncovered", hasSize(1)))
 			.andExpect(jsonPath("$.uncovered[0].from").value(greaterThan(7000.0)));
