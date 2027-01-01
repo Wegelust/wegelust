@@ -1,5 +1,6 @@
 import { call } from "./api.js";
 import { copyTo, drivesSupported, openGarmin } from "./garmin-drive.js";
+import { panelMessage } from "./reachability.js";
 
 /** Of the name of the tour. Together with its number it is unique, so that copying a tour again replaces it. */
 const MAX_NAME = 40;
@@ -44,7 +45,7 @@ export function setupGarminSync(panel) {
 			// the user has closed the choice of the drive
 			if (error.name !== "AbortError") {
 				console.error(error);
-				show(error instanceof DOMException ? "Auf das Gerät lässt sich nicht schreiben. Ist es noch angeschlossen?" : error.message, true);
+				show(error instanceof DOMException ? "Auf das Gerät lässt sich nicht schreiben. Ist es noch angeschlossen?" : panelMessage(error), true);
 			}
 		} finally {
 			running = false;

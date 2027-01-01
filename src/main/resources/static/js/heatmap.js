@@ -1,5 +1,6 @@
 import { loadHeatmap } from "./api.js";
 import { setupMapPopover } from "./map-popover.js";
+import { panelMessage, watchReachability } from "./reachability.js";
 import { remember, remembered } from "./remembered.js";
 
 const OFF = "OFF";
@@ -20,7 +21,7 @@ export function setupHeatmap(routeMap) {
 
 	function showNote(text) {
 		note.textContent = text;
-		note.hidden = false;
+		note.hidden = !text;
 	}
 
 	async function update({ fade = true } = {}) {
@@ -40,7 +41,7 @@ export function setupHeatmap(routeMap) {
 		} catch (error) {
 			if (current === updates) {
 				routeMap.setHeatmap(null);
-				showNote(error.message);
+				showNote(panelMessage(error));
 			}
 			return;
 		}
@@ -65,6 +66,11 @@ export function setupHeatmap(routeMap) {
 		update();
 	});
 	setupMapPopover(popover);
+	watchReachability((problem) => {
+		if (!problem && choice() !== OFF && !loaded.has(choice())) {
+			update();
+		}
+	});
 	update();
 
 	return () => {

@@ -1,4 +1,5 @@
 import { call } from "./api.js";
+import { panelMessage } from "./reachability.js";
 
 /** Passkeys are bytes for the browser and base64url for the server. */
 const encode = (buffer) => btoa(String.fromCharCode(...new Uint8Array(buffer)))
@@ -62,7 +63,7 @@ function explain(error) {
 		case "NotAllowedError": return "Der Vorgang wurde abgebrochen oder hat zu lange gedauert.";
 		case "InvalidStateError": return "Dieses Gerät hat schon einen Passkey für dein Konto.";
 		case "SecurityError": return "Passkeys funktionieren nur unter der Adresse, die für Wegelust eingestellt ist.";
-		default: return error.message;
+		default: return panelMessage(error);
 	}
 }
 
@@ -93,7 +94,7 @@ document.addEventListener("submit", async (event) => {
 		}
 	} catch (error) {
 		errorMessage.textContent = explain(error);
-		errorMessage.hidden = false;
+		errorMessage.hidden = !errorMessage.textContent;
 		button.disabled = false;
 	}
 });

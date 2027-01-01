@@ -1,6 +1,7 @@
 import { enterHome, forgetHome, loadHome, rejectHome } from "./api.js";
 import { element } from "./dom.js";
 import { HOME_ICON } from "./icons.js";
+import { panelMessage, watchReachability } from "./reachability.js";
 
 const SOURCES = { RECOGNIZED: "Aus deinen Fahrten erkannt", ENTERED: "Von dir eingetragen" };
 
@@ -44,7 +45,7 @@ export function setupHome(createField, onChange) {
 			show(await action());
 			onChange();
 		} catch (error) {
-			showError(error.message);
+			showError(panelMessage(error));
 		} finally {
 			content.inert = false;
 		}
@@ -94,15 +95,25 @@ export function setupHome(createField, onChange) {
 		content.replaceChildren(row, actions, ...(moved ? [createQuestion(moved)] : []));
 	}
 
-	return {
-		/** The rides may have changed since the last time. */
-		async open() {
-			showError("");
-			try {
-				show(await loadHome());
-			} catch (error) {
-				showError(error.message);
-			}
-		},
-	};
+	let isMissing = false;
+
+	/** The rides may have changed since the last time. */
+	async function open() {
+		showError("");
+		isMissing = false;
+		try {
+			show(await loadHome());
+		} catch (error) {
+			isMissing = true;
+			showError(panelMessage(error));
+		}
+	}
+
+	watchReachability((problem) => {
+		if (!problem && isMissing) {
+			open();
+		}
+	});
+
+	return { open };
 }

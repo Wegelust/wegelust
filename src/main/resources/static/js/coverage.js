@@ -1,4 +1,5 @@
 import { loadCoveredArea } from "./api.js";
+import { panelMessage, watchReachability } from "./reachability.js";
 
 /**
  * While its block in the help is open, the map shows for which areas there are places. Afterwards it returns to what it has
@@ -15,6 +16,7 @@ export function setupCoverage(routeMap) {
 	let before = null;
 	/** Counts changes, to ignore answers that are no longer needed. */
 	let changes = 0;
+	let isMissing = false;
 
 	const show = (corners) => routeMap.fit(corners, { animate: !matchMedia("(prefers-reduced-motion: reduce)").matches });
 	const cornersOf = ({ bounds: [west, south, east, north] }) => [[west, south], [east, north]];
@@ -37,6 +39,7 @@ export function setupCoverage(routeMap) {
 	async function open() {
 		const change = ++changes;
 		error.hidden = true;
+		isMissing = false;
 		try {
 			const { regions, area } = await loadCoveredArea();
 			if (change !== changes) {
@@ -53,8 +56,9 @@ export function setupCoverage(routeMap) {
 			show(regions.flatMap(cornersOf));
 		} catch (problem) {
 			if (change === changes) {
-				error.textContent = problem.message;
-				error.hidden = false;
+				isMissing = true;
+				error.textContent = panelMessage(problem);
+				error.hidden = !error.textContent;
 			}
 		}
 	}
@@ -79,6 +83,11 @@ export function setupCoverage(routeMap) {
 	}
 
 	block.addEventListener("toggle", update);
+	watchReachability((problem) => {
+		if (!problem && active && isMissing) {
+			open();
+		}
+	});
 
 	return {
 		/** Whether the help is open, its blocks stay as they are when it is closed. */

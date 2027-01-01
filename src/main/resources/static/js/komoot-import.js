@@ -2,6 +2,7 @@ import { call } from "./api.js";
 import { formatAscent, formatKilometers, formatSpeed } from "./format.js";
 import { choiceOf, option } from "./import-files.js";
 import { readKomootFolder } from "./komoot-export.js";
+import { panelMessage } from "./reachability.js";
 import { averageSpeed, readTrack } from "./ride-speed.js";
 import { createTrackMap } from "./track-map.js";
 
@@ -299,7 +300,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 			if (current === choices) {
 				tours = [];
 				find("link").hidden = true;
-				showMessage("folder-problem", error.message);
+				showMessage("folder-problem", ...[panelMessage(error)].filter(Boolean));
 				onRead(false);
 			}
 		}
@@ -398,7 +399,7 @@ export function setupKomootImport(block, page, mapPanel, { onRead, onImported })
 				await importTour(tour, force || tour.deleted, summary, signal);
 			}
 		} catch (error) {
-			problem = error.name === "AbortError" ? null : error.message;
+			problem = error.name === "AbortError" ? null : panelMessage(error);
 		}
 		const stopped = problem !== null || signal.aborted;
 		running = null;

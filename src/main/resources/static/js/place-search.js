@@ -1,6 +1,7 @@
 import { enterHome, loadFrequentPlaces, rejectHome, searchPlaces } from "./api.js";
 import { element } from "./dom.js";
 import { HOME_ICON, LOCATION_ICON, REMOVE_ICON } from "./icons.js";
+import { panelMessage } from "./reachability.js";
 
 /** While somebody is typing there is no request for each letter. */
 const TYPING_MILLIS = 120;
@@ -227,6 +228,11 @@ export function createPlaceSearch(routeMap) {
 			activate(options.length > 0 ? 0 : -1, false);
 		}
 
+		function showProblem(error) {
+			const message = panelMessage(error);
+			show([], message ? createNote(message) : null);
+		}
+
 		/** The field stays open, as this is not about the place that is searched. */
 		async function answer(action) {
 			try {
@@ -236,7 +242,7 @@ export function createPlaceSearch(routeMap) {
 					show(ownPlaces());
 				}
 			} catch (error) {
-				show([], createNote(error.message));
+				showProblem(error);
 			}
 		}
 
@@ -311,7 +317,7 @@ export function createPlaceSearch(routeMap) {
 			} catch (error) {
 				if (error.name !== "AbortError" && !current.signal.aborted) {
 					found = null;
-					show([], createNote(error.message));
+					showProblem(error);
 				}
 			}
 			takeFirst = false;
