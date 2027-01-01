@@ -899,43 +899,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="message option__status" id="lodging-status" role="status" hidden></p>
 	</section>
 
-	<section class="group group--sticky" id="summary" aria-label="Route" hidden>
-		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
-			<li>flach</li>
-			<li>ab 3 %</li>
-			<li>ab 6 %</li>
-			<li>ab 10 %</li>
-		</ul>
-		<dl class="summary__figures" aria-live="polite">
-			<div class="summary__row" id="climb-row"><dt>Stärkste Steigung</dt><dd id="climb"></dd></div>
-			<div class="summary__row"><dt>Länge</dt><dd id="distance"></dd></div>
-			<div class="summary__row"><dt>Höhenmeter</dt><dd id="ascent"></dd></div>
-			<div class="summary__row">
-				<dt>
-					<label for="speed">Dauer bei</label>
-					<input class="field__input summary__speed" id="speed" type="number" min="5" max="60" step="0.5" autocomplete="off">
-					<span>km/h</span>
-				</dt>
-				<dd id="duration"></dd>
-			</div>
-		</dl>
-		<!--/* filled by the script */-->
-		<section class="surfaces surfaces--compact" id="surfaces" aria-labelledby="surfaces-title" hidden>
-			<h3 class="surfaces__title" id="surfaces-title">Untergrund</h3>
-		</section>
-		<!--/* filled by the script, for mountain bikes */-->
-		<section class="surfaces surfaces--compact" id="trails" aria-labelledby="trails-title" hidden>
-			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
-		</section>
-		<form id="save" class="save">
-			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off" placeholder="Name der Tour" aria-label="Name der Tour">
-			<button class="button" type="submit">Speichern</button>
-			<p class="message message--error save__error" id="save-error" role="alert" hidden></p>
-			<p class="hint save__error" id="save-shared" role="status" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
-			<p class="hint save__error" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
-			<a class="button button--quiet save__cancel" id="cancel" th:href="@{/touren}">Abbrechen</a>
-		</form>
-	</section>
+	<div class="group group--sticky plan-actions" id="plan-actions" hidden>
+		<button class="button" type="button" id="save">Speichern</button>
+		<a class="button button--quiet" id="cancel" th:href="@{/touren}">Abbrechen</a>
+	</div>
 </main>
 
 <!--/* the supplies along the route, they are chosen in the panel of the planner */-->
@@ -990,6 +957,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<input class="field__input" type="text" name="name" required maxlength="200" autocomplete="off">
 		</label>
 		<p class="message message--error" id="leave-error" role="alert" hidden></p>
+		<p class="hint" id="save-shared" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
 		<p class="hint" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
 		<div class="dialog__actions">
 			<button class="button" type="submit">Speichern</button>
@@ -1086,7 +1054,42 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<label class="switch__option" title="Ein Klick auf die Karte fügt einen Wegpunkt dazwischen ein (Esc wechselt)"><input type="radio" name="click-mode" value="insert"><span>Einfügen</span></label>
 	</div>
 </fieldset>
-<section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+<section class="profile" id="profile" aria-label="Strecke" hidden>
+	<!--/* only while a route is planned */-->
+	<header class="profile__head" id="route-figures" hidden>
+		<dl class="route-figures" aria-live="polite">
+			<div class="route-figures__item"><dt class="visually-hidden">Länge</dt><dd id="distance"></dd></div>
+			<div class="route-figures__item"><dt class="visually-hidden">Höhenmeter</dt><dd id="ascent"></dd></div>
+			<div class="route-figures__item">
+				<dt class="visually-hidden">Dauer</dt>
+				<dd id="duration"></dd>
+				<dd class="route-figures__detail">
+					<label for="speed">bei</label>
+					<input class="field__input route-figures__speed" id="speed" type="number" min="5" max="60" step="0.5" autocomplete="off">
+					<span>km/h</span>
+				</dd>
+			</div>
+			<div class="route-figures__item" id="climb-row"><dt><span class="visually-hidden">Stärkste Steigung</span><span class="route-figures__detail" aria-hidden="true">bis</span></dt><dd id="climb"></dd></div>
+		</dl>
+		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
+			<li>flach</li>
+			<li>ab 3 %</li>
+			<li>ab 6 %</li>
+			<li>ab 10 %</li>
+		</ul>
+	</header>
+	<div class="profile__content"></div>
+	<footer class="profile__foot" id="route-ways" hidden>
+		<!--/* filled by the script */-->
+		<section class="surfaces surfaces--line" id="surfaces" aria-labelledby="surfaces-title" hidden>
+			<h3 class="visually-hidden" id="surfaces-title">Untergrund</h3>
+		</section>
+		<!--/* filled by the script, for mountain bikes */-->
+		<section class="surfaces surfaces--line" id="trails" aria-labelledby="trails-title" hidden>
+			<h3 class="surfaces__title" id="trails-title">Trails <span class="hint surfaces__hardest"></span></h3>
+		</section>
+	</footer>
+</section>
 <!--/* other ways for the section that is selected in the elevation profile */-->
 <div class="section-dice" id="section-dice" hidden>
 	<button class="button dice section-dice__open" type="button" id="section-dice-open" title="Abschnitt neu würfeln" aria-label="Abschnitt neu würfeln"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></button>

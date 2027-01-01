@@ -435,11 +435,14 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			located.sort((a, b) => a.distanceFromStart - b.distanceFromStart);
 		}
 		const locations = new Map(located.map(({ poi, distanceFromStart }) => [poi.id, distanceFromStart]));
-		profile.setPois([...places.values()].filter((poi) => rememberedState(poi) !== false).map((poi) => ({
+		// those in an area have nothing to do with the route, and a night has its own line
+		const supplies = new Set(groupOf("supply")?.found);
+		profile.setPois([...places.values()].filter((poi) => rememberedState(poi) !== false || supplies.has(poi)).map((poi) => ({
 			id: poi.id,
 			icon: iconOf(poi),
 			label: titleOf(poi),
 			remembered: rememberedState(poi),
+			optional: rememberedState(poi) === false,
 			distanceFromStart: locations.has(poi.id) ? locations.get(poi.id) : poi.distanceFromStart,
 		})));
 		rememberedList.replaceChildren(...located.map(createRememberedItem));

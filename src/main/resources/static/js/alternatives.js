@@ -57,7 +57,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 	const sidePanel = createSidePanel(document.querySelector("#alternative-panel"), openButton,
 		() => (section ? sectionDice : openButton));
 	/** Stays at the bottom of the panel and covers what is below it. */
-	const foot = document.querySelector("#summary");
+	const foot = document.querySelector("#plan-actions");
 	const animation = createSearchAnimation(routeMap);
 	const results = createResultList(routeMap, document.querySelector("#alternative-list"), {
 		isActive: () => active, draw: drawLines, onSelect() {

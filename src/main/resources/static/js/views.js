@@ -713,13 +713,19 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		open(parse(path));
 	}
 
-	function askToLeave() {
-		document.querySelector("#leave-title").textContent = current.id ? "Änderungen speichern?" : "Route speichern?";
+	/** Asks for the name of the tour. If something is pending, the route can be discarded as well. */
+	function openDialog() {
+		showDialogTexts();
 		dialogForm.elements.name.value = planner.name();
 		showError(dialogError, "");
 		// also the answer if the dialog is closed with the escape key
 		dialog.returnValue = "stay";
 		dialog.showModal();
+	}
+
+	function showDialogTexts() {
+		document.querySelector("#leave-title").textContent = (current.id ? "Änderungen speichern" : "Route speichern") + (pending ? "?" : "");
+		document.querySelector("#leave-discard").hidden = !pending;
 	}
 
 	/**
@@ -735,10 +741,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		}
 		pending = { target, push, stayOnDiscard };
 		if (dialog.open) {
+			showDialogTexts();
 			return;
 		}
 		if (unsaved()) {
-			askToLeave();
+			openDialog();
 		} else {
 			goToPending();
 		}
@@ -748,7 +755,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		if (dialog.returnValue === "discard" && pending.stayOnDiscard) {
 			// begins anew, or with what has been saved
 			planner.open(current.id, current.source);
-		} else if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending.target.view !== "tours")) {
+		} else if (dialog.returnValue === "discard" || (dialog.returnValue === "saved" && pending && pending.target.view !== "tours")) {
 			goToPending();
 		} else if (dialog.returnValue === "saved") {
 			goToSavedTour();
@@ -756,6 +763,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			// the back button has already changed the address
 			history.pushState(null, "", current.path);
 		}
+	});
+	document.querySelector("#save").addEventListener("click", () => {
+		pending = null;
+		openDialog();
 	});
 	document.querySelector("#leave-discard").addEventListener("click", () => dialog.close("discard"));
 	document.querySelector("#leave-stay").addEventListener("click", () => dialog.close("stay"));
@@ -778,11 +789,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 
 	function tourSaved(id) {
 		savedId = id;
-		if (dialog.open) {
-			dialog.close("saved");
-		} else {
-			goToSavedTour();
-		}
+		dialog.close("saved");
 	}
 
 	document.addEventListener("click", (event) => {
@@ -918,5 +925,5 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		open({ ...current, section: location.hash.slice(1) }, content ? { element: document.querySelector(content) } : null);
 	}
 
-	return { plannerVisible: () => document.body.dataset.view === "planner", tourSaved };
+	return { plannerVisible: () => document.body.dataset.view === "planner" };
 }

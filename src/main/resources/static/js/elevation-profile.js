@@ -16,8 +16,14 @@ const MIN_DAY_WIDTH = 40;
 const MIN_LENGTH_WIDTH = 60;
 /** Pins of places closer to each other than this would cover each other, in pixels. */
 const PIN_WIDTH = 20;
+/** Places that are not part of the plan leave more space, so that the line stays visible. */
+const OPTIONAL_WIDTH = 44;
+/** The color of a slope blends into the next one over this length on each side of their border, in pixels. */
+const SLOPE_BLEND = 4;
 /** Less than this is a click, in pixels. */
 const DRAG_THRESHOLD = 4;
+/** The id of the gradient with the colors of the slopes. */
+const SLOPES_ID = "profile-slopes";
 /** A selection is at least this long, in meters. */
 const MIN_SELECTION = 1000;
 
@@ -38,7 +44,7 @@ function niceStep(range, count) {
 }
 
 /**
- * Elevation along the route. Pointer or arrow keys move a crosshair,
+ * Elevation along the route. It is drawn in the `.profile__content` of the container, if there is one. Pointer or arrow keys move a crosshair,
  * `onHover` receives the index of the coordinate, or null.
  * `onDragNight` receives the id of a night and the distance it is dragged to, and returns where it would end up: its
  * `distanceFromStart` with a `text`, or null. `onMoveNight` receives the id when it is dropped there, or the direction of an
@@ -51,6 +57,7 @@ function niceStep(range, count) {
 export function createElevationProfile(container, {
 	onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight, canSelect = () => false, onSelect = () => {}, onPlaceSelection = () => {},
 }) {
+	const content = container.querySelector(".profile__content") ?? container;
 	let coordinates = [];
 	let distances = [];
 	let active = null;
@@ -64,6 +71,8 @@ export function createElevationProfile(container, {
 	let days = [];
 	/** What the ways are made of, empty if that is not known. */
 	let surfaces = [];
+	/** Parts of the route with the `level` of their slope, empty if the line has only one color. */
+	let slopes = [];
 	let highlightedSurface = null;
 	/** How difficult the trails are, empty if there are none or if that does not matter. */
 	let trails = [];
@@ -93,7 +102,7 @@ export function createElevationProfile(container, {
 		crosshair.setAttribute("x2", position);
 		readout.textContent = text ?? [`${formatMeters(coordinates[index][2])} bei ${formatKilometers(distances[index])}`,
 			surfaceNameAt(surfaces, distances[index]), trailNameAt(trails, distances[index])].filter(Boolean).join(" · ");
-		readout.style.left = `${Math.min(Math.max(position - readout.offsetWidth / 2, 0), container.clientWidth - readout.offsetWidth)}px`;
+		readout.style.left = `${Math.min(Math.max(position - readout.offsetWidth / 2, 0), content.clientWidth - readout.offsetWidth)}px`;
 	}
 
 	function highlightPins() {
@@ -118,13 +127,40 @@ export function createElevationProfile(container, {
 		}));
 	}
 
-	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, those of the route come first. */
+	/** The colors of the slopes from the left to the right, as on the map. */
+	function createSlopeColors(x) {
+		const [left, right] = [x(0), x(distances.at(-1))];
+		const gradient = svg("linearGradient", { id: SLOPES_ID, gradientUnits: "userSpaceOnUse", x1: left, x2: right, y1: 0, y2: 0 });
+		for (const { level, fromMeters, toMeters } of slopes) {
+			const [from, to] = [x(fromMeters), x(toMeters)];
+			const blend = Math.min(SLOPE_BLEND, (to - from) / 2);
+			gradient.append(...[from + blend, to - blend].map((at) =>
+				svg("stop", { class: `profile__slope profile__slope--${level}`, offset: (at - left) / (right - left) })));
+		}
+		return gradient;
+	}
+
+	/** What is more important gets its icon first: nights, the ends of the route, places on it, those next to it and at last mere numbers. */
+	function importance({ night, isEnd, isNumber, remembered, optional }) {
+		return [night, isEnd, !isNumber && !optional && !remembered, remembered, optional, true].findIndex(Boolean);
+	}
+
+	/** A pin on the line for each place. Where there is no space for its icon it is only a dot, or nothing if it is `optional`. */
 	function createPins(x, y, top, toMeters) {
 		const taken = [];
+		const shown = [];
 		/** Alternatives are often next to the place they replace, then they are above or below it. */
 		const moved = [];
-		const nights = stops.filter(({ night }) => night);
-		return [...nights, ...stops.filter(({ night }) => !night), ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
+		return [...stops, ...pois].filter(({ distanceFromStart }) => distanceFromStart <= distances.at(-1))
+			.sort((a, b) => importance(a) - importance(b))
+			.filter(({ optional, distanceFromStart }) => {
+				const left = x(distanceFromStart);
+				const fits = !optional || !shown.some((other) => Math.abs(other - left) < OPTIONAL_WIDTH);
+				if (fits) {
+					shown.push(left);
+				}
+				return fits;
+			})
 			.map(({ id, icon, label, remembered, isNumber, isAlternative, night, movable, distanceFromStart }) => {
 				const left = x(distanceFromStart);
 				const isClose = (other) => Math.abs(other - left) < PIN_WIDTH;
@@ -358,7 +394,7 @@ export function createElevationProfile(container, {
 
 	function render() {
 		// the last route stays in the box while it fades out
-		if (container.hidden) {
+		if (container.hidden || content.clientHeight === 0) {
 			return;
 		}
 		// the pointer holds one of the elements
@@ -367,10 +403,10 @@ export function createElevationProfile(container, {
 			return;
 		}
 		const focusedEdge = document.activeElement?.closest(".profile__handle")?.dataset.edge;
-		const hadFocus = container.contains(document.activeElement);
-		container.replaceChildren();
-		const width = container.clientWidth;
-		const height = container.clientHeight;
+		const hadFocus = content.contains(document.activeElement);
+		content.replaceChildren();
+		const width = content.clientWidth;
+		const height = content.clientHeight;
 		const total = distances.at(-1);
 		const elevations = coordinates.map((coordinate) => coordinate[2]);
 		const min = elevations.reduce((a, b) => Math.min(a, b));
@@ -425,13 +461,20 @@ export function createElevationProfile(container, {
 			points.push(pointAt(end));
 			const path = `M${points.join("L")}`;
 			const group = svg("g", { class: `profile__section${faded ? " profile__section--faded" : ""}`, style });
+			const line = svg("path", { class: "profile__line", d: path });
+			if (slopes.length > 0 && days.length === 0) {
+				line.style.stroke = `url(#${SLOPES_ID})`;
+			}
 			group.append(
 				svg("path", { class: "profile__area", d: `${path}L${x(distances[end])},${bottom}L${x(distances[start])},${bottom}Z` }),
-				svg("path", { class: "profile__line", d: path }),
+				line,
 			);
 			return group;
 		}
 		if (days.length === 0) {
+			if (slopes.length > 0) {
+				chart.append(createSlopeColors(x));
+			}
 			chart.append(section(0, coordinates.length - 1));
 		}
 		for (const { from, to, name, color, faded } of days) {
@@ -463,7 +506,7 @@ export function createElevationProfile(container, {
 		readout.className = "profile__readout";
 		readout.hidden = true;
 		readout.setAttribute("aria-live", "polite");
-		container.append(chart, ...createPins(x, y, top, toMeters), ...handles, readout);
+		content.append(chart, ...createPins(x, y, top, toMeters), ...handles, readout);
 		highlightPins();
 		highlightBand();
 
@@ -516,7 +559,12 @@ export function createElevationProfile(container, {
 		}
 	});
 
-	new ResizeObserver(render).observe(container);
+	new ResizeObserver(render).observe(content);
+
+	function useDays(newDays) {
+		days = newDays;
+		container.classList.toggle("profile--days", days.length > 0);
+	}
 
 	function useSurfaces(newSurfaces, newTrails) {
 		surfaces = newSurfaces;
@@ -528,19 +576,20 @@ export function createElevationProfile(container, {
 	return {
 		/**
 		 * Hidden if there is no route, or if an imported file contains no elevation. The surfaces are sections with
-		 * `fromMeters` and `toMeters`, or empty if they are not known. So are the trails.
+		 * `fromMeters` and `toMeters`, or empty if they are not known. So are the trails. The line has the colors of the `newSlopes`.
 		 */
-		update(newCoordinates, newDistances, newSurfaces, newTrails) {
+		update(newCoordinates, newDistances, newSurfaces, newTrails, newSlopes = []) {
 			stopSelecting?.();
 			selection = null;
 			coordinates = newCoordinates;
 			distances = newDistances;
+			slopes = newSlopes;
 			useSurfaces(newSurfaces, newTrails);
 			active = null;
 			climbs = [];
 			pauses = [];
 			stops = [];
-			days = [];
+			useDays([]);
 			emphasized = [];
 			onHover(null);
 			container.hidden =
@@ -573,7 +622,7 @@ export function createElevationProfile(container, {
 		},
 		/**
 		 * Shows places next to the route by their `distanceFromStart`, with `icon` and `label`, and whether they are
-		 * `remembered`. They stay when the route is updated.
+		 * `remembered`, or `optional` and only shown where there is enough space. They stay when the route is updated.
 		 */
 		setPois(newPois) {
 			if (pois.length > 0 || newPois.length > 0) {
@@ -581,7 +630,7 @@ export function createElevationProfile(container, {
 				render();
 			}
 		},
-		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number, `night` that a trip stays there overnight, `movable` that this may be changed, and `isAlternative` that the route does not lead there. They are removed when the route is updated. */
+		/** Shows places the route leads to, like those next to it. `isNumber` tells that the icon is only a number, `isEnd` that the route begins or ends there, `night` that a trip stays there overnight, `movable` that this may be changed, and `isAlternative` that the route does not lead there. They are removed when the route is updated. */
 		setStops(newStops) {
 			if (stops.length > 0 || newStops.length > 0) {
 				stops = newStops;
@@ -591,7 +640,7 @@ export function createElevationProfile(container, {
 		/** Shows the days of a trip by their distances `from` and `to`, with their `name` and `color`, and whether they are `faded`. They are removed when the route is updated. */
 		setDays(newDays) {
 			if (days.length > 0 || newDays.length > 0) {
-				days = newDays;
+				useDays(newDays);
 				render();
 			}
 		},

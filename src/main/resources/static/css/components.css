@@ -653,7 +653,11 @@ a.switch__option {
 	--history-height: 2.5rem;
 	/* room for what is between the navigation and the panel */
 	--panel-offset: 0rem;
-	--profile-height: 9rem;
+	/* the elevation profile, with what is above and below its chart */
+	--profile-chart-height: 9rem;
+	--profile-head-height: 0rem;
+	--profile-foot-height: 0rem;
+	--profile-height: calc(var(--profile-chart-height) + var(--profile-head-height) + var(--profile-foot-height));
 	/* of the box for the map and of the buttons next to it */
 	--map-control-height: 5.75rem;
 	/* of what is next to the navigation: as wide as that, if there is enough room up to the box for the map */
@@ -890,7 +894,7 @@ a.switch__option {
 		height: var(--panel-max-height);
 	}
 
-	/* the summary is at the bottom then, not in the middle */
+	/* the buttons are at the bottom then, not in the middle */
 	.planner__panel.is-filled:has(> .group--sticky) {
 		display: flex;
 		flex-direction: column;
@@ -1452,13 +1456,6 @@ a.switch__option {
 	font-variant-numeric: tabular-nums;
 }
 
-.summary__speed {
-	width: 3.75rem;
-	padding: 0 var(--space-1);
-	color: var(--color-text);
-	text-align: right;
-}
-
 /* slopes */
 .slopes {
 	display: grid;
@@ -1613,6 +1610,40 @@ a.switch__option {
 
 .surfaces--compact .surfaces__item {
 	grid-template-columns: 0.75rem 1fr auto;
+}
+
+/* below the elevation profile, which has a fixed height. What does not fit can be scrolled */
+.surfaces--line {
+	display: flex;
+	/* the first line stays visible if there are too many */
+	align-items: start;
+	gap: var(--space-4);
+	overflow: auto;
+	height: 1.5rem;
+	scrollbar-width: none;
+	font-size: var(--font-size-s);
+	line-height: 1.5rem;
+	white-space: nowrap;
+}
+
+.surfaces--line .surfaces__bar, .surfaces--line .surfaces__length {
+	display: none;
+}
+
+#surfaces.surfaces--line {
+	height: calc(var(--surface-lines, 1) * 1.5rem);
+}
+
+.surfaces--line .surfaces__list {
+	display: flex;
+	flex-wrap: wrap;
+	column-gap: var(--space-3);
+}
+
+.surfaces--line .surfaces__item {
+	grid-template-columns: 0.75rem auto auto;
+	gap: var(--space-1);
+	margin-inline: 0;
 }
 
 /* suggestions */
@@ -2540,20 +2571,10 @@ button.day__lodging-name[aria-pressed="true"] {
 	opacity: 0.4;
 }
 
-/* save */
-.save {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
+/* plan-actions: what to do with the planned route */
+.plan-actions {
+	grid-template-columns: 1fr auto;
 	gap: var(--space-2);
-}
-
-.save__error {
-	grid-column: 1 / -1;
-}
-
-.save__cancel {
-	grid-column: 2;
-	text-align: center;
 }
 
 /* dialog */
@@ -3503,7 +3524,7 @@ button.line-label {
 	padding-inline: var(--space-4);
 }
 
-/* profile: elevation chart */
+/* profile: elevation chart. While planning with the figures of the route above it and what its ways are made of below it */
 .profile {
 	position: absolute;
 	right: var(--gap);
@@ -3534,6 +3555,156 @@ button.line-label {
 	}
 }
 
+/* the chart has some space at the top, which the figures share */
+.planner:has(.profile__head:not([hidden])) {
+	--profile-head-height: 1.5rem;
+}
+
+/* the names of the days are there */
+.planner:has(.profile--days > .profile__head:not([hidden])) {
+	--profile-head-height: 2.25rem;
+}
+
+.profile--days > .profile__head {
+	margin-bottom: 0;
+}
+
+.profile--days > .profile__head:not([hidden]) + .profile__content::after {
+	top: 0;
+}
+
+.planner:has(.profile__foot:not([hidden]) > :not([hidden])) {
+	--surface-lines: 1;
+	--trail-lines: 0;
+	--profile-foot-height: calc((var(--surface-lines) + var(--trail-lines)) * 1.5rem + var(--space-1));
+}
+
+.planner:has(.profile__foot:not([hidden]) > #trails:not([hidden])) {
+	--trail-lines: 1;
+}
+
+/* more than usually fit in one line */
+.planner:has(#surfaces .surfaces__item:nth-child(7)) {
+	--surface-lines: 2;
+}
+
+@media (width <= 80rem) {
+	.planner:has(#surfaces .surfaces__item:nth-child(5)) {
+		--surface-lines: 2;
+	}
+}
+
+.profile {
+	container-type: inline-size;
+}
+
+.profile__head {
+	position: relative;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	height: 2.25rem;
+	margin-bottom: -0.75rem;
+	padding: var(--space-1) var(--space-4) 0;
+	/* only the chart below it is for the pointer where it is empty */
+	pointer-events: none;
+}
+
+.profile__head > * {
+	pointer-events: auto;
+}
+
+.profile__head .slopes {
+	flex: 0 1 14rem;
+	font-size: 0.75rem;
+	line-height: 1.25;
+}
+
+.profile__content {
+	position: relative;
+	height: var(--profile-chart-height);
+}
+
+/* the border of the focus does not cross the figures */
+.profile__head:not([hidden]) + .profile__content:has(> .profile__chart:focus-visible)::after {
+	content: "";
+	position: absolute;
+	inset: 0.75rem 0 0;
+	border: 3px solid var(--color-route);
+	pointer-events: none;
+}
+
+.profile__head:not([hidden]) + .profile__content > .profile__chart:focus-visible {
+	outline: none;
+}
+
+.profile__foot {
+	padding: 0 var(--space-4);
+}
+
+.route-figures {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	white-space: nowrap;
+}
+
+.route-figures__item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.route-figures dd {
+	font-size: 1.125rem;
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+}
+
+.planner:has(#panel[data-loading]) .route-figures dd {
+	opacity: 0.4;
+}
+
+.route-figures .route-figures__detail {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	font-weight: 400;
+}
+
+.route-figures__speed {
+	width: 3.25rem;
+	padding: 0 var(--space-1);
+	color: var(--color-text);
+	text-align: right;
+}
+
+@container (width < 42rem) {
+	.route-figures {
+		gap: var(--space-3);
+	}
+
+	.profile__head .slopes {
+		flex-basis: 10rem;
+	}
+}
+
+@container (width < 38rem) {
+	.profile__head .slopes {
+		display: none;
+	}
+}
+
+@container (width < 28rem) {
+	#climb-row {
+		display: none;
+	}
+}
+
 .profile__chart {
 	display: block;
 	width: 100%;
@@ -3556,12 +3727,28 @@ button.line-label {
 /* the space for the band with the surfaces */
 @media (width > 48rem) {
 	.planner:has(.profile--surfaces:not([hidden])) {
-		--profile-height: 9.75rem;
+		--profile-chart-height: 9.75rem;
 	}
 
 	.planner:has(.profile--trails:not([hidden])) {
-		--profile-height: 10.5rem;
+		--profile-chart-height: 10.5rem;
 	}
+}
+
+.profile__slope--0 {
+	stop-color: var(--color-route);
+}
+
+.profile__slope--1 {
+	stop-color: var(--color-slope-1);
+}
+
+.profile__slope--2 {
+	stop-color: var(--color-slope-2);
+}
+
+.profile__slope--3 {
+	stop-color: var(--color-slope-3);
 }
 
 .profile__surface {
@@ -3821,7 +4008,8 @@ button.line-label {
 	}
 
 	.planner:has(.profile:not([hidden])) {
-		--profile-height: 6rem;
+		--profile-chart-height: 6rem;
+		--profile-height: calc(var(--profile-chart-height) + var(--profile-head-height) + var(--profile-foot-height));
 	}
 
 	.planner__nav {

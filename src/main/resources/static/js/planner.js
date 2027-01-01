@@ -5,7 +5,7 @@ import { dayParts, daysOf, isNight } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
 import { element } from "./dom.js";
 import { createElevationProfile } from "./elevation-profile.js";
-import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
+import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupGarminSync } from "./garmin-sync.js";
 import { setupHeatmap } from "./heatmap.js";
 import { createHistory } from "./history.js";
@@ -45,11 +45,10 @@ import { setupViews } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
-const saveForm = $("#save");
-const saveError = $("#save-error");
 const panel = $("#panel");
 const errorMessage = $("#error");
-const summary = $("#summary");
+const planActions = $("#plan-actions");
+const figures = $("#route-figures");
 const waypointList = $("#waypoints");
 const hint = $("#hint");
 const historyButtons = $("#history");
@@ -62,6 +61,8 @@ const addStopButton = $("#add-stop");
 
 /** The saved tour that is edited, null for a new route. */
 let tourId = null;
+/** Its name, empty for a new route. */
+let tourName = "";
 /** Counts opened tours, to ignore what belongs to a previous one. */
 let openings = 0;
 let waypoints = [];
@@ -83,7 +84,7 @@ let original = [];
 /** Whether the route along this line is still calculated. */
 let following = false;
 let markers = [];
-/** The named waypoints in the elevation profile by their index. */
+/** The waypoints in the elevation profile by their index. */
 let stopPlaces = {};
 /** The places the saved tour that is looked at leads to, with their markers, by the index of their waypoint. */
 let tourStops = new Map();
@@ -220,13 +221,14 @@ const editedTour = (name) => ({
 });
 /** What tells between which waypoints a new one belongs. */
 const stops = () => ({ waypoints, mode: mode() });
-const editorState = () => JSON.stringify(editedTour(enteredName()));
-const enteredName = () => saveForm.elements.name.value.trim();
+const editorState = () => JSON.stringify(editedTour(tourName));
 /** Each kind of bike has its own choice of profiles. */
 const profileChoice = () => settings.elements[`profile-${settings.elements.bike.value}`];
 const bikeProfile = () => profileChoice().value;
 
 const steps = createHistory(showHistory);
+/** Also known before the views are set up, which already show the route of the first one. */
+const isPlanning = () => document.body.dataset.view === "planner";
 /** What can be undone. While looking for a trip the route keeps its mode. */
 const routeState = () => ({
 	waypoints: [...waypoints], pois, mode: searching() ? routeMode : mode(), profile: bikeProfile(), limits,
@@ -489,9 +491,10 @@ function showError(message) {
 	errorMessage.hidden = !message;
 }
 
-function showSaveError(message) {
-	saveError.textContent = message;
-	saveError.hidden = !message;
+/** While a route is loaded or saved, changes would be lost. */
+function setInert(inert) {
+	panel.inert = inert;
+	figures.inert = inert;
 }
 
 const NIGHT_ICON = "🌙";
@@ -1057,6 +1060,15 @@ function drawRoute(newRoute, mountainBike = false) {
 	showProfile();
 }
 
+/** The figures belong to the planned route, not to a suggestion or a saved tour. Those of the last one stay while the box fades out. */
+function showFigures() {
+	if (route || suggested) {
+		const hidden = Boolean(suggested) || !isPlanning();
+		figures.hidden = hidden;
+		$("#route-ways").hidden = hidden;
+	}
+}
+
 function showProfile() {
 	const shown = suggested ?? route;
 	// it belongs to what has been visible
@@ -1066,8 +1078,11 @@ function showProfile() {
 		showClickModes();
 	}
 	showSectionEnds();
+	showFigures();
 	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
-	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
+	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? [],
+		// in the same colors as on the map
+		!suggested && (previewingImport || isPlanning()) ? route?.slopes : []);
 	profile.setStops((suggested ? suppliesOf(suggested) : []).map((poi) => ({
 		id: poi.id, icon: iconOf(poi), label: poi.isAlternative ? `Alternative: ${titleOf(poi)}` : titleOf(poi),
 		distanceFromStart: poi.distanceFromStart, isAlternative: poi.isAlternative,
@@ -1080,18 +1095,20 @@ const STOP_ID = "waypoint/";
 /** The index of the waypoint with this id in the elevation profile, or -1 if it is another place. */
 const stopIndex = (id) => (id?.startsWith(STOP_ID) ? Number(id.slice(STOP_ID.length)) : -1);
 
-/** Shows the waypoints that are places in the elevation profile. Of those with nothing but a name the type is not known. */
+/** Shows the waypoints in the elevation profile. Of those with nothing but a name the type is not known. */
 function showStops(stops, places, distanceOf, isTrip) {
 	stopPlaces = {};
 	stops.forEach((stop, index) => {
 		const poi = places.get(stop.poiId);
 		const night = isTrip && isNight(stops, index);
-		if (poi || stop.label || night) {
+		// those of a trip have no number, and of a saved tour only the ones with a name are on the map
+		if (poi || stop.label || night || (isPlanning() && !isTrip)) {
 			stopPlaces[index] = {
 				id: `${STOP_ID}${index}`, icon: poi ? iconOf(poi) : waypointSymbol(index, stops, isTrip), isNumber: !poi && !night,
-				night, movable: night && views.plannerVisible(),
+				isEnd: index === 0 || index === stops.length - 1, night, movable: night && views.plannerVisible(),
 				label: [poi ? titleOf(poi) : stop.label, stopName(index, stops, isTrip)].filter(Boolean).join(", "),
-				distanceFromStart: distanceOf(stop, index),
+				// the server may round the length differently
+				distanceFromStart: Math.min(distanceOf(stop, index), route.distances.at(-1)),
 			};
 		}
 	});
@@ -1162,13 +1179,15 @@ function showRoute(newRoute) {
 	lodging.setLength(route?.distances.at(-1) ?? 0);
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
-	summary.hidden = !route;
-	showSurfaces($("#surfaces"), route, highlightSurface);
-	showTrails($("#trails"), route, highlightTrail);
+	planActions.hidden = !route;
 	if (!route) {
+		highlightSurface(null);
+		highlightTrail(null);
 		showNights();
 		return;
 	}
+	showSurfaces($("#surfaces"), route, highlightSurface);
+	showTrails($("#trails"), route, highlightTrail);
 	markClimbs();
 	// a saved route does not tell where its waypoints are until it is calculated again
 	if (route.waypointDistances) {
@@ -1177,7 +1196,8 @@ function showRoute(newRoute) {
 	$("#distance").textContent = formatKilometers(route.distanceMeters);
 	$("#ascent").textContent = formatAscent(route.ascentMeters);
 	$("#climb-row").hidden = !route.steepest;
-	$("#climb").textContent = describeClimb(route.steepest) ?? "";
+	$("#climb").textContent = route.steepest ? formatGradient(route.steepest.gradient) : "";
+	$("#climb-row").title = `Stärkste Steigung: ${describeClimb(route.steepest)}`;
 	showDuration();
 	showNights();
 }
@@ -1367,7 +1387,6 @@ async function updateRoute() {
 	showClickModes();
 	showBlocks();
 	showError("");
-	showSaveError("");
 	panel.dataset.loading = "";
 	showPois();
 	if (waypoints.length < 2 || searching()) {
@@ -1572,13 +1591,13 @@ async function storeTour(name) {
 	const edited = tourId;
 	const saved = openings;
 	// changes made from now on would be lost
-	panel.inert = true;
+	setInert(true);
 	try {
 		const { id } = edited ? await updateTour(edited, tour) : await createTour(tour);
 		return saved === openings ? String(id) : null;
 	} finally {
 		if (saved === openings) {
-			panel.inert = false;
+			setInert(false);
 		}
 	}
 }
@@ -1590,19 +1609,6 @@ function save(name) {
 	});
 	return saving;
 }
-
-saveForm.addEventListener("submit", async (event) => {
-	event.preventDefault();
-	showSaveError("");
-	try {
-		const id = await save(enteredName());
-		if (id) {
-			views.tourSaved(id);
-		}
-	} catch (error) {
-		showSaveError(error.message);
-	}
-});
 
 /**
  * Opens a saved tour, or starts a new route if there is no id. It may follow a `source`, the path of an imported tour or
@@ -1635,7 +1641,7 @@ async function open(id, source = null) {
 	let tour = null;
 	let problem = "";
 	if (id || source) {
-		panel.inert = true;
+		setInert(true);
 		if (source) {
 			showRoute(null);
 			renderWaypoints();
@@ -1652,7 +1658,7 @@ async function open(id, source = null) {
 			return;
 		}
 	}
-	panel.inert = false;
+	setInert(false);
 	tourId = tour ? id : null;
 	if (tourId) {
 		// only a hint, the tour can be changed without it
@@ -1668,7 +1674,7 @@ async function open(id, source = null) {
 	waypoints = tour?.waypoints ?? [];
 	pois = tour?.pois ?? [];
 	waypointPois = poisById(tour?.waypointPois);
-	saveForm.elements.name.value = tour?.name ?? "";
+	tourName = tour?.name ?? "";
 	$("#cancel").href = source ?? (tour ? `/touren/${id}` : "/touren");
 	limits = tour?.limits ?? null;
 	ownSpeed = tour?.speed ?? null;
@@ -1711,7 +1717,7 @@ window.addEventListener("pagehide", (event) => !event.persisted && calculation?.
 function close() {
 	openings++;
 	poiSearch.endAreaSearch();
-	panel.inert = false;
+	setInert(false);
 	tourId = null;
 	original = [];
 	following = false;
@@ -1765,7 +1771,7 @@ async function awaitSurfaces(tour, path, delay = FIRST_SURFACES_MILLIS) {
 const pictures = createPictures(routeMap, $("#tours"));
 const views = setupViews({
 	routeMap,
-	planner: { open, close, save, hasUnsavedChanges, name: enteredName },
+	planner: { open, close, save, hasUnsavedChanges, name: () => tourName },
 	showTour(tour, animate, path) {
 		clearTimeout(surfacesTimer);
 		detail.show(null);

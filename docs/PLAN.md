@@ -49,6 +49,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Rennrad: ruhig (Standard, meidet Landstraßen) oder schnell
 - [x] Gravel: mehr Schotter (Standard) oder schnell
 - [x] Distanz, Höhenmeter und Höhenprofil, in dem die Anstiege hinterlegt sind. Der Mauszeiger auf der Route zeigt die Stelle im Höhenprofil und umgekehrt, auch unter „Touren“.
+- [x] Beim Planen stehen Länge, Höhenmeter, Dauer und stärkste Steigung über dem Höhenprofil, Untergrund und Trails darunter. Seine Linie hat die Farben der Steigung wie die Route auf der Karte, daneben steht die Legende. Im Panel bleibt nur, was man einstellt.
 - [x] Untergrund aus OpenStreetMap: als Band unter dem Höhenprofil und als Liste nach Anteil sortiert, beim Planen und unter „Touren“, dort zum Aufklappen nach den Anstiegen. Zugeklappt nennt der Block den größten Anteil, und den zweiten ab 10 %. Zeigt der Mauszeiger auf einen Untergrund in der Liste, sind seine Abschnitte im Band und auf der Karte hervorgehoben. Bei importierten Strecken und Fahrten sucht Wegelust ihn nach dem Import im Hintergrund: Es berechnet die Strecke in Stücken von 1 km nach und übernimmt den Untergrund, wo die Route höchstens 20 m entfernt ist. Alle anderen Berechnungen gehen vor, und wer eine Strecke öffnet, bekommt ihren Untergrund als Nächstes.
 - [x] Stärkste Steigung mit ihrer Länge, gemittelt über mindestens 200 m
 - [x] Die geplante Route zeigt auf der Karte, wo es bergauf geht: drei Farben ab 3 %, 6 % und 10 %, gemittelt über 200 m. Sie gehen ineinander über. Flache Abschnitte und Abfahrten behalten die Farbe der Route.
@@ -86,7 +87,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Die Detailansicht einer Tour zeigt ihre vorgemerkten POIs genauso, auf der Karte und über den Anstiegen, nur ohne sie ändern zu können. Importierte Strecken haben keine Wegpunkte, dort steht statt des Umwegs die Entfernung zur Strecke.
 - [x] Jeder POI ist einmal gespeichert, Touren verweisen nur auf ihn, vorgemerkt wie als Wegpunkt. So hat er überall dieselben Angaben, und die zuletzt gespeicherten gelten für alle Touren. Orte aus GPX-Dateien gehören nur zu ihrer Datei.
 - [x] POIs, die Wegpunkte sind, haben auf der Karte ihr Icon mit der Nummer des Wegpunkts, auch in der Detailansicht. Ein Klick zeigt ihre Angaben. Vorgemerkte haben stattdessen eine Stecknadel.
-- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
+- [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Alle anderen Wegpunkte haben beim Planen ihre Nummer, außer bei Mehrtagestouren. Gefundene Verpflegung an der Route erscheint auch, solange genug Platz ist, andere Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt. Start und Ziel gehen vor, dann Orte, zuletzt Wegpunkte, die nur eine Nummer haben.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
 - [x] Verpflegung und Übernachtung einzeln ausblenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
 - [x] Übernachtung ist unter den Wegpunkten eine Zeile wie Verpflegung, mit Schalter. Sie ist anfangs immer zu und aus, das wird nicht gemerkt. Eine Nacht lässt sich auf einer Linie vom Start bis zum Ende der Route verschieben. Angeboten werden die 8 nächsten Unterkünfte bis 2 km neben der Route und 10 km davor oder danach, sonst die letzte davor und die erste danach. Punkte auf der Linie zeigen, wo es welche gibt.
@@ -138,6 +139,7 @@ Schritt 2: Planen verlassen
 
 - [x] Abfrage bei ungespeicherter Route: speichern, verwerfen oder weiter planen. Sie erscheint bei jedem Ausstieg, auch bei der Zurück-Taste. Beim Neuladen oder Schließen warnt nur der Browser.
 - [x] Keine Abfrage ohne Änderungen oder mit weniger als 2 Wegpunkten. Nicht übernommene Vorschläge verfallen.
+- [x] „Speichern“ fragt in demselben Dialog nach dem Namen der Tour, dort ohne „Verwerfen“.
 - [x] „Abbrechen“ neben „Speichern“. „Verwerfen“ im Dialog danach bleibt in der Planung: Eine neue Route beginnt von vorn, eine gespeicherte Tour hat wieder ihren gespeicherten Stand.
 - [x] Ändert sich eine Route, während sie berechnet wird, endet die alte Berechnung auch auf dem Server. BRouter lässt sich nicht stoppen, deshalb nutzt die neue Route die Abschnitte mit, die schon berechnet werden.
 - [x] Nach einer Änderung berechnet BRouter nur die neuen Abschnitte zwischen zwei Wegpunkten. Die anderen merkt sich der Server bis zehn Minuten nach der letzten Nutzung, zusammen höchstens eine Million Punkte (rund 65 MB).
@@ -369,7 +371,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 - [x] Bilder sind anfangs verborgen. Werden sie gezeigt, dann alle außer denen vom verborgenen Start und Ziel. Bei Bildern ohne Standort ist das nicht erkennbar, deshalb bittet das Formular, vorher nachzusehen.
 - [x] Von Fahrten ist der Tag sichtbar, aber keine Uhrzeit und keine Pausen. Die Punkte aufgezeichneter Linien haben gleiche Abstände, damit sie weder Pausen noch Tempo verraten. Das GPX enthält nur Name, Strecke und Höhe.
 - [x] „Geteilt“ steht unter „Touren“ neben „Gefahren“ und „Geplant“ und listet beide Arten auf, solange es öffentliche Links gibt. Jeder Link lässt sich dort direkt kopieren. Danach weht etwas zur Jahreszeit davon: Blüten, Blätter oder Schnee.
-- [x] Beim Bearbeiten einer geteilten Tour steht neben „Speichern“, dass andere die Änderungen sofort sehen.
+- [x] Beim Bearbeiten einer geteilten Tour steht im Dialog zum Speichern, dass andere die Änderungen sofort sehen.
 - Das gemeinsame Testkonto kann nicht teilen.
 
 ## Datenschutz
