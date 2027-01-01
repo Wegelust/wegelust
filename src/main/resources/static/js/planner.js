@@ -405,29 +405,45 @@ function planTrip() {
 /** Whether there is no round trip yet, so that whole ones can be suggested. */
 const canSuggest = () => mode() === "ROUND_TRIP" && waypoints.length < 2;
 
-/** While the browser looks for the location, to start there. */
-let locating = false;
+/** The opening for which a start is being looked for, and the one for which the browser looks for the location. */
+let findingStart = null;
+let locating = null;
+/** The start that was set without being asked for. */
+let presetStart = null;
 
-/** Suggested round trips need a start: the location if the browser does not have to ask for it, otherwise the home. */
+/** Planning begins at the location if the browser does not have to ask for it, otherwise at home. */
 async function findStart() {
-	if (locating) {
+	const opening = openings;
+	if (findingStart === opening) {
 		return;
 	}
-	const opening = openings;
-	const isMissing = () => waypoints.length === 0 && canSuggest() && canPlan() && opening === openings;
+	const isMissing = () => waypoints.length === 0 && isPlanning() && !saving && opening === openings;
+	findingStart = opening;
 	let place = null;
-	if (isMissing() && await myLocation.isAllowed()) {
-		locating = true;
+	if (isMissing() && await myLocation.isAllowed() && isMissing()) {
+		locating = opening;
 		showHint();
 		const position = await myLocation.findStart();
 		place = position && { lon: position.lng, lat: position.lat, label: null };
-		locating = false;
-		showHint();
+		if (locating === opening) {
+			locating = null;
+			showHint();
+		}
 	}
 	place ??= await findHome();
+	if (findingStart === opening) {
+		findingStart = null;
+	}
 	// the user may have been faster, or is about to choose another one
-	if (place && isMissing() && !waypointList.querySelector(".stop__search")?.value) {
-		addStart(foundWaypoint({ lon: place.lon, lat: place.lat, label: place.label ?? null }));
+	const isChoosing = [...panel.querySelectorAll(".stop__search")].some((field) => field.value || field === document.activeElement);
+	if (place && isMissing() && !isChoosing) {
+		presetStart = foundWaypoint({ lon: place.lon, lat: place.lat, label: place.label ?? null });
+		if (searching()) {
+			waypoints = [presetStart];
+			modeChanged();
+		} else {
+			addStart(presetStart);
+		}
 		if (!routeMap.isVisible([place.lon, place.lat])) {
 			routeMap.focus([place.lon, place.lat]);
 		}
@@ -457,8 +473,10 @@ function modeChanged() {
 	} else {
 		routeMode = mode();
 	}
+	const isPreset = waypoints.length === 1 && waypoints[0] === presetStart;
 	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
-		start: waypoints[0], destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
+		start: isPreset ? null : waypoints[0], presetStart: isPreset ? presetStart : null,
+		destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
 		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
 	});
 	$("#stops").hidden = searching() || planningTrip();
@@ -718,7 +736,7 @@ function renderWaypoints() {
 
 function showHint() {
 	hint.hidden = waypoints.length > 1;
-	if (locating) {
+	if (locating !== null && locating === openings) {
 		hint.textContent = "Dein Standort wird gesucht …";
 	} else {
 		hint.textContent = suggestions.hint() ?? (waypoints.length === 0
@@ -1708,6 +1726,9 @@ async function open(id, source = null) {
 		routeMap.fit(tour.coordinates);
 	}
 	showError(problem);
+	if (!id && !source) {
+		findStart();
+	}
 }
 
 // also when the page is loaded again, unless it is kept to come back to it

@@ -461,8 +461,12 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 	showRidingDays();
 
 	return {
-		/** The variants are kept while hidden, unless the trip starts or ends somewhere else. */
-		setActive(newActive, { start, destination, planned = false } = {}) {
+		/**
+		 * The variants are kept while hidden, unless the trip starts or ends somewhere else. Nobody has chosen the `presetStart`,
+		 * so it does not replace another one.
+		 */
+		setActive(newActive, { start: chosenStart, presetStart, destination, planned = false } = {}) {
+			const start = chosenStart ?? (places.start ? null : presetStart);
 			if (active && !newActive) {
 				results.endHover();
 			}

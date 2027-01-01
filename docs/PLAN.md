@@ -97,7 +97,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block im Rundkurs über den Wegpunkten, zugeklappt, solange ihn niemand braucht. Hat die Runde nur einen Start, schlägt er ganze Runden vor. Sobald es eine Route gibt, auch von A nach B, sucht er andere Wege für sie oder einen Abschnitt.
 
 - [x] Rundkurse ab einem Startpunkt vorschlagen, nach Länge und optional Höhenmetern mit Spielraum
-- [x] Start ist der erste Wegpunkt der Planung. Fehlt er beim Aufklappen, ist es der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst das Zuhause. In allen Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
+- [x] Start ist der erste Wegpunkt der Planung. Bei jeder neuen Planung, auch einer Mehrtagestour, ist er schon gesetzt: der eigene Standort, wenn der Browser ihn schon freigegeben hat, sonst das Zuhause. In allen Modi setzt „Mein Standort“ in der Zeile des Starts ihn mit einem Klick.
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
 - [x] Ein Regler sagt, wie viel neu sein soll: Bekannt, Etwas neu, Viel neu, Möglichst neu. Die Stufen dazwischen richten sich danach, was in der Gegend geht, denn wo man fast alles kennt, ist ein Drittel schon viel. Bei „Möglichst neu“ liegen die Punkte der Runden dort, wo ringsum am wenigsten gefahren wurde. Gemessen ab Karlsruhe mit gut 1.000 Fahrten, 60 km mit dem Rennrad, je 6 Runden: im Schnitt 18 % neu bei „Etwas neu“, 25 % bei „Viel neu“ und 34 % bei „Möglichst neu“, dort die besten bis 49 %.
 - [x] Neue Wege haben öfter Schotter. Beim Rennrad zählt er als Nachteil, und was übrig bleibt, steht am Vorschlag.
