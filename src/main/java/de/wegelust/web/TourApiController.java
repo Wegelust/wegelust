@@ -153,6 +153,9 @@ class TourApiController {
 	}
 
 	private PlannedTour plan(SignedInUser user, HttpSession session, TourRequest request) {
+		if (request.mode() == RouteMode.MULTI_DAY) {
+			SearchApiController.checkMayPlanTrips(user);
+		}
 		Route route = limit.calculate(user, session.getId(), () -> user.isDemo()
 			? routes.calculateForDemo(request.waypoints(), request.mode(), request.profile(), new CompletableFuture<>())
 			: routes.calculate(request.waypoints(), request.mode(), request.profile()));

@@ -93,6 +93,7 @@ Jeder kann Wegelust mit fertigen Touren ausprobieren, über den Knopf „Demo au
 
 - **Gesperrt:** Passwort ändern, Account löschen, GPX und Bilder hochladen, Touren öffentlich teilen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
 - **Erlaubt:** alles andere, auch eigene Touren planen, ändern und löschen. Jede Stunde werden sie gelöscht und die Einstellungen zurückgesetzt.
+- **Mehrtagestouren** kann der Testnutzer nicht planen, speichern oder bearbeiten, nur die fertige ansehen. Der Modus ist ausgegraut, damit zu sehen ist, dass es ihn gibt.
 - **Die fertigen Touren und Fahrten** kann niemand umbenennen oder löschen. Wer eine solche Tour bearbeitet, speichert eine neue. Bei jedem Start der Anwendung werden sie neu angelegt.
 - Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und jede Stunde wird es gelöscht.
 - Suchen werden pro Sitzung verwaltet, nicht pro Nutzer. Sonst würden sich Leute mit demselben Konto die Suche abbrechen.

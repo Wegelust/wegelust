@@ -39,6 +39,7 @@ import java.util.Objects;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -141,6 +142,24 @@ class DemoUserTest {
 		SignedInUser anna = new SignedInUser(users.insert("anna", "", Role.USER), "anna", Role.USER, false, null);
 		MvcResult result = mvc.perform(post("/demo").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/")).andReturn();
 		assertThat(result.getResponse().getCookie("SESSION")).isNull();
+	}
+
+	@Test
+	void canOnlyLookAtTripsOfSeveralDays() throws Exception {
+		perform(get("/")).andExpect(content().string(matchesPattern("(?s).*value=\"MULTI_DAY\"[^>]* disabled=.*")));
+		String trip = "/touren/" + tours.findAll(id).getLast().id();
+		perform(get(trip)).andExpect(status().isOk()).andExpect(content().string(not(containsString(trip + "/bearbeiten"))));
+		perform(get(trip + "/bearbeiten")).andExpect(redirectedUrl(trip));
+		perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content("""
+			{"name": "Reise", "mode": "MULTI_DAY", "profile": "ROAD_QUIET", "pois": [], "waypointPois": [],
+			 "waypoints": [{"lon": 8, "lat": 49}, {"lon": 8.1, "lat": 49}]}""")).andExpect(status().isForbidden());
+		perform(post("/api/trips").contentType(MediaType.APPLICATION_JSON).content("""
+			{"start": {"lon": 8, "lat": 49}, "destination": {"lon": 9, "lat": 48}, "profile": "ROAD_QUIET", "days": 3, "restDays": 0,
+			 "limits": {"distanceMeters": 80000, "ascentMeters": 1000}, "lodging": {"types": ["HOTEL"], "maxDistanceMeters": 2000}}"""))
+			.andExpect(status().isForbidden());
+
+		SignedInUser anna = new SignedInUser(users.insert("anna", "", Role.USER), "anna", Role.USER, false, null);
+		mvc.perform(get("/").with(user(anna))).andExpect(content().string(not(matchesPattern("(?s).*value=\"MULTI_DAY\"[^>]* disabled=.*"))));
 	}
 
 	@Test

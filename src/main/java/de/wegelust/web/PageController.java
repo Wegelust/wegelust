@@ -118,8 +118,9 @@ class PageController {
 
 	@GetMapping("/touren/{id}/bearbeiten")
 	String planner(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		// an imported route has no waypoints that could be changed
-		return own.tour(user, id).mode() == RouteMode.IMPORTED ? "redirect:/touren/" + id : planner(user, model);
+		RouteMode mode = own.tour(user, id).mode();
+		// an imported route has no waypoints that could be changed, and the demo can not plan trips
+		return mode == RouteMode.IMPORTED || mode == RouteMode.MULTI_DAY && user.isDemo() ? "redirect:/touren/" + id : planner(user, model);
 	}
 
 	/** A new route along an imported one. */

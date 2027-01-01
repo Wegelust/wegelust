@@ -205,7 +205,8 @@
 			<div class="figures__item"><dt>Anstieg</dt><dd th:text="${@format.ascent(tour.ascentMeters)}"></dd></div>
 			<div class="figures__item"><dt th:text="${'Bei ' + @format.plannedSpeed(speed)}"></dt><dd th:text="${@format.duration(tour.distanceMeters, speed)}"></dd></div>
 		</dl>
-		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED'}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
+		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED' and !(tour.mode.name() == 'MULTI_DAY' and user.isDemo())}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
+		<p class="hint" th:if="${tour.mode.name() == 'MULTI_DAY' and user.isDemo()}">Mehrtagestouren planst und bearbeitest du mit einem eigenen Konto.</p>
 	</header>
 	<section class="group" th:if="${#lists.size(tour.days) > 1}" aria-labelledby="days-title">
 		<h3 class="group__title" id="days-title" th:with="total=${tour.days[tour.days.size() - 1].number}, rest=${total - tour.days.size()}"><svg th:replace="~{fragments/icons :: section('days')}"></svg><span th:text="${total + ' Tage' + (rest == 0 ? '' : ', davon ' + rest + (rest == 1 ? ' Ruhetag' : ' Ruhetage'))}"></span></h3>

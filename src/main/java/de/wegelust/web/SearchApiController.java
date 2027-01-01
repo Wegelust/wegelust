@@ -25,6 +25,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import org.jspecify.annotations.Nullable;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
@@ -90,6 +92,7 @@ class SearchApiController {
 	/** Takes up to about a minute, {@link #searchProgress} tells how far it is. */
 	@PostMapping("/trips")
 	TripResponse trips(@AuthenticationPrincipal SignedInUser user, HttpSession session, @Valid @RequestBody TripRequest request) {
+		checkMayPlanTrips(user);
 		TripSupplyRequest supply = request.supply();
 		TripCriteria criteria = new TripCriteria(request.start().toCoordinate(),
 			request.destination().toCoordinate(), request.profile(), request.days(), request.restDays(), request.limits(),
@@ -108,6 +111,13 @@ class SearchApiController {
 			problem == null ? null : new ProblemBody(problem.title(), problem.text(), problem.fittingDays(),
 				problem.line() == null ? null : LineJson.toArrays(problem.line())),
 			result.supplyProblem(), result.covered());
+	}
+
+	/** Trips of several days need an own account. The demo only shows that they exist. */
+	static void checkMayPlanTrips(SignedInUser user) {
+		if (user.isDemo()) {
+			throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+		}
 	}
 
 	/** Many people share the demo account, so there each session counts on its own. */
