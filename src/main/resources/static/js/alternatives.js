@@ -5,6 +5,7 @@ import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
 import { cumulativeDistances, part } from "./line.js";
 import { createNovelty } from "./novelty.js";
+import { panelMessage } from "./reachability.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
 import { createSidePanel } from "./side-panel.js";
@@ -269,7 +270,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			}
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showStatus(error.message, true);
+				showStatus(panelMessage(error), true);
 			}
 		} finally {
 			if (search === current) {

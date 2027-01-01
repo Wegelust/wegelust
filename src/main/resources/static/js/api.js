@@ -1,3 +1,4 @@
+import { isFromProxy, unreachableError } from "./reachability.js";
 import { askToSignIn, endForOtherUser } from "./sign-in.js";
 
 /** It changes with every login, also in another tab. */
@@ -5,7 +6,7 @@ const csrfToken = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1]
 
 /** Fetches something from Wegelust itself. Errors carry a message that can be shown to the user. */
 export async function call(url, options = {}) {
-	let response;
+	let response = null;
 	try {
 		response = await fetch(url, {
 			...options,
@@ -19,7 +20,12 @@ export async function call(url, options = {}) {
 		if (error.name === "AbortError") {
 			throw error;
 		}
-		throw new Error("Wegelust ist nicht erreichbar. Versuche es gleich noch einmal.");
+	}
+	if (!response || isFromProxy(response)) {
+		const error = await unreachableError();
+		// something else may have been started in the meantime
+		options.signal?.throwIfAborted();
+		throw error;
 	}
 	if (response.status === 401) {
 		askToSignIn();

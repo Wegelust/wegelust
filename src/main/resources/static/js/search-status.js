@@ -1,4 +1,5 @@
 import { loadSearchProgress } from "./api.js";
+import { watchReachability } from "./reachability.js";
 
 const POLL_MILLIS = 1000;
 /** A shorter wait is not worth telling. */
@@ -25,15 +26,47 @@ function describe({ ahead, remainingSeconds }) {
 
 /**
  * Tells next to the navigation that a search has to wait for those of others, also while something else is planned. There is
- * only one, because a new search of the same user replaces the previous one.
+ * only one, because a new search of the same user replaces the previous one. The same box tells when Wegelust can not be
+ * reached, which is more important.
  */
 export function createSearchStatus() {
 	const box = document.querySelector("#search-status");
+	const title = document.querySelector("#search-status-title");
 	const detail = document.querySelector("#search-status-detail");
 	const bar = document.querySelector("#search-status-bar");
 	const button = document.querySelector("#search-status-cancel");
 	/** The search that is followed, null if there is none. */
 	let current = null;
+	/** What is told about it, null as long as it does not have to wait. */
+	let waiting = null;
+	let reachable = true;
+
+	function show() {
+		// what is told stays while the box fades out
+		if (reachable && !waiting) {
+			box.hidden = true;
+			return;
+		}
+		box.classList.toggle("search-status--unreachable", !reachable);
+		button.hidden = !reachable;
+		bar.hidden = !reachable;
+		title.textContent = reachable ? "Du bist in der Warteschlange" : "Wegelust ist nicht erreichbar";
+		detail.textContent = reachable ? waiting.text : "Die Verbindung wird weiter geprüft";
+		if (reachable) {
+			bar.value = waiting.progress;
+		}
+		box.hidden = false;
+	}
+
+	function setWaiting(newWaiting) {
+		waiting = newWaiting;
+		show();
+	}
+
+	watchReachability((isReachable) => {
+		reachable = isReachable;
+		show();
+	});
 
 	const pause = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
 
@@ -44,13 +77,13 @@ export function createSearchStatus() {
 		follow(signal, onCancel) {
 			const search = { onCancel };
 			current = search;
-			box.hidden = true;
+			setWaiting(null);
 			let shownAt = null;
 
 			function end() {
 				if (current === search) {
 					current = null;
-					box.hidden = true;
+					setWaiting(null);
 				}
 			}
 
@@ -65,14 +98,14 @@ export function createSearchStatus() {
 					if (progress.step === "WAITING") {
 						if (shownAt !== null || progress.remainingSeconds >= MIN_WAIT_SECONDS || progress.elapsedSeconds >= MAX_SILENT_SECONDS) {
 							shownAt ??= performance.now();
-							detail.textContent = describe(progress);
-							bar.value = progress.elapsedSeconds / Math.max(1, progress.elapsedSeconds + progress.remainingSeconds);
-							box.hidden = false;
+							setWaiting({
+								text: describe(progress),
+								progress: progress.elapsedSeconds / Math.max(1, progress.elapsedSeconds + progress.remainingSeconds),
+							});
 						}
 					} else if (progress.step) {
 						if (shownAt !== null) {
-							detail.textContent = "Deine Suche beginnt jetzt";
-							bar.value = 1;
+							setWaiting({ text: "Deine Suche beginnt jetzt", progress: 1 });
 							await pause(Math.max(0, MIN_VISIBLE_MILLIS - (performance.now() - shownAt)));
 						}
 						end();
