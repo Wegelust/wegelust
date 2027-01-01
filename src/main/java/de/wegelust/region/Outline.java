@@ -58,6 +58,16 @@ final class Outline {
 		return new Outline(rings);
 	}
 
+	/** Longitude and latitude alternate. */
+	List<double[]> rings() {
+		return rings;
+	}
+
+	/** West, south, east and north. */
+	double[] bounds() {
+		return new double[]{west, south, east, north};
+	}
+
 	/** Counts how many edges are to the east of the point, an odd number means that it is inside. */
 	boolean contains(Coordinate point) {
 		double x = point.lon();

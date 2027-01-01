@@ -8,6 +8,7 @@ import de.wegelust.poi.PoiException;
 import de.wegelust.poi.PoiProvider;
 import de.wegelust.poi.PoiType;
 import de.wegelust.recording.RecordingsChanged;
+import de.wegelust.region.RegionsChanged;
 import de.wegelust.routing.DayLimits;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
@@ -869,6 +870,27 @@ class WebIntegrationTest {
 			mvc.perform(get("/einstellungen")).andExpect(content().string(not(containsString("Testland"))));
 		} finally {
 			jdbc.sql("delete from region where id like 'help-%'").update();
+		}
+	}
+
+	@Test
+	void tellsWhichAreasAreCovered() throws Exception {
+		// not with the repository, so nobody is told that something has changed
+		jdbc.sql("""
+			insert into region (id, name, state, outline) values
+			  ('covered-a', 'Europe › Testland', 'DONE', :outline), ('covered-b', 'Neuland', 'WAITING', null)""")
+			.param("outline", "a\n1\n8 49\n9 49\n9 50\n8 50\nEND\nEND\n").update();
+		events.publishEvent(new RegionsChanged());
+		try {
+			mvc.perform(get("/api/regions/covered")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.regions.length()").value(1))
+				.andExpect(jsonPath("$.regions[0].name").value("Testland"))
+				.andExpect(jsonPath("$.regions[0].bounds", contains(8.0, 49.0, 9.0, 50.0)))
+				.andExpect(jsonPath("$.area.type").value("MultiPolygon"))
+				.andExpect(jsonPath("$.area.coordinates[0][0].length()").value(5));
+		} finally {
+			jdbc.sql("delete from region where id like 'covered-%'").update();
+			events.publishEvent(new RegionsChanged());
 		}
 	}
 

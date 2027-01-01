@@ -738,6 +738,45 @@ a.switch__option {
 	border-radius: 50%;
 }
 
+/* coverage-key: what is dark on the map, and what is not */
+.coverage-key {
+	position: absolute;
+	right: var(--gap);
+	bottom: calc(var(--gap) + var(--space-6));
+	display: flex;
+	gap: var(--space-4);
+	margin: 0;
+	padding: var(--space-2) var(--space-3);
+	border-radius: var(--radius-control);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+	font-size: var(--font-size-s);
+	list-style: none;
+}
+
+.coverage-key[hidden] {
+	display: none;
+}
+
+.coverage-key__item {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+}
+
+.coverage-key__item::before {
+	content: "";
+	width: 0.875rem;
+	height: 0.875rem;
+	border: 2px solid var(--color-sign);
+	border-radius: 0.125rem;
+}
+
+.coverage-key__item--outside::before {
+	border-color: transparent;
+	background: color-mix(in srgb, var(--color-text) 50%, var(--color-surface)) border-box;
+}
+
 @media (prefers-reduced-motion: no-preference) {
 	.map-loading::before {
 		animation: map-loading-turn 0.9s linear infinite;
@@ -5245,6 +5284,15 @@ button.line-label {
 
 .rows__item > :first-child {
 	flex: 1 1 16rem;
+}
+
+.coverage__region {
+	flex-wrap: nowrap;
+	align-items: center;
+}
+
+.coverage__region > :first-child {
+	flex: 1;
 }
 
 /* notice: an icon next to a title, the tooltip says what it is about */

@@ -21,6 +21,15 @@ final class LineJson {
 			.toList());
 	}
 
+	/** @param polygons each with its outer ring first, followed by its holes */
+	static Map<String, Object> multiPolygon(List<List<List<double[]>>> polygons) {
+		return Map.of("type", "MultiPolygon", "coordinates", polygons.stream()
+			.map(rings -> rings.stream()
+				.map(ring -> ring.stream().map(point -> new double[]{round(point[0]), round(point[1])}).toList())
+				.toList())
+			.toList());
+	}
+
 	static List<double[]> toArrays(List<Coordinate> coordinates) {
 		return coordinates.stream().map(Coordinate::toArray).toList();
 	}

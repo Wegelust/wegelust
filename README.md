@@ -107,6 +107,8 @@ COMMIT_ID=$(git rev-parse --short HEAD) COMMIT_TIME=$(git log -1 --format=%cI) d
 
 Darunter steht, wie alt die Daten sind und woher sie kommen: Karte (aus der Adresse der Kacheln von OpenFreeMap), Routenberechnung (Datum der Dateien in `WEGELUST_BROUTER_SEGMENTS_DIRECTORY`, Standard `data/brouter/segments4`), Suche nach Orten (Datum der Daten in Photon) sowie Verpflegung und Unterkünfte (je Region).
 
+Unter „Verfügbare Gebiete“ zeigt die Hilfe auf der Karte, für welche Regionen es Verpflegung und Unterkünfte gibt. Alles andere ist abgedunkelt. Neue Regionen erscheinen dort nach ihrem Import von selbst.
+
 ### Entwickeln
 
 Benötigt Java 25 und ein laufendes Docker.

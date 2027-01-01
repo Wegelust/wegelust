@@ -39,9 +39,9 @@ class RegionRepository {
 		return jdbc.sql("select " + COLUMNS + " from region order by name, id").query(Region.class).list();
 	}
 
-	/** The outlines of all regions with places, in the format of Osmosis. */
-	List<String> findOutlines() {
-		return jdbc.sql("select outline from region where outline is not null").query(String.class).list();
+	/** All regions with places. */
+	List<Outlined> findOutlined() {
+		return jdbc.sql("select id, name, outline from region where outline is not null order by name, id").query(Outlined.class).list();
 	}
 
 	List<Area> findAreas() {
@@ -113,6 +113,10 @@ class RegionRepository {
 	void delete(String id) {
 		jdbc.sql("delete from region where id = :id").param("id", id).update();
 		events.publishEvent(new RegionsChanged());
+	}
+
+	/** @param outline in the format of Osmosis */
+	record Outlined(String id, String name, String outline) {
 	}
 
 	/** @param outline null until the first import is complete */

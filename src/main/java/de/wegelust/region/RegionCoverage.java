@@ -32,7 +32,7 @@ class RegionCoverage implements PoiCoverage {
 	/** A change waits until they are loaded, otherwise the outdated ones would be kept. */
 	private synchronized List<Outline> outlines() {
 		if (outlines == null) {
-			outlines = regions.findOutlines().stream().map(Outline::parse).toList();
+			outlines = regions.findOutlined().stream().map(region -> Outline.parse(region.outline())).toList();
 		}
 		return outlines;
 	}

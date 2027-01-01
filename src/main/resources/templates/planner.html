@@ -25,6 +25,11 @@
 	<progress class="search-status__bar" id="search-status-bar" max="1" value="0" aria-label="Fortschritt"></progress>
 </section>
 
+<ul class="coverage-key" id="coverage-key" aria-label="Legende" hidden>
+	<li class="coverage-key__item">Alles verfügbar</li>
+	<li class="coverage-key__item coverage-key__item--outside">Höchstens Routen</li>
+</ul>
+
 <p class="map-loading" id="tours-loading" role="status" hidden>Strecken werden geladen …</p>
 
 <div class="route-history" id="history" role="group" aria-label="Änderungen an der Route" hidden>
@@ -521,6 +526,14 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach auf dem Gerät unter Navigation → Strecken.</li>
 		</ol>
 		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
+	</details>
+	<details class="group disclosure" id="coverage">
+		<summary class="group__title group__bar">Verfügbare Gebiete</summary>
+		<p>In den hellen Gebieten auf der Karte planst du Touren und findest Verpflegung und Unterkünfte. Außerhalb davon gibt es höchstens Routen.</p>
+		<p class="message message--error" id="coverage-error" role="alert" hidden></p>
+		<p class="hint" id="coverage-none" hidden>Noch gibt es keine, die Daten werden erst geladen.</p>
+		<ul class="rows" id="coverage-regions"></ul>
+		<p class="hint">Die Suche nach Adressen und Orten kennt Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>
