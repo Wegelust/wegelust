@@ -175,7 +175,7 @@ class SharedController {
 		return new Coordinate(poi.lon(), poi.lat());
 	}
 
-	/** Nothing but the line, never the uploaded file. That contains times, and may contain the heart rate. */
+	/** Nothing but the line, never the uploaded file. That contains times, and may contain values such as the power. */
 	@GetMapping("/geteilt/{token}/gpx")
 	ResponseEntity<byte[]> gpx(@PathVariable String token) {
 		Shared shared = get(token);

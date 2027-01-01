@@ -400,7 +400,6 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 - [ ] Datenschutzerklärung rechtlich prüfen. Offen sind:
   - Anschrift auf dem Server eintragen: `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`, nie im Repository
   - Rechtsgrundlagen: Vertrag für ein kostenloses privates Angebot, berechtigtes Interesse für Karten von fremden Servern
-  - Puls in importierten Dateien, möglicherweise Gesundheitsdaten
   - ob der gemerkte Kartenausschnitt im Browser „unbedingt erforderlich“ ist
   - Sitz der Kartendienste und Übertragung in Länder außerhalb der EU
   - Auftragsverarbeitung durch netcup ergänzen, sobald der Vertrag geschlossen ist
@@ -418,7 +417,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
 
 1. **Datenschutz:** Die offenen Punkte oben klären, bevor die Startseite beworben wird.
-2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
+2. ~~**Puls in GPX-Dateien**~~ erledigt: Der Import entfernt Puls, Gewicht, Alter, Kalorien und andere Körperdaten aus GPX- und FIT-Dateien, eine Migration aus den schon gespeicherten. Bei FIT bleibt nur, was Garmin dokumentiert, siehe `FitBodyData`. Was ein neues Profil von Garmin ergänzt, fehlt also, bis es dort eingetragen ist.
 3. **netcup:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
 4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.
 5. **Von außen prüfen:** `nmap -Pn wegelust.de` (nur 22, 80, 443), TLS mit einem Test wie SSL Labs, Header mit `curl -I`.
@@ -463,7 +462,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Rechenzeit für „Auf gut Glück“ (29.12.2026):** Auf dem Server wurde in 20 Sekunden keine Gravel-Runde von 300 km fertig. Die Zeit wächst jetzt mit der Länge, und ohne passende Runde rechnet die Suche bis zu 110 Sekunden.
 - **Eigene Daten je Migration:** `V13` bricht ab, wenn es Touren oder Aufzeichnungen gibt, und lässt dann alles unverändert.
 - **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
-- **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie den Puls. Höchstens 500 Strecken und 1000 Orte pro Datei.
+- **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie die Leistung. Höchstens 500 Strecken und 1000 Orte pro Datei.
 - **Offene Seite eines anderen Nutzers:** Die Skripte schicken mit, wem die Seite gehört. Ist inzwischen jemand anderes angemeldet, lehnt der Server mit 412 ab, und die Seite lässt sich nur noch neu laden.
 - **Passkeys** laufen über eigene Adressen statt über den Filter von Spring Security, denn der meldet jemanden allein mit dem Passkey an. Hier kommt er erst nach dem Passwort. Einen Passkey hinzuzufügen verlangt das Passwort, außer beim ersten eines Admins direkt nach der Anmeldung.
 - **Befehle auf dem Server:** `passwort-link NAME` für ein vergessenes Passwort und `passkeys-entfernen NAME` für ein verlorenes Gerät.

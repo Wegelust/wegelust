@@ -1,8 +1,10 @@
 package de.wegelust.importing;
 
 import de.wegelust.fit.FitActivity;
+import de.wegelust.fit.FitBodyData;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.gpx.GpxFile;
+import de.wegelust.gpx.GpxBodyData;
 import de.wegelust.routing.Bike;
 import de.wegelust.track.Track;
 import de.wegelust.track.UnreadableFileException;
@@ -18,7 +20,7 @@ import java.util.zip.ZipInputStream;
 /**
  * A GPX or FIT file, or a ZIP file with one of them, which is how Garmin Connect exports a ride.
  *
- * @param content without the ZIP file around it
+ * @param content without the ZIP file around it and without data about the body, which is never stored
  * @param bike    null if the file does not tell
  */
 record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bike) {
@@ -29,12 +31,12 @@ record UploadedFile(GpxFile gpx, byte[] content, boolean fit, @Nullable Bike bik
 	static UploadedFile read(byte[] upload) {
 		byte[] content = isZip(upload) ? unpack(upload) : upload;
 		if (!FitActivity.isFit(content)) {
-			return new UploadedFile(Gpx.read(new ByteArrayInputStream(content)), content, false, null);
+			return new UploadedFile(Gpx.read(new ByteArrayInputStream(content)), GpxBodyData.remove(content), false, null);
 		}
 		try {
 			FitActivity activity = FitActivity.read(content);
 			List<Track> tracks = activity.track().coordinates().size() > 1 ? List.of(activity.track()) : List.of();
-			return new UploadedFile(new GpxFile(tracks, List.of(), null), content, true, bike(activity.kind()));
+			return new UploadedFile(new GpxFile(tracks, List.of(), null), FitBodyData.remove(content), true, bike(activity.kind()));
 		} catch (IllegalArgumentException e) {
 			throw new UnreadableFileException("Not a readable FIT file", e);
 		}
