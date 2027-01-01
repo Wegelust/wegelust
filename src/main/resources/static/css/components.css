@@ -3130,10 +3130,32 @@ button.line-label {
 	background: var(--color-ground);
 }
 
-/* popups lift off the map like the other controls */
+/* popups lift off the map like the other controls and have the same corners */
 .planner .maplibregl-popup-content {
-	border-radius: var(--radius-control);
+	border-radius: var(--radius-sign);
 	box-shadow: var(--shadow-floating);
+}
+
+/* near the edge of the map the tip is at a corner, which has to meet it */
+.planner .maplibregl-popup-anchor-top-left .maplibregl-popup-content {
+	border-top-left-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-top-right .maplibregl-popup-content {
+	border-top-right-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-bottom-left .maplibregl-popup-content {
+	border-bottom-left-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-bottom-right .maplibregl-popup-content {
+	border-bottom-right-radius: 0;
+}
+
+/* its background on hover stays within the corner */
+.planner .maplibregl-popup-close-button {
+	border-top-right-radius: inherit;
 }
 
 /* detour-label: next to the pin of a remembered place */
@@ -3161,6 +3183,8 @@ button.line-label {
 
 .planner .line-name .maplibregl-popup-content {
 	padding: 2px var(--space-2);
+	/* only a label */
+	border-radius: var(--radius-control);
 }
 
 .line-name .maplibregl-popup-tip {
