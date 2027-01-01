@@ -12,7 +12,7 @@ public final class Geo {
 	private static final int MAX_POINTS = 200_000;
 	private static final double MAX_LENGTH_METERS = 10_000_000;
 	private static final double EARTH_RADIUS = 6_371_008.8;
-	private static final double METERS_PER_DEGREE = Math.toRadians(1) * EARTH_RADIUS;
+	static final double METERS_PER_DEGREE = Math.toRadians(1) * EARTH_RADIUS;
 
 	/** Climbs smaller than this are treated as noise of the recording device. */
 	private static final double ASCENT_THRESHOLD = 5;
@@ -114,9 +114,14 @@ public final class Geo {
 			place.lat() + meters * Math.cos(angle) / METERS_PER_DEGREE);
 	}
 
-	/** Closest position on the line: how far away it is, and how far along the line it lies. */
+	/** Meters per degree of longitude. */
+	static double lonScale(Coordinate point) {
+		return METERS_PER_DEGREE * Math.cos(Math.toRadians(point.lat()));
+	}
+
+	/** Closest position on the line: how far away it is, and how far along the line it lies. For many points see {@link LineIndex}. */
 	public static Projection project(Coordinate point, List<Coordinate> line, double[] cumulativeDistances) {
-		double lonScale = METERS_PER_DEGREE * Math.cos(Math.toRadians(point.lat()));
+		double lonScale = lonScale(point);
 		double best = Double.MAX_VALUE;
 		double along = 0;
 		for (int i = 1; i < line.size(); i++) {
@@ -135,7 +140,7 @@ public final class Geo {
 	}
 
 	/** Position of the point closest to the origin on the segment a-b, from 0 (a) to 1 (b). */
-	private static double closestFraction(double ax, double ay, double bx, double by) {
+	static double closestFraction(double ax, double ay, double bx, double by) {
 		double dx = bx - ax;
 		double dy = by - ay;
 		double lengthSquared = dx * dx + dy * dy;
