@@ -5226,6 +5226,175 @@ button.line-label {
 	padding-top: 0;
 }
 
+/* landing: what everybody sees who is not signed in. Green and white like the signs, the screenshot brings the colors */
+.landing {
+	background: var(--color-surface);
+	font-size: 1.125rem;
+}
+
+.landing__width {
+	width: min(100% - 2 * var(--space-6), 72rem);
+	margin-inline: auto;
+}
+
+/* the green ends behind the screenshot */
+.landing__hero {
+	background: linear-gradient(var(--color-sign), var(--color-sign)) top / 100% calc(100% - 20rem) no-repeat;
+	color: var(--color-on-sign);
+}
+
+.landing__hero :focus-visible {
+	outline-color: var(--color-logo-heart);
+}
+
+.landing__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	padding-block: var(--space-6);
+}
+
+.landing__brand {
+	font-size: 1.375rem;
+	font-weight: 600;
+}
+
+.landing__login {
+	padding-block: var(--space-2);
+	color: inherit;
+	font-weight: 600;
+}
+
+.landing__start {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	justify-content: space-between;
+	gap: var(--space-6);
+	padding-block: var(--space-6) var(--space-8);
+}
+
+.landing__intro {
+	display: grid;
+	gap: var(--space-4);
+}
+
+.landing__title {
+	font-size: clamp(2.375rem, 5vw, 3.75rem);
+	font-weight: 600;
+	line-height: 1.05;
+}
+
+.landing__lead {
+	max-width: 38rem;
+	font-size: var(--font-size-l);
+}
+
+.landing__try {
+	font-size: var(--font-size-m);
+}
+
+/* the other way round than usual, because it is on the green of a sign */
+.button--on-sign {
+	width: 100%;
+	margin-bottom: var(--space-3);
+	padding: var(--space-3) var(--space-6);
+	border-color: var(--color-on-sign);
+	background: var(--color-on-sign);
+	color: var(--color-sign-dark);
+	font-size: var(--font-size-l);
+}
+
+.button--on-sign:hover {
+	border-color: var(--color-ground);
+	background: var(--color-ground);
+}
+
+.landing__image {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: var(--radius-sign);
+	box-shadow: var(--shadow-floating);
+}
+
+.landing__features {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+	gap: var(--space-6) 3rem;
+	padding-block: 3rem 3.5rem;
+}
+
+.landing__features h2 {
+	margin-bottom: var(--space-2);
+	font-size: 1.625rem;
+}
+
+.landing__values {
+	padding-block: 3.5rem;
+	background: var(--color-ground);
+}
+
+.landing__principles {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+	gap: var(--space-8) 3rem;
+}
+
+.landing__principles h3 {
+	margin-bottom: var(--space-2);
+	font-size: var(--font-size-l);
+	line-height: 1.2;
+}
+
+.landing__open {
+	padding-block: 3.5rem;
+}
+
+.landing__columns {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 4fr);
+	gap: var(--space-8) 4.5rem;
+}
+
+.landing__text {
+	display: grid;
+	align-content: start;
+	gap: var(--space-4);
+}
+
+.landing__heading {
+	font-size: var(--font-size-xl);
+	line-height: 1.15;
+	text-wrap: balance;
+}
+
+.landing__sources > div {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-1) var(--space-6);
+	padding-block: var(--space-3);
+	border-top: 1px solid var(--color-line);
+}
+
+.landing__sources dt {
+	font-size: var(--font-size-l);
+	font-weight: 600;
+}
+
+@media (max-width: 56rem) {
+	.landing__columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.landing .legal-links {
+	padding-inline: 0;
+}
+
 /* sheet: a page without a map */
 .sheet__header {
 	display: flex;
@@ -5565,6 +5734,10 @@ button.line-label {
 	padding: var(--space-4);
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
+}
+
+.prose ul {
+	padding-left: var(--space-6);
 }
 
 .prose h2 {

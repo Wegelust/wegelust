@@ -84,7 +84,7 @@ Wird ein Account gelöscht, verschwinden alle seine Zeilen. Logs sind höchstens
 
 ## Testnutzer
 
-Wer die Zugangsdaten kennt, kann sich anmelden und Wegelust mit fertigen Touren ausprobieren. Eine Einladung ist dafür nicht nötig.
+Jeder kann Wegelust mit fertigen Touren ausprobieren, über den Knopf „Demo ausprobieren“ auf der Startseite. Passwort und Einladung sind dafür nicht nötig. Der Knopf erscheint nur, wenn es den Testnutzer gibt und er nicht gesperrt ist. Ihn zu sperren ist also der Notausschalter.
 
 - `WEGELUST_DEMO_USERNAME` und `WEGELUST_DEMO_PASSWORD` legen den Nutzer beim Start an. Ohne Passwort gibt es ihn nicht. Auf dem Server steht es in der geschützten Konfiguration, ein geändertes Passwort gilt ab dem nächsten Start. Das Profil `dev` bringt eines mit.
 - Er ist nie Admin. Der Admin kann ihn sperren wie jeden anderen.
@@ -252,7 +252,7 @@ Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 
 ### Einbruch
 
-- Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, geteilte Touren und Fahrten (`/geteilt/…`), Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
+- Ohne Anmeldung erreichbar sind nur Startseite, Demo, Anmeldung, Einmal-Links, geteilte Touren und Fahrten (`/geteilt/…`), Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
 - Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
 - SSH nur mit Schlüssel, kein Login als root. Datenbank, BRouter und Photon haben keine Ports auf dem Host.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
@@ -389,19 +389,28 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 ### Phase F: Vor der ersten Einladung
 
 - [x] Impressum: Name, E-Mail-Adresse und ein Text über Wegelust. Eine Datenschutzerklärung gibt es vorerst nicht, denn die ersten Nutzer sind bekannt (Entscheidung von Benjamin).
-- [ ] Datenschutzerklärung, sobald der Kreis größer wird. Der Entwurf steht in der Historie (siehe [Anleitung](#anleitung-was-vor-der-ersten-einladung-von-benjamin-kommen-muss)). Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
+- [x] Startseite mit Anmeldung und Demo, Datenschutzerklärung unter `/datenschutz`
+- [ ] Datenschutzerklärung rechtlich prüfen. Offen sind:
+  - Anschrift in Impressum und Datenschutzerklärung
+  - Rechtsgrundlagen: Vertrag für ein kostenloses privates Angebot, berechtigtes Interesse für Karten von fremden Servern
+  - Puls in importierten Dateien, möglicherweise Gesundheitsdaten
+  - ob der gemerkte Kartenausschnitt im Browser „unbedingt erforderlich“ ist
+  - Sitz der Kartendienste und Übertragung in Länder außerhalb der EU
+  - Auftragsverarbeitung durch netcup ergänzen, sobald der Vertrag geschlossen ist
+  - zuständige Aufsichtsbehörde
+- [ ] Startseite für Suchmaschinen freigeben (`robots.txt` und `X-Robots-Tag`), erst nach Lasttest und Sicherheitsprüfung
 - [ ] Vertrag zur Auftragsverarbeitung mit netcup
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [x] Basic Auth abschalten (29.12.2026, auf Wunsch von Benjamin vor den übrigen Prüfungen)
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
-- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen
+- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: Aufrufe der Startseite, aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen
 - [x] Metriken der Anwendung auf Port 8081, nur im Docker-Netz `wegelust-metrics` für das private Repository `wegelust-ops`
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
 
-1. **Datenschutz, später:** Sobald Leute außerhalb des bekannten Kreises dazukommen, den Entwurf zurückholen: Commit `c784ce4` enthält `privacy.html`, `fragments/legal.html` und die Variablen `WEGELUST_LEGAL_*`. Er zählt auf, was gespeichert wird, und markiert, was rechtlich zu prüfen ist. Klären, ob das Impressum dann eine Anschrift braucht.
+1. **Datenschutz:** Die offenen Punkte oben klären, bevor die Startseite beworben wird.
 2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
 3. **netcup:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
 4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.

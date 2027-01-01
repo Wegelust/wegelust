@@ -37,10 +37,16 @@ public class Usage {
 		this.metrics = metrics;
 		active.forEach((key, count) -> Gauge.builder("wegelust.usage.active", count, AtomicLong::get)
 			.tag("who", key.who()).tag("days", String.valueOf(key.days())).register(metrics));
+		metrics.counter("wegelust.usage.visits");
 		// known from the beginning, otherwise the first one would not be seen as an increase
 		for (String name : List.of("sign.ins", "routes", "tours")) {
 			WHO.forEach(who -> metrics.counter("wegelust.usage." + name, "who", who));
 		}
+	}
+
+	/** Somebody who is not signed in has opened the landing page, or a search engine. */
+	public void visited() {
+		metrics.counter("wegelust.usage.visits").increment();
 	}
 
 	public void signedIn(boolean demo) {

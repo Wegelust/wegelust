@@ -15,6 +15,7 @@ import de.wegelust.user.AccountException;
 import de.wegelust.user.AccountService;
 import de.wegelust.user.DemoAccount;
 import de.wegelust.user.Role;
+import de.wegelust.user.SignedInUser;
 import de.wegelust.user.UserRepository;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
@@ -41,6 +43,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -113,6 +116,31 @@ class DemoUserTest {
 			perform(get(path)).andExpect(status().isOk()).andExpect(content().string(containsString("gemeinsames Testkonto")));
 		}
 		perform(get("/")).andExpect(content().string(containsString("Andere sehen, was du im Testkonto speicherst")));
+	}
+
+	@Test
+	void theButtonOnTheLandingPageNeedsNoPassword() throws Exception {
+		mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("Demo ausprobieren")));
+		mvc.perform(post("/demo")).andExpect(status().isForbidden());
+		session = mvc.perform(post("/demo").with(csrf())).andExpect(redirectedUrl("/")).andReturn().getResponse().getCookie("SESSION");
+		perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("data-view=\"planner\"")));
+		perform(get("/api/session")).andExpect(status().isOk());
+		mvc.perform(get("/datenschutz")).andExpect(content().string(containsString("Alle Besucher teilen sich ein Konto")));
+	}
+
+	@Test
+	void aLockedDemoIsNotOffered() throws Exception {
+		accounts.setLocked(id, true);
+		mvc.perform(get("/")).andExpect(status().isOk()).andExpect(content().string(not(containsString("Demo ausprobieren"))));
+		mvc.perform(post("/demo").with(csrf())).andExpect(redirectedUrl("/anmelden?demo"));
+		mvc.perform(get("/anmelden?demo")).andExpect(content().string(containsString("Die Demo ist gerade nicht verfügbar")));
+	}
+
+	@Test
+	void theButtonDoesNotSignOutSomebodyElse() throws Exception {
+		SignedInUser anna = new SignedInUser(users.insert("anna", "", Role.USER), "anna", Role.USER, false, null);
+		MvcResult result = mvc.perform(post("/demo").with(user(anna)).with(csrf())).andExpect(redirectedUrl("/")).andReturn();
+		assertThat(result.getResponse().getCookie("SESSION")).isNull();
 	}
 
 	@Test

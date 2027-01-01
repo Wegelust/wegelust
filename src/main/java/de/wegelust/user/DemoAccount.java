@@ -52,6 +52,11 @@ public class DemoAccount {
 		return Optional.of(users.insert(username, encoder.encode(password), Role.DEMO));
 	}
 
+	/** Whether visitors can use it. An admin can lock it. */
+	public boolean isAvailable() {
+		return users.findDemo().filter(demo -> !demo.locked()).isPresent();
+	}
+
 	public Optional<Long> find() {
 		return users.findDemo().map(User::id);
 	}

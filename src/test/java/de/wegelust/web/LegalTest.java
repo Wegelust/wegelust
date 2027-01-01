@@ -28,12 +28,17 @@ class LegalTest {
 
 	@Test
 	void theNoticeTellsWhomToContact() throws Exception {
-		assertThat(page("/impressum")).contains("Benjamin Seber", "mailto:wegelust@mailbox.org", "Über Wegelust").doesNotContain("Datenschutz");
+		assertThat(page("/impressum")).contains("Benjamin Seber", "mailto:wegelust@mailbox.org", "Über Wegelust");
+	}
+
+	@Test
+	void thePrivacyPolicyOnlyTellsAboutWhatIsAvailable() throws Exception {
+		assertThat(page("/datenschutz")).contains("Benjamin Seber", "OpenFreeMap", "Waymarked Trails").doesNotContain("Esri", "Demo:", "Garmin Connect");
 	}
 
 	@Test
 	void itCanBeReachedFromTheLogin() throws Exception {
-		assertThat(page("/anmelden")).contains("href=\"/impressum\"").doesNotContain("Datenschutz");
+		assertThat(page("/anmelden")).contains("href=\"/impressum\"", "href=\"/datenschutz\"");
 	}
 
 	@Nested
@@ -43,6 +48,7 @@ class LegalTest {
 		@Test
 		void theirServiceIsNotAllowed() throws Exception {
 			assertThat(mvc.perform(get("/anmelden")).andReturn().getResponse().getHeader("Content-Security-Policy")).doesNotContain("waymarkedtrails");
+			assertThat(page("/datenschutz")).doesNotContain("Waymarked Trails");
 		}
 	}
 }

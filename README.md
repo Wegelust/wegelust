@@ -128,7 +128,7 @@ Zeiten aus GPX-Dateien sind in UTC und erscheinen in der Zeitzone `WEGELUST_TIME
 
 #### Anmeldung und Nutzer
 
-Ohne Anmeldung ist nichts zu sehen, und jeder sieht nur die eigenen Touren und Aufzeichnungen.
+Ohne Anmeldung ist nur eine Startseite zu sehen, und jeder sieht nur die eigenen Touren und Aufzeichnungen.
 
 **Beim Entwickeln:** Mit dem Profil `dev` gibt es diese Konten sofort. Für `admin` und `user` genügt ein Klick auf der Anmeldeseite.
 
@@ -145,7 +145,7 @@ Die Konten bleiben in der Datenbank, das Profil gehört deshalb nicht auf einen 
 - **Passkey:** Admins brauchen neben dem Passwort einen Passkey, z. B. mit Touch ID. Andere richten ihn freiwillig unter „Einstellungen → Konto“ ein. Er funktioniert nur unter der Adresse in `WEGELUST_BASE_URL` (Standard: `http://localhost:8080`), auch `127.0.0.1` ist eine andere.
 - **Konto:** Dort lassen sich das Passwort ändern, alle Touren und Aufzeichnungen herunterladen und das Konto löschen.
 
-**Testnutzer:** Ein gemeinsames Konto mit fertigen Touren und Fahrten zum Ausprobieren. Es entsteht beim Start, wenn `WEGELUST_DEMO_PASSWORD` gesetzt ist, der Name steht in `WEGELUST_DEMO_USERNAME` (Standard: `demo`). Ein geändertes Passwort gilt ab dem nächsten Start, ohne Passwort verschwindet das Konto. Beim Profil `dev` heißt das Passwort `wegelust-testen`. Dateien und Bilder hochladen, das Passwort ändern und das Konto löschen geht dort nicht. Die fertigen Touren und Fahrten lassen sich nicht ändern, alles andere wird jede Stunde gelöscht.
+**Testnutzer:** Ein gemeinsames Konto mit fertigen Touren und Fahrten zum Ausprobieren. Der Knopf „Demo ausprobieren“ auf der Startseite braucht kein Passwort. Es entsteht beim Start, wenn `WEGELUST_DEMO_PASSWORD` gesetzt ist, der Name steht in `WEGELUST_DEMO_USERNAME` (Standard: `demo`). Ein geändertes Passwort gilt ab dem nächsten Start, ohne Passwort verschwindet das Konto. Beim Profil `dev` heißt das Passwort `wegelust-testen`. Dateien und Bilder hochladen, das Passwort ändern und das Konto löschen geht dort nicht. Die fertigen Touren und Fahrten lassen sich nicht ändern, alles andere wird jede Stunde gelöscht.
 
 Kommt kein Admin mehr hinein, helfen zwei Befehle auf dem Server. Sie laufen neben der Anwendung:
 
@@ -244,7 +244,7 @@ Der Umsetzungsplan steht in [docs/PLAN.md](docs/PLAN.md).
 
 Alles dafür liegt in `deploy/`. Die Einrichtung und was vor der ersten Einladung zu tun ist, steht in [docs/ONLINE.md](docs/ONLINE.md#phase-e-deployment).
 
-Das Impressum (`/impressum`) ist ohne Anmeldung erreichbar. Es nennt Name und E-Mail-Adresse des Betreibers. Wer Wegelust selbst betreibt, ändert sie in `legal-notice.html`.
+Startseite, Impressum (`/impressum`) und Datenschutzerklärung (`/datenschutz`) sind ohne Anmeldung erreichbar. Wer Wegelust selbst betreibt, ändert Name, E-Mail-Adresse und Anbieter des Servers in `legal-notice.html` und `privacy.html`.
 
 `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false` schaltet die Ebene „Radrouten“ ab.
 

@@ -73,6 +73,7 @@ class PageController {
 	private final RoutingData routingData;
 	private final Geocoder places;
 	private final MapPage page;
+	private final LandingPage landing;
 	private final PictureService pictures;
 	private final AchievementService achievements;
 	private final ShareRepository shares;
@@ -80,7 +81,7 @@ class PageController {
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
-				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page,
+				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page, LandingPage landing,
 				   PictureService pictures, AchievementService achievements, ShareRepository shares, JsonMapper mapper) {
 		this.properties = properties;
 		this.tours = tours;
@@ -93,6 +94,7 @@ class PageController {
 		this.routingData = routingData;
 		this.places = places;
 		this.page = page;
+		this.landing = landing;
 		this.pictures = pictures;
 		this.achievements = achievements;
 		this.shares = shares;
@@ -106,7 +108,11 @@ class PageController {
 	}
 
 	@GetMapping("/")
-	String planner(@AuthenticationPrincipal SignedInUser user, Model model) {
+	String start(@AuthenticationPrincipal @Nullable SignedInUser user, Model model) {
+		return user == null ? landing.show(model) : planner(user, model);
+	}
+
+	private String planner(SignedInUser user, Model model) {
 		return page.show("planner", user, model);
 	}
 
