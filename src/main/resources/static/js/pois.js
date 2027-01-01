@@ -74,8 +74,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		button: section.querySelector(".pois__form [type=submit]"),
 		endButton: section.querySelector(".pois__end"),
 		status: section.querySelector(".pois__status") ?? document.querySelector("#supply-status"),
-		list: section.querySelector(".pois__list"),
-		count: section.querySelector(".pois__count"),
+		// that of the supplies is in a panel of its own
+		list: section.querySelector(".pois__list") ?? document.querySelector("#supply-list"),
 		gapList: section.querySelector(".pois__gaps"),
 		info: section.querySelector(".pois__info"),
 		search: null,
@@ -331,11 +331,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		// what has been removed does not tell that the pointer has left it
 		hovered = null;
 
-		groups.forEach(({ list, count, found }) => {
+		groups.forEach(({ list, found, onFound }) => {
 			list.replaceChildren(...found.map((poi) => createItem(poi, formatDistanceToRoute(poi), poi.distanceFromStart)));
-			if (count) {
-				count.textContent = found.length;
-			}
+			onFound?.(found.length);
 		});
 		const located = remembered.map((poi) =>
 			({ poi, distanceFromStart: route ? project([poi.lon, poi.lat], route).distanceFromStart : undefined }));
@@ -517,10 +515,14 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			});
 			groups.filter(({ form }) => !form).forEach(searchSupplies);
 		},
-		/** Shows supplies of these types along each route from now on, or none with null. */
-		setSupplies(types) {
+		/**
+		 * Shows supplies of these types along each route from now on, or none with null. `onFound` receives how many there are
+		 * whenever they are shown.
+		 */
+		setSupplies(types, onFound) {
 			const group = groups.find(({ form }) => !form);
 			group.types = types;
+			group.onFound = onFound;
 			searchSupplies(group);
 		},
 		/** Emphasizes the place with the id, or none if it is null. */

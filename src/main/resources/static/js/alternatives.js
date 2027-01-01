@@ -1,12 +1,14 @@
 import { findAlternatives, stopSearch } from "./api.js";
 import { SUGGESTION_COLORS, token } from "./colors.js";
 import { element } from "./dom.js";
+import { commonRange, createElevationPreview } from "./elevation-preview.js";
 import { formatAscent, formatKilometers } from "./format.js";
-import { part } from "./line.js";
+import { cumulativeDistances, part } from "./line.js";
 import { createNovelty } from "./novelty.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
-import { MIN_UNPAVED, unpavedMeters } from "./surfaces.js";
+import { createSidePanel } from "./side-panel.js";
+import { MIN_UNPAVED, createSurfacesPreview, createWays, sectionsWith, trailsOf, trailsWith, unpavedMeters } from "./surfaces.js";
 
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 /** Those that look different from the route. */
@@ -35,7 +37,7 @@ function describeDifference({ moreMeters, moreAscent }) {
 
 /**
  * Suggests other ways for the planned route or a section of it, in the block "Neues entdecken" of the panel. They are lines on the
- * map and a list at the same time, one of them is selected.
+ * map and a list in a panel next to it at the same time, one of them is selected.
  * `onApply` receives the one that should become a part of the route. `onClear` is called when the section should not be
  * selected any longer, and `onChange` whenever `isComparing` or `isHolding` has changed.
  * `searchStatus` tells when a search has to wait.
@@ -52,12 +54,18 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 	const status = document.querySelector("#alternative-status");
 	const share = document.querySelector("#route-novelty");
 	const novelty = createNovelty(document.querySelector("#alternative-novelty"));
-	const list = document.querySelector("#alternative-list");
+	const count = document.querySelector("#alternative-count");
+	const sidePanel = createSidePanel(document.querySelector("#alternative-panel"), document.querySelector("#alternative-open"));
 	/** Stays at the bottom of the panel and covers what is below it. */
 	const foot = document.querySelector("#summary");
 	const animation = createSearchAnimation(routeMap);
-	const results = createResultList(routeMap, list, {
-		isActive: () => active, draw: drawLines, onSelect() {}, applyText: "Übernehmen",
+	const results = createResultList(routeMap, document.querySelector("#alternative-list"), {
+		isActive: () => active, draw: drawLines, onSelect() {
+			// it can only be applied there
+			if (results.selected() !== null) {
+				sidePanel.open();
+			}
+		}, applyText: "Übernehmen",
 	});
 
 	/** What is planned: its `waypoints`, `mode` and `profile`. Null if there can not be alternatives. */
@@ -116,6 +124,11 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		status.hidden = !message;
 	}
 
+	function showPanel() {
+		count.textContent = alternatives.length;
+		sidePanel.setAvailable(isComparing());
+	}
+
 	function showForm() {
 		const again = alternatives.length > 0;
 		sectionText.textContent = section ? describeSection(section)
@@ -147,11 +160,16 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			// the server would only finish something nobody waits for
 			stopSearch().catch(() => {});
 		}
+		if (alternatives.length > 0) {
+			// the list below the pointer disappears without an event
+			routeMap.setSections([]);
+		}
 		alternatives = [];
 		showSearch();
 		showStatus("");
 		showForm();
 		results.clear();
+		showPanel();
 		drawLines();
 		notify();
 	}
@@ -166,22 +184,26 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			routeMap.setSuggestions([]);
 		}
 		drawLines();
+		showPanel();
 		showSearch();
 		notify();
 	}
 
-	function createResult(alternative) {
+	function createResult(alternative, range) {
 		const { riddenShare, color } = alternative;
-		const difference = describeDifference(alternative);
 		const unpaved = unpavedMeters(alternative);
 		return {
 			color,
-			title: [element("span", "suggestions__figures", riddenShare === null ? difference : `${percent.format(1 - riddenShare)} neu`)],
+			title: [element("span", "suggestions__figures", describeDifference(alternative))],
+			preview: [createElevationPreview(alternative, range), ...createSurfacesPreview(alternative)].filter(Boolean),
 			details: [
-				...(riddenShare === null ? [] : [[difference, false]]),
+				...(riddenShare === null ? [] : [[`${percent.format(1 - riddenShare)} neu`, false]]),
 				// others look for it
 				...(plan.profile.startsWith("ROAD") && unpaved >= MIN_UNPAVED ? [[`${formatKilometers(unpaved)} unbefestigt`, false]] : []),
 			],
+			// only on the map, the elevation profile still shows the previous way
+			more: createWays(alternative, (surface) => routeMap.setSections(sectionsWith(alternative, surface)),
+				(trail) => routeMap.setSections(trailsWith(alternative, trail))),
 			onApply: () => onApply(alternative),
 		};
 	}
@@ -206,14 +228,18 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			if (current.signal.aborted) {
 				return;
 			}
-			alternatives = result.alternatives.map((alternative, index) => ({ ...alternative, color: COLORS[index] }));
-			results.show(alternatives.map(createResult));
+			alternatives = result.alternatives.map((alternative, index) => ({
+				...alternative, color: COLORS[index], distances: cumulativeDistances(alternative.coordinates),
+				trails: plan.profile.startsWith("MTB") ? trailsOf(alternative) : [],
+			}));
+			const heights = commonRange(alternatives);
+			results.show(alternatives.map((alternative) => createResult(alternative, heights)));
 			if (alternatives.length === 0) {
 				showStatus(`Hier gibt es keine anderen guten Wege. Versuche es ${section ? "mit einem längeren Abschnitt" : "noch einmal"}.`);
 			} else {
+				showPanel();
 				results.select(0);
 				if (active) {
-					reveal(list);
 					showAll();
 				}
 			}
@@ -232,11 +258,11 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		}
 	});
 
-	async function reveal(part) {
+	async function revealForm() {
 		// the block may still be opening
 		await Promise.allSettled(block.getAnimations({ subtree: true }).map(({ finished }) => finished));
-		part.style.scrollMarginBottom = `${foot.offsetHeight + 12}px`;
-		part.scrollIntoView({ block: "nearest" });
+		form.style.scrollMarginBottom = `${foot.offsetHeight + 12}px`;
+		form.scrollIntoView({ block: "nearest" });
 	}
 
 	/** The map only moves if one of the ways is not visible. */
@@ -251,7 +277,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 	block.addEventListener("toggle", () => {
 		update();
 		if (active && alternatives.length === 0) {
-			reveal(form);
+			revealForm();
 		}
 	});
 	showForm();
@@ -283,7 +309,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		/** Opens the block, so that the search can be started. */
 		open() {
 			block.open = true;
-			reveal(form);
+			revealForm();
 		},
 		/** Whether the previous way is a line among others. */
 		isComparing,

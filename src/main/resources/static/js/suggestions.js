@@ -9,7 +9,8 @@ import { INCOMPLETE_PLACES, iconOf, labelOf, nameOf, titleOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
-import { MIN_UNPAVED, createSurfacesPreview, showSurfaces, showTrails, trailsOf, unpavedMeters } from "./surfaces.js";
+import { createSidePanel } from "./side-panel.js";
+import { MIN_UNPAVED, createSurfacesPreview, createWays, trailsOf, unpavedMeters } from "./surfaces.js";
 
 const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 0 });
 
@@ -41,8 +42,8 @@ const MISSING_TRAILS = {
 
 /**
  * Suggests round trips from the start of a route that has no other waypoints yet, in a block of the panel that can be opened.
- * Connects their lines on the map with the list there. Hovering one side emphasizes the other one. Clicking either selects a
- * round trip, the others step back. `onApply` receives the one that should be refined.
+ * Connects their lines on the map with the list in a panel next to it. Hovering one side emphasizes the other one. Clicking
+ * either selects a round trip, the others step back. `onApply` receives the one that should be refined.
  * `wantedStops` tells where they should lead to supplies. `onDistance` receives their length in kilometers whenever it changes.
  * `onOpen` is called when the block is opened without a start.
  * `onHold` is called whenever `hint` may have changed.
@@ -58,17 +59,23 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 	const form = document.querySelector("#suggestion-form");
 	const button = form.querySelector("[type=submit]");
 	const buttonText = document.querySelector("#suggestion-submit");
-	const summary = document.querySelector("#suggestion-summary");
-	const measures = document.querySelector("#suggestion-measures");
 	const novelty = createNovelty(document.querySelector("#suggestion-novelty"));
 	const status = document.querySelector("#suggestion-status");
+	/** What is to be known about the round trips, above them. */
+	const note = document.querySelector("#suggestion-note");
+	const count = document.querySelector("#suggestion-count");
+	const sidePanel = createSidePanel(document.querySelector("#suggestion-panel"), document.querySelector("#suggestion-open"));
 	const animation = createSearchAnimation(routeMap);
 	const results = createResultList(routeMap, document.querySelector("#suggestion-list"), {
 		isActive: () => active, draw: drawLines, onSelect() {
+			// it can only be applied there
+			if (results.selected() !== null) {
+				sidePanel.open();
+			}
 			onHold();
 			showSelected();
 		},
-		isOpen: isSupplyOpen,
+		isOpen: isSupplyOpen, applyText: "Übernehmen",
 	});
 
 	/** Whether the block can be used, and whether it is open as well. */
@@ -100,6 +107,11 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		status.hidden = !message;
 	}
 
+	function showPanel() {
+		count.textContent = suggestions.length;
+		sidePanel.setAvailable(active && suggestions.length > 0);
+	}
+
 	function drawLines() {
 		routeMap.setSuggestions(active ? suggestions.map(({ coordinates }, index) => ({
 			coordinates, color: SUGGESTION_COLORS[index], order: results.order(index),
@@ -127,12 +139,6 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 	/** They took a while to calculate, so that a click next to them must not discard them. */
 	const isHolding = () => active && (search !== null || suggestions.length > 0);
 
-	/** What was wanted is only one line above the round trips. */
-	function setCompact(compact) {
-		measures.hidden = compact;
-		summary.hidden = !compact;
-	}
-
 	function showButton() {
 		const again = suggestions.length > 0;
 		buttonText.textContent = again ? "Noch einmal würfeln" : "Würfeln";
@@ -154,8 +160,8 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		suggestions = [];
 		showStatus("");
 		showButton();
-		setCompact(false);
 		results.clear();
+		showPanel();
 		return stopped;
 	}
 
@@ -187,6 +193,7 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			onOpen();
 		}
 		drawLines();
+		showPanel();
 		showSearch();
 		showSelected();
 		onHold();
@@ -228,7 +235,7 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			}
 		}
 		if (suggestion.riddenShare !== null) {
-			result.push([`${percent.format(1 - suggestion.riddenShare)} neu für dich`, false]);
+			result.push([`${percent.format(1 - suggestion.riddenShare)} neu`, false]);
 		}
 		// others look for it
 		if (criteria.profile.startsWith("ROAD") && unpavedMeters(suggestion) >= MIN_UNPAVED) {
@@ -237,26 +244,13 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		return result;
 	}
 
-	/** What the ways are made of and how difficult the trails are, only visible while the round trip is selected. */
-	function createWays(suggestion) {
-		const surfaces = element("section", "surfaces surfaces--compact suggestions__ways");
-		surfaces.append(element("h3", "surfaces__title", "Untergrund"));
-		showSurfaces(surfaces, suggestion, onHoverSurface);
-		const trails = element("section", "surfaces surfaces--compact suggestions__ways");
-		const title = element("h3", "surfaces__title", "Trails ");
-		title.append(element("span", "hint surfaces__hardest"));
-		trails.append(title);
-		showTrails(trails, suggestion, onHoverTrail);
-		return [surfaces, trails];
-	}
-
 	const createResult = (suggestion, index, criteria, range) => ({
 		color: suggestion.color,
 		title: [element("span", "suggestions__figures",
 			`${formatKilometers(suggestion.distanceMeters)}, ${formatAscent(suggestion.ascentMeters)}`)],
 		preview: createPreview(suggestion, range),
 		details: details(suggestion, criteria),
-		more: createWays(suggestion),
+		more: createWays(suggestion, onHoverSurface, onHoverTrail),
 		// the server does not know the name of the start
 		onApply: () => onApply({
 			...suggestion, waypoints: suggestion.waypoints.with(0, { ...suggestion.waypoints[0], label: criteria.start.label }),
@@ -294,20 +288,8 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		}
 	}
 
-	function describeWish({ distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters, stops }) {
-		const distance = element("strong", "", `${distanceMeters / 1000} ± ${distanceToleranceMeters / 1000} km`);
-		return [
-			distance, ascentMeters === null ? ", Höhenmeter egal" : `, ${ascentMeters} ± ${ascentToleranceMeters} hm`,
-			...(stops.length === 0 ? [] : [`, ${stops.length}\u00a0${stops.length === 1 ? "Stopp" : "Stopps"}`]),
-		];
-	}
-
 	form.elements.distance.addEventListener("input", showDistance);
 	form.addEventListener("change", rememberForm);
-	document.querySelector("#suggestion-edit").addEventListener("click", () => {
-		setCompact(false);
-		form.elements.distance.focus();
-	});
 	section.addEventListener("toggle", update);
 
 	form.addEventListener("submit", async (event) => {
@@ -348,14 +330,19 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			if (!result.covered) {
 				notes.push(INCOMPLETE_PLACES);
 			}
-			showStatus(notes.join(" "), Boolean(result.supplyProblem));
+			if (suggestions.length === 0) {
+				// there is no panel for it then
+				showStatus(notes.join(" "));
+			}
+			note.textContent = notes.join(" ");
+			note.classList.toggle("message--error", Boolean(result.supplyProblem));
 			if (result.supplyProblem) {
-				status.append(describeSupplyProblem(result.supplyProblem));
+				note.append(describeSupplyProblem(result.supplyProblem));
 			}
 			const range = commonRange(suggestions);
 			results.show(suggestions.map((suggestion, index) => createResult(suggestion, index, criteria, range)));
-			document.querySelector("#suggestion-wish").replaceChildren(...describeWish(criteria));
-			setCompact(true);
+			sidePanel.open();
+			showPanel();
 			drawLines();
 			if (active) {
 				routeMap.fit(suggestions.flatMap(({ coordinates }) => coordinates));

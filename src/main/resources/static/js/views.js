@@ -100,7 +100,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		account: document.querySelector("#account"),
 		administration: document.querySelector("#administration"),
 	};
-	const pageLinks = [...document.querySelectorAll(".planner__panel .forward")].filter(({ pathname }) => parse(pathname));
+	const pageLinks = [...document.querySelectorAll(".planner__panel a.forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");
 	const dialog = document.querySelector("#leave");

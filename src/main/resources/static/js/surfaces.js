@@ -88,7 +88,7 @@ function shorten(sums, total) {
 const sumUpSurfaces = (surfaces) => sumUp(surfaces, "surface")
 	.sort((a, b) => (a.value === "UNKNOWN") - (b.value === "UNKNOWN") || b.length - a.length);
 
-/** The surfaces along a route as a band, with the main ones as text. Empty if they are not known. */
+/** The surfaces along a route as a band, with the main ones as text for screen readers. Empty if they are not known. */
 export function createSurfacesPreview(route) {
 	const surfaces = knownSurfaces(route);
 	if (surfaces.length === 0) {
@@ -102,7 +102,7 @@ export function createSurfacesPreview(route) {
 		section.style.flexGrow = toMeters - fromMeters;
 		band.append(section);
 	}
-	const main = element("span", "suggestions__detail suggestions__main-surfaces");
+	const main = element("span", "visually-hidden");
 	main.append(...shorten(sumUpSurfaces(surfaces), surfaces.at(-1).toMeters));
 	return [band, main];
 }
@@ -183,4 +183,20 @@ export function showTrails(container, route, onHover) {
 	const section = hardest(trails);
 	container.querySelector(".surfaces__hardest").textContent = section
 		? `max. ${section.trail} auf ${formatLength(section.toMeters - section.fromMeters)}` : "Schwierigkeit unbekannt";
+}
+
+/**
+ * What the ways of a result are made of and how difficult its `trails` are, only visible while it is selected. `onHoverSurface`
+ * and `onHoverTrail` receive what is below the pointer, or null.
+ */
+export function createWays(route, onHoverSurface, onHoverTrail) {
+	const surfaces = element("section", "surfaces surfaces--compact suggestions__ways");
+	surfaces.append(element("h3", "surfaces__title", "Untergrund"));
+	showSurfaces(surfaces, route, onHoverSurface);
+	const trails = element("section", "surfaces surfaces--compact suggestions__ways");
+	const title = element("h3", "surfaces__title", "Trails ");
+	title.append(element("span", "hint surfaces__hardest"));
+	trails.append(title);
+	showTrails(trails, route, onHoverTrail);
+	return [surfaces, trails];
 }

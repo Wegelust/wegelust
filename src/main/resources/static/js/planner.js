@@ -165,7 +165,7 @@ const profile = createElevationProfile($("#profile"), {
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
-const supply = createSupply((types) => poiSearch.setSupplies(types));
+const supply = createSupply((types, onFound) => poiSearch.setSupplies(types, onFound));
 const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops, signal) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
@@ -363,7 +363,9 @@ const dayLabels = createLineLabels(routeMap);
 /** Pixels on each side of the map that are hidden behind the floating controls. */
 function coveredByControls() {
 	const map = $("#map").getBoundingClientRect();
-	const panel = $(".planner__panel:not([hidden])").getBoundingClientRect();
+	const panels = [...document.querySelectorAll(".planner__panel:not([hidden])")].map((visible) => visible.getBoundingClientRect());
+	// another one may be next to it
+	const panel = panels.reduce((a, b) => (b.right > a.right ? b : a));
 	const chart = $("#profile");
 	// where it will be, it may still be moving there
 	const chartTop = chart.hidden ? map.bottom : chart.offsetTop;

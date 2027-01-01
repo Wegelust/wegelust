@@ -75,7 +75,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 ### Phase 4: POIs
 
-- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. Darunter klappen die Auswahl der Arten und die Liste auf. Beides ist gemerkt.
+- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. Darunter klappt die Auswahl der Arten auf, und von dort öffnet sich die Liste daneben. Beides ist gemerkt.
 - [x] Bewirtschaftete Hütten, auch Almen und Jausenstationen, die in OpenStreetMap nur als Restaurant erfasst sind (erkannt am Namen). Unbewirtschaftete zählen nicht.
 - [x] Trinkwasser: Brunnen, Quellen und Wasserhähne, aber nur wenn sie in OpenStreetMap als trinkbar erfasst und öffentlich sind
 - [x] Hotels, Pensionen, Hostels und Campingplätze als zweite Gruppe mit eigener Suche (Standard: 2 km Abstand, Lücken ab 50 km). Die Karte zeigt die Lücken der letzten Suche.
@@ -104,10 +104,10 @@ War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern. „Rückgängig“ führt zurück zu den Vorschlägen.
-- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche. Zugeklappt setzt ein Klick auf die Karte wieder Wegpunkte.
+- [x] Jeder Vorschlag hat eine eigene Farbe. Hover hebt ihn auf der Karte und in der Liste hervor, ein Klick wählt ihn aus und lässt die anderen verblassen. Die Liste öffnet sich in einem Panel neben der Planung, ein Knopf im Block holt sie nach dem Schließen zurück. Erst „Zum Planen übernehmen“ öffnet ihn als Rundkurs. Ein Klick daneben verwirft die Vorschläge nicht, der Startpunkt lässt sich dann nur noch ziehen. Danach beginnt sofort eine neue Suche. Zugeklappt setzt ein Klick auf die Karte wieder Wegpunkte.
 - [x] Wird Verpflegung beachtet, führt jede vorgeschlagene Runde zu den gewünschten Stopps, höchstens 10 % der Länge früher oder später (2 bis 10 km). Fehlt einer, steht das am Vorschlag. Sie stehen als Icons im Höhenprofil des Vorschlags und auf der Karte, und sind nach der Übernahme gewöhnliche Wegpunkte.
 - [x] Nach der Übernahme zeigt die Planung auch die anderen Orte an der Route, mit den Arten, die dort gewählt sind. So lässt sich ein anderer nehmen.
-- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und seinen Untergrund. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
+- [x] Jeder Vorschlag zeigt in der Liste ein kleines Höhenprofil, alle im selben Maßstab, und darunter seinen Untergrund als Streifen, beides über die ganze Breite. Text und „Übernehmen“ stehen darüber. Andere Wege sehen genauso aus, auch sie listen ausgewählt ihren Untergrund und die Trails auf. Der ausgewählte hat das große Höhenprofil mit Untergrund, Trails und der Verpflegung, zu der die Runde führt. Ein Klick auf diese, im Profil oder auf der Karte, zeigt Angaben wie die Öffnungszeiten.
 - [x] Zu jedem Stopp gibt es eine Alternative der gleichen Art im Umkreis von 1 km, wenn es eine gibt. Stopps mit Alternative werden bevorzugt. Die Runde führt nicht hin. Nach der Übernahme ist sie vorgemerkt.
 - [x] Während der Berechnung zeichnet die Karte erfundene Runden ab dem Startpunkt, und der Rand des Fensters leuchtet
 
@@ -116,7 +116,7 @@ Mit einer Route:
 - [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
 - [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
 - [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape hebt die Auswahl auf. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
-- [x] Bis zu drei andere Wege nur für diesen Abschnitt, ohne Auswahl für die ganze Route, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
+- [x] Bis zu drei andere Wege nur für diesen Abschnitt, ohne Auswahl für die ganze Route, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
 - [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
 - [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
 - [x] Die ganze Route bleibt etwa so lang und hügelig wie geplant: bis 80 km höchstens 12 km mehr oder weniger, darüber 15 %. Flacher zählt genauso als Abweichung wie steiler.

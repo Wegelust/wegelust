@@ -656,10 +656,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
 				</fieldset>
 				<p class="hint">Bis 500 m neben der Route.</p>
-				<details class="disclosure supply__found">
-					<summary>An der Route <span class="hint pois__count"></span></summary>
-					<ol class="pois__list"></ol>
-				</details>
+				<button class="forward side-panel__open" type="button" id="supply-open" aria-expanded="false" aria-controls="supply-panel" hidden>An der Route<span class="hint" id="supply-count"></span></button>
 			</div>
 		</details>
 		<p class="message option__status" id="supply-status" role="status" hidden></p>
@@ -694,11 +691,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<summary class="option__head"><span class="dice"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></span>Neues entdecken<span class="option__value" id="route-novelty" hidden></span></summary>
 			<div class="suggestions__content" id="suggestion-content">
 				<form id="suggestion-form" class="option__content">
-					<div class="suggestions__summary" id="suggestion-summary" hidden>
-						<p id="suggestion-wish"></p>
-						<button class="button button--quiet" type="button" id="suggestion-edit">Ändern</button>
-					</div>
-					<div class="suggestions__form" id="suggestion-measures">
+					<div class="suggestions__form">
 						<div class="measure">
 							<label class="measure__label" for="suggestion-distance">Länge</label>
 							<input class="field__input measure__input" id="suggestion-distance" type="number" name="distance" value="60" min="5" max="300" required>
@@ -752,9 +745,9 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 						<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
 					</div>
 					<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="suggestion-submit">Würfeln</span></button>
+					<button class="forward side-panel__open" type="button" id="suggestion-open" aria-expanded="false" aria-controls="suggestion-panel" hidden>Vorschläge<span class="hint" id="suggestion-count"></span></button>
 				</form>
 				<p class="message" id="suggestion-status" role="status" hidden></p>
-				<ol class="suggestions__list" id="suggestion-list"></ol>
 			</div>
 			<div class="suggestions__content" id="alternatives" hidden>
 				<form id="alternative-form" class="option__content">
@@ -768,9 +761,9 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 						<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
 					</div>
 					<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="alternative-submit">Würfeln</span></button>
+					<button class="forward side-panel__open" type="button" id="alternative-open" aria-expanded="false" aria-controls="alternative-panel" hidden>Andere Wege<span class="hint" id="alternative-count"></span></button>
 				</form>
 				<p class="message" id="alternative-status" role="status" hidden></p>
-				<ol class="suggestions__list suggestions__list--compact" id="alternative-list"></ol>
 			</div>
 		</details>
 		<details class="option" id="trip-length" name="option" hidden>
@@ -944,6 +937,38 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</form>
 	</section>
 </main>
+
+<!--/* the supplies along the route, they are chosen in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="supply-panel" tabindex="-1" aria-labelledby="supply-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="supply-title">Verpflegung an der Route</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<ol class="pois__list" id="supply-list"></ol>
+	</div>
+</section>
+
+<!--/* the suggested round trips, what they should be like is chosen in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="suggestion-panel" tabindex="-1" aria-labelledby="suggestion-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="suggestion-title">Vorschläge</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<p class="message" id="suggestion-note" role="status"></p>
+	</div>
+	<ol class="suggestions__list suggestions__list--profiles" id="suggestion-list"></ol>
+</section>
+
+<!--/* other ways for the route or a section of it */-->
+<section class="planner__panel subpanel side-panel" id="alternative-panel" tabindex="-1" aria-labelledby="alternative-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="alternative-title">Andere Wege</h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<ol class="suggestions__list suggestions__list--profiles" id="alternative-list"></ol>
+</section>
 
 <dialog class="dialog" id="leave" aria-labelledby="leave-title">
 	<form class="dialog__form" id="leave-form">

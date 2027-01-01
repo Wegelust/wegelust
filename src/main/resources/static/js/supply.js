@@ -1,5 +1,6 @@
 import { iconOf, labelOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
+import { createSidePanel } from "./side-panel.js";
 
 /** What a stop leads to if any place is fine, but the user has not chosen any along the route. */
 const USUAL_TYPES = ["SUPERMARKET", "BAKERY", "DRINKING_WATER"];
@@ -11,11 +12,14 @@ const list = new Intl.ListFormat("de-DE", { type: "disjunction" });
 /**
  * The supplies while planning. A switch shows those along the route. Without a route it leads the suggested round trips to stops,
  * each has a position and a kind of place. They are below the length of these round trips, which limits where they can be.
- * `onChange` receives the types that should be visible along the route, or null if they are switched off.
+ * The ones that were found are listed in a panel next to the one of the planner. `onChange` receives the types that should be
+ * visible along the route, or null if they are switched off, and a function that has to be called with the number of them.
  */
 export function createSupply(onChange) {
 	const section = document.querySelector("#supply");
 	const enabled = document.querySelector("#supply-switch");
+	const count = document.querySelector("#supply-count");
+	const sidePanel = createSidePanel(document.querySelector("#supply-panel"), document.querySelector("#supply-open"));
 	const routePart = document.querySelector("#supply-route");
 	const typeInputs = [...routePart.querySelectorAll("[name=types]")];
 	const stopPart = document.querySelector("#supply-stops");
@@ -45,7 +49,7 @@ export function createSupply(onChange) {
 		stopPart.hidden = !enabled.checked;
 		showEditor();
 		remember("supply", { visible: enabled.checked, types: chosenTypes(), stops });
-		onChange(enabled.checked ? chosenTypes() : null);
+		onChange(enabled.checked ? chosenTypes() : null, showCount);
 	}
 
 	/** Whoever changes the settings wants them to apply. */
@@ -190,6 +194,20 @@ export function createSupply(onChange) {
 		addButton.focus();
 	}
 
+	function showCount(found) {
+		count.textContent = found;
+		sidePanel.setAvailable(found > 0);
+		if (found === 0) {
+			sidePanel.close();
+		}
+	}
+
+	// without the button next to it nothing would tell where the panel belongs to
+	section.addEventListener("toggle", () => {
+		if (!section.open) {
+			sidePanel.close();
+		}
+	});
 	enabled.addEventListener("change", changed);
 	routePart.addEventListener("change", apply);
 	addButton.addEventListener("click", add);
@@ -206,11 +224,14 @@ export function createSupply(onChange) {
 	});
 	stopPart.hidden = !enabled.checked;
 	render();
-	onChange(enabled.checked ? chosenTypes() : null);
+	onChange(enabled.checked ? chosenTypes() : null, showCount);
 
 	return {
 		setVisible(visible) {
 			section.hidden = !visible;
+			if (!visible) {
+				sidePanel.close();
+			}
 		},
 		/** The length of the round trips in kilometers. */
 		setDistance(kilometers) {
