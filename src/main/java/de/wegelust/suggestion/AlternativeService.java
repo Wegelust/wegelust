@@ -11,6 +11,7 @@ import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RouteService;
 import de.wegelust.routing.RoutingException;
 import de.wegelust.routing.SurfaceSection;
+import de.wegelust.routing.TripDay;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.search.Search;
 import de.wegelust.search.SearchStep;
@@ -51,8 +52,8 @@ public class AlternativeService {
 	}
 
 	public Result find(long userId, Wish wish, Search search) {
-		if (wish.mode() != RouteMode.A_TO_B && wish.mode() != RouteMode.ROUND_TRIP) {
-			throw new IllegalArgumentException("Only a route of a single day has alternatives");
+		if (wish.mode() == RouteMode.IMPORTED) {
+			throw new IllegalArgumentException("An imported route has no alternatives");
 		}
 		search.report(SearchStep.ALTERNATIVES, 0);
 		// it has just been planned, so its legs are still known
@@ -99,7 +100,8 @@ public class AlternativeService {
 		double to = route.waypointDistances().get(first + way.between().size() + 1);
 		List<Coordinate> line = Geo.part(route.coordinates(), from, to);
 		return Optional.of(new Alternative(waypoints, line, moreMeters, route.ascentMeters() - previous.ascentMeters(),
-			ridden.isEmpty() ? null : ridden.share(line), SurfaceSection.cut(route.surfaces(), from, to)));
+			ridden.isEmpty() ? null : ridden.share(line), SurfaceSection.cut(route.surfaces(), from, to),
+			wish.mode() == RouteMode.MULTI_DAY ? TripDay.of(waypoints, route) : List.of()));
 	}
 
 	/**
@@ -120,8 +122,9 @@ public class AlternativeService {
 	 * @param moreMeters  how much longer it is, negative if it is shorter
 	 * @param moreAscent  the same for the ascent in meters
 	 * @param riddenShare part that has been ridden before, null without any recording
+	 * @param days        of the whole trip with this alternative, empty for a route of a single day
 	 */
 	public record Alternative(List<Waypoint> waypoints, List<Coordinate> coordinates, double moreMeters, double moreAscent,
-							  @Nullable Double riddenShare, List<SurfaceSection> surfaces) {
+							  @Nullable Double riddenShare, List<SurfaceSection> surfaces, List<TripDay> days) {
 	}
 }

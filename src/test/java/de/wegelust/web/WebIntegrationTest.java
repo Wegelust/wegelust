@@ -1146,7 +1146,23 @@ class WebIntegrationTest {
 		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(ALTERNATIVES_REQUEST.formatted(5_000, 5_900)))
 			.andExpect(status().isBadRequest());
 		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON)
-			.content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000).replace("A_TO_B", "MULTI_DAY"))).andExpect(status().isBadRequest());
+			.content(ALTERNATIVES_REQUEST.formatted(5_000, 17_000).replace("A_TO_B", "IMPORTED"))).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void findsOtherWaysForASectionOfATrip() throws Exception {
+		doAnswer(call -> new RoutingProvider.Leg(IntStream.rangeClosed(0, 100)
+			.mapToObj(i -> Geo.between(call.getArgument(0), call.getArgument(1), i / 100.0)).toList(), 12))
+			.when(routing).route(any(), any(), any());
+		String request = ALTERNATIVES_REQUEST.formatted(5_000, 17_000).replace("A_TO_B", "MULTI_DAY")
+			.replace("{\"lon\": 8.4, \"lat\": 49.2", "{\"lon\": 8.4, \"lat\": 49.1, \"nights\": 2}, {\"lon\": 8.4, \"lat\": 49.2");
+
+		mvc.perform(post("/api/alternatives").contentType(MediaType.APPLICATION_JSON).content(request))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.alternatives", hasSize(greaterThan(0))))
+			.andExpect(jsonPath("$.alternatives[0].waypoints[?(@.nights == 2)]", hasSize(1)))
+			.andExpect(jsonPath("$.alternatives[0].days", hasSize(2)))
+			.andExpect(jsonPath("$.alternatives[0].days[1].number").value(3));
 	}
 
 	@Test

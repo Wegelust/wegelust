@@ -3971,11 +3971,19 @@ button.line-label {
 	height: 0;
 }
 
+.section-dice:has(#section-day-open:not([hidden])) {
+	--half-width: 2.75rem;
+}
+
 .section-dice:has(.section-dice__form:not([hidden])) {
 	--half-width: 7.5rem;
 }
 
-.section-dice[hidden], .section-dice > [hidden] {
+.section-dice:has(#section-day-form:not([hidden])) {
+	--half-width: 8.5rem;
+}
+
+.section-dice[hidden], .section-dice [hidden] {
 	display: none;
 }
 
@@ -3987,8 +3995,14 @@ button.line-label {
 }
 
 /* touches the elevation profile, but does not cover what that tells about the place below the pointer */
-.section-dice__open {
+.section-dice__buttons {
 	bottom: -0.25rem;
+	display: flex;
+	justify-content: space-between;
+}
+
+.section-dice__open {
+	width: 2.5rem;
 	height: 2.5rem;
 	padding: 0;
 	border-radius: 50%;
@@ -4003,6 +4017,12 @@ button.line-label {
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
+}
+
+.section-day {
+	display: grid;
+	gap: var(--space-1);
+	font-size: var(--font-size-s);
 }
 
 /* points to the section */

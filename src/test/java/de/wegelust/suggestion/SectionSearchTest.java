@@ -124,6 +124,15 @@ class SectionSearchTest {
 	}
 
 	@Test
+	void aTripStillStaysOvernightWithoutALodging() {
+		Waypoint tent = new Waypoint(8.4, 49.1, null, null, 2);
+
+		Section section = section(List.of(START, tent, DESTINATION), RouteMode.MULTI_DAY, 5_000, 17_000);
+
+		assertThat(section.places()).containsExactly(tent);
+	}
+
+	@Test
 	void gravelIsNoAlternativeForRoadBikes() {
 		RoutingProvider gravelNextToTheRoad = (from, to, _) -> {
 			boolean onRoad = Math.abs(from.lon() - 8.4) < 0.0001 && Math.abs(to.lon() - 8.4) < 0.0001;

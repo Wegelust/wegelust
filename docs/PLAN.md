@@ -116,7 +116,7 @@ Mit einer Route:
 
 - [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
 - [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
-- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
+- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt. Bei Mehrtagestouren geht das auch, siehe Phase 7.
 - [x] Bis zu drei andere Wege für die ganze Route oder nur für diesen Abschnitt, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
 - [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
 - [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
@@ -247,6 +247,10 @@ Schritt 5: Tage anpassen
 - [x] Am letzten Tag verschieben sie seinen Anfang, denn sein Ende ist das Ziel
 - [x] Tagesgrenze im Höhenprofil ziehen, sie rastet an Übernachtungen ein. Tastatur: Pfeiltasten.
 - [x] Übernachtung gegen eine Alternative tauschen, Ruhetag verschieben, einlegen und entfernen
+- [x] Einen Abschnitt im Höhenprofil auswählen und neu würfeln, wie bei den anderen Routen. Übernachtungen auf dem Abschnitt bleiben, auch die ohne Unterkunft. Wird ein Tag dadurch länger oder hügeliger als gewünscht, steht das am Vorschlag.
+- [x] Oder den Abschnitt als Tag festlegen, mit dem Kalender neben dem Würfel. Die Nächte liegen genau an seinen Enden, auch ohne Unterkunft, zum Beispiel zum Zelten. Die Anzahl der Tage bleibt möglichst gleich: Nächte auf dem Abschnitt rücken an seine Enden, und wenn das nicht reicht, die davor und danach. Ruhetage ziehen mit um. Vorher steht dort, wie lang der Tag und seine Nachbarn werden und welche Unterkunft entfällt. Ein Tag hat mindestens 5 km.
+- [x] Eine hinzugefügte Unterkunft ersetzt die nächste Nacht ohne Unterkunft bis 10 km entlang der Route, sonst ist sie eine weitere Nacht
+- [x] Wird ein Rundkurs zur Mehrtagestour, ist sein Start auch das Ziel, und umgekehrt fällt dieses Ziel wieder weg. So bleibt die Route gleich.
 - [x] Jede dieser Änderungen ist ein Schritt für „Rückgängig“
 
 Rechenzeit, gemessen am 29.12.2026 auf dem Entwicklungsrechner für eine Strecke von etwa 300 km:
