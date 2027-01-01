@@ -62,7 +62,7 @@ public final class PoiPlaces {
 		String name = place.name() == null || place.name().equals(label(type)) || (type == PoiType.OTHER && place.name().equals(OLD_OTHER))
 			? null : place.name();
 		return new RememberedPoi(id, type, shorten(name), shorten(openingHours), website(place.website()),
-			place.position().lon(), place.position().lat());
+			false, false, place.position().lon(), place.position().lat());
 	}
 
 	private static PoiType typeOf(@Nullable String symbol) {

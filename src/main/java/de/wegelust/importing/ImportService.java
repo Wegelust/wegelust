@@ -165,7 +165,7 @@ public class ImportService {
 	/** Tours share places with the same id, but those of different files have nothing in common. */
 	private static RememberedPoi withUniqueId(RememberedPoi poi) {
 		return new RememberedPoi("gpx/" + UUID.randomUUID(), poi.type(), poi.name(), poi.openingHours(), poi.website(),
-			poi.lon(), poi.lat());
+			poi.bikeFriendly(), poi.tents(), poi.lon(), poi.lat());
 	}
 
 	/**

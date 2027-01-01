@@ -1612,7 +1612,8 @@ function insertPoi(poi) {
 }
 
 /** Without what depends on the route. */
-const storedPoi = ({ id, type, name, openingHours, website, lon, lat }) => ({ id, type, name, openingHours, website, lon, lat });
+const storedPoi = ({ id, type, name, openingHours, website, bikeFriendly, tents, lon, lat }) =>
+	({ id, type, name, openingHours, website, bikeFriendly, tents, lon, lat });
 
 function rememberPoi(poi) {
 	changePois([...pois, storedPoi(poi)]);

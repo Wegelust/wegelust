@@ -18,9 +18,11 @@ public interface PoiProvider {
 
 	/**
 	 * @param website an address that starts with http:// or https://
+	 * @param bikeFriendly whether it is certified to suit cyclists, false if nothing is known about that
+	 * @param tents whether it is a campsite that is known to have space for tents
 	 * @param radius of the area around the position that belongs to the place in meters, 0 if it is only a point
 	 */
 	record Place(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-				 @Nullable String website, Coordinate position, double radius) {
+				 @Nullable String website, boolean bikeFriendly, boolean tents, Coordinate position, double radius) {
 	}
 }

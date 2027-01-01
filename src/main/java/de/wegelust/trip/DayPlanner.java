@@ -163,7 +163,7 @@ class DayPlanner {
 	}
 
 	private static double nightCost(Poi lodging) {
-		return DETOUR_WEIGHT * lodging.distanceToRoute();
+		return DETOUR_WEIGHT * Lodgings.ratedDistance(lodging);
 	}
 
 	/** Between two lodgings, null is the start or the destination. */

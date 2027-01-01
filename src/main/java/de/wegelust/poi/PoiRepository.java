@@ -39,17 +39,19 @@ public class PoiRepository {
 	public void save(long userId, Collection<RememberedPoi> pois) {
 		for (RememberedPoi poi : pois) {
 			jdbc.sql("""
-					insert into poi (user_id, id, type, name, opening_hours, website, lon, lat)
-					values (:userId, :id, :type, :name, :openingHours, :website, :lon, :lat)
+					insert into poi (user_id, id, type, name, opening_hours, website, bike_friendly, tents, lon, lat)
+					values (:userId, :id, :type, :name, :openingHours, :website, :bikeFriendly, :tents, :lon, :lat)
 					on conflict (user_id, id) do update set type = excluded.type, name = excluded.name,
-					  opening_hours = excluded.opening_hours, website = excluded.website, lon = excluded.lon,
-					  lat = excluded.lat""")
+					  opening_hours = excluded.opening_hours, website = excluded.website,
+					  bike_friendly = excluded.bike_friendly, tents = excluded.tents, lon = excluded.lon, lat = excluded.lat""")
 				.param("userId", userId)
 				.param("id", poi.id())
 				.param("type", poi.type().name())
 				.param("name", poi.name())
 				.param("openingHours", poi.openingHours())
 				.param("website", poi.website())
+				.param("bikeFriendly", poi.bikeFriendly())
+				.param("tents", poi.tents())
 				.param("lon", poi.lon())
 				.param("lat", poi.lat())
 				.update();
@@ -60,7 +62,9 @@ public class PoiRepository {
 		if (ids.isEmpty()) {
 			return Map.of();
 		}
-		return jdbc.sql("select id, type, name, opening_hours, website, lon, lat from poi where user_id = :userId and id in (:ids)")
+		return jdbc.sql("""
+				select id, type, name, opening_hours, website, bike_friendly, tents, lon, lat
+				from poi where user_id = :userId and id in (:ids)""")
 			.param("userId", userId)
 			.param("ids", ids)
 			.query(RememberedPoi.class)

@@ -2950,6 +2950,11 @@ button.day__lodging-name[aria-pressed="true"] {
 	height: 0.875rem;
 }
 
+/* a ring, because the corners are for the badges */
+.marker--bike-friendly:not(.marker--stop, .marker--highlighted) {
+	outline: 3px solid var(--color-logo-heart);
+}
+
 .marker--night {
 	border-width: 3px;
 }

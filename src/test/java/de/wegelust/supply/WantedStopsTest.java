@@ -86,7 +86,7 @@ class WantedStopsTest {
 
 	/** On a route that leads straight to the north. */
 	private static Poi poi(PoiType type, double distanceFromStart, double distanceToRoute) {
-		return new Poi(type + "/" + distanceFromStart, type, null, null, null, 8, 49 + distanceFromStart / 111_195, false, distanceToRoute,
+		return new Poi(type + "/" + distanceFromStart, type, null, null, null, false, false, 8, 49 + distanceFromStart / 111_195, false, distanceToRoute,
 			distanceFromStart);
 	}
 }

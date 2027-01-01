@@ -76,7 +76,7 @@ class AccessTest {
 	private static final String PASSWORD = "ein langes Passwort";
 	private static final List<Coordinate> LINE = IntStream.rangeClosed(0, 25)
 		.mapToObj(i -> new Coordinate(8, 49 + i * 0.004)).toList();
-	private static final RememberedPoi BAKERY = new RememberedPoi("node/1", PoiType.BAKERY, "Annas Bäcker", null, null, 8, 49);
+	private static final RememberedPoi BAKERY = new RememberedPoi("node/1", PoiType.BAKERY, "Annas Bäcker", null, null, false, false, 8, 49);
 
 	/** Everything else needs a login. */
 	private static final Set<String> PUBLIC = Set.of("GET /anmelden", "/error", "GET /einladung/{token}", "POST /einladung/{token}",

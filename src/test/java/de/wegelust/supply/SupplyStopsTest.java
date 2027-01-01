@@ -50,6 +50,6 @@ class SupplyStopsTest {
 	}
 
 	private static Poi poi(double distanceFromStart, double distanceToRoute) {
-		return new Poi("node/" + distanceFromStart, PoiType.BAKERY, null, null, null, 8, 49, false, distanceToRoute, distanceFromStart);
+		return new Poi("node/" + distanceFromStart, PoiType.BAKERY, null, null, null, false, false, 8, 49, false, distanceToRoute, distanceFromStart);
 	}
 }

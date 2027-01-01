@@ -2,7 +2,7 @@ import { findPois, findPoisInArea } from "./api.js";
 import { element } from "./dom.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
-import { project } from "./line.js";
+import { distance as distanceBetween, project } from "./line.js";
 import { clusterPlaces, clusterZoom, SEPARATE_ZOOM } from "./place-clusters.js";
 import { animateDetails } from "./popup-details.js";
 import { panelMessage } from "./reachability.js";
@@ -61,10 +61,19 @@ export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 export const labelOf = (type) => TYPES[type].label;
 export const iconOf = (poi) => TYPES[poi.type].icon;
+/**
+ * Orders lodgings: those that suit cyclists first, then by `metersOf`. Campsites that are not known to have space for tents
+ * have to be closer than others. The same as on the server. Whatever offers lodgings has to use this, with what "close" means there.
+ */
+export function compareLodgings(metersOf) {
+	const rated = (poi) => metersOf(poi) + (poi.type === "CAMP_SITE" && !poi.tents && !poi.bikeFriendly ? 500 : 0);
+	return (a, b) => Boolean(b.bikeFriendly) - Boolean(a.bikeFriendly) || rated(a) - rated(b);
+}
 /** The name together with what it is. */
 export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
 /** `distance` tells how far away the place is, or how long the detour. */
-const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
+const detailOf = (poi, distance) => [TYPES[poi.type].label, poi.bikeFriendly && "fahrradfreundlich", poi.tents && "Zelte möglich", distance, poi.openingHours]
+	.filter(Boolean).join(", ");
 export const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
@@ -194,6 +203,12 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	function describe(poi) {
 		const content = element("div", "poi-popup");
 		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", TYPES[poi.type].label));
+		if (poi.bikeFriendly) {
+			content.append(element("span", "", "🚲 Als fahrradfreundlich ausgezeichnet"));
+		}
+		if (poi.tents) {
+			content.append(element("span", "", "Zelte möglich"));
+		}
 		if (poi.openingHours) {
 			content.append(element("span", "", poi.openingHours));
 		}
@@ -311,6 +326,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		pin.textContent = bundle ? bundleIcon(members) : iconOf(place);
 		pin.classList.toggle("marker--remembered", rememberedState(place) === true);
 		pin.classList.toggle("marker--bundle", members.length > 1);
+		pin.classList.toggle("marker--bike-friendly", members.some(({ bikeFriendly }) => bikeFriendly));
 		if (members.length > 1) {
 			pin.dataset.count = wholeNumber.format(members.length);
 		} else {
@@ -318,7 +334,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 		const kinds = [...new Set(members.map(({ type }) => labelOf(type)))].join(", ");
 		const others = members.length > 1 ? `, hier sind ${members.length} Orte` : "";
-		pin.setAttribute("aria-label", bundle ? `${members.length} Orte, heranzoomen: ${kinds}` : `${labelOf(place.type)}: ${nameOf(place)}${others}`);
+		pin.setAttribute("aria-label", bundle ? `${members.length} Orte, heranzoomen: ${kinds}` : `${labelOf(place.type)}: ${nameOf(place)}${place.bikeFriendly ? ", fahrradfreundlich" : ""}${others}`);
 	}
 
 	/** Combines places that are too close to each other at this zoom. Only what is on the map or next to it gets a marker. */
@@ -515,7 +531,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	/** The places of these types on the visible part of the map, called `name`. The closest ones to the clicked place are in the list. */
+	/**
+	 * The places of these types on the visible part of the map, called `name`. The closest ones to the clicked place are in the
+	 * list, after lodgings that suit cyclists.
+	 */
 	async function searchArea(types, name, { lng, lat }) {
 		clearSearch(inArea);
 		const current = new AbortController();
@@ -527,7 +546,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		try {
 			const result = await findPoisInArea({ ...routeMap.visibleArea(), center: [lng, lat], types }, current.signal);
 			showStatus(inArea, areaMessage(result));
-			inArea.found = result.pois;
+			inArea.found = result.pois.toSorted(compareLodgings((poi) => distanceBetween([poi.lon, poi.lat], [lng, lat])));
 			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
@@ -541,12 +560,14 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			return NO_PLACES;
 		}
 		const messages = [];
+		const listed = pois.some(({ bikeFriendly }) => bikeFriendly)
+			? `Hier stehen ${MAX_LISTED}, fahrradfreundliche zuerst, dann die nächsten zu deinem Klick.` : null;
 		if (pois.length === 0) {
 			messages.push("In diesem Ausschnitt gibt es nichts davon.");
 		} else if (more) {
-			messages.push(`Es gibt zu viele, die Karte zeigt nur die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick. Die ersten ${MAX_LISTED} stehen hier.`);
+			messages.push(`Es gibt zu viele, die Karte zeigt nur die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick. ${listed ?? `Die ersten ${MAX_LISTED} stehen hier.`}`);
 		} else if (pois.length > MAX_LISTED) {
-			messages.push(`${wholeNumber.format(pois.length)} auf der Karte. Die ${MAX_LISTED} nächsten zu deinem Klick stehen hier.`);
+			messages.push(`${wholeNumber.format(pois.length)} auf der Karte. ${listed ?? `Die ${MAX_LISTED} nächsten zu deinem Klick stehen hier.`}`);
 		}
 		if (coverage !== "ALL") {
 			messages.push("Für einen Teil des Ausschnitts gibt es noch keine Daten. Dort kann es trotzdem etwas geben.");

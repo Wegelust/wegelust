@@ -68,7 +68,8 @@ final class PlaceReader {
 		Coordinate min = new Coordinate(bounds.west, bounds.south);
 		Coordinate max = new Coordinate(bounds.east, bounds.north);
 		return new Place(tags.tags().get("@type") + "/" + tags.tags().get("@id"), type, tags.name(), tags.openingHours(),
-			tags.website(), new Coordinate((min.lon() + max.lon()) / 2, (min.lat() + max.lat()) / 2), Geo.distance(min, max) / 2);
+			tags.website(), tags.bikeFriendly(), tags.tents(),
+			new Coordinate((min.lon() + max.lon()) / 2, (min.lat() + max.lat()) / 2), Geo.distance(min, max) / 2);
 	}
 
 	private static final class Bounds {

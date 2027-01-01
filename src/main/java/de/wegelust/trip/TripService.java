@@ -487,8 +487,8 @@ public class TripService {
 	}
 
 	private static Poi moved(Poi poi, double meters) {
-		return new Poi(poi.id(), poi.type(), poi.name(), poi.openingHours(), poi.website(), poi.lon(), poi.lat(), poi.area(),
-			poi.distanceToRoute(), poi.distanceFromStart() + meters);
+		return new Poi(poi.id(), poi.type(), poi.name(), poi.openingHours(), poi.website(), poi.bikeFriendly(), poi.tents(),
+			poi.lon(), poi.lat(), poi.area(), poi.distanceToRoute(), poi.distanceFromStart() + meters);
 	}
 
 	/** @param position on the way, in meters from the start */

@@ -64,6 +64,7 @@ public class PoiService {
 		List<PoiProvider.Place> places = provider.findIn(area, types, center, MAX_IN_AREA + 1);
 		List<AreaPoi> pois = places.stream().limit(MAX_IN_AREA)
 			.map(place -> new AreaPoi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+				place.bikeFriendly(), place.tents(),
 				place.position().lon(), place.position().lat(), place.radius() > 0))
 			.toList();
 		return new AreaResult(pois, places.size() > MAX_IN_AREA, coverage(area));
@@ -130,6 +131,7 @@ public class PoiService {
 
 		Poi toPoi(double offset) {
 			return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+				place.bikeFriendly(), place.tents(),
 				place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(),
 				offset + projection.along());
 		}
@@ -140,16 +142,16 @@ public class PoiService {
 	}
 
 	public record Poi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-					  @Nullable String website, double lon, double lat, boolean area, double distanceToRoute, double distanceFromStart) {
+					  @Nullable String website, boolean bikeFriendly, boolean tents, double lon, double lat, boolean area, double distanceToRoute, double distanceFromStart) {
 
 		public Poi at(double newDistanceFromStart) {
-			return new Poi(id, type, name, openingHours, website, lon, lat, area, 0, newDistanceFromStart);
+			return new Poi(id, type, name, openingHours, website, bikeFriendly, tents, lon, lat, area, 0, newDistanceFromStart);
 		}
 	}
 
 	/** A place that was found without a route. */
 	public record AreaPoi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-						  @Nullable String website, double lon, double lat, boolean area) {
+						  @Nullable String website, boolean bikeFriendly, boolean tents, double lon, double lat, boolean area) {
 	}
 
 	/** For how much of an area there is data. */

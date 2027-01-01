@@ -76,7 +76,7 @@ class ImportLimitsTest {
 	}
 
 	private static RememberedPoi place(String id) {
-		return new RememberedPoi(id, PoiType.HOTEL, id, null, null, 8, 49);
+		return new RememberedPoi(id, PoiType.HOTEL, id, null, null, false, false, 8, 49);
 	}
 
 	private long tour(List<RememberedPoi> remembered, RememberedPoi night) {

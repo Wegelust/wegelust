@@ -1,5 +1,5 @@
 import { element } from "./dom.js";
-import { iconOf } from "./pois.js";
+import { compareLodgings, iconOf } from "./pois.js";
 import { createSidePanel } from "./side-panel.js";
 import { makeMovable } from "./stop-handle.js";
 
@@ -10,7 +10,7 @@ const NEAR_METERS = 10_000;
 const ANY_ICON = "🛏️";
 
 /**
- * The closest lodgings to the night, in the order of the route. If there is none near it, the last one before and the first one
+ * The closest lodgings to the night and all those near it that suit cyclists, in the order of the route. If there is none near it, the last one before and the first one
  * after it. `found` has to be in the order of the route.
  */
 function offersFor(found, meters) {
@@ -22,7 +22,7 @@ function offersFor(found, meters) {
 			offers: [found.findLast((poi) => poi.distanceFromStart < meters), found.find((poi) => poi.distanceFromStart > meters)].filter(Boolean),
 		};
 	}
-	const closest = new Set(near.toSorted((a, b) => away(a) - away(b)).slice(0, MAX_OFFERED));
+	const closest = new Set(near.toSorted(compareLodgings(away)).slice(0, MAX_OFFERED));
 	return { isNear: true, offers: near.filter((poi) => closest.has(poi)) };
 }
 

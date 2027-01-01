@@ -1,12 +1,13 @@
 import { findPois } from "./api.js";
 import { cumulativeAscents } from "./days.js";
 import { distance, indexAt } from "./line.js";
+import { compareLodgings } from "./pois.js";
 
 /** An alternative is at most this far away from the lodging, as on the server. */
 const ALTERNATIVE_METERS = 5000;
 /** The next lodging is at least this far away, otherwise a step would hardly change the day. */
 const MIN_STEP = 5000;
-/** Of the lodgings this close behind each other the one closest to the route is offered. */
+/** Of the lodgings this close behind each other one that suits cyclists is offered, or else the one closest to the route. */
 const SAME_TOWN = 2000;
 /** The same lodging is sometimes mapped twice, as a building and as its entrance. */
 const SAME_PLACE = 300;
@@ -50,18 +51,14 @@ export function createTripLodgings(onChange) {
 	const isSame = (a, b) => a.id === b.id
 		|| (a.name && a.name.toLowerCase() === b.name?.toLowerCase() && distance(place(a), place(b)) < SAME_PLACE);
 
-	function nearby(lodging) {
-		return lodgings.filter((other) => !isSame(other, lodging))
-			.map((poi) => ({ poi, meters: distance(place(poi), place(lodging)) }))
-			.filter(({ meters }) => meters <= ALTERNATIVE_METERS)
-			.sort((a, b) => a.meters - b.meters);
-	}
+	const nearby = (lodging) => lodgings.filter((other) => !isSame(other, lodging)
+		&& distance(place(other), place(lodging)) <= ALTERNATIVE_METERS);
 
 	/** Those where a night may be moved to: close to the route, and with an alternative. */
 	const suitable = (from, to) => lodgings.filter((poi) => poi.distanceToRoute <= options.maxDistanceMeters
 		&& poi.distanceFromStart >= from && poi.distanceFromStart <= to && nearby(poi).length > 0);
 
-	const closestToRoute = (pois) => pois.reduce((a, b) => (b.distanceToRoute < a.distanceToRoute ? b : a));
+	const best = (pois) => pois.toSorted(compareLodgings(({ distanceToRoute }) => distanceToRoute))[0];
 
 	async function load() {
 		const current = new AbortController();
@@ -108,19 +105,31 @@ export function createTripLodgings(onChange) {
 		state: () => state,
 		/** Whether data about places is missing somewhere between two distances from the start. */
 		isIncomplete: (from, to) => uncovered.some((part) => part.from <= to && part.to >= from),
-		/** The closest other lodging as `poi`, with the distance in `meters`. Undefined if there is none. */
-		alternative: (lodging) => nearby(lodging)[0],
+		/** The best other lodging nearby as `poi`, with the distance in `meters`. Undefined if there is none. */
+		alternative(lodging) {
+			const metersTo = (poi) => distance(place(poi), place(lodging));
+			const [poi] = nearby(lodging).sort(compareLodgings(metersTo));
+			return poi && { poi, meters: metersTo(poi) };
+		},
 		/** The next lodging in the direction, 1 or -1, between two distances from the start. Undefined if there is none. */
 		next(position, direction, from, to) {
 			const candidates = direction > 0 ? suitable(Math.max(from, position + MIN_STEP), to)
 				: suitable(from, Math.min(to, position - MIN_STEP)).reverse();
 			const [first] = candidates;
-			return first && closestToRoute(candidates.filter((poi) =>
+			return first && best(candidates.filter((poi) =>
 				Math.abs(poi.distanceFromStart - first.distanceFromStart) < SAME_TOWN));
 		},
-		/** The lodging closest to the position, between two distances from the start. Undefined if there is none. */
-		nearest: (position, from, to) => suitable(from, to)
-			.toSorted((a, b) => Math.abs(a.distanceFromStart - position) - Math.abs(b.distanceFromStart - position))[0],
+		/**
+		 * The lodging closest to the position, or one in the same town that suits cyclists, between two distances from the start.
+		 * Undefined if there is none.
+		 */
+		nearest(position, from, to) {
+			const away = (poi) => Math.abs(poi.distanceFromStart - position);
+			const candidates = suitable(from, to).toSorted((a, b) => away(a) - away(b));
+			const [first] = candidates;
+			return candidates.filter((poi) => Math.abs(poi.distanceFromStart - first.distanceFromStart) < SAME_TOWN)
+				.sort(compareLodgings(away))[0];
+		},
 		ascentBetween: (from, to) => ascents[indexAt(route.distances, to)] - ascents[indexAt(route.distances, from)],
 	};
 }

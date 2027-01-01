@@ -28,6 +28,17 @@ class PlaceReaderTest {
 	}
 
 	@Test
+	void readsWhatSuitsCyclists() {
+		assertThat(reader.read("""
+			{"type":"Feature","geometry":{"type":"Point","coordinates":[8,49]},
+			 "properties":{"@type":"node","@id":7,"tourism":"camp_site","tents":"yes","bettundbike":"yes"}}"""))
+			.singleElement().satisfies(place -> {
+				assertThat(place.bikeFriendly()).isTrue();
+				assertThat(place.tents()).isTrue();
+			});
+	}
+
+	@Test
 	void readsAnArea() {
 		assertThat(reader.read("""
 			{"type":"Feature","geometry":{"type":"MultiPolygon","coordinates":[[[[7.999,48.999],[8.001,48.999],[8.001,49.001],[7.999,48.999]]]]},

@@ -90,7 +90,7 @@ class WebIntegrationTest {
 		 "waypoints": [{"lon": 8.0, "lat": 49.0}, {"lon": 8.0, "lat": 49.1, "poiId": "node/2"}],
 		 "waypointPois": [{"id": "node/2", "type": "BAKERY", "name": "Bäcker", "lon": 8.0, "lat": 49.1}],
 		 "pois": [{"id": "node/1", "type": "CEMETERY", "name": null, "openingHours": null,
-		  "website": "https://friedhof.example", "lon": 8.01, "lat": 49.05}]}""";
+		  "website": "https://friedhof.example", "bikeFriendly": true, "tents": true, "lon": 8.01, "lat": 49.05}]}""";
 
 	private static final String SUGGESTION_REQUEST = """
 		{"start": {"lon": 8.4, "lat": 49.0}, "profile": "ROAD_QUIET", "distanceMeters": %d,
@@ -269,6 +269,9 @@ class WebIntegrationTest {
 			.andExpect(jsonPath("$.waypointPois[0].type").value("BAKERY"))
 			.andExpect(jsonPath("$.pois[0].id").value("node/1"))
 			.andExpect(jsonPath("$.pois[0].website").value("https://friedhof.example"))
+			.andExpect(jsonPath("$.pois[0].bikeFriendly").value(true))
+			.andExpect(jsonPath("$.pois[0].tents").value(true))
+			.andExpect(jsonPath("$.waypointPois[0].bikeFriendly").value(false))
 			.andExpect(jsonPath("$.coordinates", hasSize(2)));
 
 		mvc.perform(put("/api/tours/1").contentType(MediaType.APPLICATION_JSON).content(TOUR.formatted("Albtal: Runde", "ROUND_TRIP")))
@@ -969,7 +972,7 @@ class WebIntegrationTest {
 	@Test
 	void findsPois() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
-			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, false, false, new Coordinate(8.001, 49.05), 0)));
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
@@ -982,7 +985,7 @@ class WebIntegrationTest {
 	void findsPlacesInAnArea() throws Exception {
 		when(poiCoverage.covers(any())).thenReturn(true);
 		when(poiProvider.findIn(any(), any(), any(), anyInt())).thenReturn(List.of(
-			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, false, false, new Coordinate(8.001, 49.05), 0)));
 		String request = """
 			{"west": 8, "south": %s, "east": 8.1, "north": 49.1, "center": [8, 49], "types": ["BAKERY"]}""";
 
@@ -1010,7 +1013,7 @@ class WebIntegrationTest {
 	void leadsSuggestedRoundTripsToTheirSupplies() throws Exception {
 		// a bakery at every place that is searched
 		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
-			.map(point -> new PoiProvider.Place("node/" + point.hashCode(), PoiType.BAKERY, "Backstube", null, null, point, 0))
+			.map(point -> new PoiProvider.Place("node/" + point.hashCode(), PoiType.BAKERY, "Backstube", null, null, false, false, point, 0))
 			.toList());
 		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
 			.when(routing).route(any(), any(), any());
@@ -1031,7 +1034,7 @@ class WebIntegrationTest {
 		// two lodgings every kilometer or so
 		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
 			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
-				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+				PoiType.HOTEL, "Hotel " + i, null, null, false, false, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
 			.toList());
 		doAnswer(call -> new RoutingProvider.Leg(between(call.getArgument(0), call.getArgument(1)), 12))
 			.when(routing).route(any(), any(), any());
@@ -1052,7 +1055,7 @@ class WebIntegrationTest {
 	void suggestsTripsThatApproachTheLimits() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenAnswer(call -> call.<List<Coordinate>>getArgument(0).stream()
 			.flatMap(point -> IntStream.range(0, 2).mapToObj(i -> new PoiProvider.Place("node/" + i + point.hashCode(),
-				PoiType.HOTEL, "Hotel " + i, null, null, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
+				PoiType.HOTEL, "Hotel " + i, null, null, false, false, new Coordinate(point.lon() + i * 0.01, point.lat()), 0)))
 			.toList());
 		// a plain with hills in the east
 		doAnswer(call -> {
