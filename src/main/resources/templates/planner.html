@@ -1106,6 +1106,13 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="message" id="section-dice-status" role="status" hidden></p>
 	</form>
 	<form class="section-dice__form" id="section-day-form" tabindex="-1" aria-label="Abschnitt als Tag festlegen" hidden>
+		<fieldset class="section-day__choice" id="section-day-choice">
+			<legend class="visually-hidden">Was mit den anderen Nächten geschieht</legend>
+			<div class="switch__options">
+				<label class="switch__option"><input type="radio" name="section-day" value="ADD" checked><span>Neuer Tag</span></label>
+				<label class="switch__option"><input type="radio" name="section-day" value="MOVE"><span>Nächte verschieben</span></label>
+			</div>
+		</fieldset>
 		<div class="section-day" id="section-day-preview" role="status"></div>
 		<button class="button" type="submit">Als Tag festlegen</button>
 	</form>

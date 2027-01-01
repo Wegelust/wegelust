@@ -13,14 +13,14 @@ const MAX_NIGHTS = 30;
 const SAME_LENGTH = 1000;
 
 /**
- * Makes a day of a section. Its ends become nights, exactly there. The trip keeps its number of days if possible: nights on
- * the section move to its ends, and if there are not enough of them those before and after it. Further ones on the section
- * are left out. Days of rest move with their night.
+ * Makes a day of a section. Its ends become nights, exactly there, and nights on the section move to them or are left out.
+ * The others stay where they are. With `isMoving` the trip keeps its number of days if possible instead: if there are not
+ * enough nights on the section, those before and after it move to its ends. Days of rest move with their night.
  *
  * The result has the new `waypoints`, where they are on the current route as `distances`, and the indexes of the previous
  * waypoints that are `removed`. It is null if the section is too short, and nothing is `changed` if it already is a day.
  */
-export function makeDay(waypoints, route, section) {
+export function makeDay(waypoints, route, section, isMoving = false) {
 	const { waypointDistances } = route;
 	const total = waypointDistances.at(-1);
 	// nobody wants a day of some kilometers before or after it
@@ -46,7 +46,7 @@ export function makeDay(waypoints, route, section) {
 	const before = isOpen(start) ? others.findLast(({ meters }) => meters < first) : undefined;
 	const after = isOpen(end) ? others.find(({ meters }) => meters > last) : undefined;
 	const gap = (night) => (night === before ? from - night.meters : night.meters - to);
-	const outside = [before, after].filter(Boolean).sort((a, b) => gap(a) - gap(b))
+	const outside = !isMoving ? [] : [before, after].filter(Boolean).sort((a, b) => gap(a) - gap(b))
 		.slice(0, Math.max(0, open.length - inside.length));
 	const moved = [...inside, ...outside].sort((a, b) => a.meters - b.meters);
 
@@ -78,13 +78,18 @@ export function makeDay(waypoints, route, section) {
 
 /**
  * The form above the selected section of a trip, which tells what happens to the days if the section becomes one of them.
+ * Whether the nights next to it move can be chosen, if that makes a difference.
  * `onApply` receives the changed waypoints and the index of the new day.
  */
 export function createSectionDay({ onApply }) {
 	const form = document.querySelector("#section-day-form");
 	const preview = document.querySelector("#section-day-preview");
 	const button = form.querySelector("[type=submit]");
-	let result = null;
+	const choice = document.querySelector("#section-day-choice");
+	/** What can be chosen, each with its `value`, its `box` in the preview, the `waypoints` and the `index` of the new day. */
+	let variants = [];
+
+	const chosen = () => variants.find(({ value }) => value === form.elements["section-day"].value) ?? variants[0];
 
 	function dayLine({ number, distanceMeters, ascentMeters }, limits, tag) {
 		const line = element(tag, "section-day__line");
@@ -96,41 +101,78 @@ export function createSectionDay({ onApply }) {
 		return line;
 	}
 
-	form.addEventListener("submit", (event) => {
-		event.preventDefault();
-		if (result) {
-			onApply(result.waypoints, result.index);
-		}
-	});
-
-	return {
-		/** `ascentBetween` tells the ascent between two distances from the start, and `nameAt` the name of a waypoint. */
-		show({ waypoints, route, section, limits, ascentBetween, nameAt }) {
-			const made = makeDay(waypoints, route, section);
-			result = null;
-			button.disabled = !made?.changed;
-			if (!made?.changed) {
-				preview.replaceChildren(element("p", "", made ? "Dieser Abschnitt ist schon ein Tag." : `Ein Tag ist mindestens ${MIN_DAY / 1000} km lang.`));
-				return;
-			}
-			const { distances, removed } = made;
-			const previous = daysOf(waypoints, route);
-			const days = daysOf(made.waypoints, {
-				waypointDistances: distances, legAscents: distances.slice(1).map((meters, index) => ascentBetween(distances[index], meters)),
-			});
-			const middle = (made.from + made.to) / 2;
-			const index = days.findIndex(({ to }) => to > middle);
-			result = { waypoints: made.waypoints, index };
-			const isNew = (day) => day && !previous.some(({ from, to }) =>
-				Math.abs(from - day.from) < SAME_LENGTH && Math.abs(to - day.to) < SAME_LENGTH);
-			const lodgings = removed.filter((at) => waypoints[at].poiId || waypoints[at].label).map(nameAt);
-			const [count, previousCount] = [days, previous].map(describeDays);
-			preview.replaceChildren(
+	/** The lines that tell what changes, and the index of the new day. */
+	function describe(made, { waypoints, route, limits, ascentBetween, nameAt }) {
+		const { distances, removed } = made;
+		const previous = daysOf(waypoints, route);
+		const days = daysOf(made.waypoints, {
+			waypointDistances: distances, legAscents: distances.slice(1).map((meters, index) => ascentBetween(distances[index], meters)),
+		});
+		const middle = (made.from + made.to) / 2;
+		const index = days.findIndex(({ to }) => to > middle);
+		const isNew = (day) => day && !previous.some(({ from, to }) =>
+			Math.abs(from - day.from) < SAME_LENGTH && Math.abs(to - day.to) < SAME_LENGTH);
+		const lodgings = removed.filter((at) => waypoints[at].poiId || waypoints[at].label).map(nameAt);
+		const [count, previousCount] = [days, previous].map(describeDays);
+		return {
+			index,
+			lines: [
 				...[days[index - 1], days[index], days[index + 1]].filter((day) => day === days[index] || isNew(day))
 					.map((day) => dayLine(day, limits, day === days[index] ? "strong" : "p")),
 				...(count === previousCount ? [] : [element("p", "", `Insgesamt ${count} statt ${previousCount}`)]),
 				...(lodgings.length === 0 ? [] : [element("p", "", `Entfällt: ${lodgings.join(", ")}`)]),
-			);
+			],
+		};
+	}
+
+	function createVariant(value, made, hint, plan) {
+		const box = element("div", "section-day__variant");
+		if (hint) {
+			box.append(element("p", "hint", hint));
+		}
+		if (!made?.changed) {
+			box.append(element("p", "", made ? "Dieser Abschnitt ist schon ein Tag." : `Ein Tag ist mindestens ${MIN_DAY / 1000} km lang.`));
+			return { value, box, waypoints: null };
+		}
+		const { index, lines } = describe(made, plan);
+		box.append(...lines);
+		return { value, box, waypoints: made.waypoints, index };
+	}
+
+	/** The others stay invisible in the same place, so that the form keeps its height. */
+	function showChosen() {
+		const current = chosen();
+		variants.forEach((variant) => variant.box.classList.toggle("section-day__variant--hidden", variant !== current));
+		button.disabled = !current.waypoints;
+	}
+
+	choice.addEventListener("change", showChosen);
+	form.addEventListener("submit", (event) => {
+		event.preventDefault();
+		const { waypoints, index } = chosen();
+		if (waypoints) {
+			onApply(waypoints, index);
+		}
+	});
+
+	return {
+		/**
+		 * Shows the form for the `section` of a `route` through `waypoints`, with the `limits` of each day or null.
+		 * `ascentBetween` tells the ascent between two distances from the start, and `nameAt` the name of a
+		 * waypoint.
+		 */
+		show(plan) {
+			const { waypoints, route, section } = plan;
+			const [added, moved] = [false, true].map((isMoving) => makeDay(waypoints, route, section, isMoving));
+			const hasChoice = JSON.stringify(added?.waypoints) !== JSON.stringify(moved?.waypoints);
+			variants = !hasChoice ? [createVariant("ADD", added, null, plan)] : [
+				createVariant("ADD", added, "Andere Nächte bleiben, wo sie sind", plan),
+				createVariant("MOVE", moved, "Die Anzahl der Tage bleibt möglichst gleich", plan),
+			];
+			choice.hidden = !hasChoice;
+			form.elements["section-day"].value = "ADD";
+			preview.replaceChildren(...variants.map(({ box }) => box));
+			showChosen();
 		},
 	};
 }

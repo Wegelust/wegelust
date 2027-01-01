@@ -3980,7 +3980,7 @@ button.line-label {
 }
 
 .section-dice:has(#section-day-form:not([hidden])) {
-	--half-width: 8.5rem;
+	--half-width: 10.75rem;
 }
 
 .section-dice[hidden], .section-dice [hidden] {
@@ -4019,10 +4019,30 @@ button.line-label {
 	box-shadow: var(--shadow-floating);
 }
 
+/* both options are equally wide */
+.section-day__choice .switch__option {
+	flex: 1 1 0;
+}
+
+/* The previews of both options are in the same place, so the height does not change with the choice. */
 .section-day {
 	display: grid;
-	gap: var(--space-1);
 	font-size: var(--font-size-s);
+}
+
+.section-day__variant {
+	display: grid;
+	grid-area: 1 / 1;
+	align-content: start;
+	gap: var(--space-1);
+}
+
+.section-day__variant > .hint {
+	margin-bottom: var(--space-1);
+}
+
+.section-day__variant--hidden {
+	visibility: hidden;
 }
 
 /* points to the section */
