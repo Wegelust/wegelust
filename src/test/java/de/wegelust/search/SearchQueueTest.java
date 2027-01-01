@@ -70,7 +70,7 @@ class SearchQueueTest {
 		finish.countDown();
 
 		assertThat(second.get()).isEqualTo("b");
-		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "displaced").timer().count()).isEqualTo(1);
+		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "displaced").tag("who", "demo").timer().count()).isEqualTo(1);
 	}
 
 	@Test

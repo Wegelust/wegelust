@@ -1,5 +1,6 @@
 package de.wegelust.search;
 
+import de.wegelust.usage.Usage;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -88,7 +89,7 @@ public class SearchQueue {
 			outcome = "stopped";
 			throw e;
 		} finally {
-			metrics.timer("wegelust.search.duration", "outcome", outcome).record(search.elapsed());
+			metrics.timer("wegelust.search.duration", "outcome", outcome, "who", Usage.who(demo)).record(search.elapsed());
 			lock.lock();
 			try {
 				running = null;
@@ -111,7 +112,7 @@ public class SearchQueue {
 				others++;
 			}
 			if (others > MAX_WAITING || search.isDemo() && waiting.stream().anyMatch(Search::isDemo)) {
-				metrics.counter("wegelust.search.rejected").increment();
+				metrics.counter("wegelust.search.rejected", "who", Usage.who(search.isDemo())).increment();
 				throw new SearchQueueFullException();
 			}
 		}

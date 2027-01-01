@@ -16,6 +16,7 @@ import de.wegelust.routing.RouteService;
 import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.tour.Tour;
+import de.wegelust.usage.Usage;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.constraints.NotNull;
@@ -48,15 +49,17 @@ class RouteApiController {
 	private final RouteLimit limit;
 	private final LineAnalysis analyses;
 	private final HeatmapService heatmap;
+	private final Usage usage;
 
 	RouteApiController(RouteService routes, RouteFollower follower, OwnLines own, RouteLimit limit,
-					   LineAnalysis analyses, HeatmapService heatmap) {
+					   LineAnalysis analyses, HeatmapService heatmap, Usage usage) {
 		this.routes = routes;
 		this.follower = follower;
 		this.own = own;
 		this.limit = limit;
 		this.analyses = analyses;
 		this.heatmap = heatmap;
+		this.usage = usage;
 	}
 
 	@PostMapping("/routes")
@@ -64,6 +67,7 @@ class RouteApiController {
 		Route route = limit.calculate(user, session.getId(), request.id(), stopped -> user.isDemo()
 			? routes.calculateForDemo(request.waypoints(), request.mode(), request.profile(), stopped)
 			: routes.calculate(request.waypoints(), request.mode(), request.profile(), stopped));
+		usage.routeCalculated(user.isDemo());
 		LineAnalysis.Result analysis = analyses.of(user, route.coordinates());
 		RiddenWays ridden = heatmap.riddenWays(user.id());
 		return new RouteResponse(LineJson.toArrays(route.coordinates()), route.distanceMeters(), route.ascentMeters(),

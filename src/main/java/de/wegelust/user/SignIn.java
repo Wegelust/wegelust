@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import de.wegelust.usage.Usage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.jspecify.annotations.Nullable;
@@ -20,11 +21,13 @@ import java.util.Collection;
 public class SignIn {
 
 	private final UserRepository users;
+	private final Usage usage;
 	private final CookieRequestCache requested;
 	private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-	SignIn(UserRepository users, CookieRequestCache requested) {
+	SignIn(UserRepository users, CookieRequestCache requested, Usage usage) {
 		this.users = users;
+		this.usage = usage;
 		this.requested = requested;
 	}
 
@@ -44,6 +47,7 @@ public class SignIn {
 		SecurityContextHolder.setContext(context);
 		contexts.saveContext(context, request, response);
 		users.loggedIn(user.id());
+		usage.signedIn(user.isDemo());
 	}
 
 	/** The session goes on with the new password, which the user has just chosen. */

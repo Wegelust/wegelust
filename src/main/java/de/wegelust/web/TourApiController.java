@@ -18,6 +18,7 @@ import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.tour.TourSummary;
+import de.wegelust.usage.Usage;
 import de.wegelust.user.SignedInUser;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.constraints.DecimalMax;
@@ -62,10 +63,11 @@ class TourApiController {
 	private final SurfaceQueue surfaces;
 	private final StorageUsage storage;
 	private final RouteLimit limit;
+	private final Usage usage;
 	private final LineAnalysis analyses;
 
 	TourApiController(TourRepository tours, OwnLines own, TourOverviewService overview, RouteService routes,
-					  SurfaceQueue surfaces, StorageUsage storage, RouteLimit limit, LineAnalysis analyses) {
+					  SurfaceQueue surfaces, StorageUsage storage, RouteLimit limit, LineAnalysis analyses, Usage usage) {
 		this.tours = tours;
 		this.own = own;
 		this.overview = overview;
@@ -74,6 +76,7 @@ class TourApiController {
 		this.storage = storage;
 		this.limit = limit;
 		this.analyses = analyses;
+		this.usage = usage;
 	}
 
 	@GetMapping("/tours/{id}")
@@ -119,7 +122,9 @@ class TourApiController {
 	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, HttpSession session, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
 		storage.check(user.id());
-		return Map.of("id", tours.insert(user.id(), plan(user, session, request)));
+		long id = tours.insert(user.id(), plan(user, session, request));
+		usage.tourSaved(user.isDemo());
+		return Map.of("id", id);
 	}
 
 	/** A prepared tour of the demo account stays as it is, the result is another one. */

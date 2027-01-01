@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import de.wegelust.usage.Usage;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -100,7 +101,7 @@ class SecurityConfiguration {
 	}
 
 	@Bean
-	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested) {
+	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested, Usage usage) {
 		SavedRequestAwareAuthenticationSuccessHandler toRequested = new SavedRequestAwareAuthenticationSuccessHandler();
 		toRequested.setRequestCache(requested);
 		String[] invited = {Role.ADMIN.name(), Role.USER.name()};
@@ -141,7 +142,9 @@ class SecurityConfiguration {
 							return;
 						}
 					}
-					users.loggedIn(((SignedInUser) authentication.getPrincipal()).id());
+					SignedInUser user = (SignedInUser) authentication.getPrincipal();
+					users.loggedIn(user.id());
+					usage.signedIn(user.isDemo());
 					toRequested.onAuthenticationSuccess(request, response, authentication);
 				})
 				.failureHandler((request, response, e) -> response.sendRedirect(request.getContextPath() + "/anmelden?"

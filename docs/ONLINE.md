@@ -396,6 +396,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [x] Basic Auth abschalten (29.12.2026, auf Wunsch von Benjamin vor den übrigen Prüfungen)
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
+- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen
 - [x] Metriken der Anwendung auf Port 8081, nur im Docker-Netz `wegelust-metrics` für das private Repository `wegelust-ops`
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
