@@ -181,21 +181,22 @@ Mit dem Profil `dev` läuft `osmium` in einem Container (Dienst `osmium` in `com
 
 #### Suche nach Adressen und Orten
 
-Start, Ziel und Zwischenziele lassen sich beim Planen suchen: Adressen, Straßen, Gebäude, Orte, Berge, Postleitzahlen und Koordinaten wie `49.4797, 8.4699`. Eine neue Planung beginnt am eigenen Standort, wenn der Browser ihn schon freigegeben hat, sonst am Zuhause. Bevor man tippt, stehen dort das Zuhause und häufige Starts oder Ziele. Wegelust erkennt sie aus den Fahrten des letzten Jahres: Zuhause ist, wo von den letzten 30 Tagen mit Fahrten mehr als die Hälfte beginnt und auch endet, ab 10 solchen Tagen. Unter „Einstellungen > Touren“ lässt es sich eintragen oder ändern. Was dort eingetragen ist, gilt immer. Beginnen die Fahrten später meist woanders, fragt Wegelust einmal, ob das das neue Zuhause ist. In einer Tour steht nur der Name der Straße. Unter den Treffern steht, in welchem Bereich gesucht wird. Dafür läuft [Photon](https://github.com/komoot/photon) als eigener Dienst. Seine Datenbank für Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass baut ein Skript:
+Start, Ziel und Zwischenziele lassen sich beim Planen suchen: Adressen, Straßen, Gebäude, Orte, Berge, Postleitzahlen und Koordinaten wie `49.4797, 8.4699`. Eine neue Planung beginnt am eigenen Standort, wenn der Browser ihn schon freigegeben hat, sonst am Zuhause. Bevor man tippt, stehen dort das Zuhause und häufige Starts oder Ziele. Wegelust erkennt sie aus den Fahrten des letzten Jahres: Zuhause ist, wo von den letzten 30 Tagen mit Fahrten mehr als die Hälfte beginnt und auch endet, ab 10 solchen Tagen. Unter „Einstellungen > Touren“ lässt es sich eintragen oder ändern. Was dort eingetragen ist, gilt immer. Beginnen die Fahrten später meist woanders, fragt Wegelust einmal, ob das das neue Zuhause ist. In einer Tour steht nur der Name der Straße. Unter den Treffern steht, in welchem Bereich gesucht wird. Dafür läuft [Photon](https://github.com/komoot/photon) als eigener Dienst. Seine Datenbank baut ein Skript, für genau die Regionen, die in der Verwaltung stehen:
 
 ```shell
-brew install zstd ripgrep
+brew install zstd
 scripts/build-search-data.sh
 docker compose up -d photon
 ```
 
-Das dauert etwa eine Stunde und braucht vorübergehend bis zu 25 GB, danach bleiben 11 GB in `data/photon`. Ohne diese Daten sagt das Suchfeld, dass die Suche nicht erreichbar ist. Alles andere funktioniert.
+Die Datenbank von Wegelust muss dabei laufen, denn dort stehen die Regionen. Wie lange es dauert, hängt von ihnen ab: Für Deutschland, Österreich, die Schweiz und das Elsass sind es etwa eine Stunde und vorübergehend bis zu 25 GB, danach bleiben 11 GB in `data/photon`. Geladen werden immer ganze Länder, auch für eine kleine Region. Ohne diese Daten sagt das Suchfeld, dass die Suche nicht erreichbar ist. Alles andere funktioniert.
 
-Die Daten werden nicht von selbst neuer, das Skript soll einmal im Monat laufen. Danach muss Photon neu starten, sonst nutzt es weiter die alten: `docker compose restart photon`. Wie sie auf den Server kommen, steht in [docs/ONLINE.md](docs/ONLINE.md#daten-für-die-suche-nach-orten). Sind sie älter als zwei Monate, erscheint in der Verwaltung ein Hinweis.
+Die Daten werden nicht von selbst neuer, das Skript soll einmal im Monat laufen. Läuft Photon auf diesem Rechner, startet das Skript es danach neu. Die vorige Datenbank löscht es. Wie sie auf den Server kommen, steht in [docs/ONLINE.md](docs/ONLINE.md#daten-für-die-suche-nach-orten). Sind sie älter als zwei Monate oder fehlt ihnen eine Region, erscheint in der Verwaltung ein Hinweis.
 
 | Umgebungsvariable | Standard | Bedeutung |
 |---|---|---|
 | `WEGELUST_GEOCODING_URL` | `http://localhost:2322` | Adresse von Photon |
+| `WEGELUST_GEOCODING_DIRECTORY` | `data/photon` | Verzeichnis mit seinen Daten, nur um zu zeigen, für welche Regionen sie gelten |
 
 #### Satellitenbilder
 

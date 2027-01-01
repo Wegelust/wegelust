@@ -6,7 +6,8 @@
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}" th:data-shares="${hasShares}">
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}" th:data-shares="${hasShares}"
+	  th:data-search-area="${searchNames}">
 <div class="planner__map" id="map"></div>
 
 <div class="planner__nav" id="navigation">
@@ -309,7 +310,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.75 16 5v4.5c0 3.7-2.4 6.4-6 7.75-3.6-1.35-6-4.05-6-7.75V5z"/><path d="m7.5 9.75 1.9 1.9 3.35-3.4"/></svg>
 		<span class="group__title">Verwaltung</span>
 		<span class="hint">Nutzer, Regionen, Karten</span>
-		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null || searchOutdated}" th:title="${warning ?: 'Die Daten für die Suche nach Orten sind veraltet.'}">Hinweis</span></span>
+		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null || searchNotice != null}" th:title="${warning ?: searchNotice}">Hinweis</span></span>
 	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
@@ -533,7 +534,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<p class="message message--error" id="coverage-error" role="alert" hidden></p>
 		<p class="hint" id="coverage-none" hidden>Noch gibt es keine, die Daten werden erst geladen.</p>
 		<ul class="rows" id="coverage-regions"></ul>
-		<p class="hint">Die Suche nach Adressen und Orten kennt Deutschland, Österreich, die Schweiz, Liechtenstein und das Elsass.</p>
+		<p class="hint" th:if="${searchArea != null && !searchArea.missing.isEmpty()}">Adressen und Orte lassen sich hier noch nicht überall suchen. Es fehlt: <th:block th:text="${#strings.listJoin(searchArea.missing, ', ')}"></th:block>.</p>
 	</details>
 	<details class="group disclosure">
 		<summary class="group__title group__bar">Version</summary>

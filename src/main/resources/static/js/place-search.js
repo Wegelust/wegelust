@@ -13,7 +13,11 @@ const PLACE_ZOOM = 13;
 const MIN_ZOOM = 9;
 
 /** Which places can be found at all. Those elsewhere often have the name of something here, so the hits alone do not tell that. */
-const AREA = [["D", "Deutschland"], ["A", "Österreich"], ["CH", "Schweiz"], ["Elsass", "Elsass"]];
+const AREA = JSON.parse(document.body.dataset.searchArea || "[]");
+/** Countries have a sign that everybody knows from cars. */
+const SIGNS = { Deutschland: "D", Österreich: "A", Schweiz: "CH" };
+/** There is only one line for them. */
+const MAX_SIGNS = 5;
 
 function createNote(...content) {
 	const note = element("li", "place-list__message");
@@ -23,21 +27,28 @@ function createNote(...content) {
 	return note;
 }
 
-/** Below the hits, short because it is always there. */
+/** Below the hits, short because it is always there. Null if it is not known. */
 function createArea() {
-	const area = createNote("Sucht in", ...AREA.map(([sign, name]) => {
-		const country = element("abbr", "place-list__country", sign);
-		country.title = name;
-		return country;
-	}));
+	if (AREA.length === 0) {
+		return null;
+	}
+	const createSign = (text, title) => {
+		const sign = element("abbr", "place-list__country", text);
+		sign.title = title;
+		return sign;
+	};
+	// the short signs first, they say the most
+	const names = [...AREA.filter((name) => SIGNS[name]), ...AREA.filter((name) => !SIGNS[name])];
+	const others = names.slice(names.length > MAX_SIGNS ? MAX_SIGNS - 1 : MAX_SIGNS);
+	const area = createNote("Sucht in", ...names.slice(0, names.length - others.length).map((name) => createSign(SIGNS[name] ?? name, name)),
+		...(others.length > 0 ? [createSign(`+${others.length}`, others.join(", "))] : []));
 	area.classList.add("place-list__area");
-	area.setAttribute("aria-label", `Sucht in ${AREA.map(([, name]) => name).join(", ")}`);
+	area.setAttribute("aria-label", `Sucht in ${AREA.join(", ")}`);
 	return area;
 }
 
-const createNothingFound = (onMap) => createNote(element("strong", "", "Nichts gefunden."), onMap
-	? " Außerhalb von Deutschland, Österreich, der Schweiz und dem Elsass klicke auf die Karte."
-	: " Die Suche kennt nur Deutschland, Österreich, die Schweiz und das Elsass.");
+const createNothingFound = (onMap) => createNote(element("strong", "", "Nichts gefunden."),
+	AREA.length > 0 ? ` Die Suche kennt nur: ${AREA.join(", ")}.` : "", onMap ? " Für andere Orte klicke auf die Karte." : "");
 
 const isRecognizable = (routeMap, position) => routeMap.isVisible(position) && routeMap.map.getZoom() >= MIN_ZOOM;
 

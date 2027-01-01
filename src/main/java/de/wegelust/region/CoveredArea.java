@@ -28,21 +28,22 @@ public record CoveredArea(List<CoveredRegion> regions, List<List<List<double[]>>
 	}
 
 	static List<List<List<double[]>>> merge(List<Outline> outlines) {
-		if (outlines.isEmpty()) {
-			return List.of();
-		}
-		Geometry merged = OverlayNGRobust.union(outlines.stream().map(CoveredArea::geometry).toList());
+		Geometry merged = union(outlines);
 		List<List<List<double[]>>> polygons = new ArrayList<>();
 		for (int i = 0; i < merged.getNumGeometries(); i++) {
-			if (merged.getGeometryN(i) instanceof Polygon polygon) {
+			if (merged.getGeometryN(i) instanceof Polygon polygon && !polygon.isEmpty()) {
 				polygons.add(rings(polygon));
 			}
 		}
 		return polygons;
 	}
 
+	static Geometry union(List<Outline> outlines) {
+		return outlines.isEmpty() ? FACTORY.createPolygon() : OverlayNGRobust.union(outlines.stream().map(CoveredArea::geometry).toList());
+	}
+
 	/** A ring inside of another one is a hole. */
-	private static Geometry geometry(Outline outline) {
+	static Geometry geometry(Outline outline) {
 		Geometry geometry = FACTORY.createPolygon();
 		for (double[] ring : outline.rings()) {
 			geometry = geometry.symDifference(GeometryFixer.fix(FACTORY.createPolygon(closed(ring))));

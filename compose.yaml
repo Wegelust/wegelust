@@ -62,6 +62,7 @@ services:
       WEGELUST_BROUTER_URL: http://brouter:17777
       WEGELUST_BROUTER_SEGMENTS_DIRECTORY: /segments
       WEGELUST_GEOCODING_URL: http://photon:2322
+      WEGELUST_GEOCODING_DIRECTORY: /photon
       WEGELUST_PLACES_DEFAULT_REGIONS: ${WEGELUST_PLACES_DEFAULT_REGIONS:-dach,alsace,lorraine,franche-comte}
       WEGELUST_PLACES_RESERVE: ${WEGELUST_PLACES_RESERVE:-15GB}
       WEGELUST_PLACES_UPDATE_CRON: ${WEGELUST_PLACES_UPDATE_CRON:-0 0 3 2 * *}
@@ -77,6 +78,8 @@ services:
     volumes:
       # only to show how old they are
       - ./data/brouter/segments4:/segments:ro
+      # only to tell for which regions the search is
+      - ./data/photon:/photon:ro
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

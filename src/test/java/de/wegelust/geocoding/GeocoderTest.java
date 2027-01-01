@@ -13,6 +13,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -39,7 +40,7 @@ class GeocoderTest {
 		server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
 		server.start();
 		search = new Geocoder(new PhotonClient(new WegelustProperties(null, null, null, null,
-			new WegelustProperties.Geocoding(URI.create("http://localhost:" + server.getAddress().getPort())),
+			new WegelustProperties.Geocoding(URI.create("http://localhost:" + server.getAddress().getPort()), Path.of("none")),
 			null, null, null, null, null, null), JsonMapper.shared()));
 	}
 

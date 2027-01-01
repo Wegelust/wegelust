@@ -49,8 +49,11 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 		}
 	}
 
-	/** @param url of Photon, which finds places by their name */
-	public record Geocoding(URI url) {
+	/**
+	 * @param url       of Photon, which finds places by their name
+	 * @param directory where its data is, only to tell for which regions that is
+	 */
+	public record Geocoding(URI url, Path directory) {
 	}
 
 	/**

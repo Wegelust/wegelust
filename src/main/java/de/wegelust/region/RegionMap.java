@@ -21,6 +21,8 @@ public class RegionMap {
 	private static final Map<String, String> GERMAN_NAMES = Map.of("dach", "Deutschland, Österreich, Schweiz",
 		"alsace", "Elsass", "lorraine", "Lothringen", "franche-comte", "Franche-Comté");
 
+	static final Comparator<Object> BY_NAME = Collator.getInstance(Locale.GERMAN);
+
 	private final RegionRepository regions;
 	private @Nullable CoveredArea area;
 
@@ -43,14 +45,14 @@ public class RegionMap {
 				outlines.add(outline);
 				covered.add(new CoveredRegion(nameOf(region), outline.bounds()));
 			}
-			covered.sort(Comparator.comparing(CoveredRegion::name, Collator.getInstance(Locale.GERMAN)));
+			covered.sort(Comparator.comparing(CoveredRegion::name, BY_NAME));
 			area = new CoveredArea(covered, CoveredArea.merge(outlines));
 		}
 		return area;
 	}
 
 	/** Without the larger regions it is part of. */
-	private static String nameOf(Outlined region) {
+	static String nameOf(Outlined region) {
 		return GERMAN_NAMES.getOrDefault(region.id(), region.name().substring(region.name().lastIndexOf('›') + 1).strip());
 	}
 }
