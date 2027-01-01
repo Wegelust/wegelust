@@ -1,6 +1,10 @@
 import { loadSearchProgress } from "./api.js";
 import { watchReachability } from "./reachability.js";
 
+const PROBLEMS = {
+	OFFLINE: { title: "Dein Browser ist offline", text: "Prüfe deine Internetverbindung" },
+	UNREACHABLE: { title: "Wegelust ist nicht erreichbar", text: "Die Verbindung wird weiter geprüft" },
+};
 const POLL_MILLIS = 1000;
 /** A shorter wait is not worth telling. */
 const MIN_WAIT_SECONDS = 5;
@@ -27,7 +31,7 @@ function describe({ ahead, remainingSeconds }) {
 /**
  * Tells next to the navigation that a search has to wait for those of others, also while something else is planned. There is
  * only one, because a new search of the same user replaces the previous one. The same box tells when Wegelust can not be
- * reached, which is more important.
+ * reached or the browser is offline, which is more important.
  */
 export function createSearchStatus() {
 	const box = document.querySelector("#search-status");
@@ -39,20 +43,21 @@ export function createSearchStatus() {
 	let current = null;
 	/** What is told about it, null as long as it does not have to wait. */
 	let waiting = null;
-	let reachable = true;
+	/** Why Wegelust can not be reached, null if it can be. */
+	let problem = null;
 
 	function show() {
 		// what is told stays while the box fades out
-		if (reachable && !waiting) {
+		if (!problem && !waiting) {
 			box.hidden = true;
 			return;
 		}
-		box.classList.toggle("search-status--unreachable", !reachable);
-		button.hidden = !reachable;
-		bar.hidden = !reachable;
-		title.textContent = reachable ? "Du bist in der Warteschlange" : "Wegelust ist nicht erreichbar";
-		detail.textContent = reachable ? waiting.text : "Die Verbindung wird weiter geprüft";
-		if (reachable) {
+		box.classList.toggle("search-status--unreachable", Boolean(problem));
+		button.hidden = Boolean(problem);
+		bar.hidden = Boolean(problem);
+		title.textContent = problem ? PROBLEMS[problem].title : "Du bist in der Warteschlange";
+		detail.textContent = problem ? PROBLEMS[problem].text : waiting.text;
+		if (!problem) {
 			bar.value = waiting.progress;
 		}
 		box.hidden = false;
@@ -63,8 +68,8 @@ export function createSearchStatus() {
 		show();
 	}
 
-	watchReachability((isReachable) => {
-		reachable = isReachable;
+	watchReachability((newProblem) => {
+		problem = newProblem;
 		show();
 	});
 

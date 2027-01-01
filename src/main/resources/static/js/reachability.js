@@ -2,39 +2,78 @@ const CHECK_MILLIS = 3000;
 const TIMEOUT_MILLIS = 10_000;
 
 const listeners = [];
-let reachable = true;
-/** The first result of the check that is running, null if there is none. */
+/** Why Wegelust can not be reached, "OFFLINE" or "UNREACHABLE". Null if it can be. */
+let problem = null;
+/** Ends with the first result of the check that is running. Null if there is none. */
 let firstCheck = null;
 
 /** The proxy answers with these if Wegelust itself does not, for example while it is being updated. */
 export const isFromProxy = ({ status }) => status === 502 || status === 504;
 
-const pause = (millis) => new Promise((resolve) => setTimeout(resolve, millis));
+/** Ends earlier when the browser is online again. */
+const pause = (millis) => new Promise((resolve) => {
+	const timer = setTimeout(end, millis);
+	function end() {
+		clearTimeout(timer);
+		window.removeEventListener("online", end);
+		resolve();
+	}
+	window.addEventListener("online", end);
+});
+
+function setProblem(newProblem) {
+	if (newProblem !== problem) {
+		problem = newProblem;
+		listeners.forEach((listener) => listener(problem));
+	}
+}
 
 async function check() {
+	if (!navigator.onLine) {
+		setProblem("OFFLINE");
+		return;
+	}
 	const response = await fetch("/api/session", {
 		cache: "no-store", headers: { "X-Requested-With": "fetch" }, signal: AbortSignal.timeout(TIMEOUT_MILLIS),
 	}).catch(() => null);
 	const isReachable = Boolean(response) && !isFromProxy(response);
-	if (isReachable !== reachable) {
-		reachable = isReachable;
-		listeners.forEach((listener) => listener(reachable));
-	}
-	return reachable;
+	// the connection may have been lost in the meantime
+	setProblem(!navigator.onLine ? "OFFLINE" : isReachable ? null : "UNREACHABLE");
 }
 
 async function checkUntilReachable() {
 	await firstCheck;
-	while (!reachable) {
+	while (problem) {
 		await pause(CHECK_MILLIS);
 		await check();
 	}
 	firstCheck = null;
 }
 
-/** `listener` is called with false when Wegelust can not be reached, and with true as soon as it can be again. */
+function startChecking() {
+	if (!firstCheck) {
+		firstCheck = check();
+		checkUntilReachable();
+	}
+	return firstCheck;
+}
+
+/** `listener` is called with "OFFLINE" or "UNREACHABLE" when Wegelust can not be reached, and with null as soon as it can be again. */
 export function watchReachability(listener) {
 	listeners.push(listener);
+}
+
+function goOffline() {
+	setProblem("OFFLINE");
+	startChecking();
+}
+
+/** Tells at once when the browser is offline, without waiting for a request to fail. Called when all listeners are there. */
+export function watchConnection() {
+	window.addEventListener("offline", goOffline);
+	if (!navigator.onLine) {
+		goOffline();
+	}
 }
 
 /**
@@ -44,12 +83,8 @@ export function watchReachability(listener) {
 export async function unreachableError() {
 	const error = new Error("Wegelust ist nicht erreichbar. Versuche es gleich noch einmal.");
 	if (listeners.length > 0) {
-		if (!firstCheck) {
-			firstCheck = check();
-			checkUntilReachable();
-		}
-		await firstCheck;
-		error.isTold = !reachable;
+		await startChecking();
+		error.isTold = problem !== null;
 	}
 	return error;
 }

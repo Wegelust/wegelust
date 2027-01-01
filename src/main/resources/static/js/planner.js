@@ -23,7 +23,7 @@ import { createMissingPlace, createPlace, editName } from "./place-rows.js";
 import { setupOptions } from "./options.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
 import { setupHome } from "./home.js";
-import { panelMessage, watchReachability } from "./reachability.js";
+import { panelMessage, watchConnection, watchReachability } from "./reachability.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -1770,11 +1770,12 @@ function close() {
 	waypointsChanged();
 }
 
-watchReachability((isReachable) => {
-	if (isReachable) {
+watchReachability((problem) => {
+	if (!problem) {
 		retry?.();
 	}
 });
+watchConnection();
 
 /** Less than two waypoints are not a route yet, so there is nothing to lose. */
 function hasUnsavedChanges() {
