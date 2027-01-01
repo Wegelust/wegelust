@@ -782,8 +782,9 @@ a.switch__option {
 		}
 	}
 
-	#panel {
-		transition: top 0.25s ease-out, max-height 0.25s ease-out;
+	main.planner__panel {
+		interpolate-size: allow-keywords;
+		transition: top 0.25s ease-out, height 0.25s ease-out, max-height 0.25s ease-out;
 	}
 }
 
@@ -831,11 +832,13 @@ a.switch__option {
 }
 
 .planner__panel {
+	--panel-max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2) - var(--panel-offset));
+
 	position: absolute;
 	top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--panel-offset));
 	left: var(--gap);
 	width: var(--panel-width);
-	max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - var(--space-2) - var(--panel-offset));
+	max-height: var(--panel-max-height);
 	overflow-y: auto;
 	overscroll-behavior: contain;
 	border-radius: var(--radius-sign);
@@ -879,6 +882,27 @@ a.switch__option {
 
 .planner__panel:focus {
 	outline: none;
+}
+
+/* is-filled: set by the script when the content needs a good part of the height */
+@media (width > 48rem) {
+	.planner__panel.is-filled {
+		height: var(--panel-max-height);
+	}
+
+	/* the summary is at the bottom then, not in the middle */
+	.planner__panel.is-filled:has(> .group--sticky) {
+		display: flex;
+		flex-direction: column;
+	}
+
+	.planner__panel.is-filled:has(> .group--sticky) > * {
+		flex: none;
+	}
+
+	.planner__panel.is-filled > .group--sticky {
+		margin-top: auto;
+	}
 }
 
 /* subpanel: a page of the panel, next to it */

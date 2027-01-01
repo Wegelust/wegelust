@@ -16,6 +16,7 @@ import { createLineLabels } from "./line-labels.js";
 import { cumulativeDistances, indexAt, part, project } from "./line.js";
 import { setupLocation } from "./location.js";
 import { moveMarks } from "./marks.js";
+import { setupPanelHeight } from "./panel-height.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace, editName } from "./place-rows.js";
@@ -113,6 +114,7 @@ let nightTarget = null;
 setupTooltips();
 moveMarks();
 setupOptions();
+document.querySelectorAll("main.planner__panel").forEach(setupPanelHeight);
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
