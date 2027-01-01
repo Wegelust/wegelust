@@ -75,7 +75,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 
 ### Phase 4: POIs
 
-- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. „Einstellen“ öffnet daneben die Auswahl der Arten und die Liste. Beides ist gemerkt.
+- [x] Supermärkte, Bäckereien, Cafés, Eisdielen, Tankstellen und Friedhöfe bis 500 m neben der Route. Ein Schalter blendet sie ein, dann bleiben sie auch, wenn sich die Route ändert. Darunter klappen die Auswahl der Arten und die Liste auf. Beides ist gemerkt.
 - [x] Bewirtschaftete Hütten, auch Almen und Jausenstationen, die in OpenStreetMap nur als Restaurant erfasst sind (erkannt am Namen). Unbewirtschaftete zählen nicht.
 - [x] Trinkwasser: Brunnen, Quellen und Wasserhähne, aber nur wenn sie in OpenStreetMap als trinkbar erfasst und öffentlich sind
 - [x] Hotels, Pensionen, Hostels und Campingplätze als zweite Gruppe mit eigener Suche (Standard: 2 km Abstand, Lücken ab 50 km). Die Karte zeigt die Lücken der letzten Suche.
@@ -100,7 +100,7 @@ War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block
 - [x] Richtung automatisch finden: erst eine Runde in jede Richtung, danach werden die besten variiert
 - [x] Ein Regler sagt, wie viel neu sein soll: Bekannt, Etwas neu, Viel neu, Möglichst neu. Die Stufen dazwischen richten sich danach, was in der Gegend geht, denn wo man fast alles kennt, ist ein Drittel schon viel. Bei „Möglichst neu“ liegen die Punkte der Runden dort, wo ringsum am wenigsten gefahren wurde. Gemessen ab Karlsruhe mit gut 1.000 Fahrten, 60 km mit dem Rennrad, je 6 Runden: im Schnitt 18 % neu bei „Etwas neu“, 25 % bei „Viel neu“ und 34 % bei „Möglichst neu“, dort die besten bis 49 %.
 - [x] Neue Wege haben öfter Schotter. Beim Rennrad zählt er als Nachteil, und was übrig bleibt, steht am Vorschlag.
-- [x] Verpflegung als Stopps auf einer Linie vom Start bis zum Ende, jeder mit einer Stelle und einer Art. Neue verteilen sich gleichmäßig, bis einer verschoben wird. Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
+- [x] Ist Verpflegung eingeschaltet, stehen unter der Länge der Runde die Stopps auf einer Linie vom Start bis zum Ende, jeder mit einer Stelle und einer Art. Neue verteilen sich gleichmäßig, bis einer verschoben wird. Runden mit passender Verpflegung am Weg werden bevorzugt, und nur die besten 6 werden zu ihr geführt
 - [x] Passt keine Runde, erscheinen die nächstbesten mit markierter Abweichung
 - [x] Rechenzeit begrenzt und konfigurierbar, Anzahl paralleler Berechnungen nach CPU-Kernen
 - [x] Vorschlag auswählen und als Rundkurs verfeinern. „Rückgängig“ führt zurück zu den Vorschlägen.
@@ -113,7 +113,8 @@ War bis Ende 2026 ein eigener Modus „Auf gut Glück“. Jetzt ist es ein Block
 
 Mit einer Route:
 
-- [x] Am zugeklappten Block steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
+- [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
+- [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
 - [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape hebt die Auswahl auf. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
 - [x] Bis zu drei andere Wege nur für diesen Abschnitt, ohne Auswahl für die ganze Route, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
 - [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.

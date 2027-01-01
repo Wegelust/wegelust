@@ -43,15 +43,15 @@ const MISSING_TRAILS = {
  * Suggests round trips from the start of a route that has no other waypoints yet, in a block of the panel that can be opened.
  * Connects their lines on the map with the list there. Hovering one side emphasizes the other one. Clicking either selects a
  * round trip, the others step back. `onApply` receives the one that should be refined.
- * `wantedStops` tells where they should lead to supplies. `onDistance` receives their length in kilometers whenever it changes,
- * and `onSearch` is called before a search. `onOpen` is called when the block is opened without a start.
+ * `wantedStops` tells where they should lead to supplies. `onDistance` receives their length in kilometers whenever it changes.
+ * `onOpen` is called when the block is opened without a start.
  * `onHold` is called whenever `hint` may have changed.
  * `searchStatus` tells when a search has to wait.
  * `onSelect` receives the selected one with its `color`, or null if none is visible. `onHoverSurface` and `onHoverTrail`
  * receive what is below the pointer in its lists, or null. `isSupplyOpen` tells whether the popover of a supply is open.
  */
 export function createSuggestions(routeMap, bikeProfile, searchStatus, {
-	wantedStops, onDistance, onSearch, onOpen, onHold, onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
+	wantedStops, onDistance, onOpen, onHold, onApply, onSelect, onHoverSurface, onHoverTrail, isSupplyOpen,
 }) {
 	const section = document.querySelector("#suggestions");
 	const content = document.querySelector("#suggestion-content");
@@ -294,9 +294,12 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 		}
 	}
 
-	function describeWish({ distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters }) {
+	function describeWish({ distanceMeters, distanceToleranceMeters, ascentMeters, ascentToleranceMeters, stops }) {
 		const distance = element("strong", "", `${distanceMeters / 1000} ± ${distanceToleranceMeters / 1000} km`);
-		return [distance, ascentMeters === null ? ", Höhenmeter egal" : `, ${ascentMeters} ± ${ascentToleranceMeters} hm`];
+		return [
+			distance, ascentMeters === null ? ", Höhenmeter egal" : `, ${ascentMeters} ± ${ascentToleranceMeters} hm`,
+			...(stops.length === 0 ? [] : [`, ${stops.length}\u00a0${stops.length === 1 ? "Stopp" : "Stopps"}`]),
+		];
 	}
 
 	form.elements.distance.addEventListener("input", showDistance);
@@ -315,7 +318,6 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			return;
 		}
 		const criteria = readCriteria();
-		onSearch();
 		const current = new AbortController();
 		search = current;
 		searchedDistance = criteria.distanceMeters;

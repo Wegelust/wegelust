@@ -19,6 +19,7 @@ import { moveMarks } from "./marks.js";
 import { createPictures } from "./pictures.js";
 import { createPoiSearch, formatDistanceToRoute, iconOf, isLodging, nameOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace, editName } from "./place-rows.js";
+import { setupOptions } from "./options.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
 import { setupHome } from "./home.js";
 import { createRouteHandle } from "./route-handle.js";
@@ -111,6 +112,7 @@ let nightTarget = null;
 
 setupTooltips();
 moveMarks();
+setupOptions();
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
 const position = element("div", "marker marker--position");
@@ -232,7 +234,7 @@ const searching = () => mode() === "MULTI_DAY" && choosingTrip;
 const planningTrip = () => mode() === "MULTI_DAY" && !choosingTrip;
 const searchStatus = createSearchStatus();
 const suggestions = createSuggestions(routeMap, bikeProfile, searchStatus, {
-	wantedStops: () => supply.stops(), onDistance: (kilometers) => supply.setDistance(kilometers), onSearch: () => supply.close(),
+	wantedStops: () => supply.stops(), onDistance: (kilometers) => supply.setDistance(kilometers),
 	onOpen: findStart, onHold: showHint,
 	onApply: applySuggestion, onSelect: showSuggestion, onHoverSurface: highlightSurface, onHoverTrail: highlightTrail,
 	isSupplyOpen: (id) => poiSearch.isOpen(id),
@@ -423,7 +425,7 @@ function showBlocks() {
 	suggestions.show(canSuggest() ? { start: waypoints[0] } : null);
 	showOtherWays();
 	$("#suggestions").hidden = searching() || planningTrip();
-	supply.setMode(searching() ? null : canSuggest() ? "suggestions" : "route");
+	supply.setVisible(!searching());
 }
 
 /** `isReady` tells that the route belongs to the current waypoints. */
@@ -452,6 +454,10 @@ function showProfileChoice() {
 	settings.querySelectorAll("[data-bike]").forEach((choice) => {
 		choice.hidden = choice.dataset.bike !== settings.elements.bike.value;
 	});
+	const nameOf = (input) => input.labels[0].textContent;
+	const chosen = [settings.querySelector("[name=bike]:checked"), settings.querySelector(`[name=profile-${settings.elements.bike.value}]:checked`)];
+	const [bikeName, ways] = chosen.map(nameOf);
+	$("#bike-value").textContent = `${bikeName}, ${ways[0].toLowerCase()}${ways.slice(1)}`;
 	speed.show(ownSpeed);
 	suggestions.setBike(settings.elements.bike.value);
 }
@@ -1694,7 +1700,6 @@ function close() {
 	ownSpeed = null;
 	selectedDay = null;
 	steps.start(routeState());
-	supply.close();
 	suggestions.clear();
 	suggestions.show(null);
 	otherWays.show(null, null);

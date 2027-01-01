@@ -75,6 +75,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		endButton: section.querySelector(".pois__end"),
 		status: section.querySelector(".pois__status") ?? document.querySelector("#supply-status"),
 		list: section.querySelector(".pois__list"),
+		count: section.querySelector(".pois__count"),
 		gapList: section.querySelector(".pois__gaps"),
 		info: section.querySelector(".pois__info"),
 		search: null,
@@ -330,8 +331,12 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		// what has been removed does not tell that the pointer has left it
 		hovered = null;
 
-		groups.forEach(({ list, found }) => list.replaceChildren(
-			...found.map((poi) => createItem(poi, formatDistanceToRoute(poi), poi.distanceFromStart))));
+		groups.forEach(({ list, count, found }) => {
+			list.replaceChildren(...found.map((poi) => createItem(poi, formatDistanceToRoute(poi), poi.distanceFromStart)));
+			if (count) {
+				count.textContent = found.length;
+			}
+		});
 		const located = remembered.map((poi) =>
 			({ poi, distanceFromStart: route ? project([poi.lon, poi.lat], route).distanceFromStart : undefined }));
 		if (route) {
@@ -386,7 +391,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 		if (group.types.length === 0) {
 			clearSearch(group);
-			showStatus(group, "Wähle unter „Einstellen“ mindestens eine Art aus.");
+			showStatus(group, "Wähle bei „Verpflegung“ mindestens eine Art aus.");
 			return;
 		}
 		group.timer = setTimeout(async () => {

@@ -1198,7 +1198,28 @@ a.switch__option {
 
 .stop__add {
 	justify-self: start;
-	margin-left: 1.25rem;
+	/* its text begins where the names do */
+	margin-left: 1.375rem;
+}
+
+/* The symbols begin at the same edge as everything else. The handles are in the space next to it, and only visible when needed. */
+:is(#waypoints, #stop-search) {
+	margin-left: calc(-1 * var(--space-4));
+}
+
+:is(#waypoints, #stop-search) .stop {
+	grid-template-columns: var(--space-2) 1.5rem minmax(0, 1fr) auto 2rem;
+}
+
+#waypoints .stop__handle {
+	width: var(--space-4);
+	padding-inline: 2px;
+}
+
+@media (hover: hover) {
+	#waypoints:not(.is-sorting) .stop:not(:hover, :focus-within) .stop__handle {
+		opacity: 0;
+	}
 }
 
 /* place-list: the places that a search has found, below its field. As a popover it is not cut off by the panel */
@@ -1571,7 +1592,7 @@ a.switch__option {
 }
 
 /* suggestions */
-.suggestions__form, .suggestions__supply {
+.suggestions__form {
 	display: grid;
 	gap: var(--space-3);
 }
@@ -1680,19 +1701,8 @@ a.switch__option {
 	font-size: var(--font-size-s);
 }
 
-.suggestions__supply {
-	padding-left: var(--space-6);
-}
-
 /* toggle: switches something on or off at once */
-.toggle {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	font-weight: 600;
-}
-
-.toggle input {
+.toggle__input {
 	appearance: none;
 	flex: none;
 	width: 2.125rem;
@@ -1703,7 +1713,7 @@ a.switch__option {
 	background: var(--color-text-muted);
 }
 
-.toggle input::before {
+.toggle__input::before {
 	content: "";
 	display: block;
 	width: 1rem;
@@ -1712,77 +1722,163 @@ a.switch__option {
 	background: var(--color-surface);
 }
 
-.toggle input:checked {
+.toggle__input:checked {
 	background: var(--color-sign);
 }
 
-.toggle input:checked::before {
+.toggle__input:checked::before {
 	translate: 0.875rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.toggle input, .toggle input::before {
+	.toggle__input, .toggle__input::before {
 		transition: background-color 0.15s, translate 0.15s;
 	}
 }
 
 /* the system colors would make both states look the same */
 @media (forced-colors: active) {
-	.toggle input {
+	.toggle__input {
 		border: 1px solid;
 		padding: 1px;
 	}
 
-	.toggle input::before {
+	.toggle__input::before {
 		background: CanvasText;
 	}
 }
 
-/* supply */
-.supply {
-	grid-template-columns: 1fr auto;
-	align-items: center;
+/* options: what a route is planned with. Each is a row with its current value, and opens below it */
+#settings {
+	gap: var(--space-1);
+	padding-bottom: 0;
 }
 
-.supply__open {
+.options {
+	padding: 0 var(--space-4) var(--space-1);
+}
+
+.option__head {
 	display: flex;
 	align-items: center;
-	margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) calc(-1 * var(--space-1)) 0;
-	padding-block: var(--space-1);
+	gap: var(--space-2);
+	height: 2.75rem;
+	/* the background on hover is a bit wider than the text */
+	margin-inline: calc(-1 * var(--space-2));
+	padding-inline: var(--space-2);
+	border-radius: var(--radius-control);
+	cursor: pointer;
 }
 
-.supply__open[aria-expanded="true"] {
+.option__head::-webkit-details-marker {
+	display: none;
+}
+
+.option__head:hover {
 	background: var(--color-ground);
 }
 
-.supply__open svg {
-	width: 1rem;
-	height: 1rem;
+.option__head svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-right: var(--space-1);
 	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.75;
+	stroke: var(--color-sign-dark);
+	stroke-width: 1.5;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
 
-.supply__status {
-	grid-column: 1 / -1;
+/* points to where it opens */
+.option__head::after {
+	content: "";
+	flex: none;
+	width: 1rem;
+	height: 1rem;
+	background: var(--color-text-muted);
+	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-/* only as high as necessary, it does not belong to a certain link */
-.supply-panel {
-	min-height: 0;
+.option[open] > .option__head::after {
+	rotate: 180deg;
 }
 
-/* the elevation profile stays visible */
-@media (width > 48rem) {
-	.planner:has(.profile:not([hidden])) .supply-panel {
-		max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - 2 * var(--space-2) - var(--panel-offset) - var(--profile-height));
-	}
+.option__value, .option__head .toggle__input {
+	margin-left: auto;
 }
 
-.supply-panel__found:not(:has(.pois__item)) {
+.option__value {
+	color: var(--color-text-muted);
+}
+
+.option__value[hidden] {
 	display: none;
+}
+
+/* without a value the arrow still is on the right */
+.option__head:not(:has(.option__value:not([hidden]), .toggle__input))::after {
+	margin-left: auto;
+}
+
+.option__content {
+	display: grid;
+	gap: var(--space-3);
+	margin-block: var(--space-1) var(--space-3);
+	padding: var(--space-3);
+	border-radius: var(--radius-control);
+	background: var(--color-ground);
+}
+
+/* the ground is already below them */
+.option__content .suggestions__summary {
+	padding-left: 0;
+}
+
+.option__content :is(.switch__options, .button--outline, .stop-line__stop) {
+	background: var(--color-surface);
+}
+
+.option__status {
+	margin-block: var(--space-1) var(--space-3);
+}
+
+.supply__found:not(:has(.pois__item)) {
+	display: none;
+}
+
+/* its arrow is like that of the options */
+.supply__found > summary::before {
+	order: 1;
+	rotate: 90deg;
+}
+
+.supply__found[open] > summary::before {
+	rotate: -90deg;
+}
+
+/* the waypoints below it stay within reach */
+.supply__found .pois__list {
+	overflow-y: auto;
+	max-height: 16rem;
+}
+
+.stop-options {
+	display: grid;
+	gap: var(--space-2);
+}
+
+.stop-options[hidden] {
+	display: none;
+}
+
+.stop-options .measure__label {
+	font-size: inherit;
+	font-weight: inherit;
+}
+
+.stop-options .stop-line__stop::after {
+	background: var(--color-ground);
 }
 
 /* stop-line: the stops of a round trip from its start to its end */
@@ -2076,17 +2172,9 @@ a.switch__option {
 	cursor: pointer;
 }
 
-.trip__lodging, .trip__progress, .trip__problem {
+.trip__progress, .trip__problem {
 	display: grid;
 	gap: var(--space-3);
-}
-
-.trip__lodging legend {
-	margin-bottom: var(--space-2);
-}
-
-.trip__supply {
-	font-weight: 600;
 }
 
 .trip__progress-bar {
@@ -2411,17 +2499,17 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.disclosure > summary::before, .ride-way__count::before {
+	.disclosure > summary::before, .option__head::after, .ride-way__count::before {
 		transition: rotate 0.12s;
 	}
 
 	/* The box around it grows along. Browsers that cannot animate to an automatic height open it at once. */
 	@supports (interpolate-size: allow-keywords) {
-		.disclosure, .ride-way > details {
+		.disclosure, .option, .ride-way > details {
 			interpolate-size: allow-keywords;
 		}
 
-		:is(.disclosure, .ride-way > details)::details-content {
+		:is(.disclosure, .option, .ride-way > details)::details-content {
 			height: 0;
 			overflow-y: clip;
 			/* leaves room for the focus ring */
@@ -2429,7 +2517,7 @@ button.day__lodging-name[aria-pressed="true"] {
 			transition: height 0.12s, content-visibility 0.12s allow-discrete;
 		}
 
-		:is(.disclosure, .ride-way > details)[open]::details-content {
+		:is(.disclosure, .option, .ride-way > details)[open]::details-content {
 			height: auto;
 		}
 

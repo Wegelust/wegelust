@@ -10,14 +10,12 @@ const list = new Intl.ListFormat("de-DE", { type: "disjunction" });
 
 /**
  * The supplies while planning. A switch shows those along the route. Without a route it leads the suggested round trips to stops,
- * each has a position and a kind of place. The settings of both are in a panel next to the one of the planner.
+ * each has a position and a kind of place. They are below the length of these round trips, which limits where they can be.
  * `onChange` receives the types that should be visible along the route, or null if they are switched off.
  */
 export function createSupply(onChange) {
 	const section = document.querySelector("#supply");
 	const enabled = document.querySelector("#supply-switch");
-	const openButton = document.querySelector("#supply-open");
-	const panel = document.querySelector("#supply-panel");
 	const routePart = document.querySelector("#supply-route");
 	const typeInputs = [...routePart.querySelectorAll("[name=types]")];
 	const stopPart = document.querySelector("#supply-stops");
@@ -44,6 +42,8 @@ export function createSupply(onChange) {
 	const kmOf = ({ km }) => within(km);
 
 	function changed() {
+		stopPart.hidden = !enabled.checked;
+		showEditor();
 		remember("supply", { visible: enabled.checked, types: chosenTypes(), stops });
 		onChange(enabled.checked ? chosenTypes() : null);
 	}
@@ -190,38 +190,8 @@ export function createSupply(onChange) {
 		addButton.focus();
 	}
 
-	function setOpen(open) {
-		panel.hidden = !open;
-		openButton.setAttribute("aria-expanded", open);
-	}
-
-	function close() {
-		// the focus would be lost
-		const focused = panel.contains(document.activeElement);
-		setOpen(false);
-		if (focused) {
-			openButton.focus();
-		}
-	}
-
-	openButton.addEventListener("click", () => {
-		if (panel.hidden) {
-			setOpen(true);
-			panel.focus();
-		} else {
-			close();
-		}
-	});
-	panel.querySelector("#supply-close").addEventListener("click", close);
-	document.addEventListener("keydown", (event) => {
-		if (event.key === "Escape" && !panel.hidden && !event.defaultPrevented && !document.querySelector("dialog[open], :popover-open, .is-sorting")) {
-			event.preventDefault();
-			close();
-		}
-	});
 	enabled.addEventListener("change", changed);
 	routePart.addEventListener("change", apply);
-	routePart.addEventListener("submit", (event) => event.preventDefault());
 	addButton.addEventListener("click", add);
 	document.querySelector("#stop-remove").addEventListener("click", () => remove(selected));
 	editor.addEventListener("change", (event) => {
@@ -234,20 +204,13 @@ export function createSupply(onChange) {
 	typeInputs.forEach((input) => {
 		input.checked = remembered.supply.types.includes(input.value);
 	});
+	stopPart.hidden = !enabled.checked;
 	render();
 	onChange(enabled.checked ? chosenTypes() : null);
 
 	return {
-		/** Whether the supplies belong to a "route" or to "suggestions". Null hides them. */
-		setMode(mode) {
-			section.hidden = mode === null;
-			if (mode === null) {
-				close();
-			}
-			routePart.hidden = mode !== "route";
-			stopPart.hidden = mode !== "suggestions";
-			// the types may have changed
-			showEditor();
+		setVisible(visible) {
+			section.hidden = !visible;
 		},
 		/** The length of the round trips in kilometers. */
 		setDistance(kilometers) {
@@ -259,6 +222,5 @@ export function createSupply(onChange) {
 		},
 		/** Where the suggested round trips should lead to. Empty if supplies do not matter. */
 		stops: () => (enabled.checked ? stops.map((stop) => ({ types: stop.type ? [stop.type] : anyTypes(), meters: kmOf(stop) * 1000 })) : []),
-		close,
 	};
 }
