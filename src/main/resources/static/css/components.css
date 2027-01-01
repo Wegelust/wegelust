@@ -3729,6 +3729,17 @@ button.line-label {
 	gap: var(--space-1);
 }
 
+.route-figures dt {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+}
+
+.route-figures .section-icon {
+	margin-right: 0;
+	color: var(--color-text-muted);
+}
+
 .route-figures dd {
 	font-size: 1.125rem;
 	font-weight: 600;
@@ -3755,7 +3766,7 @@ button.line-label {
 	text-align: right;
 }
 
-@container (width < 42rem) {
+@container (width < 48rem) {
 	.route-figures {
 		gap: var(--space-3);
 	}
@@ -3765,13 +3776,13 @@ button.line-label {
 	}
 }
 
-@container (width < 38rem) {
+@container (width < 45rem) {
 	.profile__head .slopes {
 		display: none;
 	}
 }
 
-@container (width < 28rem) {
+@container (width < 34rem) {
 	#climb-row {
 		display: none;
 	}

@@ -1059,10 +1059,10 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<!--/* only while a route is planned */-->
 	<header class="profile__head" id="route-figures" hidden>
 		<dl class="route-figures" aria-live="polite">
-			<div class="route-figures__item"><dt class="visually-hidden">Länge</dt><dd id="distance"></dd></div>
-			<div class="route-figures__item"><dt class="visually-hidden">Höhenmeter</dt><dd id="ascent"></dd></div>
-			<div class="route-figures__item">
-				<dt class="visually-hidden">Dauer</dt>
+			<div class="route-figures__item" title="Länge"><dt><svg th:replace="~{fragments/icons :: section('distance')}"></svg><span class="visually-hidden">Länge</span></dt><dd id="distance"></dd></div>
+			<div class="route-figures__item" title="Höhenmeter bergauf"><dt><svg th:replace="~{fragments/icons :: section('ascent')}"></svg><span class="visually-hidden">Höhenmeter</span></dt><dd id="ascent"></dd></div>
+			<div class="route-figures__item" title="Dauer">
+				<dt><svg th:replace="~{fragments/icons :: section('time')}"></svg><span class="visually-hidden">Dauer</span></dt>
 				<dd id="duration"></dd>
 				<dd class="route-figures__detail">
 					<label for="speed">bei</label>
@@ -1070,7 +1070,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<span>km/h</span>
 				</dd>
 			</div>
-			<div class="route-figures__item" id="climb-row"><dt><span class="visually-hidden">Stärkste Steigung</span><span class="route-figures__detail" aria-hidden="true">bis</span></dt><dd id="climb"></dd></div>
+			<div class="route-figures__item" id="climb-row"><dt><svg th:replace="~{fragments/icons :: section('steepest')}"></svg><span class="visually-hidden">Stärkste Steigung</span><span class="route-figures__detail" aria-hidden="true">bis</span></dt><dd id="climb"></dd></div>
 		</dl>
 		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
 			<li>flach</li>
