@@ -851,6 +851,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<h2 class="group__title" id="trip-days-title"></h2>
 			<button class="button button--quiet" type="button" id="trip-other">Andere Variante</button>
 		</div>
+		<p class="hint" id="trip-days-hint" hidden>Füge unter „Übernachtung“ Unterkünfte hinzu, dann teilt sich die Route in Tage. Oder wähle im Höhenprofil einen Abschnitt aus und lege ihn als Tag fest.</p>
 		<ol class="days" id="day-list"></ol>
 	</section>
 
@@ -1090,9 +1091,12 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</section>
 	</footer>
 </section>
-<!--/* other ways for the section that is selected in the elevation profile */-->
+<!--/* other ways for the section that is selected in the elevation profile, and for a trip the choice to make a day of it */-->
 <div class="section-dice" id="section-dice" hidden>
-	<button class="button dice section-dice__open" type="button" id="section-dice-open" title="Abschnitt neu würfeln" aria-label="Abschnitt neu würfeln"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></button>
+	<div class="section-dice__buttons" id="section-buttons">
+		<button class="button dice section-dice__open" type="button" id="section-dice-open" title="Abschnitt neu würfeln" aria-label="Abschnitt neu würfeln"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></button>
+		<button class="button dice section-dice__open" type="button" id="section-day-open" title="Abschnitt als Tag festlegen" aria-label="Abschnitt als Tag festlegen" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.8v3M13 2.8v3"/></svg></button>
+	</div>
 	<form class="section-dice__form" id="section-dice-form" aria-label="Abschnitt neu würfeln" hidden>
 		<div class="novelty">
 			<input class="novelty__slider" type="range" id="section-dice-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
@@ -1100,6 +1104,17 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</div>
 		<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="section-dice-submit">Würfeln</span></button>
 		<p class="message" id="section-dice-status" role="status" hidden></p>
+	</form>
+	<form class="section-dice__form" id="section-day-form" tabindex="-1" aria-label="Abschnitt als Tag festlegen" hidden>
+		<fieldset class="section-day__choice" id="section-day-choice">
+			<legend class="visually-hidden">Was mit den anderen Nächten geschieht</legend>
+			<div class="switch__options">
+				<label class="switch__option"><input type="radio" name="section-day" value="ADD" checked><span>Neuer Tag</span></label>
+				<label class="switch__option"><input type="radio" name="section-day" value="MOVE"><span>Nächte verschieben</span></label>
+			</div>
+		</fieldset>
+		<div class="section-day" id="section-day-preview" role="status"></div>
+		<button class="button" type="submit">Als Tag festlegen</button>
 	</form>
 </div>
 

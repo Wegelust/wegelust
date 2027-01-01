@@ -29,12 +29,12 @@ function describeDifference({ moreMeters, moreAscent }) {
 
 /**
  * Suggests other ways for the planned route, in the block "Neues entdecken" of the panel, or for a section of it, with the dice
- * above the elevation profile. They are lines on the map and a list in a panel next to it at the same time, one of them is selected.
+ * above the elevation profile. A section of a trip can also become a day, with the button next to the dice. They are lines on the map and a list in a panel next to it at the same time, one of them is selected.
  * `onApply` receives the one that should become a part of the route. `onClear` is called when the section should not be
- * selected any longer, and `onChange` whenever `isComparing` or `isHolding` has changed.
- * `searchStatus` tells when a search has to wait.
+ * selected any longer, `onOpenDay` when the form for the day is opened, and `onChange` whenever `isComparing` or `isHolding` has changed.
+ * `searchStatus` tells when a search has to wait. `detailsOf` returns what else is worth telling about one of them.
  */
-export function createAlternatives(routeMap, searchStatus, { onApply, onClear, onChange }) {
+export function createAlternatives(routeMap, searchStatus, { onApply, onClear, onChange, onOpenDay, detailsOf }) {
 	const block = document.querySelector("#suggestions");
 	const content = document.querySelector("#alternatives");
 	const form = document.querySelector("#alternative-form");
@@ -42,9 +42,12 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 	const buttonText = document.querySelector("#alternative-submit");
 	const missing = document.querySelector("#alternative-missing");
 	const status = document.querySelector("#alternative-status");
-	/** What is above the selected section: the dice, which opens the form. */
+	/** What is above the selected section: the dice and for a trip the day, each of them opens its form. */
 	const sectionTool = document.querySelector("#section-dice");
+	const sectionButtons = document.querySelector("#section-buttons");
 	const sectionDice = document.querySelector("#section-dice-open");
+	const sectionDay = document.querySelector("#section-day-open");
+	const dayForm = document.querySelector("#section-day-form");
 	const sectionForm = document.querySelector("#section-dice-form");
 	const sectionButton = sectionForm.querySelector("[type=submit]");
 	const sectionButtonText = document.querySelector("#section-dice-submit");
@@ -93,7 +96,9 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 
 	const isComparing = () => active && alternatives.length > 0;
 
-	const isHolding = () => isComparing() || (active && search !== null) || !sectionForm.hidden;
+	const isFormOpen = () => !sectionForm.hidden || !dayForm.hidden;
+
+	const isHolding = () => isComparing() || (active && search !== null) || isFormOpen();
 
 	function notify() {
 		if (isComparing() !== wasComparing || isHolding() !== wasHolding) {
@@ -129,7 +134,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		}
 		// it may have been closed during the search
 		if (message && section) {
-			setFormOpen(true);
+			openForm(sectionForm);
 		}
 	}
 
@@ -149,13 +154,15 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		}
 	}
 
-	/** The form takes the place of the dice. */
-	function setFormOpen(open) {
+	/** One of the forms takes the place of the buttons, or with null they are back. */
+	function openForm(form) {
 		const focused = sectionTool.contains(document.activeElement);
-		sectionForm.hidden = !open;
-		sectionDice.hidden = open;
+		const opener = dayForm.hidden ? sectionDice : sectionDay;
+		sectionForm.hidden = form !== sectionForm;
+		dayForm.hidden = form !== dayForm;
+		sectionButtons.hidden = form !== null;
 		if (focused) {
-			(open ? sectionSlider : sectionDice).focus();
+			(form === null ? opener : form === dayForm ? dayForm : sectionSlider).focus();
 		}
 		notify();
 	}
@@ -196,7 +203,8 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 
 	function update() {
 		const wasActive = active;
-		active = plan !== null && (block.open || section !== null);
+		// a trip does not have the block
+		active = plan !== null && ((block.open && plan.mode !== "MULTI_DAY") || section !== null);
 		if (active) {
 			novelty.update();
 			sectionNovelty.update();
@@ -221,6 +229,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 				...(riddenShare === null ? [] : [[`${percent.format(1 - riddenShare)} neu`, false]]),
 				// others look for it
 				...(plan.profile.startsWith("ROAD") && unpaved >= MIN_UNPAVED ? [[`${formatKilometers(unpaved)} unbefestigt`, false]] : []),
+				...detailsOf(alternative),
 			],
 			// only on the map, the elevation profile still shows the previous way
 			more: createWays(alternative, (surface) => routeMap.setSections(sectionsWith(alternative, surface)),
@@ -260,7 +269,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 				showStatus(`Hier gibt es keine anderen guten Wege. Versuche es ${section ? "mit einem längeren Abschnitt" : "noch einmal"}.`);
 			} else {
 				if (section) {
-					setFormOpen(false);
+					openForm(null);
 				}
 				showPanel();
 				results.select(0);
@@ -297,10 +306,14 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 	});
 	sectionDice.addEventListener("click", () => {
 		sectionNovelty.update();
-		setFormOpen(true);
+		openForm(sectionForm);
 		if (isComparing()) {
 			sidePanel.open();
 		}
+	});
+	sectionDay.addEventListener("click", () => {
+		onOpenDay();
+		openForm(dayForm);
 	});
 	// both may be visible
 	sectionSlider.addEventListener("change", () => novelty.update());
@@ -311,10 +324,10 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			return;
 		}
 		event.preventDefault();
-		if (sectionForm.hidden) {
-			onClear();
+		if (isFormOpen()) {
+			openForm(null);
 		} else {
-			setFormOpen(false);
+			onClear();
 		}
 	});
 
@@ -346,7 +359,8 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			route = newRoute;
 			section = null;
 			sectionTool.hidden = true;
-			setFormOpen(false);
+			sectionDay.hidden = plan?.mode !== "MULTI_DAY";
+			openForm(null);
 			content.hidden = plan === null;
 			clear();
 			share.hidden = plan === null || typeof route?.riddenShare !== "number";
@@ -363,7 +377,7 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 			section = newSection;
 			sectionTool.hidden = !section || !isFinal;
 			if (sectionTool.hidden) {
-				setFormOpen(false);
+				openForm(null);
 			}
 			if (search || alternatives.length > 0 || !status.hidden || !sectionStatus.hidden) {
 				clear();
@@ -381,8 +395,8 @@ export function createAlternatives(routeMap, searchStatus, { onApply, onClear, o
 		clickMap({ point }) {
 			const index = results.at(point);
 			// like other boxes above the map
-			if (index === null && !search && !sectionForm.hidden) {
-				setFormOpen(false);
+			if (index === null && !search && isFormOpen()) {
+				openForm(null);
 				return;
 			}
 			if (index !== null && index !== results.selected()) {

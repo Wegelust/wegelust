@@ -116,12 +116,12 @@ Mit einer Route:
 
 - [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
 - [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
-- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
+- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt. Bei Mehrtagestouren geht das auch, siehe Phase 7.
 - [x] Bis zu drei andere Wege für die ganze Route oder nur für diesen Abschnitt, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
 - [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
 - [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
 - [x] Die ganze Route bleibt etwa so lang und hügelig wie geplant: bis 80 km höchstens 12 km mehr oder weniger, darüber 15 %. Flacher zählt genauso als Abweichung wie steiler.
-- [x] Rechtsklick auf die Karte, auch ohne Route: eine Art von Verpflegung im sichtbaren Ausschnitt suchen, höchstens 1.000. Alle stehen auf der Karte, die 8 nächsten zum Klick auch über den Wegpunkten, bis die Liste geschlossen wird. Der Schalter für die Verpflegung ändert sich dadurch nicht.
+- [x] Rechtsklick auf die Karte, auch ohne Route: eine Art von Verpflegung oder Übernachtung im sichtbaren Ausschnitt suchen, oder alle Unterkünfte zusammen, höchstens 1.000. Die Übernachtungen sind im Menü zugeklappt, weil sie seltener gesucht werden. Alle stehen auf der Karte, die 8 nächsten zum Klick auch über den Wegpunkten, bis die Liste geschlossen wird. Der Schalter für die Verpflegung ändert sich dadurch nicht.
 - [x] Gefundene Orte, die sich auf der Karte verdecken würden, teilen sich einen Kreis mit ihrer Anzahl. Ein Klick darauf zoomt heran, ab Zoomstufe 16 steht jeder für sich. Ein ausgewählter oder vorgemerkter Ort bleibt immer sichtbar und trägt dann die Anzahl. Unterkünfte und Verpflegung werden getrennt gebündelt.
 
 Gemessen mit gut 1.000 Fahrten um Karlsruhe, Rennrad, Abschnitt von 20 km im Albtal: 7 s, der beste Vorschlag ist je nach Stufe zu 2, 21, 24 oder 36 % neu. Die ganze Runde von 75 km dauert 21 s und wird von 14 auf 24 bis 31 % neu.
@@ -247,6 +247,10 @@ Schritt 5: Tage anpassen
 - [x] Am letzten Tag verschieben sie seinen Anfang, denn sein Ende ist das Ziel
 - [x] Tagesgrenze im Höhenprofil ziehen, sie rastet an Übernachtungen ein. Tastatur: Pfeiltasten.
 - [x] Übernachtung gegen eine Alternative tauschen, Ruhetag verschieben, einlegen und entfernen
+- [x] Einen Abschnitt im Höhenprofil auswählen und neu würfeln, wie bei den anderen Routen. Übernachtungen auf dem Abschnitt bleiben, auch die ohne Unterkunft. Wird ein Tag dadurch länger oder hügeliger als gewünscht, steht das am Vorschlag.
+- [x] Oder den Abschnitt als Tag festlegen, mit dem Kalender neben dem Würfel. Die Nächte liegen genau an seinen Enden, auch ohne Unterkunft, zum Beispiel zum Zelten. Vorausgewählt ist „Neuer Tag“: Nächte auf dem Abschnitt rücken an seine Enden oder fallen weg, alle anderen bleiben. Mit „Nächte verschieben“ bleibt die Anzahl der Tage möglichst gleich, dafür rücken auch die Nächte davor und danach an die Enden. Die Auswahl fehlt, wenn beides dasselbe ergibt. Ruhetage ziehen mit um. Vorher steht dort, wie lang der Tag und seine Nachbarn werden und welche Unterkunft entfällt. Ein Tag hat mindestens 5 km.
+- [x] Eine hinzugefügte Unterkunft ersetzt die nächste Nacht ohne Unterkunft bis 10 km entlang der Route, sonst ist sie eine weitere Nacht
+- [x] Wird ein Rundkurs zur Mehrtagestour, ist sein Start auch das Ziel, und umgekehrt fällt dieses Ziel wieder weg. So bleibt die Route gleich.
 - [x] Jede dieser Änderungen ist ein Schritt für „Rückgängig“
 
 Rechenzeit, gemessen am 29.12.2026 auf dem Entwicklungsrechner für eine Strecke von etwa 300 km:

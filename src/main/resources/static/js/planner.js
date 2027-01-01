@@ -29,6 +29,7 @@ import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
 import { createRoutePreview } from "./route-preview.js";
 import { createSearchStatus } from "./search-status.js";
+import { createSectionDay } from "./section-day.js";
 import { blendSlopes } from "./slopes.js";
 import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
@@ -39,7 +40,7 @@ import { createSupply } from "./supply.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
 import { createTourDetail } from "./tour-detail.js";
-import { createTripDays, nightRange } from "./trip-days.js";
+import { createTripDays, excess, nightRange } from "./trip-days.js";
 import { createTripLodgings } from "./trip-lodgings.js";
 import { createTrips } from "./trips.js";
 import { setupViews } from "./views.js";
@@ -282,18 +283,50 @@ const otherWays = createAlternatives(routeMap, searchStatus, {
 		waypointsChanged();
 	},
 	onClear: () => profile.clearSelection(),
+	onOpenDay: () => sectionDay.show({
+		waypoints, route, section, limits, ascentBetween: tripLodgings.ascentBetween, nameAt: waypointName,
+	}),
+	detailsOf: exceededLimits,
 	onChange() {
 		drawSlopes();
+		showDayLabels();
 		insertionPreview.refresh();
 	},
 });
+const sectionDay = createSectionDay({
+	onApply(changed, day) {
+		waypoints = changed;
+		selectedDay = day;
+		waypointsChanged();
+	},
+});
+
+/** The days of the trip that would become too long or hilly with another way. Those that already are do not matter, unless it gets worse. */
+function exceededLimits({ days }) {
+	const previous = shownDays();
+	if (!limits || days.length !== previous.length) {
+		return [];
+	}
+	return days.flatMap(({ number, fromMeters, toMeters, ascentMeters }, index) => {
+		const meters = toMeters - fromMeters;
+		const tooLong = excess(meters, limits.distanceMeters, 1000);
+		const tooHilly = excess(ascentMeters, limits.ascentMeters, 1);
+		return [
+			...(tooLong && meters - (previous[index].to - previous[index].from) >= 1000
+				? [[`Tag ${number}: ${formatKilometers(meters)}${tooLong}`, true]] : []),
+			...(tooHilly && ascentMeters - previous[index].ascentMeters >= 1
+				? [[`Tag ${number}: ${formatAscent(ascentMeters)}${tooHilly}`, true]] : []),
+		];
+	});
+}
+
 /** Its ends on the map. */
 const sectionEnds = [0, 1].map(() => element("div", "marker marker--section-end"));
 let sectionMarkers = [];
 
-/** Whether a part of the route can be led somewhere else. */
+/** Whether a part of the route can be led somewhere else, or become a day. */
 function canSelectSection() {
-	return Boolean(editableRoute()) && !planningTrip() && !suggested && !panel.inert;
+	return Boolean(editableRoute()) && !suggested && !panel.inert;
 }
 
 /** `isFinal` tells that it is not being dragged any longer. */
@@ -325,6 +358,13 @@ const sectionParts = () => (!section ? [] : [
 	...(otherWays.isComparing() ? [] : [{ coordinates: part(route, section.from, section.to), slope: 0 }]),
 	{ coordinates: part(route, section.to, route.distances.at(-1)), slope: 0, faded: true },
 ]);
+
+/** The same for a trip. The other ways have the same colors as the days, so these are only there without them. */
+const sectionPartsOf = (days) => (otherWays.isComparing() ? sectionParts() : days.flatMap(({ from, to, color }) => [
+	{ from, to: Math.min(to, section.from), faded: true },
+	{ from: Math.max(from, section.from), to: Math.min(to, section.to), faded: false },
+	{ from: Math.max(from, section.to), to, faded: true },
+].filter((piece) => piece.to > piece.from).map((piece) => ({ coordinates: part(route, piece.from, piece.to), color, faded: piece.faded }))));
 
 /** The supply of the selected round trip with this id, or null. */
 const suggestedSupply = (id) => suppliesOf(suggested).find((poi) => poi.id === id) ?? null;
@@ -385,7 +425,7 @@ function coveredByControls() {
 	// on small screens the panel is at the bottom and as wide as the map
 	const below = panel.width > map.width / 2;
 	// one of them may be above the elevation profile
-	const bottom = Math.min(chartTop, ...[clickModes, $("#section-dice-form")].filter((box) => box.checkVisibility())
+	const bottom = Math.min(chartTop, ...[clickModes, $("#section-dice-form"), $("#section-day-form")].filter((box) => box.checkVisibility())
 		.map((box) => box.getBoundingClientRect().top));
 	return {
 		top: $("#navigation").getBoundingClientRect().bottom - map.top,
@@ -396,6 +436,29 @@ function coveredByControls() {
 }
 
 const hasNights = () => waypoints.some((_, index) => isNight(waypoints, index));
+/** Whether the trip stays overnight somewhere, for example in a tent, or a lodging is still to be found there. */
+const isWithoutLodging = ({ poiId }, index) => isNight(waypoints, index) && !waypointPois.has(poiId);
+
+/** A trip stays overnight at each lodging it leads to, also at those that were added before it became one. */
+function stayAtLodgings() {
+	waypoints = waypoints.map((waypoint, index) => {
+		const poi = waypointPois.get(waypoint.poiId);
+		const isStay = index > 0 && index < waypoints.length - 1 && poi && isLodging(poi);
+		return isStay && !waypoint.nights ? { ...waypoint, nights: 1 } : waypoint;
+	});
+}
+
+const isSamePlace = (a, b) => a.lon === b.lon && a.lat === b.lat;
+
+/** Only a round trip returns to its start by itself, otherwise that is a waypoint. So the route stays the same in another mode. */
+function keepWayBack(previous, next) {
+	const isClosed = waypoints.length > 2 && isSamePlace(waypoints[0], waypoints.at(-1));
+	if (next === "MULTI_DAY" && returnsToStart(previous) && waypoints.length > 1 && !isClosed) {
+		waypoints = [...waypoints, { ...waypoints[0] }];
+	} else if (returnsToStart(next) && !returnsToStart(previous) && isClosed) {
+		waypoints = waypoints.slice(0, -1);
+	}
+}
 
 /** Shows the days of the current waypoints. */
 function planTrip() {
@@ -459,13 +522,13 @@ function showBlocks() {
 	showOtherWays();
 	$("#suggestions").hidden = searching() || planningTrip();
 	supply.setVisible(!searching());
-	// the days of a trip have their own nights
-	lodging.setVisible(!searching() && !planningTrip());
+	// a calculated trip has its nights, a route that became one still needs them
+	lodging.setVisible(!searching() && (!planningTrip() || limits === null || !hasNights() || waypoints.some(isWithoutLodging)));
 }
 
 /** `isReady` tells that the route belongs to the current waypoints. */
 function showOtherWays(isReady = false) {
-	const isRoute = !searching() && !planningTrip() && !canSuggest();
+	const isRoute = !searching() && !canSuggest();
 	otherWays.show(isRoute ? { waypoints, mode: mode(), profile: bikeProfile() } : null, route, isReady);
 }
 
@@ -479,7 +542,8 @@ function modeChanged() {
 	const isPreset = waypoints.length === 1 && waypoints[0] === presetStart;
 	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
 		start: isPreset ? null : waypoints[0], presetStart: isPreset ? presetStart : null,
-		destination: waypoints.length > 1 && !returnsToStart(routeMode) ? waypoints.at(-1) : null,
+		// a trip that returns to its start has another destination to look for
+		destination: waypoints.length > 1 && !returnsToStart(routeMode) && !isSamePlace(waypoints[0], waypoints.at(-1)) ? waypoints.at(-1) : null,
 		planned: routeMode === "MULTI_DAY" && waypoints.length > 1,
 	});
 	$("#stops").hidden = searching() || planningTrip();
@@ -945,6 +1009,7 @@ function renderDays() {
 		return;
 	}
 	$("#trip-other").textContent = trips.hasVariants() ? "Andere Variante" : "Neu berechnen";
+	$("#trip-days-hint").hidden = hasNights();
 	tripDays.render({
 		days: daysOf(waypoints, route), waypoints, selected: selectedDay, limits, speed: speed.value(), marked,
 		nameAt: waypointName, poiAt: (index) => waypointPois.get(waypoints[index].poiId),
@@ -1034,14 +1099,19 @@ function dropNight(id, direction) {
 	}
 }
 
-/** Shows the days on the map and in the elevation profile. */
-function showNights() {
-	const days = shownDays();
-	dayLabels.show(days.map((day) => ({
+/** Names the days on the map. Other ways have the same colors, so there are no names while they are compared. */
+function showDayLabels() {
+	dayLabels.show((otherWays.isComparing() ? [] : shownDays()).map((day) => ({
 		coordinates: part(route, day.from, day.to), color: day.color, textColor: day.textColor, strong: day.index === selectedDay,
 		text: `Tag ${day.number}: ${Math.round((day.to - day.from) / 1000)} km`,
 		onClick: () => selectDay(day.index === selectedDay ? null : day.index),
 	})));
+}
+
+/** Shows the days on the map and in the elevation profile. */
+function showNights() {
+	const days = shownDays();
+	showDayLabels();
 	profile.setDays(days.map(({ index, from, to, number, color }) => ({
 		from, to, name: `Tag ${number}`, color, faded: selectedDay !== null && index !== selectedDay,
 	})));
@@ -1050,6 +1120,11 @@ function showNights() {
 /** Shows the route in the color of its slopes, or that of its days. */
 function drawSlopes() {
 	const days = shownDays();
+	if (days.length > 0 && section) {
+		$("#slopes").hidden = true;
+		routeMap.setRouteParts(sectionPartsOf(days));
+		return;
+	}
 	if (days.length > 0) {
 		$("#slopes").hidden = selectedDay === null || (route.slopes ?? []).length === 0;
 		routeMap.setRouteParts(dayParts(route, days, selectedDay, routeMap.metersPerPixel()));
@@ -1504,13 +1579,33 @@ function poiIndex({ lon, lat }) {
 		: cheapestIndex(stops(), null, [lon, lat]);
 }
 
+/** A lodging this close to a night without one along the route is for that night, in meters. */
+const SAME_NIGHT = 10_000;
+
+/** The index of the night that the lodging is for, or -1 if it is a further one. */
+function nightWithoutLodging(poi) {
+	const current = editableRoute();
+	if (!current) {
+		return -1;
+	}
+	const { distanceFromStart } = project([poi.lon, poi.lat], current);
+	const away = (index) => Math.abs(current.waypointDistances[index] - distanceFromStart);
+	return waypoints.map((_, index) => index).filter((index) => isWithoutLodging(waypoints[index], index) && away(index) <= SAME_NIGHT)
+		.sort((a, b) => away(a) - away(b))[0] ?? -1;
+}
+
 /** The place becomes a waypoint, so it does not have to be remembered any longer. */
 function insertPoi(poi) {
 	if (!canChangePois()) {
 		return;
 	}
-	waypoints.splice(poiIndex(poi), 0,
-		{ lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id, ...(planningTrip() && isLodging(poi) && { nights: 1 }) });
+	const night = planningTrip() && isLodging(poi) ? nightWithoutLodging(poi) : -1;
+	const nights = waypoints[night]?.nights ?? 1;
+	if (night !== -1) {
+		waypoints.splice(night, 1);
+	}
+	waypoints.splice(night === -1 ? poiIndex(poi) : night, 0,
+		{ lon: poi.lon, lat: poi.lat, label: null, poiId: poi.id, ...(planningTrip() && isLodging(poi) && { nights }) });
 	waypointPois.set(poi.id, storedPoi(poi));
 	pois = pois.filter(({ id }) => id !== poi.id);
 	waypointsChanged();
@@ -1548,7 +1643,12 @@ settings.addEventListener("change", (event) => {
 	}
 	showProfileChoice();
 	if (event.target.name === "mode") {
-		choosingTrip = !hasNights();
+		// a planned route stays as it is, without nights it is a trip of one day
+		choosingTrip = waypoints.length < 2;
+		keepWayBack(routeMode, mode());
+		if (planningTrip()) {
+			stayAtLodgings();
+		}
 		selectedDay = null;
 		modeChanged();
 	} else {

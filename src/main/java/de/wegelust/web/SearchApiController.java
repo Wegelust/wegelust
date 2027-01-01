@@ -83,7 +83,7 @@ class SearchApiController {
 			search -> alternatives.find(user.id(), wish, search));
 		return new AlternativesResponse(result.calculated(), result.alternatives().stream()
 			.map(way -> new AlternativeBody(way.waypoints(), LineJson.toArrays(way.coordinates()), way.moreMeters(), way.moreAscent(),
-				way.riddenShare(), way.surfaces()))
+				way.riddenShare(), way.surfaces(), way.days()))
 			.toList());
 	}
 
@@ -181,9 +181,10 @@ class SearchApiController {
 	/**
 	 * @param waypoints   of the whole route with this alternative
 	 * @param coordinates only of the part that is different
+	 * @param days        of the whole trip with this alternative, empty for a route of a single day
 	 */
 	record AlternativeBody(List<Waypoint> waypoints, List<double[]> coordinates, double moreMeters, double moreAscent,
-						   @Nullable Double riddenShare, List<SurfaceSection> surfaces) {
+						   @Nullable Double riddenShare, List<SurfaceSection> surfaces, List<TripDay> days) {
 	}
 
 	/** @param days including the days of rest */

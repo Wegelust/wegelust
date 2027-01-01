@@ -14,7 +14,8 @@ import java.util.List;
  * A part of a route that may lead somewhere else, while the rest stays as it is. It may also be the whole route.
  *
  * @param before        waypoints up to the beginning of the part. The last one is there, so it may be a new one.
- * @param places        waypoints on the part that have been chosen because of what is there. It still has to lead to them.
+ * @param places        waypoints on the part that have been chosen because of what is there, or where a trip stays overnight.
+ *                      It still has to lead to them.
  * @param placeMeters   where they are, from the beginning of the part
  * @param after         waypoints from the end of the part. Empty if that is where a round trip returns to its start.
  * @param end           the end of the part
@@ -54,7 +55,7 @@ record Section(List<Waypoint> before, List<Waypoint> places, List<Double> placeM
 				before.add(waypoint);
 			} else if (i == last || meters >= to) {
 				after.add(waypoint);
-			} else if (waypoint.label() != null || waypoint.poiId() != null) {
+			} else if (waypoint.label() != null || waypoint.poiId() != null || waypoint.nights() > 0) {
 				places.add(waypoint);
 				placeMeters.add(meters - from);
 			}

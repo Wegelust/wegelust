@@ -1832,7 +1832,7 @@ a.switch__option {
 }
 
 /* points to where it opens */
-.option__head::after {
+.option__head::after, .area-menu__title::after {
 	content: "";
 	flex: none;
 	width: 1rem;
@@ -1841,7 +1841,7 @@ a.switch__option {
 	mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 
-.option[open] > .option__head::after {
+.option[open] > .option__head::after, .area-menu__more[open] > .area-menu__title::after {
 	rotate: 180deg;
 }
 
@@ -2641,17 +2641,17 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-	.disclosure > summary::before, .option__head::after, .ride-way__count::before {
+	.disclosure > summary::before, .option__head::after, .area-menu__title::after, .ride-way__count::before {
 		transition: rotate 0.12s;
 	}
 
 	/* The box around it grows along. Browsers that cannot animate to an automatic height open it at once. */
 	@supports (interpolate-size: allow-keywords) {
-		.disclosure, .option, .ride-way > details {
+		.disclosure, .option, .area-menu__more, .ride-way > details {
 			interpolate-size: allow-keywords;
 		}
 
-		:is(.disclosure, .option, .ride-way > details)::details-content {
+		:is(.disclosure, .option, .area-menu__more, .ride-way > details)::details-content {
 			height: 0;
 			overflow-y: clip;
 			/* leaves room for the focus ring */
@@ -2659,8 +2659,18 @@ button.day__lodging-name[aria-pressed="true"] {
 			transition: height 0.12s, content-visibility 0.12s allow-discrete;
 		}
 
-		:is(.disclosure, .option, .ride-way > details)[open]::details-content {
+		:is(.disclosure, .option, .area-menu__more, .ride-way > details)[open]::details-content {
 			height: auto;
+		}
+
+		/* the popup may have to move at the same time, see popup-details.js */
+		details.area-menu__more::details-content {
+			transition-duration: 0.25s;
+			transition-timing-function: ease-out;
+		}
+
+		details.area-menu__more.is-measured::details-content {
+			transition: none;
 		}
 
 		/* closing is quick, however long the list is */
@@ -3067,8 +3077,39 @@ button.line-label {
 .area-menu {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
+	/* does not become wider when the lodgings are opened */
+	min-width: 13.75rem;
+	margin-top: var(--space-1);
+}
+
+.area-menu__more {
 	width: 100%;
 	margin-top: var(--space-1);
+	border-top: 1px solid var(--color-line);
+	padding-top: var(--space-1);
+}
+
+/* a margin would not shrink while it is closed */
+.area-menu__more > .area-menu {
+	margin-top: 0;
+	padding-top: var(--space-1);
+}
+
+.area-menu__title {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	padding: var(--space-1);
+	border-radius: var(--radius-control);
+	cursor: pointer;
+}
+
+.area-menu__title::-webkit-details-marker {
+	display: none;
+}
+
+.area-menu__title:hover {
+	background: var(--color-ground);
 }
 
 .area-menu__choice {
@@ -3089,10 +3130,32 @@ button.line-label {
 	background: var(--color-ground);
 }
 
-/* popups lift off the map like the other controls */
+/* popups lift off the map like the other controls and have the same corners */
 .planner .maplibregl-popup-content {
-	border-radius: var(--radius-control);
+	border-radius: var(--radius-sign);
 	box-shadow: var(--shadow-floating);
+}
+
+/* near the edge of the map the tip is at a corner, which has to meet it */
+.planner .maplibregl-popup-anchor-top-left .maplibregl-popup-content {
+	border-top-left-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-top-right .maplibregl-popup-content {
+	border-top-right-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-bottom-left .maplibregl-popup-content {
+	border-bottom-left-radius: 0;
+}
+
+.planner .maplibregl-popup-anchor-bottom-right .maplibregl-popup-content {
+	border-bottom-right-radius: 0;
+}
+
+/* its background on hover stays within the corner */
+.planner .maplibregl-popup-close-button {
+	border-top-right-radius: inherit;
 }
 
 /* detour-label: next to the pin of a remembered place */
@@ -3120,6 +3183,8 @@ button.line-label {
 
 .planner .line-name .maplibregl-popup-content {
 	padding: 2px var(--space-2);
+	/* only a label */
+	border-radius: var(--radius-control);
 }
 
 .line-name .maplibregl-popup-tip {
@@ -3971,11 +4036,19 @@ button.line-label {
 	height: 0;
 }
 
+.section-dice:has(#section-day-open:not([hidden])) {
+	--half-width: 2.75rem;
+}
+
 .section-dice:has(.section-dice__form:not([hidden])) {
 	--half-width: 7.5rem;
 }
 
-.section-dice[hidden], .section-dice > [hidden] {
+.section-dice:has(#section-day-form:not([hidden])) {
+	--half-width: 10.75rem;
+}
+
+.section-dice[hidden], .section-dice [hidden] {
 	display: none;
 }
 
@@ -3987,8 +4060,14 @@ button.line-label {
 }
 
 /* touches the elevation profile, but does not cover what that tells about the place below the pointer */
-.section-dice__open {
+.section-dice__buttons {
 	bottom: -0.25rem;
+	display: flex;
+	justify-content: space-between;
+}
+
+.section-dice__open {
+	width: 2.5rem;
 	height: 2.5rem;
 	padding: 0;
 	border-radius: 50%;
@@ -4003,6 +4082,32 @@ button.line-label {
 	border-radius: var(--radius-sign);
 	background: var(--color-surface);
 	box-shadow: var(--shadow-floating);
+}
+
+/* both options are equally wide */
+.section-day__choice .switch__option {
+	flex: 1 1 0;
+}
+
+/* The previews of both options are in the same place, so the height does not change with the choice. */
+.section-day {
+	display: grid;
+	font-size: var(--font-size-s);
+}
+
+.section-day__variant {
+	display: grid;
+	grid-area: 1 / 1;
+	align-content: start;
+	gap: var(--space-1);
+}
+
+.section-day__variant > .hint {
+	margin-bottom: var(--space-1);
+}
+
+.section-day__variant--hidden {
+	visibility: hidden;
 }
 
 /* points to the section */

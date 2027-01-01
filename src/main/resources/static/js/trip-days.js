@@ -5,7 +5,7 @@ import { REMOVE_ICON, SWAP_ICON, UP_ICON, DOWN_ICON } from "./icons.js";
 import { nameOf } from "./pois.js";
 
 /** A day is not made shorter than this. */
-const MIN_DAY = 5000;
+export const MIN_DAY = 5000;
 
 /** `key` identifies the button, to give the focus back when the list has been rendered again. */
 function button(className, key, onClick, text = "") {
@@ -25,7 +25,7 @@ function iconButton(icon, title, key, onClick) {
 }
 
 /** How far the value is above the limit, or nothing. Less than one is not worth mentioning. */
-function excess(value, limit, unit) {
+export function excess(value, limit, unit) {
 	const above = Math.round(value / unit) - Math.round(limit / unit);
 	return above > 0 ? ` (+${above.toLocaleString("de-DE")})` : "";
 }
@@ -134,13 +134,14 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		const actions = element("span", "day__actions");
 		if (alternative) {
 			const { poi, meters } = alternative;
-			detail.textContent = `Alternative: ${nameOf(poi)}, ${meters < 1000 ? formatMeters(meters) : formatKilometers(meters)}`;
+			// the night may be somewhere without a lodging
+			detail.textContent = `${poiAt(index) ? "Alternative" : "In der Nähe"}: ${nameOf(poi)}, ${meters < 1000 ? formatMeters(meters) : formatKilometers(meters)}`;
 			actions.append(iconButton(SWAP_ICON, `Stattdessen in ${nameOf(poi)} übernachten`, `swap-${index}`, () => onMoveNight(index, poi)));
 		} else if (lodgings.state() === "ready") {
 			if (lodgings.isIncomplete(day.to, day.to)) {
 				detail.textContent = "Keine Daten zu POIs in diesem Gebiet";
 			} else {
-				detail.textContent = "Keine Alternative im Umkreis von 5 km";
+				detail.textContent = `Keine ${poiAt(index) ? "Alternative" : "Unterkunft"} im Umkreis von 5 km`;
 				detail.classList.add("day__excess");
 			}
 		}

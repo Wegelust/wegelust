@@ -4,6 +4,7 @@ import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
 import { project } from "./line.js";
 import { clusterPlaces, clusterZoom, SEPARATE_ZOOM } from "./place-clusters.js";
+import { animateDetails } from "./popup-details.js";
 import { panelMessage } from "./reachability.js";
 
 const TYPES = {
@@ -44,8 +45,6 @@ const ALONG_ROUTE = {
 };
 /** So many of the places in an area are in the list, the others only on the map. */
 const MAX_LISTED = 8;
-/** The kinds that can be looked for there, in the order of the settings. */
-const AREA_TYPES = ["SUPERMARKET", "BAKERY", "CAFE", "ICE_CREAM", "DRINKING_WATER", "FUEL", "CONVENIENCE", "CEMETERY", "HUT"];
 /** While the route is changed several times in a row only the last one matters. */
 const SEARCH_DELAY_MILLIS = 300;
 
@@ -54,6 +53,9 @@ export const ANY_SUPPLY_ICON = "🍴";
 const ANY_LODGING_ICON = "🛏️";
 
 const LODGINGS = ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"];
+
+/** The supplies that can be looked for in an area, in the order of the settings. */
+const AREA_SUPPLIES = ["SUPERMARKET", "BAKERY", "CAFE", "ICE_CREAM", "DRINKING_WATER", "FUEL", "CONVENIENCE", "CEMETERY", "HUT"];
 
 export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
@@ -78,7 +80,7 @@ function iconButton(icon, title, onClick) {
 /**
  * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
  * Each group of places, such as supplies or lodgings, has its own search and results. They are searched again whenever the route
- * changes. One kind of supplies can also be searched in the visible part of the map, with or without a route. Found places that
+ * changes. One kind of supplies, or lodgings, can also be searched in the visible part of the map, with or without a route. Found places that
  * are too close to each other share a marker.
  * `onAdd` receives a place that should become a waypoint.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
@@ -513,17 +515,17 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	/** The places of this type on the visible part of the map. The closest ones to the clicked place are in the list. */
-	async function searchArea(type, { lng, lat }) {
+	/** The places of these types on the visible part of the map, called `name`. The closest ones to the clicked place are in the list. */
+	async function searchArea(types, name, { lng, lat }) {
 		clearSearch(inArea);
 		const current = new AbortController();
 		inArea.search = current;
-		inArea.section.querySelector("h2").textContent = `${labelOf(type)} im Kartenausschnitt`;
+		inArea.section.querySelector("h2").textContent = `${name} im Kartenausschnitt`;
 		inArea.section.hidden = false;
 		showStatus(inArea, "Suche läuft …");
 		inArea.section.scrollIntoView({ block: "nearest" });
 		try {
-			const result = await findPoisInArea({ ...routeMap.visibleArea(), center: [lng, lat], types: [type] }, current.signal);
+			const result = await findPoisInArea({ ...routeMap.visibleArea(), center: [lng, lat], types }, current.signal);
 			showStatus(inArea, areaMessage(result));
 			inArea.found = result.pois;
 			showPlaces();
@@ -558,22 +560,34 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	function openAreaMenu(lngLat) {
 		closePopup();
 		const content = element("div", "poi-popup");
-		const choices = element("div", "area-menu");
-		choices.append(...AREA_TYPES.map((type) => {
+		const createChoice = (types, symbol, label, name = label) => {
 			const choice = element("button", "area-menu__choice");
 			choice.type = "button";
-			const icon = element("span", "", TYPES[type].icon);
+			const icon = element("span", "", symbol);
 			icon.setAttribute("aria-hidden", "true");
-			choice.append(icon, labelOf(type));
+			choice.append(icon, label);
 			choice.addEventListener("click", () => {
 				closePopup();
-				searchArea(type, lngLat);
+				searchArea(types, name, lngLat);
 			});
 			return choice;
-		}));
-		content.append(element("strong", "poi-popup__name", "Im Kartenausschnitt suchen"), choices);
+		};
+		const createChoices = (...choices) => {
+			const box = element("div", "area-menu");
+			box.append(...choices);
+			return box;
+		};
+		const ofType = (type) => createChoice([type], TYPES[type].icon, labelOf(type));
+		// looked for less often than supplies
+		const lodgings = element("details", "area-menu__more");
+		lodgings.append(element("summary", "area-menu__title", ALONG_ROUTE.lodging.title),
+			// where to sleep often matters more than what kind of place it is
+			createChoices(createChoice(LODGINGS, ANY_LODGING_ICON, "Alle Arten", "Unterkünfte"), ...LODGINGS.map(ofType)));
+		content.append(element("strong", "poi-popup__name", "Im Kartenausschnitt suchen"),
+			createChoices(...AREA_SUPPLIES.map(ofType)), lodgings);
 		// like that of a waypoint it closes when the route changes
 		showPopup(content, lngLat, { waypoint: {} });
+		animateDetails(lodgings, opened.popup, lngLat);
 	}
 
 	/** Nothing found means something else where there is no data. */
