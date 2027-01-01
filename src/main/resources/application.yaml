@@ -142,3 +142,7 @@ wegelust:
     password: ""
     # What others have stored there is deleted every hour.
     reset-cron: "0 0 * * * *"
+  legal:
+    # For the legal notice and the privacy policy. Never put a real address into this file, it would stay in the history.
+    street: ""
+    city: ""

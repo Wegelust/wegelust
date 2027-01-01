@@ -42,6 +42,27 @@ class LegalTest {
 	}
 
 	@Nested
+	@TestPropertySource(properties = {"wegelust.legal.street=Musterweg 1", "wegelust.legal.city=12345 Musterstadt"})
+	class WithAnAddress {
+
+		@Test
+		void bothPagesShowIt() throws Exception {
+			assertThat(page("/impressum")).contains("Musterweg 1", "12345 Musterstadt");
+			assertThat(page("/datenschutz")).contains("Musterweg 1", "12345 Musterstadt");
+		}
+	}
+
+	@Nested
+	@TestPropertySource(properties = "wegelust.garmin.encryption-key=0123456789abcdef0123456789abcdef")
+	class WithGarmin {
+
+		@Test
+		void thePrivacyPolicyTellsAboutIt() throws Exception {
+			assertThat(page("/datenschutz")).contains("Garmin Connect");
+		}
+	}
+
+	@Nested
 	@TestPropertySource(properties = "wegelust.map.cycle-routes-enabled=false")
 	class WithoutCycleRoutes {
 

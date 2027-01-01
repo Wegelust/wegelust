@@ -14,7 +14,7 @@
 	<h1 class="sheet__title">Datenschutzerklärung</h1>
 	<section class="prose">
 		<h2>Wer verantwortlich ist</h2>
-		<p>Benjamin Seber<br><a href="mailto:wegelust@mailbox.org">wegelust@mailbox.org</a></p>
+		<address th:replace="~{fragments/legal :: address}"></address>
 	</section>
 	<section class="prose">
 		<h2>Kurz gesagt</h2>
@@ -22,6 +22,7 @@
 			<li>Wegelust speichert, was du selbst einträgst oder hochlädst, und was zum Anmelden nötig ist.</li>
 			<li>Es gibt keine Werbung und keine Cookies, die dich verfolgen. Gezählt wird nur, wie viel Wegelust insgesamt benutzt wird.</li>
 			<li>Die Karten lädt dein Browser direkt bei anderen Diensten. Sie sehen dabei deine IP-Adresse und welchen Ausschnitt du ansiehst.</li>
+			<li>Wegelust verkauft keine Daten und gibt sie nur weiter, wo es hier steht.</li>
 			<li>Du kannst deine Touren und Aufzeichnungen jederzeit herunterladen und dein Konto selbst löschen.</li>
 		</ul>
 	</section>
@@ -46,10 +47,24 @@
 		<h2>Touren und Aufzeichnungen</h2>
 		<p>Wegelust speichert geplante Touren mit Wegpunkten und vorgemerkten Orten, dein Zuhause, falls du es einträgst, deine Einstellungen und zuletzt benutzte Eingaben wie den Startort. Importierst du GPX- oder FIT-Dateien, kommt die Strecke dazu, bei Aufzeichnungen mit Zeiten. Von Aufzeichnungen bewahrt Wegelust auch die Datei selbst auf, wenn sie nur eine Strecke enthält.</p>
 		<p><strong>Aufzeichnungen verraten viel:</strong> zum Beispiel wo du wohnst und wann du unterwegs bist. Die Originaldatei kann auch Werte wie den Puls enthalten. Wegelust wertet sie nicht aus, bewahrt sie aber mit der Datei auf. Lade nur hoch, was du hier speichern möchtest.</p>
+		<p>Aus deinen Fahrten berechnet Wegelust Statistiken, Erfolge und welche Wege du schon kennst. Das siehst nur du.</p>
 		<p><strong>Bilder</strong> speichert Wegelust verkleinert, mit Titel, Aufnahmezeit und Aufnahmeort, falls sie bekannt sind. Andere Angaben der Kamera werden entfernt.</p>
 		<p>Andere Nutzer sehen deine Touren und Aufzeichnungen nicht, auch Admins nicht. Admins sehen in der Verwaltung deinen Benutzernamen, die Notiz deiner Einladung, seit wann es dein Konto gibt, deine letzte Anmeldung und ob es gesperrt ist. Wer den Server betreibt, hat technisch Zugriff auf die Datenbank. Sie ist nicht zusätzlich verschlüsselt.</p>
-		<p><strong>Öffentliche Links:</strong> Teilst du eine Tour oder eine Fahrt, kann sie jeder ansehen, der den Link kennt. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Du kannst den Link jederzeit beenden.</p>
+		<p><strong>Öffentliche Links:</strong> Teilst du eine Tour oder eine Fahrt, kann sie jeder ansehen, der den Link kennt. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Bilder sind nur dabei, wenn du sie einschließt. Du kannst den Link jederzeit beenden. Damit niemand Start und Ziel errät, speichert Wegelust dazu ungefähre Bereiche, die verborgen bleiben.</p>
+		<p><strong>Dein Standort:</strong> Nur wenn du ihn im Browser erlaubst, zeigt die Karte, wo du bist. An den Server von Wegelust geht er erst, wenn du von dort eine Route oder Suche startest.</p>
 		<p th:if="${demo}"><strong>Demo:</strong> Alle Besucher teilen sich ein Konto. Was du dort speicherst, sehen auch andere. Jede Stunde wird es gelöscht. Trage dort nichts ein, was andere nicht sehen sollen, zum Beispiel deine Adresse als Startpunkt. Dateien lassen sich dort nicht hochladen.</p>
+		<p>Rechtsgrundlage ist die Bereitstellung der Funktionen, die du benutzt (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
+	</section>
+	<section class="prose">
+		<h2>Fahrten aus anderen Diensten</h2>
+		<p>Das gilt nur, wenn du es selbst einrichtest oder startest.</p>
+		<ul>
+			<li th:if="${garmin}"><strong>Garmin Connect:</strong> Wegelust speichert deinen API-Key verschlüsselt, dazu sein Ablaufdatum, falls du es einträgst, und wann zuletzt importiert wurde. Startest du den Import, meldet sich der Server mit dem Key bei Garmin an und lädt die Liste deiner Radfahrten und deren Originaldateien. Garmin erfährt dadurch, dass du Wegelust benutzt. Entfernst du den Key, wird er gelöscht. Was Garmin selbst mit deinen Daten macht, steht in der Datenschutzerklärung von Garmin.</li>
+			<li><strong>App für das iPhone:</strong> Sie schickt deine Radfahrten aus Apple Health an Wegelust. Gespeichert wird dafür ein Token als Hash, wann er erstellt und wann er zuletzt benutzt wurde. Du kannst ihn jederzeit widerrufen.</li>
+			<li><strong>Komoot:</strong> Du lädst deine Touren und Bilder selbst dort herunter und hier hoch. Wegelust verbindet sich nicht mit Komoot.</li>
+		</ul>
+		<p>Damit nichts doppelt importiert wird, merkt sich Wegelust die Kennung jeder Tour und Fahrt beim anderen Dienst. Sie bleibt auch gespeichert, wenn du die Tour oder Fahrt löschst, und verschwindet erst mit deinem Konto.</p>
+		<p>Rechtsgrundlage ist die Bereitstellung der Funktionen, die du benutzt (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
 	</section>
 	<section class="prose">
 		<h2>Wie lange</h2>
@@ -70,27 +85,31 @@
 		<h2>Karten von anderen Diensten</h2>
 		<p>Die Startseite, die Anmeldung und diese Seite laden nichts von anderen Servern. Sobald du eine Karte siehst, lädt dein Browser sie direkt bei den folgenden Diensten. Sie erhalten deine IP-Adresse, Angaben zu deinem Browser, die Adresse von Wegelust und welche Kartenausschnitte du ansiehst. Deine Touren, Aufzeichnungen und dein Benutzername werden nicht übertragen. Öffnest du eine Tour, zeigt die Karte aber deren Gegend, und die sehen die Dienste.</p>
 		<ul>
-			<li><a href="https://openfreemap.org">OpenFreeMap</a>: bei jeder Ansicht mit Karte</li>
-			<li th:if="${cycleRoutes}"><a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a>: nur wenn die Ebene „Radrouten“ eingeschaltet ist</li>
-			<li><a href="https://mapterhorn.com">Mapterhorn</a>: nur wenn „Relief“ oder „Höhenlinien“ eingeschaltet sind</li>
-			<li th:if="${satellite}"><a href="https://www.esri.com/en-us/privacy/overview">Esri</a> (USA): nur wenn du „Satellit“ auswählst</li>
+			<li><a href="https://openfreemap.org/privacy/">OpenFreeMap</a> (Hyperknot Software Kft., Ungarn): bei jeder Ansicht mit Karte. Die Server stehen in Deutschland und Finnland, ausgeliefert wird über Cloudflare. Protokolle werden dort nach 7 Tagen gelöscht, bei Sicherheitsvorfällen nach höchstens 30 Tagen.</li>
+			<li th:if="${cycleRoutes}"><a href="https://cycling.waymarkedtrails.org">Waymarked Trails</a>: nur wenn die Ebene „Radrouten“ eingeschaltet ist.</li>
+			<li><a href="https://mapterhorn.com/privacy-policy/">Mapterhorn</a>: nur wenn „Relief“ oder „Höhenlinien“ eingeschaltet sind. Ausgeliefert wird über Cloudflare. IP-Adresse und Angaben zum Browser werden dort bis zu 30 Tage gespeichert.</li>
+			<li th:if="${satellite}"><a href="https://www.esri.com/en-us/privacy/privacy-statements/privacy-statement">Esri</a> (Environmental Systems Research Institute, Inc., USA): nur wenn du „Satellit“ auswählst. Esri gibt an, nach dem EU-U.S. Data Privacy Framework zertifiziert zu sein.</li>
 		</ul>
-		<p>Rechtsgrundlage ist das berechtigte Interesse, eine Karte zu zeigen, ohne die Wegelust nicht benutzbar wäre (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
+		<p>Rechtsgrundlage ist das berechtigte Interesse, eine Karte zu zeigen, ohne die Wegelust nicht benutzbar wäre (Art. 6 Abs. 1 Buchst. f DSGVO). Die Dienste sind für ihre Verarbeitung selbst verantwortlich. Dabei können Daten in Länder außerhalb der EU gelangen, vor allem in die USA, wo zum Beispiel Cloudflare seinen Sitz hat.</p>
 		<p>Routen, Adressen und Orte entlang der Strecke sucht Wegelust auf dem eigenen Server. Dafür verlässt keine Position den Server.</p>
 	</section>
 	<section class="prose">
 		<h2>Wo die Daten liegen</h2>
-		<p>Auf einem gemieteten Server der netcup GmbH.</p>
+		<p>Auf einem gemieteten Server der netcup GmbH in Karlsruhe, die ihn als Hoster bereitstellt. Die Verbindung zu Wegelust ist mit HTTPS verschlüsselt.</p>
 	</section>
 	<section class="prose">
 		<h2>Deine Rechte</h2>
 		<ul>
-			<li><strong>Auskunft und Mitnahme:</strong> Unter „Konto“ kannst du deine Touren, Aufzeichnungen, Einstellungen und Angaben zum Konto herunterladen. Was sonst noch gespeichert ist, zum Beispiel die Notiz deiner Einladung, bekommst du auf Anfrage.</li>
-			<li><strong>Löschung:</strong> Touren und Aufzeichnungen löschst du einzeln, unter „Konto“ alles auf einmal.</li>
-			<li><strong>Berichtigung, Einschränkung und Widerspruch</strong> gegen eine Verarbeitung aus berechtigtem Interesse: Schreib an die Adresse oben.</li>
-			<li><strong>Beschwerde</strong> bei einer Aufsichtsbehörde für den Datenschutz, zum Beispiel an deinem Wohnort.</li>
+			<li><strong>Auskunft und Mitnahme</strong> (Art. 15 und 20 DSGVO): Unter „Konto“ kannst du deine Touren, Aufzeichnungen, Einstellungen und Angaben zum Konto herunterladen. Was sonst noch gespeichert ist, zum Beispiel die Notiz deiner Einladung, bekommst du auf Anfrage.</li>
+			<li><strong>Löschung</strong> (Art. 17 DSGVO): Touren und Aufzeichnungen löschst du einzeln, unter „Konto“ alles auf einmal.</li>
+			<li><strong>Berichtigung und Einschränkung</strong> (Art. 16 und 18 DSGVO): Schreib an die Adresse oben.</li>
+			<li><strong>Beschwerde</strong> (Art. 77 DSGVO) bei einer Aufsichtsbehörde für den Datenschutz, zum Beispiel an deinem Wohnort.</li>
 		</ul>
 		<p>Du musst keine Daten angeben. Ohne Benutzername und Passwort gibt es aber kein eigenes Konto. Automatisierte Entscheidungen über dich gibt es nicht.</p>
+	</section>
+	<section class="prose">
+		<h2>Dein Recht auf Widerspruch</h2>
+		<p><strong>Du kannst jederzeit aus Gründen, die sich aus deiner besonderen Situation ergeben, der Verarbeitung deiner Daten widersprechen, soweit sie auf einem berechtigten Interesse beruht (Art. 21 DSGVO).</strong> Eine E-Mail an die Adresse oben genügt. Deine Daten werden dann dafür nicht mehr verarbeitet, außer es gibt zwingende schutzwürdige Gründe oder sie werden für Rechtsansprüche gebraucht.</p>
 		<p class="hint">Stand: Januar 2027</p>
 	</section>
 </main>

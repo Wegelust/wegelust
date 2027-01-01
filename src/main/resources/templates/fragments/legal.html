@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<body>
+<address th:fragment="address">
+	Benjamin Seber<br>
+	<th:block th:unless="${#strings.isEmpty(legal.street)}"><th:block th:text="${legal.street}"></th:block><br></th:block>
+	<th:block th:unless="${#strings.isEmpty(legal.city)}"><th:block th:text="${legal.city}"></th:block><br></th:block>
+	<a href="mailto:wegelust@mailbox.org">wegelust@mailbox.org</a>
+</address>
+</body>
+</html>
