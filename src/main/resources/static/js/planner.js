@@ -127,6 +127,7 @@ function showPosition(lngLat) {
 const profile = createElevationProfile($("#profile"), {
 	canSelect: canSelectSection,
 	onSelect: selectSection,
+	onPlaceSelection: (center) => otherWays.placeSection(center),
 	onDragNight: dragNight,
 	onMoveNight: dropNight,
 	onHover: (index) => showPosition(index === null ? null : (suggested ?? route).coordinates[index].slice(0, 2)),
@@ -285,11 +286,9 @@ function canSelectSection() {
 function selectSection(newSection, isFinal = true) {
 	section = newSection;
 	showSectionEnds();
-	otherWays.setSection(section);
+	otherWays.setSection(section, isFinal);
+	showClickModes();
 	drawSlopes();
-	if (section && isFinal) {
-		otherWays.open();
-	}
 }
 
 function showSectionEnds() {
@@ -371,7 +370,9 @@ function coveredByControls() {
 	const chartTop = chart.hidden ? map.bottom : chart.offsetTop;
 	// on small screens the panel is at the bottom and as wide as the map
 	const below = panel.width > map.width / 2;
-	const bottom = clickModes.hidden ? chartTop : Math.min(chartTop, clickModes.getBoundingClientRect().top);
+	// one of them may be above the elevation profile
+	const bottom = Math.min(chartTop, ...[clickModes, $("#section-dice-form")].filter((box) => box.checkVisibility())
+		.map((box) => box.getBoundingClientRect().top));
 	return {
 		top: $("#navigation").getBoundingClientRect().bottom - map.top,
 		right: 0,
@@ -1046,7 +1047,11 @@ function drawRoute(newRoute, mountainBike = false) {
 function showProfile() {
 	const shown = suggested ?? route;
 	// it belongs to what has been visible
-	section = null;
+	if (section) {
+		section = null;
+		otherWays.setSection(null);
+		showClickModes();
+	}
 	showSectionEnds();
 	$("#profile").style.setProperty("--section-color", suggested?.color ?? "");
 	profile.update(shown?.coordinates ?? [], shown?.distances ?? [], knownSurfaces(shown), shown?.trails ?? []);
@@ -1399,12 +1404,12 @@ const clickMode = (value) => clickModes.querySelector(`[value="${value}"]`);
 /** Whether a click on the map extends the route instead of inserting a waypoint into it. A trip already has a destination. */
 const extending = () => !planningTrip() && clickMode("extend").checked;
 
-/** The choice only makes a difference once there is something to insert a waypoint into. */
+/** The choice only makes a difference once there is something to insert a waypoint into. The dice of a section needs its place. */
 function showClickModes() {
 	if (waypoints.length < 2) {
 		clickMode("extend").checked = true;
 	}
-	clickModes.hidden = searching() || planningTrip() || waypoints.length < 2;
+	clickModes.hidden = searching() || planningTrip() || waypoints.length < 2 || section !== null;
 }
 
 /** Where a click on the map adds a waypoint. */

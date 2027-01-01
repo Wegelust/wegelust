@@ -1,19 +1,20 @@
 /**
  * A panel next to the one of the planner, for what has been found. The button there opens and closes it. Without anything to
- * show both are hidden, but whether the panel is open is kept for the next time.
+ * show both are hidden, but whether the panel is open is kept for the next time. Something else may open it instead of the
+ * button, then `opener` returns that.
  */
-export function createSidePanel(panel, openButton) {
+export function createSidePanel(panel, openButton, opener = () => openButton) {
 	let available = false;
 	let open = false;
 
 	function update() {
 		// the focus would be lost
 		const focused = panel.contains(document.activeElement);
-		openButton.hidden = !available;
+		openButton.hidden = !available || opener() !== openButton;
 		openButton.setAttribute("aria-expanded", available && open);
 		panel.hidden = !(available && open);
 		if (focused && panel.hidden) {
-			openButton.focus();
+			opener().focus();
 		}
 	}
 

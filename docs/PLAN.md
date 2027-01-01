@@ -115,8 +115,8 @@ Mit einer Route:
 
 - [x] Rad, Verpflegung und „Neues entdecken“ gleich aufgebaute Zeilen über den Wegpunkten, mit dem aktuellen Wert. Jede klappt nach unten auf, immer nur eine. Bei der Mehrtagestour kommen Tage und Übernachtung dazu.
 - [x] In der Zeile steht, wie viel der Route neu ist. Ohne eigene Fahrten fehlt das.
-- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape hebt die Auswahl auf. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
-- [x] Bis zu drei andere Wege nur für diesen Abschnitt, ohne Auswahl für die ganze Route, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
+- [x] Ziehen über das Höhenprofil wählt einen Abschnitt ab 1 km. Seine Enden lassen sich verschieben, auch mit den Pfeiltasten, und Escape oder ein Klick daneben hebt die Auswahl auf. Über ihm erscheint ein Würfel, der den Regler und „Würfeln“ aufklappt. Der Block „Neues entdecken“ gilt immer für die ganze Route. Ein Klick auf die Route setzt weiterhin einen Wegpunkt.
+- [x] Bis zu drei andere Wege für die ganze Route oder nur für diesen Abschnitt, mit dem Anteil neuer Wege und dem Unterschied in Länge und Höhenmetern, ebenfalls im Panel daneben. Der Rest der Route bleibt. Orte mit Namen, z. B. eine Bäckerei, bleiben auch auf dem Abschnitt, andere Wegpunkte dort nicht.
 - [x] Beim Rennrad kommen Wege mit deutlich mehr Schotter als bisher nicht infrage. Lieber gibt es keinen Vorschlag.
 - [x] „Übernehmen“ macht daraus gewöhnliche Wegpunkte, „Rückgängig“ nimmt sie zurück. Die Vorschläge werden vorher wie beim Planen berechnet, damit sich die Route danach nicht mehr ändert.
 - [x] Die ganze Route bleibt etwa so lang und hügelig wie geplant: bis 80 km höchstens 12 km mehr oder weniger, darüber 15 %. Flacher zählt genauso als Abweichung wie steiler.

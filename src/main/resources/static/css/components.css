@@ -1597,7 +1597,7 @@ a.switch__option {
 	gap: var(--space-3);
 }
 
-:is(.suggestions__form, .suggestions__summary)[hidden] {
+.suggestions__form[hidden] {
 	display: none;
 }
 
@@ -1608,25 +1608,6 @@ a.switch__option {
 
 .suggestions__content[hidden] {
 	display: none;
-}
-
-/* what the other ways are for */
-.suggestions__summary {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	padding-left: var(--space-3);
-	border-radius: var(--radius-control);
-	background: var(--color-ground);
-}
-
-/* does not move what is below when the button appears */
-#alternative-form .suggestions__summary {
-	min-height: 2.5rem;
-}
-
-#alternative-hint {
-	padding-right: var(--space-3);
 }
 
 /* dice: next to what suggests something by chance */
@@ -1828,11 +1809,6 @@ a.switch__option {
 	padding: var(--space-3);
 	border-radius: var(--radius-control);
 	background: var(--color-ground);
-}
-
-/* the ground is already below them */
-.option__content .suggestions__summary {
-	padding-left: 0;
 }
 
 .option__content :is(.switch__options, .button--outline, .stop-line__stop) {
@@ -3718,6 +3694,64 @@ button.line-label {
 	font-variant-numeric: tabular-nums;
 	white-space: nowrap;
 	pointer-events: none;
+}
+
+/* section-dice: above the center of the section that is selected in the elevation profile, and never beyond its edges */
+.section-dice {
+	--half-width: 1.25rem;
+
+	position: absolute;
+	right: var(--gap);
+	bottom: calc(var(--gap) + var(--profile-height));
+	left: calc(2 * var(--gap) + var(--panel-width));
+	height: 0;
+}
+
+.section-dice:has(.section-dice__form:not([hidden])) {
+	--half-width: 7.5rem;
+}
+
+.section-dice[hidden], .section-dice > [hidden] {
+	display: none;
+}
+
+.section-dice > * {
+	position: absolute;
+	left: clamp(var(--half-width), var(--section-center, 50%), 100% - var(--half-width));
+	width: calc(2 * var(--half-width));
+	translate: -50% 0;
+}
+
+/* touches the elevation profile, but does not cover what that tells about the place below the pointer */
+.section-dice__open {
+	bottom: -0.25rem;
+	height: 2.5rem;
+	padding: 0;
+	border-radius: 50%;
+	box-shadow: var(--shadow-floating);
+}
+
+.section-dice__form {
+	bottom: var(--space-3);
+	display: grid;
+	gap: var(--space-3);
+	padding: var(--space-3);
+	border-radius: var(--radius-sign);
+	background: var(--color-surface);
+	box-shadow: var(--shadow-floating);
+}
+
+/* points to the section */
+.section-dice__form::after {
+	content: "";
+	position: absolute;
+	bottom: -0.375rem;
+	left: 50%;
+	width: 0.75rem;
+	height: 0.75rem;
+	background: var(--color-surface);
+	rotate: 45deg;
+	translate: -50% 0;
 }
 
 /* On small screens the panel covers the lower half of the map. */

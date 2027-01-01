@@ -751,11 +751,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			</div>
 			<div class="suggestions__content" id="alternatives" hidden>
 				<form id="alternative-form" class="option__content">
-					<div class="suggestions__summary">
-						<p id="alternative-section" role="status"></p>
-						<button class="button button--quiet" type="button" id="alternative-clear" hidden>Ganze Strecke</button>
-						<span class="hint" id="alternative-hint" hidden>oder Abschnitt im Höhenprofil</span>
-					</div>
+					<p class="hint" id="alternative-missing" role="status">Setze zuerst Start und Ziel</p>
 					<div class="novelty">
 						<input class="novelty__slider" type="range" id="alternative-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
 						<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
@@ -1075,6 +1071,18 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	</div>
 </fieldset>
 <section class="profile" id="profile" aria-label="Höhenprofil" hidden></section>
+<!--/* other ways for the section that is selected in the elevation profile */-->
+<div class="section-dice" id="section-dice" hidden>
+	<button class="button dice section-dice__open" type="button" id="section-dice-open" title="Abschnitt neu würfeln" aria-label="Abschnitt neu würfeln"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg></button>
+	<form class="section-dice__form" id="section-dice-form" aria-label="Abschnitt neu würfeln" hidden>
+		<div class="novelty">
+			<input class="novelty__slider" type="range" id="section-dice-novelty" min="0" max="3" step="1" aria-label="Wie viel Neues?">
+			<p class="novelty__ends" aria-hidden="true"><span>Bekannt</span><span>Möglichst neu</span></p>
+		</div>
+		<button class="button dice" type="submit"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="14" height="14" rx="3"/><path class="dice__pips" d="M7 7h0M13 7h0M10 10h0M7 13h0M13 13h0"/></svg><span id="section-dice-submit">Würfeln</span></button>
+		<p class="message" id="section-dice-status" role="status" hidden></p>
+	</form>
+</div>
 
 <div class="file-drop" id="file-drop" hidden><p class="file-drop__text">Dateien oder Komoot-Ordner hier ablegen</p></div>
 

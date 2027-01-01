@@ -45,10 +45,11 @@ function niceStep(range, count) {
  * arrow key.
  * `onHoverPoi` receives the id of the place whose pin is below the pointer, or null, and `onSelectPoi` that of a clicked one.
  * A part can be selected by dragging as long as `canSelect` returns true. `onSelect` receives its distances `from` and `to`,
- * or null, and whether that is final or it is still being dragged.
+ * or null, and whether that is final or it is still being dragged. `onPlaceSelection` receives where its center is, in pixels from
+ * the left.
  */
 export function createElevationProfile(container, {
-	onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight, canSelect = () => false, onSelect = () => {},
+	onHover, onHoverPoi, onSelectPoi, onDragNight, onMoveNight, canSelect = () => false, onSelect = () => {}, onPlaceSelection = () => {},
 }) {
 	let coordinates = [];
 	let distances = [];
@@ -278,7 +279,13 @@ export function createElevationProfile(container, {
 				changeSelection({ from: Math.min(anchor, meters), to: Math.max(anchor, meters) }, false);
 			}
 		}, { signal });
-		element.addEventListener("pointerup", () => finish(selection && between(selection.from, selection.to)), { signal });
+		element.addEventListener("pointerup", () => {
+			const isOutside = selection && (anchor < selection.from || anchor > selection.to);
+			if (!dragging && isOutside && element.matches(".profile__chart")) {
+				changeSelection(null);
+			}
+			finish(selection && between(selection.from, selection.to));
+		}, { signal });
 		element.addEventListener("pointercancel", () => finish(previous), { signal });
 		// before the planner does something else
 		window.addEventListener("keydown", (key) => {
@@ -343,6 +350,7 @@ export function createElevationProfile(container, {
 				handles[index].setAttribute("aria-valuenow", Math.round(selection[edges[index]]));
 				handles[index].setAttribute("aria-valuetext", formatKilometers(selection[edges[index]]));
 			});
+			onPlaceSelection((ends[0] + ends[1]) / 2);
 		};
 		showSelection();
 		return { band, handles };

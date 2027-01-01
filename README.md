@@ -62,7 +62,7 @@ Weitere Kriterien zum detaillierten Planen:
   - Vorschläge auf Basis der Kriterien für die Runde im Heimatgebiet
   - Manuelle Auswahl eines Vorschlags zum Verfeinern der Route
 - Andere Wege, von A nach B und im Rundkurs
-  - „Neues entdecken“ schlägt bis zu drei andere Wege für die ganze Route vor, oder für einen Abschnitt, den man im Höhenprofil mit der Maus auswählt
+  - „Neues entdecken“ schlägt bis zu drei andere Wege für die ganze Route vor. Für einen Abschnitt geht das mit dem Würfel, der erscheint, wenn man ihn im Höhenprofil mit der Maus auswählt
   - daneben steht, wie viel der Route neu für dich ist
 - Mehrtagestour
   - Start, Ziel, Anzahl Tage und Ruhetage angeben, dazu Länge und Höhenmeter pro Tag
