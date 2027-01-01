@@ -419,6 +419,9 @@ function makeHoldable(map, marker, insets, hold) {
 	});
 }
 
+/** As far as the map goes to the north and south. */
+const WORLD = [[-180, -85.06], [180, -85.06], [180, 85.06], [-180, 85.06], [-180, -85.06]];
+
 /**
  * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours and the route.
  * `insets` tells how many pixels are covered by the controls on each side.
@@ -566,7 +569,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		if (cycleRoutesUrl) {
 			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		}
-		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "insertion", "sections", "highlight"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "insertion", "sections", "highlight", "uncovered", "covered"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -707,6 +710,16 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		map.addLayer({
 			id: "highlight", type: "line", source: "highlight", layout,
 			paint: { "line-color": ["get", "color"], "line-width": lineWidth(3.5, 6) },
+		});
+		// above everything else, also the names are darker there
+		map.addLayer({
+			id: "uncovered", type: "fill", source: "uncovered",
+			// otherwise the borders of the tiles would be visible
+			paint: { "fill-color": token("--color-text"), "fill-opacity": 0.5, "fill-antialias": false },
+		});
+		map.addLayer({
+			id: "covered", type: "line", source: "covered", layout: { "line-join": "round" },
+			paint: { "line-color": token("--color-sign"), "line-width": 2 },
 		});
 	});
 
@@ -991,6 +1004,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				map.setPaintProperty(layer, "line-gradient", gradient, { validate: false });
 			}
 		}),
+		/** Darkens everything outside of the area, a MultiPolygon. With null nothing is darkened. */
+		setCoveredArea(area) {
+			const polygons = area?.coordinates ?? [];
+			const holes = polygons.flatMap(([, ...inner]) => inner);
+			const outside = [[WORLD, ...polygons.map(([outer]) => outer)], ...holes.map((hole) => [hole])];
+			const feature = (coordinates) => ({ type: "Feature", properties: {}, geometry: { type: "MultiPolygon", coordinates } });
+			setData("uncovered", collection(area ? [feature(outside)] : []));
+			setData("covered", collection(area ? [feature(polygons)] : []));
+		},
 		/** Shows the ridden ways, or hides them with null. */
 		setHeatmap: (data, { fade = true } = {}) => setHeatmap(data, fade),
 		fit(coordinates, { animate = false, maxZoom = 15 } = {}) {

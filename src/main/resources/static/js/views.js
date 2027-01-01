@@ -1,6 +1,7 @@
 import { setupAchievements } from "./achievements.js";
 import "./administration.js";
 import { call, previewImport } from "./api.js";
+import { setupCoverage } from "./coverage.js";
 import { setupFileDrop } from "./file-drop.js";
 import { setupGarminRides } from "./garmin-rides.js";
 import { bikeOf, setupImportFiles } from "./import-files.js";
@@ -122,6 +123,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 	const achievements = setupAchievements(panels.tours, document.querySelector("#map"));
 	setupShare(panels.tours, { onChange: showBackLink });
 	const preferences = setupPreferences();
+	const coverage = setupCoverage(routeMap);
 	setupMapSettings({
 		onChange({ scrolling, mapStyle }) {
 			routeMap.setScrolling(scrolling);
@@ -424,6 +426,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		} else if (previous.kind === "shared") {
 			fromShared = true;
 		}
+		if (target.view !== "help") {
+			// before anything else moves the map
+			coverage.setHelpVisible(false);
+		}
 		showImport(null);
 		if (target.view === "tours" && toursVisible() && content === contentPath(target)
 			&& Boolean(previous.achievements) !== Boolean(target.achievements)) {
@@ -469,6 +475,10 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 			// the link of the page has to be visible
 			openSection(PARENTS[target.view] === "import" || target.komoot ? "komoot-import" : target.section);
 			show(target.view);
+			if (target.view === "help") {
+				// the map leaves room for the panel, which has to be visible for that
+				coverage.setHelpVisible(true);
+			}
 			if (target.files) {
 				showFiles(target.files, navigation);
 			}

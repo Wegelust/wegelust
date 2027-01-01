@@ -240,7 +240,7 @@ Das Skript l채dt die Daten, baut die Datenbank, pr체ft sie mit Testsuchen und l�
 - **Auf dem Server** muss `rsync` installiert sein. `setup-server.sh` erledigt das. Ist er schon l채nger eingerichtet, einmal von Hand: `sudo apt-get install rsync`
 - **Bricht das Hochladen ab** oder startet Photon nicht, l채dt `scripts/build-search-data.sh --only-upload` die fertigen Daten noch einmal hoch, ohne sie neu zu bauen. Warum Photon nicht startet, zeigt auf dem Server `docker compose logs photon` in `/opt/wegelust`.
 - **Ein Deployment** gelingt auch, wenn Photon nicht startet. Im Log steht dann eine Warnung.
-- **Ein anderer Bereich** braucht mehr als das Skript: Er steht auch unter den Treffern (`place-search.js`) und in der Hilfe (`help.html`).
+- **Ein anderer Bereich** braucht mehr als das Skript: Er steht auch unter den Treffern (`place-search.js`) und zweimal in der Hilfe (`help.html`, `planner.html`).
 
 Ist die Datenbank 채lter als zwei Monate, sieht der Admin einen Hinweis.
 

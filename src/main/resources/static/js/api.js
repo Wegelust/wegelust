@@ -113,6 +113,8 @@ export function previewImport(file) {
 }
 /** Counts only rides with this bike, or all without one. */
 export const loadHeatmap = (bike) => request(bike ? `/api/heatmap?bike=${bike}` : "/api/heatmap");
+/** Where there are places: the regions with their bounds, and the area of all together. */
+export const loadCoveredArea = () => request("/api/regions/covered");
 /** Addresses and places with this name, the best ones first. */
 export const searchPlaces = (body, signal) => send("POST", "/api/places", body, signal);
 /** The home of the user, and where their rides often start and end. */
