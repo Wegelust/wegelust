@@ -52,14 +52,24 @@ public class PlaceRepository {
 	List<Place> find(Area area, Set<PoiType> types, Coordinate center, int limit) {
 		Tile min = Tile.of(new Coordinate(area.west(), area.south()));
 		Tile max = Tile.of(new Coordinate(area.east(), area.north()));
+		// so many contain the closest ones, even if each is part of all regions and categories
+		long categories = types.stream().map(PoiType::category).distinct().count();
+		long copies = limit * categories * jdbc.sql("select count(*) from region").query(Long.class).single();
+		// sorting all places of a whole country would take long, so first most of them are left out
 		return jdbc.sql("""
 				select * from (
 					select distinct on (place.id) place.id, type, place.name, opening_hours, website, bike_friendly, tents, lon, lat, radius
-					from place
+					from (
+						select region_id, id, category
+						from place
+						where tile_x between :minX and :maxX and tile_y between :minY and :maxY
+							and lon between :west and :east and lat between :south and :north
+							and type = any (:types::text[])
+						order by bike_friendly desc, power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
+						limit :copies
+					) as closest
+					join place using (region_id, id, category)
 					join region on region.id = region_id
-					where tile_x between :minX and :maxX and tile_y between :minY and :maxY
-						and lon between :west and :east and lat between :south and :north
-						and type = any (:types::text[])
 					order by place.id, data_from desc nulls last
 				) as found
 				order by bike_friendly desc, power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
@@ -70,7 +80,7 @@ public class PlaceRepository {
 			.param("south", area.south()).param("north", area.north())
 			.param("types", types.stream().map(PoiType::name).toArray(String[]::new))
 			.param("lon", center.lon()).param("lat", center.lat())
-			.param("limit", limit)
+			.param("limit", limit).param("copies", copies)
 			.query(PlaceRepository::toPlace)
 			.list();
 	}
