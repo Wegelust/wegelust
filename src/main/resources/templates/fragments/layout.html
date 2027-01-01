@@ -8,6 +8,8 @@
 	<link rel="icon" type="image/svg+xml" th:href="@{/favicon.svg}">
 	<link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}">
 	<meta name="description" th:content="${description ?: 'Fahrradtouren planen und entdecken'}">
+	<link rel="canonical" th:if="${canonical}" th:href="${canonical}">
+	<meta property="og:url" th:if="${canonical}" th:content="${canonical}">
 	<meta property="og:type" content="website">
 	<meta property="og:site_name" content="Wegelust">
 	<meta property="og:title" th:content="${previewTitle ?: 'Wegelust'}">

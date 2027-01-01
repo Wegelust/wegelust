@@ -2,6 +2,7 @@ package de.wegelust.web;
 
 import de.wegelust.usage.Usage;
 import de.wegelust.user.DemoAccount;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
@@ -18,8 +19,10 @@ class LandingPage {
 	}
 
 	/** Returns the name of the template. */
-	String show(Model model) {
+	String show(Model model, HttpServletResponse response) {
 		usage.visited();
+		// the only page that search engines may list, see ContentSecurityPolicy
+		response.setHeader("X-Robots-Tag", "all");
 		model.addAttribute("demoAvailable", demo.isAvailable());
 		return "landing";
 	}

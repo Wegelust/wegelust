@@ -61,6 +61,7 @@ class ContentSecurityPolicy extends OncePerRequestFilter {
 			// the map calculates in the background
 			"worker-src 'self' blob:",
 			"object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"));
+		// the landing page replaces it
 		response.setHeader("X-Robots-Tag", "noindex, nofollow");
 		chain.doFilter(request, response);
 	}

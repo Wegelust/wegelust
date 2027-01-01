@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org"
 	  th:with="previewTitle='Wegelust: Kostenloser Fahrrad-Routenplaner, Open Source',
-		description='Plane Rundtouren und Bikepacking-Reisen mit Rennrad, Gravelbike oder MTB. Kostenlos, ohne Werbung und Open Source, mit Verpflegung an der Strecke.'">
+		description='Plane Rundtouren und Bikepacking-Reisen mit Rennrad, Gravelbike oder MTB. Kostenlos, ohne Werbung und Open Source, mit Verpflegung an der Strecke.',
+		path=@{/}, canonical=${@site.address(path)}">
 <head th:replace="~{fragments/layout :: head(${previewTitle})}"></head>
 <body class="landing">
 <header class="landing__hero">

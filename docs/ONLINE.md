@@ -259,7 +259,7 @@ Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
 - Sicherheitsupdates: Debian und Docker automatisch (nachts, mit kurzem Neustart), Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
 - Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
-- `robots.txt` und `noindex` halten Suchmaschinen fern. Geteilte Touren (`/geteilt/…`) dürfen sie lesen, weil sie nur so deren `noindex` sehen. Das ist kein Schutz, bringt aber weniger Besuch.
+- Suchmaschinen dürfen nur die Startseite aufnehmen. Von allem anderen halten `robots.txt` und `noindex` sie fern. Anmeldung, Rechtliches und geteilte Touren (`/geteilt/…`) dürfen sie lesen, weil sie nur so deren `noindex` sehen. Das ist kein Schutz, bringt aber weniger Besuch.
 
 ### Überlastung
 
@@ -404,7 +404,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
   - Sitz der Kartendienste und Übertragung in Länder außerhalb der EU
   - Auftragsverarbeitung durch netcup ergänzen, sobald der Vertrag geschlossen ist
   - zuständige Aufsichtsbehörde
-- [ ] Startseite für Suchmaschinen freigeben (`robots.txt` und `X-Robots-Tag`), erst nach Lasttest und Sicherheitsprüfung
+- [x] Startseite für Suchmaschinen freigeben (`robots.txt` und `X-Robots-Tag`) (01.01.2027, auf Wunsch von Benjamin vor Lasttest und Sicherheitsprüfung)
 - [ ] Vertrag zur Auftragsverarbeitung mit netcup
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.

@@ -108,8 +108,8 @@ class PageController {
 	}
 
 	@GetMapping("/")
-	String start(@AuthenticationPrincipal @Nullable SignedInUser user, Model model) {
-		return user == null ? landing.show(model) : planner(user, model);
+	String start(@AuthenticationPrincipal @Nullable SignedInUser user, Model model, HttpServletResponse response) {
+		return user == null ? landing.show(model, response) : planner(user, model);
 	}
 
 	private String planner(SignedInUser user, Model model) {

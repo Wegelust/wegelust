@@ -1,4 +1,16 @@
-# shared tours tell on their own that they must not be listed, for that they have to be read
+# Only the landing page is meant to be found. The other pages that are allowed here tell on their own that they must not be
+# listed, for that they have to be read.
 User-agent: *
 Disallow: /
+Allow: /$
+Allow: /anmelden$
+Allow: /impressum$
+Allow: /datenschutz$
 Allow: /geteilt/
+# what the landing page looks like
+Allow: /css/
+Allow: /webjars/
+Allow: /images/
+Allow: /favicon
+Allow: /apple-touch-icon
+Allow: /social-preview
