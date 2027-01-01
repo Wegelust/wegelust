@@ -282,7 +282,8 @@ Bis Phase F abgeschlossen ist, verlangt Caddy ein gemeinsames Passwort (Basic Au
 | `.github/workflows/ci.yml` | `./mvnw verify` bei jedem Push und Pull Request |
 | `.github/workflows/deploy.yml` | Deployment, von Hand gestartet |
 | `deploy/compose.yaml` | Dienste auf dem Server |
-| `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt |
+| `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt, gespeicherte Seiten, wenn die Anwendung nicht läuft |
+| `deploy/save-offline-pages.sh` | Speichert diese Seiten nach jedem Start, aufgerufen von `deploy.sh` |
 | `deploy/journald.conf` | Logs aller Container im Journal, nach spätestens 14 Tagen gelöscht |
 | `deploy/setup-server.sh` | Einrichtung des Servers |
 
@@ -297,7 +298,12 @@ Gestartet über „Run workflow“, optional mit einem früheren Commit:
 5. `docker compose pull` und `docker compose up -d --wait`.
 6. Prüfen, dass die Anmeldeseite über HTTPS antwortet. Sonst schlägt die Action fehl.
 
-Wegelust ist beim Wechsel kurz nicht erreichbar, laufende Suchen brechen ab.
+Beim Wechsel läuft die Anwendung kurz nicht, laufende Suchen brechen ab. Caddy läuft weiter und überbrückt das:
+
+- **Startseite ohne Anmeldung, Impressum und Datenschutz** kommen sofort aus einer gespeicherten Kopie in `/opt/wegelust/offline`. Auf der Startseite fehlt dann der Knopf für die Demo.
+- **Alles andere** wartet bis zu 30 Sekunden auf die Anwendung. Danach erscheint „Gleich wieder da“, und die Seite versucht es alle 10 Sekunden noch einmal. Skripte bekommen 502, das meldet der Planer selbst.
+
+Das gilt auch, wenn die Anwendung abstürzt oder eine neue Version nicht startet. Ist der ganze Server weg, hilft es nicht.
 
 **Zurück zur alten Version:** Action mit dem früheren Commit starten. Das klappt nur, wenn das Schema noch passt. Spalten werden deshalb erst eine Version später gelöscht, als sie überflüssig werden.
 

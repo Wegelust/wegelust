@@ -114,7 +114,7 @@ jobs:
           IMAGES: ${{ needs.commit.outputs.images }}
           VERSION: ${{ needs.commit.outputs.sha }}
         run: |
-          scp deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh deploy/journald.conf scripts/download-segments.sh "$SERVER:/opt/wegelust/"
+          scp deploy/compose.yaml deploy/Caddyfile deploy/deploy.sh deploy/save-offline-pages.sh deploy/journald.conf scripts/download-segments.sh "$SERVER:/opt/wegelust/"
           # shellcheck disable=SC2029 # both are names of images without special characters
           ssh "$SERVER" /opt/wegelust/deploy.sh "$IMAGES" "$VERSION"
       - name: Check that the site answers

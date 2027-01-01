@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Gleich wieder da')}"></head>
+<body class="entry">
+<main class="entry__panel">
+	<h1 class="entry__brand" th:insert="~{fragments/layout :: brand}"></h1>
+	<div class="entry__form">
+		<h2 class="group__title">Gleich wieder da</h2>
+		<p>Wegelust ist gerade nicht erreichbar, meist wegen einer Aktualisierung. Das dauert selten länger als eine Minute.</p>
+		<!-- the address of the page that somebody wanted to see -->
+		<p><a href="">Noch einmal versuchen</a></p>
+	</div>
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
+</main>
+</body>
+</html>

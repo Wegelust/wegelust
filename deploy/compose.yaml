@@ -16,6 +16,8 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./site-password:/etc/caddy/site-password:ro
+      # what it shows while the app is not running, see save-offline-pages.sh
+      - ./offline:/srv/offline:ro
       - caddy-data:/data
       - caddy-config:/config
     networks: [public]

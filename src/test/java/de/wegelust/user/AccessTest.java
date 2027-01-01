@@ -80,7 +80,7 @@ class AccessTest {
 
 	/** Everything else needs a login. */
 	private static final Set<String> PUBLIC = Set.of("GET /", "POST /demo", "GET /datenschutz", "GET /anmelden", "/error", "GET /einladung/{token}", "POST /einladung/{token}",
-		"GET /passwort/{token}", "POST /passwort/{token}", "GET /impressum", "GET /geteilt/{token}", "GET /geteilt/{token}/daten",
+		"GET /passwort/{token}", "POST /passwort/{token}", "GET /impressum", "GET /offline/startseite", "GET /offline/hinweis", "GET /geteilt/{token}", "GET /geteilt/{token}/daten",
 		"GET /geteilt/{token}/gpx", "GET /geteilt/{token}/bilder/{picture}", "GET /geteilt/{token}/bilder/{picture}/klein");
 
 	private static final String TOUR = """

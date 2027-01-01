@@ -17,6 +17,8 @@ fi
 # Docker would create it as root, but the database of Photon is uploaded by another user, see build-search-data.sh
 if [ ! -d photon ]; then install -d -m 2775 -g docker photon; fi
 
+mkdir -p offline
+
 # before the images change, so that it belongs to the version that is still running
 if [ ! -f compose.override.yaml ]; then
   echo "This is the first deployment, there is nothing to save"
@@ -47,8 +49,20 @@ mv compose.next.yaml compose.override.yaml
 
 # all but Photon, everything else works without the search
 docker compose up --detach --wait --wait-timeout 300 postgres brouter app caddy
-# A changed file is not noticed, and a new one is not visible in a running container.
-docker compose up --detach --wait --force-recreate --no-deps caddy
+# Caddy keeps running, otherwise nothing could be reached for a moment. Only a file that was replaced instead of changed is not
+# visible in the running container.
+recreate=false
+for file in Caddyfile site-password; do
+  docker compose exec -T caddy cat "/etc/caddy/$file" | cmp -s - "$file" || recreate=true
+done
+if $recreate; then
+  docker compose up --detach --wait --force-recreate --no-deps caddy
+else
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
+fi
+if ! ./save-offline-pages.sh; then
+  echo "WARNING: the pages for the next deployment could not be saved, the previous ones are kept" >&2
+fi
 if ! docker compose up --detach --wait --wait-timeout 120 photon; then
   echo "WARNING: Photon does not start, so places cannot be searched. See docker compose logs photon" >&2
 fi

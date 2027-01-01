@@ -14,6 +14,25 @@
 	}
 }
 
+(headers) {
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		-Server
+		-Via
+	}
+}
+
+# Suggestions take their time.
+(app) {
+	reverse_proxy app:8080 {
+		transport http {
+			response_header_timeout 6m
+		}
+		{block}
+	}
+}
+
 www.{$DOMAIN} {
 	redir https://{$DOMAIN}{uri} permanent
 }
@@ -24,12 +43,7 @@ www.{$DOMAIN} {
 
 	encode zstd gzip
 
-	header {
-		Strict-Transport-Security "max-age=31536000"
-		X-Content-Type-Options nosniff
-		-Server
-		-Via
-	}
+	import headers
 
 	@actuator path /actuator /actuator/*
 	respond @actuator 404
@@ -44,10 +58,88 @@ www.{$DOMAIN} {
 		max_size 10MB
 	}
 
-	reverse_proxy app:8080 {
-		# Suggestions take their time.
-		transport http {
-			response_header_timeout 6m
+	# Somebody without a session sees the saved landing page at once if the app is not running.
+	@landing {
+		path /
+		not header Cookie *SESSION=*
+	}
+	handle @landing {
+		import app
+	}
+	# The same for what belongs to it.
+	@file {
+		path /css/* /images/* /webjars/* /favicon* /apple-touch-icon*
+		file {
+			root /srv/offline/current
+		}
+	}
+	handle @file {
+		import app
+	}
+	@legal path /impressum /datenschutz
+	handle @legal {
+		import app
+	}
+	# Everything else waits for it, so a deployment is hardly noticed.
+	handle {
+		import app {
+			lb_try_duration 30s
+		}
+	}
+
+	# The app is not running. Its pages are saved by save-offline-pages.sh.
+	handle_errors 502 {
+		root /srv/offline/current
+		import headers
+		encode zstd gzip
+		header {
+			Content-Security-Policy "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+			X-Robots-Tag "noindex, nofollow"
+			Referrer-Policy strict-origin-when-cross-origin
+		}
+
+		# The scripts tell it themselves, see reachability.js.
+		@script header X-Requested-With fetch
+		handle @script {
+			respond 502
+		}
+
+		handle @file {
+			# Browsers ignore styles that come with an error.
+			file_server {
+				status 200
+			}
+		}
+
+		@answer not file
+		header @answer Cache-Control no-store
+		handle @landing {
+			rewrite * /landing.html
+			file_server {
+				status 503
+			}
+		}
+		handle @legal {
+			rewrite * {path}.html
+			file_server {
+				status 503
+			}
+		}
+		@page {
+			header Accept *text/html*
+			file /notice.html
+		}
+		handle @page {
+			# Tries again by itself, but a form is not sent twice.
+			@get method GET
+			header @get Refresh 10
+			rewrite * /notice.html
+			file_server {
+				status 503
+			}
+		}
+		handle {
+			respond 502
 		}
 	}
 }

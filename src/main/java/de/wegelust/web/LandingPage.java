@@ -23,4 +23,10 @@ class LandingPage {
 		model.addAttribute("demoAvailable", demo.isAvailable());
 		return "landing";
 	}
+
+	/** For the time when Wegelust is not running: without the demo, and nobody is counted. */
+	String showOffline(Model model) {
+		model.addAttribute("offline", true);
+		return "landing";
+	}
 }

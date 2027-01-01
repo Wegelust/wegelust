@@ -113,7 +113,7 @@ class SecurityConfiguration {
 				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/images/**", "/robots.txt").permitAll()
 				// The pages link to them with a hash of the content in the name.
 				.requestMatchers("/favicon*.svg", "/favicon*.ico", "/apple-touch-icon*.png", "/social-preview*.png").permitAll()
-				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/datenschutz", "/demo", "/error", "/actuator/health").permitAll()
+				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/datenschutz", "/demo", "/offline/*", "/error", "/actuator/health").permitAll()
 				.requestMatchers(SecurityConfiguration::isLandingPage).permitAll()
 				.requestMatchers("/actuator/**").denyAll()
 				.requestMatchers("/anmelden/passkey", "/anmelden/passkey/**").hasAuthority(SignInStep.PASSKEY.authority())

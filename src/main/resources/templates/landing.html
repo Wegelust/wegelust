@@ -19,6 +19,7 @@
 				<button class="button button--on-sign" type="submit">Demo ausprobieren</button>
 			</form>
 			<p th:if="${demoAvailable}">Ohne Anmeldung. Optimiert für große Bildschirme.</p>
+			<p th:if="${offline}">Wegelust ist gerade nicht erreichbar, meist wegen einer Aktualisierung. Versuche es in einer Minute noch einmal.</p>
 			<p>Eigene Konten gibt es zurzeit auf Einladung.</p>
 		</div>
 	</div>
