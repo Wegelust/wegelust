@@ -397,6 +397,15 @@ function coveredByControls() {
 
 const hasNights = () => waypoints.some((_, index) => isNight(waypoints, index));
 
+/** A trip stays overnight at each lodging it leads to, also at those that were added before it became one. */
+function stayAtLodgings() {
+	waypoints = waypoints.map((waypoint, index) => {
+		const poi = waypointPois.get(waypoint.poiId);
+		const isStay = index > 0 && index < waypoints.length - 1 && poi && isLodging(poi);
+		return isStay && !waypoint.nights ? { ...waypoint, nights: 1 } : waypoint;
+	});
+}
+
 /** Shows the days of the current waypoints. */
 function planTrip() {
 	settings.elements.mode.value = "MULTI_DAY";
@@ -459,8 +468,8 @@ function showBlocks() {
 	showOtherWays();
 	$("#suggestions").hidden = searching() || planningTrip();
 	supply.setVisible(!searching());
-	// the days of a trip have their own nights
-	lodging.setVisible(!searching() && !planningTrip());
+	// a calculated trip has its nights, a route that became one still needs them
+	lodging.setVisible(!searching() && (!planningTrip() || limits === null || !hasNights()));
 }
 
 /** `isReady` tells that the route belongs to the current waypoints. */
@@ -945,6 +954,7 @@ function renderDays() {
 		return;
 	}
 	$("#trip-other").textContent = trips.hasVariants() ? "Andere Variante" : "Neu berechnen";
+	$("#trip-days-hint").hidden = hasNights();
 	tripDays.render({
 		days: daysOf(waypoints, route), waypoints, selected: selectedDay, limits, speed: speed.value(), marked,
 		nameAt: waypointName, poiAt: (index) => waypointPois.get(waypoints[index].poiId),
@@ -1548,7 +1558,11 @@ settings.addEventListener("change", (event) => {
 	}
 	showProfileChoice();
 	if (event.target.name === "mode") {
-		choosingTrip = !hasNights();
+		// a planned route stays as it is, without nights it is a trip of one day
+		choosingTrip = waypoints.length < 2;
+		if (planningTrip()) {
+			stayAtLodgings();
+		}
 		selectedDay = null;
 		modeChanged();
 	} else {
