@@ -59,6 +59,33 @@ class SearchQueueTest {
 	}
 
 	@Test
+	void aRunningDemoMakesRoomForOthers() throws Exception {
+		CompletableFuture<String> demo = start("demo", true);
+		start("a", false);
+		assertThatThrownBy(demo::join).hasCauseInstanceOf(SearchDisplacedException.class);
+		assertThat(order).containsExactly("demo", "a");
+		// it does not take the place of somebody else
+		CompletableFuture<String> second = start("b", false);
+
+		finish.countDown();
+
+		assertThat(second.get()).isEqualTo("b");
+		assertThat(metrics.get("wegelust.search.duration").tag("outcome", "displaced").timer().count()).isEqualTo(1);
+	}
+
+	@Test
+	void aRunningDemoDoesNotMakeRoomForAnotherDemo() throws Exception {
+		CompletableFuture<String> demo = start("demo", true);
+		CompletableFuture<String> other = start("other demo", true);
+		assertThat(order).containsExactly("demo");
+
+		finish.countDown();
+
+		assertThat(demo.get()).isEqualTo("demo");
+		assertThat(other.get()).isEqualTo("other demo");
+	}
+
+	@Test
 	void measuresSearches() throws Exception {
 		CompletableFuture<String> stopped = start("a", false);
 		start("b", false);

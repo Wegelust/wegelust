@@ -32,6 +32,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -112,6 +113,15 @@ class DemoUserTest {
 		perform(multipart("/api/import/preview").file(new MockMultipartFile("file", "a.gpx", null, GPX.getBytes())))
 			.andExpect(status().isUnauthorized());
 		assertThat(recordings.findAll(id)).hasSize(25);
+	}
+
+	@Test
+	void canNotAddPictures() throws Exception {
+		for (String path : List.of("/touren/" + tours.findAll(id).getFirst().id(), "/aufzeichnungen/" + recordings.findAll(id).getFirst().id())) {
+			perform(get(path)).andExpect(status().isOk()).andExpect(content().string(not(containsString("pictures__add"))));
+			perform(post(path + "/bilder")).andExpect(status().isForbidden());
+		}
+		assertThat(jdbc.sql("select count(*) from picture").query(Long.class).single()).isZero();
 	}
 
 	@Test

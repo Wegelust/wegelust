@@ -11,6 +11,7 @@ public final class Search {
 	/** Since when it waits, or is running. */
 	private volatile long since = System.nanoTime();
 	private volatile boolean stopped;
+	private volatile boolean displaced;
 	private volatile Progress progress = new Progress(SearchStep.WAITING, 0);
 
 	Search(boolean demo, Duration expected) {
@@ -44,7 +45,17 @@ public final class Search {
 		stopped = true;
 	}
 
-	/** Nobody is interested in the result any longer. */
+	/** Stops it although somebody is still waiting for the result. */
+	void displace() {
+		displaced = true;
+		stopped = true;
+	}
+
+	boolean isDisplaced() {
+		return displaced;
+	}
+
+	/** Nobody is interested in the result any longer, or others go first. */
 	public boolean isStopped() {
 		return stopped;
 	}

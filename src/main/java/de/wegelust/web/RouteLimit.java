@@ -13,20 +13,26 @@ import java.util.Queue;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/** Only some calculations at the same time for each user, so that nobody occupies BRouter. */
+/**
+ * Only some calculations at the same time for each user, so that nobody occupies BRouter. Many people share the account to try
+ * Wegelust, so there each session counts on its own, and all of them together have a limit as well.
+ */
 @Component
 class RouteLimit {
 
 	private static final int MAX_CALCULATIONS = 2;
 	private static final int MAX_WAITING = 8;
+	/** Running and waiting ones of the shared account. Each occupies a thread of the server, which has 200. */
+	static final int MAX_DEMO = 30;
 
 	/** Forgotten when nothing uses them any longer. */
-	private final Cache<Long, Places> places = Caffeine.newBuilder().weakValues().build();
+	private final Cache<String, Places> places = Caffeine.newBuilder().weakValues().build();
 
 	/**
 	 * Completed when nobody is interested in the calculation any longer. That may arrive before the calculation itself.
@@ -35,6 +41,7 @@ class RouteLimit {
 	private final Cache<Key, CompletableFuture<Void>> stops = Caffeine.newBuilder()
 		.expireAfterWrite(Duration.ofMinutes(10)).maximumSize(10_000).build();
 
+	private final Semaphore demo = new Semaphore(MAX_DEMO);
 	private final Duration patience;
 
 	RouteLimit() {
@@ -46,20 +53,35 @@ class RouteLimit {
 	}
 
 	/** @throws RoutingException if the others take too long */
-	<T> T calculate(SignedInUser user, Supplier<T> calculation) {
-		return calculate(user, null, _ -> calculation.get());
+	<T> T calculate(SignedInUser user, String session, Supplier<T> calculation) {
+		return calculate(user, session, null, _ -> calculation.get());
 	}
 
 	/**
+	 * @param session     only matters for the shared account
 	 * @param id          to {@link #stop} it, chosen by the browser. Null if that is not possible.
 	 * @param calculation receives what is completed when it should stop
 	 * @throws RoutingException      if the others take too long
 	 * @throws CancellationException if it has been stopped
 	 */
-	<T> T calculate(SignedInUser user, @Nullable String id, Function<CompletableFuture<Void>, T> calculation) {
-		Key key = id == null ? null : new Key(user.id(), id);
+	<T> T calculate(SignedInUser user, String session, @Nullable String id, Function<CompletableFuture<Void>, T> calculation) {
+		if (!user.isDemo()) {
+			return calculate(planner(user, session), id, calculation);
+		}
+		if (!demo.tryAcquire()) {
+			throw RoutingException.unavailable("Im Testkonto planen gerade viele gleichzeitig. Versuche es gleich noch einmal.", null);
+		}
+		try {
+			return calculate(planner(user, session), id, calculation);
+		} finally {
+			demo.release();
+		}
+	}
+
+	private <T> T calculate(String planner, @Nullable String id, Function<CompletableFuture<Void>, T> calculation) {
+		Key key = id == null ? null : new Key(planner, id);
 		CompletableFuture<Void> stopped = key == null ? new CompletableFuture<>() : stops.get(key, _ -> new CompletableFuture<>());
-		Places own = places.get(user.id(), _ -> new Places());
+		Places own = places.get(planner, _ -> new Places());
 		try {
 			own.take(stopped, patience);
 			try {
@@ -75,11 +97,15 @@ class RouteLimit {
 	}
 
 	/** Makes room for others at once, also if the calculation is still waiting. */
-	void stop(SignedInUser user, String id) {
-		stops.get(new Key(user.id(), id), _ -> new CompletableFuture<>()).complete(null);
+	void stop(SignedInUser user, String session, String id) {
+		stops.get(new Key(planner(user, session), id), _ -> new CompletableFuture<>()).complete(null);
 	}
 
-	private record Key(long userId, String id) {
+	private static String planner(SignedInUser user, String session) {
+		return user.isDemo() ? "session " + session : "user " + user.id();
+	}
+
+	private record Key(String planner, String id) {
 	}
 
 	/** Of a single user. Those who wait get them in the order of their arrival. */

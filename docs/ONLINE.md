@@ -91,12 +91,14 @@ Wer die Zugangsdaten kennt, kann sich anmelden und Wegelust mit fertigen Touren 
 
 ### Ein Konto für mehrere Leute
 
-- **Gesperrt:** Passwort ändern, Account löschen, GPX hochladen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
+- **Gesperrt:** Passwort ändern, Account löschen, GPX und Bilder hochladen, Touren öffentlich teilen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
 - **Erlaubt:** alles andere, auch Touren planen, ändern und löschen. Jede Nacht werden alle Daten auf den Ausgangszustand zurückgesetzt.
 - Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und nachts wird es gelöscht.
 - Suchen werden pro Sitzung verwaltet, nicht pro Nutzer. Sonst würden sich Leute mit demselben Konto die Suche abbrechen.
 - Fehlversuche bremsen hier nur die IP, damit niemand das Konto für alle blockiert.
 - Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
+- Rechnet gerade eine Suche des Testnutzers, bricht sie ab, sobald jemand mit eigenem Konto sucht. Eine Meldung erklärt das.
+- Beim Planen gelten die zwei gleichzeitigen Berechnungen pro Sitzung. Alle Sitzungen zusammen belegen höchstens die Hälfte der Threads für BRouter und haben höchstens 30 offene Berechnungen.
 
 ### Demodaten
 

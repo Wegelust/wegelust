@@ -3,6 +3,7 @@ package de.wegelust.web;
 import de.wegelust.geocoding.GeocodingException;
 import de.wegelust.poi.PoiException;
 import de.wegelust.routing.RoutingException;
+import de.wegelust.search.SearchDisplacedException;
 import de.wegelust.search.SearchQueueFullException;
 import de.wegelust.storage.StorageFullException;
 import de.wegelust.track.UnreadableFileException;
@@ -53,6 +54,12 @@ class ApiExceptionHandler {
 	ProblemDetail handle(SearchQueueFullException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
 			"Gerade warten schon andere Suchen. Versuche es in ein paar Minuten noch einmal.");
+	}
+
+	@ExceptionHandler
+	ProblemDetail handle(SearchDisplacedException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+			"Gerade sucht jemand mit eigenem Konto, das hat Vorrang vor dem Testkonto. Versuche es in ein paar Minuten noch einmal.");
 	}
 
 	/** Nobody waits for the answer, unless the same user searches in another tab. A stopped route has no one left to read it. */

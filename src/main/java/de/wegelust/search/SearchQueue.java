@@ -16,7 +16,8 @@ import java.util.function.Function;
 
 /**
  * Large searches keep the whole server busy, so only one is running at a time. Everybody has at most one, a new search
- * replaces the previous one. The caller decides who that is, because many people share the account to try Wegelust.
+ * replaces the previous one. The caller decides who that is, because many people share the account to try Wegelust. Its
+ * searches end as soon as somebody else wants to search.
  */
 @Component
 public class SearchQueue {
@@ -41,9 +42,11 @@ public class SearchQueue {
 	/**
 	 * Waits until it is the turn of this search.
 	 *
-	 * @param demo     for the shared account, which has only one place in the queue. Everybody else goes first.
+	 * @param demo     for the shared account, which has only one place in the queue. Everybody else goes first, also if its
+	 *                 search is already running.
 	 * @param expected how long it will probably take, to tell those who wait
 	 * @throws CancellationException    if the search has been stopped
+	 * @throws SearchDisplacedException if it was one of the shared account and had to make room
 	 * @throws SearchQueueFullException if too many others are waiting
 	 */
 	public <T> T run(String searcher, boolean demo, Duration expected, Function<Search, T> work) {
@@ -78,6 +81,10 @@ public class SearchQueue {
 			outcome = "finished";
 			return result;
 		} catch (CancellationException e) {
+			if (search.isDisplaced()) {
+				outcome = "displaced";
+				throw new SearchDisplacedException();
+			}
 			outcome = "stopped";
 			throw e;
 		} finally {
@@ -94,6 +101,9 @@ public class SearchQueue {
 
 	private void enqueue(String searcher, Search search) {
 		stop(bySearcher.get(searcher));
+		if (!search.isDemo() && running != null && running.isDemo() && !running.isStopped()) {
+			running.displace();
+		}
 		if (running != null || !waiting.isEmpty()) {
 			long others = waiting.stream().filter(other -> !other.isDemo()).count();
 			// one that has been stopped ends soon, so there is room for its replacement
