@@ -28,6 +28,7 @@ import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
 import { createRoutePreview } from "./route-preview.js";
+import { createSearchAnimation } from "./search-animation.js";
 import { createSearchStatus } from "./search-status.js";
 import { createSectionDay } from "./section-day.js";
 import { blendSlopes } from "./slopes.js";
@@ -44,6 +45,9 @@ import { createTripDays, excess } from "./trip-days.js";
 import { createTripLodgings } from "./trip-lodgings.js";
 import { createTrips } from "./trips.js";
 import { setupViews } from "./views.js";
+
+/** A route that is calculated faster does not need an animation, in milliseconds. */
+const SLOW_CALCULATION = 400;
 
 const $ = (selector) => document.querySelector(selector);
 const settings = $("#settings");
@@ -93,6 +97,8 @@ let tourStops = new Map();
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
+/** The keys of the legs that have been calculated. The server remembers them, so only the others take time. */
+const knownLegs = new Set();
 /** Does again what has failed because Wegelust could not be reached. Null if there is nothing. */
 let retry = null;
 /** Looks for the detours of the saved tour that is looked at. */
@@ -123,6 +129,7 @@ setupOptions();
 document.querySelectorAll("main.planner__panel").forEach(setupPanelHeight);
 
 const routeMap = createMap("map", coveredByControls, document.body.dataset);
+const calculationAnimation = createSearchAnimation(routeMap);
 const position = element("div", "marker marker--position");
 let positionMarker = null;
 
@@ -1477,6 +1484,31 @@ function restoreStep() {
 	updateRoute();
 }
 
+/** From each waypoint to the next one, with a key that tells whether it is the same leg. */
+function legsOf({ waypoints: places, mode: routeMode, profile }) {
+	const ends = returnsToStart(routeMode) ? [...places, places[0]] : places;
+	return ends.slice(1).map((to, index) => {
+		const from = ends[index];
+		return { from, to, key: [profile, from.lon, from.lat, to.lon, to.lat].join() };
+	});
+}
+
+const rememberLegs = (state) => legsOf(state).forEach(({ key }) => knownLegs.add(key));
+
+/** Shows on the map which legs of the route are calculated, if that takes long enough to notice. Returns a function that ends it. */
+function animateCalculation() {
+	const timer = setTimeout(() => {
+		// the map already shows the saved route, or the line that the new one follows
+		if (hasUnsavedChanges()) {
+			calculationAnimation.startLegs(legsOf(steps.current().state).filter(({ key }) => !knownLegs.has(key)));
+		}
+	}, SLOW_CALCULATION);
+	return () => {
+		clearTimeout(timer);
+		calculationAnimation.stop();
+	};
+}
+
 /** Shows the route of the current step, which is only calculated if that has not been done before. */
 async function updateRoute() {
 	calculation?.abort();
@@ -1514,6 +1546,7 @@ async function updateRoute() {
 		return;
 	}
 	renderWaypoints();
+	const endAnimation = animateCalculation();
 	try {
 		const result = await calculateRoute(
 			{ waypoints, mode: mode(), profile: bikeProfile() },
@@ -1523,6 +1556,7 @@ async function updateRoute() {
 			return;
 		}
 		step.route = result;
+		rememberLegs(step.state);
 		showRoute(result);
 	} catch (error) {
 		if (error.name === "AbortError") {
@@ -1533,6 +1567,8 @@ async function updateRoute() {
 		if (error.isTold) {
 			retry = updateRoute;
 		}
+	} finally {
+		endAnimation();
 	}
 	delete panel.dataset.loading;
 	showDetours();
@@ -1841,6 +1877,7 @@ async function open(id, source = null) {
 		});
 	} else if (tour) {
 		showRoute(tour);
+		rememberLegs(routeState());
 		showDistances();
 		routeMap.fit(tour.coordinates);
 	}

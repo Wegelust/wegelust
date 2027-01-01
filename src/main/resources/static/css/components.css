@@ -5079,7 +5079,7 @@ button.line-label {
 	text-align: center;
 }
 
-/* search-glow: colors that wander along the edge of the map while round trips are calculated */
+/* search-glow: colors that wander along the edge of the map while round trips or routes are calculated */
 @property --search-angle {
 	syntax: "<angle>";
 	inherits: false;

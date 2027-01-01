@@ -78,7 +78,7 @@ function gradient(color, progress, opacity) {
 }
 
 /**
- * Pretends to calculate round trips on the map while the server does it, and lets the edge of the window glow.
+ * Pretends to calculate round trips or ways on the map while the server does it, and lets the edge of the window glow.
  * The lines are random, the server only tells the result.
  */
 export function createSearchAnimation(routeMap) {
@@ -90,13 +90,19 @@ export function createSearchAnimation(routeMap) {
 	let frame = null;
 
 	function stop() {
+		// the lines may belong to another animation
+		if (glow.hidden) {
+			return;
+		}
 		cancelAnimationFrame(frame);
 		frame = null;
 		glow.hidden = true;
 		SEARCH_COLORS.forEach((_, index) => routeMap.setSearchLine(index, []));
 	}
 
-	function start(from, distanceMeters, to) {
+	/** `createLine` receives a bearing that is different for each line. */
+	function start(createLine) {
+		stop();
 		glow.hidden = false;
 		if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
 			return;
@@ -116,7 +122,7 @@ export function createSearchAnimation(routeMap) {
 				if (round !== rounds[index]) {
 					rounds[index] = round;
 					bearing += GOLDEN_ANGLE;
-					routeMap.setSearchLine(index, to ? randomWay(from, to) : randomLoop(from, bearing, distanceMeters));
+					routeMap.setSearchLine(index, createLine(bearing));
 				}
 				const time = elapsed % (DRAW + FADE);
 				const progress = Math.min(time / DRAW, 1);
@@ -131,8 +137,18 @@ export function createSearchAnimation(routeMap) {
 	return {
 		/** With a destination it pretends to look for ways to it, otherwise for round trips of this length. */
 		start(from, distanceMeters, to = null) {
-			stop();
-			start(from, distanceMeters, to);
+			start((bearing) => (to ? randomWay(from, to) : randomLoop(from, bearing, distanceMeters)));
+		},
+		/** Pretends to look for ways of these legs, each with the places `from` and `to`. Without any only the edge glows. */
+		startLegs(legs) {
+			let next = 0;
+			start(() => {
+				if (legs.length === 0) {
+					return [];
+				}
+				const { from, to } = legs[next++ % legs.length];
+				return randomWay(from, to);
+			});
 		},
 		stop,
 		/** Corners of the area the lines may reach. */
