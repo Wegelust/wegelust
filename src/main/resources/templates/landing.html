@@ -90,6 +90,10 @@
 		</div>
 	</section>
 </main>
-<footer class="landing__width"><nav th:replace="~{fragments/layout :: legal-links}"></nav></footer>
+<footer class="landing__width landing__footer">
+	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
+	<!--/* rel="me" lets Mastodon confirm that the account belongs to this site */-->
+	<a href="https://mastodon.social/@wegelust" rel="me">Mastodon</a>
+</footer>
 </body>
 </html>

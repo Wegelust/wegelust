@@ -5391,6 +5391,14 @@ button.line-label {
 	}
 }
 
+.landing__footer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 var(--space-4);
+	font-size: var(--font-size-s);
+}
+
 .landing .legal-links {
 	padding-inline: 0;
 }
