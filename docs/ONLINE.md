@@ -226,7 +226,7 @@ Der Speicherbedarf von `osmium` und die Größe der Orte sind gemessen, siehe [M
 
 ### Daten für die Suche nach Orten
 
-Einmal im Monat auf dem eigenen Rechner:
+Einmal im Monat, und wenn eine Region dazugekommen ist, auf dem eigenen Rechner:
 
 ```shell
 scripts/build-search-data.sh --upload
@@ -240,7 +240,8 @@ Das Skript lädt die Daten, baut die Datenbank, prüft sie mit Testsuchen und l�
 - **Auf dem Server** muss `rsync` installiert sein. `setup-server.sh` erledigt das. Ist er schon länger eingerichtet, einmal von Hand: `sudo apt-get install rsync`
 - **Bricht das Hochladen ab** oder startet Photon nicht, lädt `scripts/build-search-data.sh --only-upload` die fertigen Daten noch einmal hoch, ohne sie neu zu bauen. Warum Photon nicht startet, zeigt auf dem Server `docker compose logs photon` in `/opt/wegelust`.
 - **Ein Deployment** gelingt auch, wenn Photon nicht startet. Im Log steht dann eine Warnung.
-- **Ein anderer Bereich** braucht mehr als das Skript: Er steht auch unter den Treffern (`place-search.js`) und zweimal in der Hilfe (`help.html`, `planner.html`).
+- **Eine neue Region** in der Verwaltung hinzufügen und den Import abwarten. Dann zeigt die Verwaltung den Hinweis, dass sie der Suche fehlt, bis das Skript noch einmal gelaufen ist. Es fragt den Server, welche Regionen er hat. Die Texte im Suchfeld und in der Hilfe richten sich danach.
+- **Außerhalb von Europa** kennt das Skript die Daten nicht. Dafür müssten `DATA`, `OTHER_NAMES` und die Adresse erweitert werden, siehe `scripts/search-data.py`.
 
 Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 

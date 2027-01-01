@@ -43,6 +43,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
@@ -891,6 +893,21 @@ class WebIntegrationTest {
 		} finally {
 			jdbc.sql("delete from region where id like 'covered-%'").update();
 			events.publishEvent(new RegionsChanged());
+		}
+	}
+
+	@Test
+	void tellsAdminsWhatTheSearchDoesNotKnow() throws Exception {
+		// the directory of the tests, see their application.yaml
+		Path data = Files.createDirectories(Path.of("target/photon/current"));
+		try {
+			mvc.perform(get("/verwaltung/karten").with(user(new SignedInUser(1, "admin", Role.ADMIN, false, null))))
+				.andExpect(content().string(containsString("Für welche Regionen die Suche nach Orten gilt, ist nicht bekannt.")))
+				.andExpect(content().string(containsString("build-search-data.sh --upload")));
+			mvc.perform(get("/einstellungen")).andExpect(content().string(not(containsString("ist nicht bekannt."))))
+				.andExpect(content().string(containsString("data-search-area=\"[]\"")));
+		} finally {
+			Files.delete(data);
 		}
 	}
 

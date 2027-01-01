@@ -12,6 +12,7 @@ wegelust:
   geocoding:
     # Nothing answers there, also if Photon is running on this computer.
     url: http://localhost:9
+    directory: target/photon
   users:
     # All tests come from the same address.
     requests-per-minute: 1000000

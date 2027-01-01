@@ -46,6 +46,7 @@ services:
       WEGELUST_BROUTER_URL: http://brouter:17777
       WEGELUST_BROUTER_SEGMENTS_DIRECTORY: /segments
       WEGELUST_GEOCODING_URL: http://photon:2322
+      WEGELUST_GEOCODING_DIRECTORY: /photon
       WEGELUST_DEMO_USERNAME: ${WEGELUST_DEMO_USERNAME:-demo}
       WEGELUST_DEMO_PASSWORD: ${WEGELUST_DEMO_PASSWORD:-}
       # Empty: nobody can fetch rides from Garmin, see docs/RIDE-SYNC.md
@@ -56,6 +57,8 @@ services:
       - places:/places
       # only to show how old they are
       - ${SEGMENTS_DIRECTORY:-./segments4}:/segments:ro
+      # only to tell for which regions the search is
+      - ./photon:/photon:ro
     networks: [public, internal, metrics]
     depends_on:
       postgres:
