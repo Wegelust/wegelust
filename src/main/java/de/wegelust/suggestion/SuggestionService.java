@@ -193,7 +193,7 @@ public class SuggestionService {
 
 	private List<PoiService.Poi> findPlaces(List<Coordinate> line, Criteria criteria) {
 		Set<PoiType> types = criteria.stops().stream().flatMap(stop -> stop.types().stream()).collect(Collectors.toSet());
-		return pois.findAlong(line, types, WantedStops.ALTERNATIVE_METERS, Integer.MAX_VALUE).pois();
+		return pois.findAlong(line, types, WantedStops.ALTERNATIVE_METERS).pois();
 	}
 
 	/** All waypoints in the order in which the round trip passes them. */

@@ -33,6 +33,7 @@ import { makeSortable } from "./sortable.js";
 import { setupSpeed } from "./speed.js";
 import { cheapestIndex, insertionIndex, returnsToStart, stopsAround } from "./stops.js";
 import { createSuggestions, suppliesOf } from "./suggestions.js";
+import { createLodging } from "./lodging.js";
 import { createSupply } from "./supply.js";
 import { knownSurfaces, sectionsWith, showSurfaces, showTrails, trailsOf, trailsWith } from "./surfaces.js";
 import { setupTooltips } from "./tooltip.js";
@@ -169,6 +170,11 @@ const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
 });
 const supply = createSupply((types, onFound) => poiSearch.setSupplies(types, onFound));
+const lodging = createLodging({
+	onChange: (types, onFound) => poiSearch.setLodgings(types, onFound),
+	onShow: (pois) => poiSearch.showLodgings(pois),
+	onDrop: (pois) => routeMap.fit(pois.map(({ lon, lat }) => [lon, lat]), { animate: true, maxZoom: 13 }),
+});
 const detours = createDetours(routeMap, (request) => calculateRoute(request), (descriptions) => poiSearch.setDetours(descriptions));
 const preview = createRoutePreview(routeMap, (stops, signal) =>
 	calculateRoute({ waypoints: stops, mode: "A_TO_B", profile: bikeProfile() }, signal));
@@ -432,6 +438,8 @@ function showBlocks() {
 	showOtherWays();
 	$("#suggestions").hidden = searching() || planningTrip();
 	supply.setVisible(!searching());
+	// the days of a trip have their own nights
+	lodging.setVisible(!searching() && !planningTrip());
 }
 
 /** `isReady` tells that the route belongs to the current waypoints. */
@@ -1151,6 +1159,7 @@ function showRoute(newRoute) {
 	drawRoute(newRoute, settings.elements.bike.value === "MTB");
 	showOtherWays(Boolean(route?.waypointDistances));
 	drawSlopes();
+	lodging.setLength(route?.distances.at(-1) ?? 0);
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(planningTrip() && route?.waypointDistances ? route : null);
 	summary.hidden = !route;
@@ -1608,6 +1617,7 @@ async function open(id, source = null) {
 	suggestions.clear();
 	trips.clear();
 	tripLodgings.setOptions(null);
+	lodging.reset();
 	tourId = null;
 	$("#save-shared").hidden = true;
 	waypoints = [];

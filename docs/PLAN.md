@@ -89,7 +89,7 @@ Phasen 0 bis 4. Phase 5 ist danach dazugekommen. Die Phasen 6 und 7 folgen spät
 - [x] Das Höhenprofil zeigt vorgemerkte POIs mit Stecknadel und solche, die Wegpunkte der Route sind, in der Farbe der Route. Wegpunkte, von denen nur der Name bekannt ist, haben ihre Nummer. Suchtreffer zeigt nur die Karte. Hover nennt den Namen, ein Klick wählt den POI aus. Wo es zu eng wird, bleibt nur ein Punkt.
 - [x] Öffnungszeiten und Webseite im Popover anzeigen, soweit sie in OpenStreetMap eingetragen sind
 - [x] Verpflegung und Übernachtung einzeln ausblenden. Ihre Treffer verschwinden, vorgemerkte POIs bleiben.
-- [x] Lücken bei den Übernachtungen anzeigen (Standard: mehr als 50 km ohne eine)
+- [x] Übernachtung ist unter den Wegpunkten eine Zeile wie Verpflegung, mit Schalter. Sie ist anfangs immer zu und aus, das wird nicht gemerkt. Eine Nacht lässt sich auf einer Linie vom Start bis zum Ende der Route verschieben. Angeboten werden die 8 nächsten Unterkünfte bis 2 km neben der Route und 10 km davor oder danach, sonst die letzte davor und die erste danach. Punkte auf der Linie zeigen, wo es welche gibt.
 
 ### Phase 5: Neues entdecken
 

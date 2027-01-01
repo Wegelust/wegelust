@@ -420,7 +420,7 @@ function makeHoldable(map, marker, insets, hold) {
 }
 
 /**
- * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours, the route and gaps in the supply.
+ * Creates the map with hidden layers for other base maps and empty ones for the heatmap, tours, suggestions with their supplies, detours and the route.
  * `insets` tells how many pixels are covered by the controls on each side.
  */
 export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRoutesUrl, terrainUrl, longitude, latitude, zoom, scrolling, mapStyle }) {
@@ -566,7 +566,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		if (cycleRoutesUrl) {
 			addTiles("cycle-routes", cycleRoutesUrl, 18, WAYMARKED_TRAILS);
 		}
-		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "insertion", "sections", "highlight", "gaps"]) {
+		for (const source of ["heatmap", "tours", "suggestions", "supplies", "original", "detours", "route", "preview", "insertion", "sections", "highlight"]) {
 			map.addSource(source, { type: "geojson", data: collection([]) });
 		}
 		const layout = { "line-cap": "round", "line-join": "round" };
@@ -708,10 +708,6 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			id: "highlight", type: "line", source: "highlight", layout,
 			paint: { "line-color": ["get", "color"], "line-width": lineWidth(3.5, 6) },
 		});
-		map.addLayer({
-			id: "gaps", type: "line", source: "gaps",
-			paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [2, 2] },
-		});
 	});
 
 	/** Which tours are not drawn, although they are part of the data. */
@@ -731,7 +727,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 
 	/** The rendered lines next to the point. On a shared road there are several, the one with the highest order comes first. */
 	function linesAt(point, layers, orderOf) {
-		if (!map.getLayer("gaps")) {
+		if (!map.getLayer("highlight")) {
 			return [];
 		}
 		const box = [[point.x - REACH, point.y - REACH], [point.x + REACH, point.y + REACH]];
@@ -983,7 +979,7 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		}),
 		/** The id, title and place of the supply at the point, with the index of its round trip, or null. */
 		supplyAt(point) {
-			const feature = map.getLayer("gaps") && map.queryRenderedFeatures(point, { layers: ["supplies", "supplies-dots"] })[0];
+			const feature = map.getLayer("highlight") && map.queryRenderedFeatures(point, { layers: ["supplies", "supplies-dots"] })[0];
 			return feature ? { ...feature.properties, lngLat: feature.geometry.coordinates } : null;
 		},
 		/** The index of the round trip next to the point, or null. */
@@ -995,7 +991,6 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 				map.setPaintProperty(layer, "line-gradient", gradient, { validate: false });
 			}
 		}),
-		setGaps: (lines) => setData("gaps", collection(lines.map(line))),
 		/** Shows the ridden ways, or hides them with null. */
 		setHeatmap: (data, { fade = true } = {}) => setHeatmap(data, fade),
 		fit(coordinates, { animate = false, maxZoom = 15 } = {}) {

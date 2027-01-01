@@ -1,6 +1,7 @@
 import { ANY_SUPPLY_ICON, iconOf, labelOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { createSidePanel } from "./side-panel.js";
+import { makeMovable } from "./stop-handle.js";
 
 /** What a stop leads to if any place is fine, but the user has not chosen any along the route. */
 const USUAL_TYPES = ["SUPERMARKET", "BAKERY", "DRINKING_WATER"];
@@ -90,51 +91,21 @@ export function createSupply(onChange) {
 		handle.setAttribute("aria-valuemax", distance - 1);
 		handle.classList.toggle("is-selected", stop === selected);
 		place(handle, stop);
-		handle.addEventListener("pointerdown", (event) => {
-			if (event.button !== 0) {
-				return;
-			}
-			const startX = event.clientX;
-			const startKm = kmOf(stop);
-			const { width } = line.getBoundingClientRect();
-			let dragged = false;
-			handle.setPointerCapture(event.pointerId);
-			const listeners = new AbortController();
-			const { signal } = listeners;
-			handle.addEventListener("pointermove", (moved) => {
-				// a click may move the pointer a little
-				dragged ||= Math.abs(moved.clientX - startX) > 3;
-				if (dragged) {
-					move(handle, stop, startKm + ((moved.clientX - startX) / width) * distance);
-				}
-			}, { signal });
-			for (const end of ["pointerup", "pointercancel"]) {
-				handle.addEventListener(end, () => {
-					listeners.abort();
-					if (dragged) {
-						apply();
-						render(stop);
-					}
-				}, { signal });
-			}
-			// otherwise the click after dragging would select the stop or end that
-			handle.addEventListener("click", (click) => {
-				if (dragged) {
-					click.stopImmediatePropagation();
-				}
-			}, { once: true, capture: true });
+		makeMovable(handle, line, {
+			length: () => distance, position: () => kmOf(stop),
+			onMove: (km) => move(handle, stop, km),
+			onStep: apply,
+			onDrop() {
+				apply();
+				render(stop);
+			},
 		});
 		handle.addEventListener("click", () => {
 			selected = stop === selected ? null : stop;
 			render(stop);
 		});
 		handle.addEventListener("keydown", (event) => {
-			const steps = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -5, PageUp: 5 };
-			if (event.key in steps) {
-				event.preventDefault();
-				move(handle, stop, kmOf(stop) + steps[event.key]);
-				apply();
-			} else if (event.key === "Delete" || event.key === "Backspace") {
+			if (event.key === "Delete" || event.key === "Backspace") {
 				event.preventDefault();
 				remove(stop);
 			}

@@ -29,39 +29,30 @@ class PoiServiceTest {
 	private double northernmost = 90;
 
 	@Test
-	void sortsAlongTheRouteAndFindsGaps() {
+	void sortsAlongTheRoute() {
 		PoiService.Result result = service(
 			place("far", PoiType.BAKERY, 8.02, 49.2, 0),
 			place("second", PoiType.BAKERY, 8.001, 49.4, 0),
 			place("first", PoiType.SUPERMARKET, 8.001, 49.1, 0),
 			place("not wanted", PoiType.FUEL, 8.001, 49.3, 0)
-		).findAlong(ROUTE, EnumSet.of(PoiType.BAKERY, PoiType.SUPERMARKET), 500, 20_000);
+		).findAlong(ROUTE, EnumSet.of(PoiType.BAKERY, PoiType.SUPERMARKET), 500);
 
 		assertThat(result.pois()).extracting(PoiService.Poi::id).containsExactly("first", "second");
-		assertThat(result.gaps()).singleElement().satisfies(gap -> {
-			assertThat(gap.from()).isBetween(11_000.0, 11_300.0);
-			assertThat(gap.to()).isBetween(44_300.0, 44_600.0);
-		});
 	}
 
 	@Test
 	void keepsAreasWithACloseEdge() {
 		PoiService.Result result = service(place("cemetery", PoiType.CEMETERY, 8.01, 49.2, 300),
 			place("small", PoiType.CEMETERY, 8.01, 49.3, 100))
-			.findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
+			.findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500);
 
 		assertThat(result.pois()).extracting(PoiService.Poi::id).containsExactly("cemetery");
 	}
 
 	@Test
-	void wholeRouteIsAGapWithoutPois() {
-		assertThat(service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000).gaps()).hasSize(1);
-	}
-
-	@Test
 	void tellsWhereThereIsNoData() {
 		northernmost = 49.3;
-		PoiService.Result result = service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
+		PoiService.Result result = service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500);
 
 		assertThat(result.uncovered()).singleElement().satisfies(part -> {
 			assertThat(part.from()).isBetween(33_000.0, 34_000.0);
@@ -83,14 +74,14 @@ class PoiServiceTest {
 
 	@Test
 	void searchesOnlyTheNeededCategories() {
-		service().findAlong(ROUTE, EnumSet.of(PoiType.HOTEL, PoiType.CAMP_SITE), 500, 20_000);
+		service().findAlong(ROUTE, EnumSet.of(PoiType.HOTEL, PoiType.CAMP_SITE), 500);
 
 		assertThat(searchedCategories).containsExactly(PoiType.Category.LODGING);
 	}
 
 	@Test
 	void searchesTheWholeRoute() {
-		service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500, 20_000);
+		service().findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500);
 
 		assertThat(searched).isEqualTo(ROUTE);
 	}

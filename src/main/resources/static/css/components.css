@@ -1763,6 +1763,11 @@ a.switch__option {
 	padding: 0 var(--space-4) var(--space-1);
 }
 
+.options--after {
+	padding-top: var(--space-1);
+	border-top: 1px solid var(--color-line);
+}
+
 .option__head {
 	display: flex;
 	align-items: center;
@@ -1890,7 +1895,7 @@ a.switch__option {
 	font-weight: inherit;
 }
 
-.stop-options .stop-line__stop::after {
+.option__content .stop-line__stop::after {
 	background: var(--color-ground);
 }
 
@@ -1909,6 +1914,30 @@ a.switch__option {
 	/* half of a stop, so that those at the ends do not leave the panel */
 	margin: 0 1.0625rem;
 	background: linear-gradient(var(--color-line) 0 0) center / 100% 3px no-repeat;
+}
+
+/* where there is something along the line */
+.stop-line__place {
+	position: absolute;
+	top: 50%;
+	left: var(--position);
+	width: 5px;
+	height: 5px;
+	translate: -50% -50%;
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--color-sign) 55%, transparent);
+}
+
+/* the part of the line whose places are offered */
+.stop-line__range {
+	position: absolute;
+	top: 50%;
+	left: var(--from);
+	width: calc(var(--to) - var(--from));
+	height: 9px;
+	translate: 0 -50%;
+	border-radius: 5px;
+	background: color-mix(in srgb, var(--color-sign) 28%, transparent);
 }
 
 /* below the kilometers of the stops, which cover it */
@@ -2659,51 +2688,14 @@ button.day__lodging-name[aria-pressed="true"] {
 }
 
 /* pois */
-.pois__form {
-	display: grid;
-	gap: var(--space-3);
-}
-
 .pois__types {
 	display: grid;
 	grid-template-columns: 1fr 1fr;
 	gap: var(--space-1) var(--space-4);
 }
 
-.pois__gaps, .pois__list {
+.pois__list {
 	list-style: none;
-}
-
-.pois__gap {
-	color: var(--color-gap);
-	font-weight: 600;
-}
-
-/* tells about the gaps, also while the group is closed or scrolled */
-.pois__info {
-	margin-left: auto;
-	color: var(--color-gap);
-}
-
-.pois__info svg {
-	display: block;
-	width: 1.25rem;
-	height: 1.25rem;
-	fill: none;
-	stroke: currentColor;
-	stroke-width: 1.75;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-}
-
-/* the title keeps its height when the button appears */
-.pois__end {
-	margin: calc(-1 * var(--space-2));
-	margin-left: 0;
-}
-
-.pois__info[hidden] + .pois__end {
-	margin-left: auto;
 }
 
 .pois__item {

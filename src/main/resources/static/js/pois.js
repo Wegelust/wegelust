@@ -2,7 +2,7 @@ import { findPois, findPoisInArea } from "./api.js";
 import { element } from "./dom.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
-import { indexAt, project } from "./line.js";
+import { project } from "./line.js";
 import { clusterPlaces, clusterZoom, SEPARATE_ZOOM } from "./place-clusters.js";
 
 const TYPES = {
@@ -33,8 +33,14 @@ export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine
 
 const NO_PLACES = "Für dieses Gebiet gibt es noch keine Daten zu POIs. Der Admin kann die Region ergänzen.";
 
-/** Supplies further away from the route are not worth a detour. */
-const SUPPLY_DISTANCE_METERS = 500;
+/**
+ * What is searched along the route, by the name of its group: how it is called, and how far away from the route it may be.
+ * Supplies further away are not worth a detour. There are far fewer lodgings, camp sites in particular.
+ */
+const ALONG_ROUTE = {
+	supply: { title: "Verpflegung", maxDistanceMeters: 500, distance: "500 m" },
+	lodging: { title: "Übernachtung", maxDistanceMeters: 2000, distance: "2 km" },
+};
 /** So many of the places in an area are in the list, the others only on the map. */
 const MAX_LISTED = 8;
 /** The kinds that can be looked for there, in the order of the settings. */
@@ -70,9 +76,9 @@ function iconButton(icon, title, onClick) {
 
 /**
  * Search for places along the route, which can be remembered. Found and remembered ones are shown on the map and in the panel.
- * Each group of places, such as supplies or lodgings, has its own search and results. Lodgings are searched with a form. Supplies
- * have none, they are searched again whenever the route changes. One kind of them can also be searched
- * in the visible part of the map, with or without a route. Found places that are too close to each other share a marker.
+ * Each group of places, such as supplies or lodgings, has its own search and results. They are searched again whenever the route
+ * changes. One kind of supplies can also be searched in the visible part of the map, with or without a route. Found places that
+ * are too close to each other share a marker.
  * `onAdd` receives a place that should become a waypoint.
  * `onRemember` and `onForget` receive a place, `setRemembered` has to be called afterwards.
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
@@ -82,24 +88,20 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
 		section,
 		name: section.dataset.pois,
-		form: section.querySelector(".pois__form"),
-		button: section.querySelector(".pois__form [type=submit]"),
-		endButton: section.querySelector(".pois__end"),
-		status: section.querySelector(".pois__status") ?? document.querySelector("#supply-status"),
-		// that of the supplies is in a panel of its own
-		list: section.querySelector(".pois__list") ?? document.querySelector("#supply-list"),
-		gapList: section.querySelector(".pois__gaps"),
-		info: section.querySelector(".pois__info"),
+		status: section.querySelector(".pois__status") ?? document.querySelector(`#${section.dataset.pois}-status`),
+		// what is along the route has its list in a panel of its own
+		list: section.querySelector(".pois__list") ?? document.querySelector(`#${section.dataset.pois}-list`),
 		search: null,
-		/** What is searched without a form, or null if nothing should be. */
+		/** What is searched along the route, or null if nothing should be. */
 		types: null,
 		timer: null,
 		found: [],
-		/** The parts of the route without any place. */
-		gapLines: [],
+		/** Receives what was found instead of showing all of it. */
+		onResult: null,
 	}));
 	const inArea = groups.find(({ name }) => name === "area");
-	const supplies = groups.find((group) => !group.form && group !== inArea);
+	const alongRoute = groups.filter((group) => group !== inArea);
+	const groupOf = (name) => groups.find((group) => group.name === name);
 	// a shared tour has no planner
 	const rememberedSection = document.querySelector("#remembered") ?? element("section", "");
 	const rememberedList = document.querySelector("#remembered-list") ?? element("ul", "");
@@ -450,29 +452,26 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		showMarkers();
 	}
 
-	/** The map shows only the gaps of one group, those of two could not be told apart. */
-	function showGapsOnMap(latest) {
-		const shown = latest.gapLines.length > 0 ? latest : groups.find(({ gapLines }) => gapLines.length > 0);
-		routeMap.setGaps(shown?.gapLines ?? []);
+	function showFound(group, pois) {
+		if (group.onResult) {
+			group.onResult(pois);
+		} else {
+			group.found = pois;
+			showPlaces();
+		}
 	}
 
 	/** Remembered places stay. */
 	function clearSearch(group) {
 		clearTimeout(group.timer);
 		group.search?.abort();
-		group.found = [];
-		group.gapLines = [];
-		if (group.form) {
-			group.endButton.hidden = true;
-			showGaps(group, []);
-		}
-		showGapsOnMap(group);
 		showStatus(group, "");
-		showPlaces();
+		showFound(group, []);
 	}
 
 	/** What is visible stays until the new places are found, unless there is no route any longer. */
-	function searchSupplies(group) {
+	function searchAlong(group) {
+		const { title, maxDistanceMeters, distance } = ALONG_ROUTE[group.name];
 		clearTimeout(group.timer);
 		group.search?.abort();
 		if (!route || !group.types) {
@@ -481,7 +480,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 		if (group.types.length === 0) {
 			clearSearch(group);
-			showStatus(group, "Wähle bei „Verpflegung“ mindestens eine Art aus.");
+			showStatus(group, `Wähle bei „${title}“ mindestens eine Art aus.`);
 			return;
 		}
 		group.timer = setTimeout(async () => {
@@ -490,11 +489,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			const searched = route;
 			try {
 				const result = await findPois({
-					coordinates: searched.coordinates, types: group.types, maxDistanceMeters: SUPPLY_DISTANCE_METERS, maxGapMeters: null,
+					coordinates: searched.coordinates, types: group.types, maxDistanceMeters,
 				}, current.signal);
-				showStatus(group, resultMessage(result, searched, `Bis ${SUPPLY_DISTANCE_METERS} m neben der Route gibt es nichts davon.`));
-				group.found = result.pois;
-				showPlaces();
+				showStatus(group, resultMessage(result, searched, `Bis ${distance} neben der Route gibt es nichts davon.`));
+				showFound(group, result.pois);
 			} catch (error) {
 				if (error.name !== "AbortError") {
 					clearSearch(group);
@@ -575,7 +573,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	}
 
 	/** Nothing found means something else where there is no data. */
-	function resultMessage({ pois, uncovered }, { distances }, nothing = "Nichts gefunden. Suche mit größerem Abstand erneut.") {
+	function resultMessage({ pois, uncovered }, { distances }, nothing) {
 		const messages = [];
 		const missing = uncovered.reduce((sum, { from, to }) => sum + to - from, 0);
 		if (missing >= distances.at(-1) - 1 && uncovered.length > 0) {
@@ -591,15 +589,6 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		return messages.join(" ");
 	}
 
-	/** In the list, and next to the title, which is visible even if the group is closed. */
-	function showGaps({ gapList, info, name }, gaps) {
-		const texts = gaps.map(({ from, to }) => `${formatKilometers(to - from)} ohne ${name} ab ${formatKilometers(from)}`);
-		gapList.replaceChildren(...texts.map((text) => element("li", "pois__gap", text)));
-		info.title = texts.join("\n");
-		info.setAttribute("aria-label", info.title);
-		info.hidden = texts.length === 0;
-	}
-
 	document.addEventListener("keydown", (event) => {
 		// the key may also close a dialog or cancel sorting the waypoints
 		if (event.key === "Escape" && opened && !event.defaultPrevented && !document.querySelector("dialog[open], .is-sorting")) {
@@ -608,76 +597,15 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	});
 
-	const withForm = groups.filter(({ form }) => form);
-
-	withForm.forEach((group) => group.form.addEventListener("submit", async (event) => {
-		event.preventDefault();
-		const data = new FormData(group.form);
-		const types = data.getAll("types");
-		clearSearch(group);
-		if (types.length === 0) {
-			showStatus(group, "Wähle mindestens eine Art aus.", true);
-			return;
-		}
-		const current = new AbortController();
-		group.search = current;
-		group.button.disabled = true;
-		group.endButton.hidden = false;
-		showStatus(group, "Suche läuft …");
-		try {
-			const searched = route;
-			const result = await findPois(
-				{
-					coordinates: searched.coordinates,
-					types,
-					maxDistanceMeters: Number(data.get("maxDistance")),
-					maxGapMeters: Number(data.get("maxGap")) * 1000,
-				},
-				current.signal,
-			);
-			showStatus(group, resultMessage(result, searched));
-			showGaps(group, result.gaps);
-			group.gapLines = result.gaps.map(({ from, to }) =>
-				searched.coordinates.slice(indexAt(searched.distances, from), indexAt(searched.distances, to) + 1),
-			).filter((line) => line.length > 1);
-			showGapsOnMap(group);
-			group.found = result.pois;
-			showPlaces();
-		} catch (error) {
-			if (error.name !== "AbortError") {
-				showStatus(group, error.message, true);
-			}
-		} finally {
-			if (group.search === current) {
-				group.button.disabled = false;
-				group.endButton.hidden = group.found.length === 0 && group.gapLines.length === 0;
-			}
-		}
-	}));
-
-	withForm.forEach((group) => group.endButton.addEventListener("click", () => {
-		clearSearch(group);
-		group.button.disabled = false;
-		// the pressed button is gone, and the one for searching may be in a closed group
-		group.section.querySelector("summary").focus();
-	}));
-
 	return {
-		/** Results belong to one route and are discarded when it changes. */
+		/** What is searched along the route is searched again when it changes. */
 		setRoute(newRoute) {
 			const unchanged = route && route.coordinates === newRoute?.coordinates;
 			route = newRoute;
 			if (unchanged) {
 				return;
 			}
-			withForm.forEach((group) => {
-				clearSearch(group);
-				group.button.disabled = false;
-				group.section.hidden = !route;
-			});
-			if (supplies) {
-				searchSupplies(supplies);
-			}
+			alongRoute.forEach(searchAlong);
 			// what was found in an area stays, but is somewhere else along the route
 			if (inArea?.found.length > 0) {
 				showPlaces();
@@ -688,9 +616,17 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		 * whenever they are shown.
 		 */
 		setSupplies(types, onFound) {
-			supplies.types = types;
-			supplies.onFound = onFound;
-			searchSupplies(supplies);
+			Object.assign(groupOf("supply"), { types, onFound });
+			searchAlong(groupOf("supply"));
+		},
+		/** The same for lodgings, but only those of `showLodgings` are visible. `onResult` receives all that are found, by their distance. */
+		setLodgings(types, onResult) {
+			Object.assign(groupOf("lodging"), { types, onResult });
+			searchAlong(groupOf("lodging"));
+		},
+		showLodgings(pois) {
+			groupOf("lodging").found = pois;
+			showPlaces();
 		},
 		openAreaMenu,
 		endAreaSearch,

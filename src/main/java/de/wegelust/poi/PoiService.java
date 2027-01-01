@@ -30,13 +30,13 @@ public class PoiService {
 		this.coverage = coverage;
 	}
 
-	public Result findAlong(List<Coordinate> route, Set<PoiType> types, int maxDistanceMeters, int maxGapMeters) {
+	public Result findAlong(List<Coordinate> route, Set<PoiType> types, int maxDistanceMeters) {
 		if (route.size() < 2) {
-			return new Result(List.of(), List.of(), List.of());
+			return new Result(List.of(), List.of());
 		}
 		double[] distances = Geo.cumulativeDistances(route);
 		List<Poi> pois = findNear(new RoutePart(route, distances, 0, distances[distances.length - 1]), types, maxDistanceMeters);
-		return new Result(pois, gaps(pois, distances[distances.length - 1], maxGapMeters), uncovered(route, distances));
+		return new Result(pois, uncovered(route, distances));
 	}
 
 	/** Places near a part of a route, sorted by their distance from the start of the whole route. */
@@ -135,21 +135,6 @@ public class PoiService {
 		}
 	}
 
-	static List<Gap> gaps(List<Poi> sortedPois, double routeLength, int maxGapMeters) {
-		List<Gap> gaps = new ArrayList<>();
-		double previous = 0;
-		for (Poi poi : sortedPois) {
-			if (poi.distanceFromStart() - previous > maxGapMeters) {
-				gaps.add(new Gap(previous, poi.distanceFromStart()));
-			}
-			previous = poi.distanceFromStart();
-		}
-		if (routeLength - previous > maxGapMeters) {
-			gaps.add(new Gap(previous, routeLength));
-		}
-		return gaps;
-	}
-
 	/** @param distances from the start for every point of the route */
 	public record RoutePart(List<Coordinate> route, double[] distances, double fromMeters, double toMeters) {
 	}
@@ -181,6 +166,6 @@ public class PoiService {
 	}
 
 	/** @param uncovered parts of the route for which there is no data, so nobody knows whether there are places */
-	public record Result(List<Poi> pois, List<Gap> gaps, List<Gap> uncovered) {
+	public record Result(List<Poi> pois, List<Gap> uncovered) {
 	}
 }

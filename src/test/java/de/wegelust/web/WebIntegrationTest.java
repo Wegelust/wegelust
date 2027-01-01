@@ -973,10 +973,9 @@ class WebIntegrationTest {
 
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+				 "maxDistanceMeters": 500}"""))
 			.andExpect(status().isOk())
-			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
-			.andExpect(jsonPath("$.gaps", hasSize(2)));
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"));
 	}
 
 	@Test
@@ -1095,7 +1094,7 @@ class WebIntegrationTest {
 		when(poiCoverage.covers(any())).thenAnswer(call -> call.<Coordinate>getArgument(0).lat() < 49.05);
 		mvc.perform(post("/api/pois").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"],
-				 "maxDistanceMeters": 500, "maxGapMeters": 5000}"""))
+				 "maxDistanceMeters": 500}"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.uncovered", hasSize(1)))
 			.andExpect(jsonPath("$.uncovered[0].from").value(greaterThan(7000.0)));

@@ -642,7 +642,8 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<div class="options">
 		<details class="option" id="supply" name="option">
 			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M3.8 3v4.2a2.2 2.2 0 0 0 4.4 0V3M14 17v-6M14 11c-2 0-2.6-2-2.6-4S12.5 3 14 3z"/></svg>Verpflegung<input class="toggle__input" type="checkbox" role="switch" id="supply-switch" aria-label="Verpflegung"></summary>
-			<div class="option__content" id="supply-route" data-pois="Verpflegung">
+			<!--/* the button appears when something was found, so it is last and the choices do not move */-->
+			<div class="option__content" id="supply-route" data-pois="supply">
 				<fieldset class="pois__types">
 					<legend class="visually-hidden">Was soll an der Route erscheinen?</legend>
 					<label class="check"><input type="checkbox" name="types" value="SUPERMARKET"> Supermarkt</label>
@@ -874,36 +875,29 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<ul class="pois__list" id="remembered-list"></ul>
 	</section>
 
-	<details class="group disclosure" data-pois="Übernachtung" hidden>
-		<summary class="group__title group__bar">
-			Übernachtung an der Route
-			<span class="pois__info" role="img" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.25"/><path d="M10 9.25v4.25M10 6.5v.01"/></svg></span>
-			<button class="icon-button pois__end" type="button" title="Suche nach Übernachtung beenden" aria-label="Suche nach Übernachtung beenden" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
-		</summary>
-		<form class="pois__form">
-			<fieldset class="pois__types">
-				<legend class="visually-hidden">Was soll gesucht werden?</legend>
-				<label class="check"><input type="checkbox" name="types" value="HOTEL" checked> Hotel</label>
-				<label class="check"><input type="checkbox" name="types" value="GUEST_HOUSE" checked> Pension</label>
-				<label class="check"><input type="checkbox" name="types" value="HOSTEL" checked> Hostel</label>
-				<label class="check"><input type="checkbox" name="types" value="CAMP_SITE" checked> Campingplatz</label>
-			</fieldset>
-			<div class="measure">
-				<label class="measure__label" for="lodging-max-distance">Höchstens entfernt</label>
-				<input class="field__input measure__input" id="lodging-max-distance" type="number" name="maxDistance" value="2000" min="50" max="5000" step="50" required>
-				<span class="measure__unit">m</span>
+	<!--/* the night is moved along the route, so it comes after the waypoints */-->
+	<section class="options options--after" id="lodging-block" aria-label="Übernachtung" hidden>
+		<details class="option" id="lodging" name="option">
+			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 16V5M2.5 13.5h15V16M17.5 13.5V11A2.5 2.5 0 0 0 15 8.5H8.5v5M5.5 10.5h0"/></svg>Übernachtung<input class="toggle__input" type="checkbox" role="switch" id="lodging-switch" aria-label="Übernachtung"></summary>
+			<div class="option__content" data-pois="lodging">
+				<fieldset class="pois__types">
+					<legend class="visually-hidden">Was soll an der Route erscheinen?</legend>
+					<label class="check"><input type="checkbox" name="types" value="HOTEL"> Hotel</label>
+					<label class="check"><input type="checkbox" name="types" value="GUEST_HOUSE"> Pension</label>
+					<label class="check"><input type="checkbox" name="types" value="HOSTEL"> Hostel</label>
+					<label class="check"><input type="checkbox" name="types" value="CAMP_SITE"> Campingplatz</label>
+				</fieldset>
+				<div class="stop-line">
+					<div class="stop-line__track" id="lodging-line"></div>
+					<span class="stop-line__end">Start</span>
+					<span class="stop-line__end" id="lodging-line-end"></span>
+				</div>
+				<p class="hint" id="lodging-hint"></p>
+				<button class="forward side-panel__open" type="button" id="lodging-open" aria-expanded="false" aria-controls="lodging-panel" hidden><span id="lodging-open-label"></span><span class="hint" id="lodging-count"></span></button>
 			</div>
-			<div class="measure">
-				<label class="measure__label" for="lodging-max-gap">Spätestens alle</label>
-				<input class="field__input measure__input" id="lodging-max-gap" type="number" name="maxGap" value="50" min="1" max="500" required>
-				<span class="measure__unit">km</span>
-			</div>
-			<button class="button" type="submit">Übernachtung suchen</button>
-		</form>
-		<p class="message pois__status" role="status" hidden></p>
-		<ul class="pois__gaps"></ul>
-		<ol class="pois__list"></ol>
-	</details>
+		</details>
+		<p class="message option__status" id="lodging-status" role="status" hidden></p>
+	</section>
 
 	<section class="group group--sticky" id="summary" aria-label="Route" hidden>
 		<ul class="slopes" id="slopes" aria-label="Farben der Route nach Steigung, bergab wie flach" title="Bergab wie flach">
@@ -952,6 +946,18 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	</header>
 	<div class="group">
 		<ol class="pois__list" id="supply-list"></ol>
+	</div>
+</section>
+
+<!--/* the lodgings for the night, which is moved in the panel of the planner */-->
+<section class="planner__panel subpanel side-panel" id="lodging-panel" tabindex="-1" aria-labelledby="lodging-title" hidden>
+	<header class="subpanel__head subpanel__head--line">
+		<h2 class="group__title" id="lodging-title"></h2>
+		<button class="icon-button side-panel__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+	</header>
+	<div class="group">
+		<p class="message" id="lodging-far" hidden></p>
+		<ol class="pois__list" id="lodging-list"></ol>
 	</div>
 </section>
 
