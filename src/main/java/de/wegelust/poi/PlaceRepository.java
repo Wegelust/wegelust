@@ -48,7 +48,7 @@ public class PlaceRepository {
 		return List.copyOf(places.values());
 	}
 
-	/** Each place once, those closest to the center come first. */
+	/** Each place once, those that suit cyclists come first, then those closest to the center. */
 	List<Place> find(Area area, Set<PoiType> types, Coordinate center, int limit) {
 		Tile min = Tile.of(new Coordinate(area.west(), area.south()));
 		Tile max = Tile.of(new Coordinate(area.east(), area.north()));
@@ -62,7 +62,7 @@ public class PlaceRepository {
 						and type = any (:types::text[])
 					order by place.id, data_from desc nulls last
 				) as found
-				order by power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
+				order by bike_friendly desc, power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
 				limit :limit""")
 			.param("minX", min.x()).param("maxX", max.x())
 			.param("minY", min.y()).param("maxY", max.y())

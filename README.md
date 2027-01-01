@@ -158,7 +158,7 @@ docker compose exec app java -jar /app/wegelust.jar passkeys-entfernen BENUTZERN
 
 Die Orte kommen aus [OpenStreetMap](https://www.openstreetmap.org/copyright). Wegelust lädt dafür Auszüge von [Geofabrik](https://download.geofabrik.de), sucht mit `osmium` die passenden Orte und die Trails für Mountainbikes heraus und speichert sie in der eigenen Datenbank. Eine Suche verlässt den Rechner deshalb nicht.
 
-Unterkünfte mit einem Siegel für Radfahrer (`bettundbike=yes` oder `bike_friend=yes`) werden bevorzugt und sind gekennzeichnet. In OpenStreetMap haben das nur wenige. Ohne Kennzeichnung ist also nichts darüber bekannt. Campingplätze mit Platz für Zelte (`tents=yes`) gehen anderen vor. Weggelassen wird keine Unterkunft, auch nicht bei `tents=no`, denn die Angaben können falsch oder veraltet sein.
+Orte mit einem Siegel für Radfahrer (`bettundbike=yes` oder `bike_friend=yes`) werden bei jeder Suche bevorzugt und sind gekennzeichnet. Wo Wegelust selbst einen Ort auswählt, darf eine solche Unterkunft 1 km weiter entfernt sein als andere, Verpflegung 250 m. In OpenStreetMap haben das nur wenige. Ohne Kennzeichnung ist also nichts darüber bekannt. Campingplätze mit Platz für Zelte (`tents=yes`) gehen anderen vor. Weggelassen wird deshalb nichts, auch nicht bei `tents=no`, denn die Angaben können falsch oder veraltet sein.
 
 Beim ersten Start beginnt der Import von selbst:
 

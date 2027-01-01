@@ -1,5 +1,5 @@
 import { element } from "./dom.js";
-import { compareLodgings, iconOf } from "./pois.js";
+import { bestInTown, bikeFriendlyFirst, iconOf } from "./pois.js";
 import { createSidePanel } from "./side-panel.js";
 import { makeMovable } from "./stop-handle.js";
 
@@ -10,8 +10,8 @@ const NEAR_METERS = 10_000;
 const ANY_ICON = "🛏️";
 
 /**
- * The closest lodgings to the night and all those near it that suit cyclists, in the order of the route. If there is none near it, the last one before and the first one
- * after it. `found` has to be in the order of the route.
+ * The lodgings near the night, in the order of the route: those that suit cyclists and the closest others. If there is none near
+ * it, one in the last town before and one in the first town after it. `found` has to be in the order of the route.
  */
 function offersFor(found, meters) {
 	const away = ({ distanceFromStart }) => Math.abs(distanceFromStart - meters);
@@ -19,10 +19,13 @@ function offersFor(found, meters) {
 	if (near.length === 0) {
 		return {
 			isNear: false,
-			offers: [found.findLast((poi) => poi.distanceFromStart < meters), found.find((poi) => poi.distanceFromStart > meters)].filter(Boolean),
+			offers: [
+				bestInTown(found.filter((poi) => poi.distanceFromStart < meters).reverse(), away),
+				bestInTown(found.filter((poi) => poi.distanceFromStart > meters), away),
+			].filter(Boolean),
 		};
 	}
-	const closest = new Set(near.toSorted(compareLodgings(away)).slice(0, MAX_OFFERED));
+	const closest = new Set(near.toSorted(bikeFriendlyFirst(away)).slice(0, MAX_OFFERED));
 	return { isNear: true, offers: near.filter((poi) => closest.has(poi)) };
 }
 

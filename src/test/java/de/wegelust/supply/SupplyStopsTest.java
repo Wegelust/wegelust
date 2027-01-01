@@ -35,6 +35,16 @@ class SupplyStopsTest {
 
 
 
+	@Test
+	void prefersPlacesThatSuitCyclistsUnlessTheyAreMuchFartherAway() {
+		assertThat(choose(60_000, poi(50_000, 100), certified(51_000, 300))).containsExactly(51_000.0);
+		assertThat(choose(60_000, poi(50_000, 100), certified(51_000, 400))).containsExactly(50_000.0);
+	}
+
+	private static Poi certified(double distanceFromStart, double distanceToRoute) {
+		return new Poi("node/" + distanceFromStart, PoiType.BAKERY, null, null, null, true, false, 8, 49, false, distanceToRoute, distanceFromStart);
+	}
+
 	private static void assertGapsAtMost(double maxGap, List<Double> stops) {
 		double previous = 0;
 		for (double stop : stops) {

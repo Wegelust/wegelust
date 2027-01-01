@@ -72,6 +72,25 @@ class WantedStopsTest {
 		assertThat(alternatives(pois, new WantedStops.Chosen(any, cemetery))).containsExactly(40_000.0);
 	}
 
+	@Test
+	void prefersPlacesThatSuitCyclists() {
+		Poi certified = certified(41_000);
+		List<Poi> pois = List.of(ice(40_000), ice(40_900), certified);
+
+		assertThat(choose(pois, ICE_CREAM).stops()).extracting(WantedStops.Chosen::poi).containsExactly(certified);
+		// 900 m away instead of 800 m
+		assertThat(alternatives(List.of(ice(40_100), ice(39_300), certified), new WantedStops.Chosen(ICE_CREAM, ice(40_100))))
+			.containsExactly(41_000.0);
+		// but not at any price
+		assertThat(choose(List.of(ice(40_000), ice(40_900), certified(45_000)), ICE_CREAM).stops())
+			.extracting(stop -> stop.poi().distanceFromStart()).containsExactly(40_000.0);
+	}
+
+	private static Poi certified(double distanceFromStart) {
+		return new Poi("certified/" + distanceFromStart, PoiType.ICE_CREAM, null, null, null, true, false, 8,
+			49 + distanceFromStart / 111_195, false, 0, distanceFromStart);
+	}
+
 	private static WantedStops.Choice choose(List<Poi> pois, WantedStop... wanted) {
 		return WantedStops.choose(pois, DISTANCE, List.of(wanted));
 	}

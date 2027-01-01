@@ -59,7 +59,7 @@ public class PoiService {
 			.toList();
 	}
 
-	/** Places in an area. If there are too many, only those closest to the center. */
+	/** Places in an area. If there are too many, only those that suit cyclists and those closest to the center. */
 	public AreaResult findIn(Area area, Set<PoiType> types, Coordinate center) {
 		List<PoiProvider.Place> places = provider.findIn(area, types, center, MAX_IN_AREA + 1);
 		List<AreaPoi> pois = places.stream().limit(MAX_IN_AREA)

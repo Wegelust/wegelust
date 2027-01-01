@@ -44,7 +44,7 @@ class PoiApiController {
 			Coordinate.fromArray(request.center()));
 	}
 
-	/** @param center the places closest to it come first */
+	/** @param center the places closest to it come first, after those that suit cyclists */
 	record AreaRequest(double west, double south, double east, double north, @NotNull double[] center,
 					   @NotNull @Size(min = 1) Set<PoiType> types) {
 	}

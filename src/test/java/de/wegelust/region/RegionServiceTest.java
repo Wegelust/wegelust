@@ -237,6 +237,17 @@ class RegionServiceTest {
 	}
 
 	@Test
+	void placesThatSuitCyclistsAreNotCutOffInAnArea() throws Exception {
+		String lodging = """
+			{"geometry":{"type":"Point","coordinates":[%s,49.1]},"properties":{"@type":"node","@id":%d,"tourism":"hotel","bettundbike":"%s"}}""";
+		extract("north", lodging.formatted("8.11", 1, "no"), lodging.formatted("8.12", 2, "no"), lodging.formatted("8.19", 3, "yes"));
+		request("north");
+
+		assertThat(places.findIn(new Area(8, 49, 8.2, 49.2), Set.of(PoiType.HOTEL), new Coordinate(8.1, 49.1), 2))
+			.extracting(Place::id).containsExactly("node/3", "node/1");
+	}
+
+	@Test
 	void importsTrails() throws Exception {
 		String trail = """
 			{"geometry":{"type":"LineString","coordinates":[[8.1,49.15],[8.1000001,49.1512345]]},"properties":{"@type":"way","@id":7,"highway":"path","mtb:scale":"%s","name":"Flow"}}""";

@@ -13,7 +13,7 @@ public interface PoiProvider {
 	/** Some of them may be farther away. */
 	List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters);
 
-	/** At most {@code limit} places, those closest to the center come first. */
+	/** At most {@code limit} places, those that suit cyclists come first, then those closest to the center. */
 	List<Place> findIn(Area area, Set<PoiType> types, Coordinate center, int limit);
 
 	/**

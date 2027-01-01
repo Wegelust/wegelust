@@ -61,14 +61,38 @@ export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 export const labelOf = (type) => TYPES[type].label;
 export const iconOf = (poi) => TYPES[poi.type].icon;
+
+/** A place that suits cyclists may be this much farther away than others, in meters. */
+const LODGING_BONUS = 1000;
+const SUPPLY_BONUS = 250;
+/** A campsite that is not known to have space for tents has to be this much closer than others. */
+const UNKNOWN_TENTS = 500;
+/** Places this close behind each other along the route are in the same town, in meters. */
+const SAME_TOWN = 2000;
+
 /**
- * Orders lodgings: those that suit cyclists first, then by `metersOf`. Campsites that are not known to have space for tents
- * have to be closer than others. The same as on the server. Whatever offers lodgings has to use this, with what "close" means there.
+ * To choose a single place: the distance, longer for places that are less suitable. Only to compare them with each other.
+ * The same rules are in PoiPreference.java, so both have to be changed together. Whatever chooses places has to use them.
  */
-export function compareLodgings(metersOf) {
-	const rated = (poi) => metersOf(poi) + (poi.type === "CAMP_SITE" && !poi.tents && !poi.bikeFriendly ? 500 : 0);
-	return (a, b) => Boolean(b.bikeFriendly) - Boolean(a.bikeFriendly) || rated(a) - rated(b);
+function ratedMeters(poi, meters) {
+	if (poi.bikeFriendly) {
+		return meters;
+	}
+	return meters + (isLodging(poi) ? LODGING_BONUS : SUPPLY_BONUS) + (poi.type === "CAMP_SITE" && !poi.tents ? UNKNOWN_TENTS : 0);
 }
+
+/** The place to choose, with what "close" means there. Undefined if there is none. */
+export const bestOf = (pois, metersOf) =>
+	pois.toSorted((a, b) => ratedMeters(a, metersOf(a)) - ratedMeters(b, metersOf(b)))[0];
+
+/** The same, but only of those in the same town as the first one. */
+export const bestInTown = (pois, metersOf) =>
+	bestOf(pois.filter((poi) => Math.abs(poi.distanceFromStart - pois[0].distanceFromStart) < SAME_TOWN), metersOf);
+
+/** To offer several places: those that suit cyclists are rare, so they always come first. */
+export const bikeFriendlyFirst = (metersOf) => (a, b) => Boolean(b.bikeFriendly) - Boolean(a.bikeFriendly)
+	|| ratedMeters(a, metersOf(a)) - ratedMeters(b, metersOf(b));
+
 /** The name together with what it is. */
 export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
 /** `distance` tells how far away the place is, or how long the detour. */
@@ -533,7 +557,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 
 	/**
 	 * The places of these types on the visible part of the map, called `name`. The closest ones to the clicked place are in the
-	 * list, after lodgings that suit cyclists.
+	 * list, after those that suit cyclists.
 	 */
 	async function searchArea(types, name, { lng, lat }) {
 		clearSearch(inArea);
@@ -546,7 +570,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		try {
 			const result = await findPoisInArea({ ...routeMap.visibleArea(), center: [lng, lat], types }, current.signal);
 			showStatus(inArea, areaMessage(result));
-			inArea.found = result.pois.toSorted(compareLodgings((poi) => distanceBetween([poi.lon, poi.lat], [lng, lat])));
+			inArea.found = result.pois.toSorted(bikeFriendlyFirst((poi) => distanceBetween([poi.lon, poi.lat], [lng, lat])));
 			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
@@ -565,7 +589,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		if (pois.length === 0) {
 			messages.push("In diesem Ausschnitt gibt es nichts davon.");
 		} else if (more) {
-			messages.push(`Es gibt zu viele, die Karte zeigt nur die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick. ${listed ?? `Die ersten ${MAX_LISTED} stehen hier.`}`);
+			messages.push(`Es gibt zu viele, die Karte zeigt nur ${listed ? wholeNumber.format(pois.length) : `die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick`}. ${listed ?? `Die ersten ${MAX_LISTED} stehen hier.`}`);
 		} else if (pois.length > MAX_LISTED) {
 			messages.push(`${wholeNumber.format(pois.length)} auf der Karte. ${listed ?? `Die ${MAX_LISTED} nächsten zu deinem Klick stehen hier.`}`);
 		}

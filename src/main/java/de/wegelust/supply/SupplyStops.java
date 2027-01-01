@@ -1,5 +1,6 @@
 package de.wegelust.supply;
 
+import de.wegelust.poi.PoiPreference;
 import de.wegelust.poi.PoiService.Poi;
 import de.wegelust.poi.PoiType;
 
@@ -50,7 +51,7 @@ public class SupplyStops {
 			List<Poi> reachable = ahead.stream().filter(poi -> poi.distanceFromStart() - last <= maxGap).toList();
 			Poi next = reachable.stream()
 				.filter(poi -> poi.distanceFromStart() - last >= (1 - LATE_PART) * maxGap)
-				.min(Comparator.comparingDouble(Poi::distanceToRoute))
+				.min(Comparator.comparingDouble(poi -> PoiPreference.ratedMeters(poi, poi.distanceToRoute())))
 				.orElseGet(() -> reachable.isEmpty() ? ahead.getFirst() : reachable.getLast());
 			stops.add(next);
 			previous = next.distanceFromStart();
