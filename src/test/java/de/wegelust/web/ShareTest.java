@@ -62,8 +62,8 @@ class ShareTest {
 		.mapToObj(i -> new Coordinate(8, 49 + i * 0.001, 100.0 + i)).toList();
 	private static final Instant START = Instant.parse("2026-05-01T04:17:00Z");
 	private static final List<Instant> TIMES = IntStream.rangeClosed(0, 100).mapToObj(i -> START.plusSeconds(i * 20L)).toList();
-	private static final RememberedPoi HOME = new RememberedPoi("node/1", PoiType.OTHER, "Annas Zuhause", null, null, 8.0005, 49);
-	private static final RememberedPoi BAKERY = new RememberedPoi("node/2", PoiType.BAKERY, "Dorfbäcker", null, null, 8.0005, 49.05);
+	private static final RememberedPoi HOME = new RememberedPoi("node/1", PoiType.OTHER, "Annas Zuhause", null, null, false, false, 8.0005, 49);
+	private static final RememberedPoi BAKERY = new RememberedPoi("node/2", PoiType.BAKERY, "Dorfbäcker", null, null, false, false, 8.0005, 49.05);
 
 	@Autowired
 	private MockMvc mvc;

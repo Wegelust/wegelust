@@ -32,7 +32,7 @@ public class PlaceRepository {
 	List<Place> find(Collection<Tile> tiles, Set<PoiType.Category> categories) {
 		// the newest data comes first, and supplies before lodgings
 		List<Place> found = jdbc.sql("""
-				select place.id, type, place.name, opening_hours, website, lon, lat, radius
+				select place.id, type, place.name, opening_hours, website, bike_friendly, tents, lon, lat, radius
 				from unnest(:x::integer[], :y::integer[]) as tile (x, y)
 				join place on tile_x = tile.x and tile_y = tile.y
 				join region on region.id = region_id
@@ -48,13 +48,13 @@ public class PlaceRepository {
 		return List.copyOf(places.values());
 	}
 
-	/** Each place once, those closest to the center come first. */
+	/** Each place once, those that suit cyclists come first, then those closest to the center. */
 	List<Place> find(Area area, Set<PoiType> types, Coordinate center, int limit) {
 		Tile min = Tile.of(new Coordinate(area.west(), area.south()));
 		Tile max = Tile.of(new Coordinate(area.east(), area.north()));
 		return jdbc.sql("""
 				select * from (
-					select distinct on (place.id) place.id, type, place.name, opening_hours, website, lon, lat, radius
+					select distinct on (place.id) place.id, type, place.name, opening_hours, website, bike_friendly, tents, lon, lat, radius
 					from place
 					join region on region.id = region_id
 					where tile_x between :minX and :maxX and tile_y between :minY and :maxY
@@ -62,7 +62,7 @@ public class PlaceRepository {
 						and type = any (:types::text[])
 					order by place.id, data_from desc nulls last
 				) as found
-				order by power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
+				order by bike_friendly desc, power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
 				limit :limit""")
 			.param("minX", min.x()).param("maxX", max.x())
 			.param("minY", min.y()).param("maxY", max.y())
@@ -77,8 +77,8 @@ public class PlaceRepository {
 
 	private static Place toPlace(ResultSet rs, int row) throws SQLException {
 		return new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
-			rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
-			rs.getDouble("radius"));
+			rs.getString("opening_hours"), rs.getString("website"), rs.getBoolean("bike_friendly"), rs.getBoolean("tents"),
+			new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")), rs.getDouble("radius"));
 	}
 
 	/** Forgets what has been collected for a region. */
@@ -89,13 +89,13 @@ public class PlaceRepository {
 	/** Collects places of the region that is imported. They can not be found yet. */
 	public void collect(List<Place> places) {
 		template.batchUpdate("""
-				insert into place_import (id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y)
-				values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+				insert into place_import (id, category, type, name, opening_hours, website, bike_friendly, tents, lon, lat, radius, tile_x, tile_y)
+				values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
 			places.stream().map(place -> {
 				Tile tile = Tile.of(place.position());
 				return new Object[]{place.id(), place.type().category().name(), place.type().name(), place.name(),
-					place.openingHours(), place.website(), place.position().lon(), place.position().lat(), place.radius(),
-					tile.x(), tile.y()};
+					place.openingHours(), place.website(), place.bikeFriendly(), place.tents(), place.position().lon(),
+					place.position().lat(), place.radius(), tile.x(), tile.y()};
 			}).toList());
 	}
 
@@ -108,8 +108,10 @@ public class PlaceRepository {
 		jdbc.sql("delete from place where region_id = :region").param("region", region).update();
 		// a closed way may have been collected as a line and as an area, which is larger if it has several parts
 		return jdbc.sql("""
-				insert into place (region_id, id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y)
-				select distinct on (id, category) :region, id, category, type, name, opening_hours, website, lon, lat, radius, tile_x, tile_y
+				insert into place (region_id, id, category, type, name, opening_hours, website, bike_friendly, tents, lon, lat, radius,
+				  tile_x, tile_y)
+				select distinct on (id, category) :region, id, category, type, name, opening_hours, website, bike_friendly, tents,
+				  lon, lat, radius, tile_x, tile_y
 				from place_import order by id, category, radius desc""")
 			.param("region", region)
 			.update();

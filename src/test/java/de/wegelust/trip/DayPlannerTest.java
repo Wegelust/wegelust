@@ -69,6 +69,17 @@ class DayPlannerTest {
 	}
 
 	@Test
+	void prefersLodgingsThatSuitCyclists() {
+		Poi certified = new Poi("node/1", PoiType.HOTEL, null, null, null, true, false, 8, 49, false, 300, 82_000);
+
+		assertThat(planner(flat(160), 2).plan(List.of(lodging(80, 0), certified), 1.08, 1).orElseThrow().nights())
+			.containsExactly(certified);
+		// but not at any price
+		assertThat(planner(flat(160), 2).plan(List.of(lodging(80, 0), certified.at(105_000)), 1.08, 1).orElseThrow().nights())
+			.extracting(Poi::distanceFromStart).containsExactly(80_000.0);
+	}
+
+	@Test
 	void searchesOnlyWhereADayMayEnd() {
 		List<Window> windows = planner(flat(290), 3).windows();
 
@@ -119,6 +130,6 @@ class DayPlannerTest {
 	}
 
 	private static Poi lodging(int km, double distanceToRoute) {
-		return new Poi("node/" + km, PoiType.HOTEL, null, null, null, 8, 49, false, distanceToRoute, km * 1000);
+		return new Poi("node/" + km, PoiType.HOTEL, null, null, null, false, false, 8, 49, false, distanceToRoute, km * 1000);
 	}
 }

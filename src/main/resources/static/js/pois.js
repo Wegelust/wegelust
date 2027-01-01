@@ -1,4 +1,4 @@
-import { findPois, findPoisInArea } from "./api.js";
+import { findLodgings, findPoisInArea, findSupplies } from "./api.js";
 import { element } from "./dom.js";
 import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
@@ -35,16 +35,11 @@ export const INCOMPLETE_PLACES = "Für einen Teil der Strecke gibt es noch keine
 
 const NO_PLACES = "Für dieses Gebiet gibt es noch keine Daten zu POIs. Der Admin kann die Region ergänzen.";
 
-/**
- * What is searched along the route, by the name of its group: how it is called, and how far away from the route it may be.
- * Supplies further away are not worth a detour. There are far fewer lodgings, camp sites in particular.
- */
+/** What is searched along the route, by the name of its group: how it is called, and what finds it. */
 const ALONG_ROUTE = {
-	supply: { title: "Verpflegung", maxDistanceMeters: 500, distance: "500 m" },
-	lodging: { title: "Übernachtung", maxDistanceMeters: 2000, distance: "2 km" },
+	supply: { title: "Verpflegung", find: findSupplies },
+	lodging: { title: "Übernachtung", find: findLodgings },
 };
-/** So many of the places in an area are in the list, the others only on the map. */
-const MAX_LISTED = 8;
 /** While the route is changed several times in a row only the last one matters. */
 const SEARCH_DELAY_MILLIS = 300;
 
@@ -61,10 +56,13 @@ export const isLodging = ({ type }) => LODGINGS.includes(type);
 export const nameOf = (poi) => poi.name ?? TYPES[poi.type].label;
 export const labelOf = (type) => TYPES[type].label;
 export const iconOf = (poi) => TYPES[poi.type].icon;
+/** How far away from the route was searched. */
+export const formatReach = (meters) => (meters < 1000 ? `${meters} m` : `${(meters / 1000).toLocaleString("de-DE")} km`);
 /** The name together with what it is. */
 export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].label})` : TYPES[poi.type].label);
 /** `distance` tells how far away the place is, or how long the detour. */
-const detailOf = (poi, distance) => [TYPES[poi.type].label, distance, poi.openingHours].filter(Boolean).join(", ");
+const detailOf = (poi, distance) => [TYPES[poi.type].label, poi.bikeFriendly && "fahrradfreundlich", poi.tents && "Zelte möglich", distance, poi.openingHours]
+	.filter(Boolean).join(", ");
 export const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
@@ -99,6 +97,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		types: null,
 		timer: null,
 		found: [],
+		/** How many of them are in the list, if the others are only on the map. */
+		listed: Infinity,
 		/** Receives what was found instead of showing all of it. */
 		onResult: null,
 	}));
@@ -194,6 +194,12 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 	function describe(poi) {
 		const content = element("div", "poi-popup");
 		content.append(element("strong", "poi-popup__name", nameOf(poi)), element("span", "", TYPES[poi.type].label));
+		if (poi.bikeFriendly) {
+			content.append(element("span", "", "🚲 Als fahrradfreundlich ausgezeichnet"));
+		}
+		if (poi.tents) {
+			content.append(element("span", "", "Zelte möglich"));
+		}
 		if (poi.openingHours) {
 			content.append(element("span", "", poi.openingHours));
 		}
@@ -311,6 +317,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		pin.textContent = bundle ? bundleIcon(members) : iconOf(place);
 		pin.classList.toggle("marker--remembered", rememberedState(place) === true);
 		pin.classList.toggle("marker--bundle", members.length > 1);
+		pin.classList.toggle("marker--bike-friendly", members.some(({ bikeFriendly }) => bikeFriendly));
 		if (members.length > 1) {
 			pin.dataset.count = wholeNumber.format(members.length);
 		} else {
@@ -318,7 +325,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 		const kinds = [...new Set(members.map(({ type }) => labelOf(type)))].join(", ");
 		const others = members.length > 1 ? `, hier sind ${members.length} Orte` : "";
-		pin.setAttribute("aria-label", bundle ? `${members.length} Orte, heranzoomen: ${kinds}` : `${labelOf(place.type)}: ${nameOf(place)}${others}`);
+		pin.setAttribute("aria-label", bundle ? `${members.length} Orte, heranzoomen: ${kinds}` : `${labelOf(place.type)}: ${nameOf(place)}${place.bikeFriendly ? ", fahrradfreundlich" : ""}${others}`);
 	}
 
 	/** Combines places that are too close to each other at this zoom. Only what is on the map or next to it gets a marker. */
@@ -427,7 +434,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 
 		groups.forEach((group) => {
 			const { list, found, onFound } = group;
-			const listed = group === inArea ? found.slice(0, MAX_LISTED).map(locate) : found;
+			const listed = group === inArea ? found.slice(0, group.listed).map(locate) : found;
 			list.replaceChildren(...listed.map((poi) =>
 				createItem(poi, poi.distanceToRoute === undefined ? null : formatDistanceToRoute(poi), poi.distanceFromStart)));
 			onFound?.(found.length);
@@ -458,11 +465,11 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		showMarkers();
 	}
 
-	function showFound(group, pois) {
+	function showFound(group, result) {
 		if (group.onResult) {
-			group.onResult(pois);
+			group.onResult(result);
 		} else {
-			group.found = pois;
+			group.found = result.pois;
 			showPlaces();
 		}
 	}
@@ -472,12 +479,12 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		clearTimeout(group.timer);
 		group.search?.abort();
 		showStatus(group, "");
-		showFound(group, []);
+		showFound(group, { pois: [] });
 	}
 
 	/** What is visible stays until the new places are found, unless there is no route any longer. */
 	function searchAlong(group) {
-		const { title, maxDistanceMeters, distance } = ALONG_ROUTE[group.name];
+		const { title, find } = ALONG_ROUTE[group.name];
 		clearTimeout(group.timer);
 		group.search?.abort();
 		if (!route || !group.types) {
@@ -494,11 +501,9 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			group.search = current;
 			const searched = route;
 			try {
-				const result = await findPois({
-					coordinates: searched.coordinates, types: group.types, maxDistanceMeters,
-				}, current.signal);
-				showStatus(group, resultMessage(result, searched, `Bis ${distance} neben der Route gibt es nichts davon.`));
-				showFound(group, result.pois);
+				const result = await find({ coordinates: searched.coordinates, types: group.types }, current.signal);
+				showStatus(group, resultMessage(result, searched, `Bis ${formatReach(result.maxDistanceMeters)} neben der Route gibt es nichts davon.`));
+				showFound(group, result);
 			} catch (error) {
 				if (error.name !== "AbortError") {
 					clearSearch(group);
@@ -515,7 +520,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	/** The places of these types on the visible part of the map, called `name`. The closest ones to the clicked place are in the list. */
+	/**
+	 * The places of these types on the visible part of the map, called `name`. The best ones close to the clicked place are in the
+	 * list.
+	 */
 	async function searchArea(types, name, { lng, lat }) {
 		clearSearch(inArea);
 		const current = new AbortController();
@@ -528,6 +536,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			const result = await findPoisInArea({ ...routeMap.visibleArea(), center: [lng, lat], types }, current.signal);
 			showStatus(inArea, areaMessage(result));
 			inArea.found = result.pois;
+			inArea.listed = result.listed;
 			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
@@ -536,17 +545,19 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 	}
 
-	function areaMessage({ pois, more, coverage }) {
+	function areaMessage({ pois, listed: count, more, coverage }) {
 		if (coverage === "NONE" && pois.length === 0) {
 			return NO_PLACES;
 		}
 		const messages = [];
+		const listed = pois.some(({ bikeFriendly }) => bikeFriendly)
+			? `Hier stehen ${count}, fahrradfreundliche zuerst, dann die nächsten zu deinem Klick.` : null;
 		if (pois.length === 0) {
 			messages.push("In diesem Ausschnitt gibt es nichts davon.");
 		} else if (more) {
-			messages.push(`Es gibt zu viele, die Karte zeigt nur die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick. Die ersten ${MAX_LISTED} stehen hier.`);
-		} else if (pois.length > MAX_LISTED) {
-			messages.push(`${wholeNumber.format(pois.length)} auf der Karte. Die ${MAX_LISTED} nächsten zu deinem Klick stehen hier.`);
+			messages.push(`Es gibt zu viele, die Karte zeigt nur ${listed ? wholeNumber.format(pois.length) : `die ${wholeNumber.format(pois.length)} nächsten zu deinem Klick`}. ${listed ?? `Die ersten ${count} stehen hier.`}`);
+		} else if (pois.length > count) {
+			messages.push(`${wholeNumber.format(pois.length)} auf der Karte. ${listed ?? `Die ${count} nächsten zu deinem Klick stehen hier.`}`);
 		}
 		if (coverage !== "ALL") {
 			messages.push("Für einen Teil des Ausschnitts gibt es noch keine Daten. Dort kann es trotzdem etwas geben.");
@@ -637,7 +648,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			Object.assign(groupOf("supply"), { types, onFound });
 			searchAlong(groupOf("supply"));
 		},
-		/** The same for lodgings, but only those of `showLodgings` are visible. `onResult` receives all that are found, by their distance. */
+		/** The same for lodgings, but only those of `showLodgings` are visible. `onResult` receives the `pois` that are found, by their distance, and
+		 * the `offers` for a night. */
 		setLodgings(types, onResult) {
 			Object.assign(groupOf("lodging"), { types, onResult });
 			searchAlong(groupOf("lodging"));

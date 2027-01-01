@@ -124,8 +124,13 @@ export const enterHome = ({ lon, lat, address }) => send("PUT", "/api/home", { l
 export const forgetHome = () => request("/api/home", { method: "DELETE" });
 /** The user has not moved to this place, although most rides start there now. */
 export const rejectHome = ({ lon, lat }) => send("PUT", "/api/home/rejected", { lon, lat });
-export const findPois = (body, signal) => send("POST", "/api/pois", body, signal);
-/** Those in a part of the map, at most 1000. The closest ones to its `center` come first. */
+/** Those along a route. */
+export const findSupplies = (body, signal) => send("POST", "/api/pois/supplies", body, signal);
+/** Those along a route, and what is offered for a night anywhere on it. */
+export const findLodgings = (body, signal) => send("POST", "/api/pois/lodgings", body, signal);
+/** Where the nights of a trip can be moved to. */
+export const findNightMoves = (body, signal) => send("POST", "/api/pois/nights", body, signal);
+/** Those in a part of the map, at most 1000. The best ones come first, and only some of them are `listed`. */
 export const findPoisInArea = (body, signal) => send("POST", "/api/pois/area", body, signal);
 export const findSuggestions = (body, signal) => send("POST", "/api/suggestions", body, signal);
 /** Other ways for a section of a route. */

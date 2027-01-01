@@ -21,6 +21,10 @@ public class PoiService {
 	private static final int COVERAGE_POINTS = 5;
 	/** More places in an area would only slow down the map. */
 	private static final int MAX_IN_AREA = 1000;
+	/** So many of them are worth a list. */
+	private static final int LISTED_IN_AREA = 8;
+	/** Supplies farther away from the route are not worth a detour. */
+	private static final int MAX_SUPPLY_METERS = 500;
 
 	private final PoiProvider provider;
 	private final PoiCoverage coverage;
@@ -28,6 +32,15 @@ public class PoiService {
 	PoiService(PoiProvider provider, PoiCoverage coverage) {
 		this.provider = provider;
 		this.coverage = coverage;
+	}
+
+	/** Supplies that are close enough to the route to stop there. */
+	public SupplyResult findSupplies(List<Coordinate> route, Set<PoiType> types) {
+		if (!categories(types).equals(Set.of(PoiType.Category.SUPPLY))) {
+			throw new IllegalArgumentException("There are no such supplies");
+		}
+		Result result = findAlong(route, types, MAX_SUPPLY_METERS);
+		return new SupplyResult(result.pois(), result.uncovered(), MAX_SUPPLY_METERS);
 	}
 
 	public Result findAlong(List<Coordinate> route, Set<PoiType> types, int maxDistanceMeters) {
@@ -59,14 +72,16 @@ public class PoiService {
 			.toList();
 	}
 
-	/** Places in an area. If there are too many, only those closest to the center. */
+	/** Places in an area, the best ones first. If there are too many, only those that suit cyclists and those closest to the center. */
 	public AreaResult findIn(Area area, Set<PoiType> types, Coordinate center) {
 		List<PoiProvider.Place> places = provider.findIn(area, types, center, MAX_IN_AREA + 1);
 		List<AreaPoi> pois = places.stream().limit(MAX_IN_AREA)
+			.sorted(PoiPreference.bikeFriendlyFirst(place -> Geo.distance(place.position(), center)))
 			.map(place -> new AreaPoi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+				place.bikeFriendly(), place.tents(),
 				place.position().lon(), place.position().lat(), place.radius() > 0))
 			.toList();
-		return new AreaResult(pois, places.size() > MAX_IN_AREA, coverage(area));
+		return new AreaResult(pois, Math.min(pois.size(), LISTED_IN_AREA), places.size() > MAX_IN_AREA, coverage(area));
 	}
 
 	private Coverage coverage(Area area) {
@@ -130,6 +145,7 @@ public class PoiService {
 
 		Poi toPoi(double offset) {
 			return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+				place.bikeFriendly(), place.tents(),
 				place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(),
 				offset + projection.along());
 		}
@@ -140,16 +156,17 @@ public class PoiService {
 	}
 
 	public record Poi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-					  @Nullable String website, double lon, double lat, boolean area, double distanceToRoute, double distanceFromStart) {
+					  @Nullable String website, boolean bikeFriendly, boolean tents, double lon, double lat, boolean area, double distanceToRoute,
+					  double distanceFromStart) implements PoiPreference.Preferable {
 
 		public Poi at(double newDistanceFromStart) {
-			return new Poi(id, type, name, openingHours, website, lon, lat, area, 0, newDistanceFromStart);
+			return new Poi(id, type, name, openingHours, website, bikeFriendly, tents, lon, lat, area, 0, newDistanceFromStart);
 		}
 	}
 
 	/** A place that was found without a route. */
 	public record AreaPoi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
-						  @Nullable String website, double lon, double lat, boolean area) {
+						  @Nullable String website, boolean bikeFriendly, boolean tents, double lon, double lat, boolean area) {
 	}
 
 	/** For how much of an area there is data. */
@@ -157,12 +174,20 @@ public class PoiService {
 		ALL, PART, NONE
 	}
 
-	/** @param more whether there are more places than these */
-	public record AreaResult(List<AreaPoi> pois, boolean more, Coverage coverage) {
+	/**
+	 * @param pois   the best ones first
+	 * @param listed how many of them are worth a list
+	 * @param more   whether there are more places than these
+	 */
+	public record AreaResult(List<AreaPoi> pois, int listed, boolean more, Coverage coverage) {
 	}
 
 	/** A part of the route, in meters from the start. */
 	public record Gap(double from, double to) {
+	}
+
+	/** @param maxDistanceMeters how far away from the route was searched */
+	public record SupplyResult(List<Poi> pois, List<Gap> uncovered, int maxDistanceMeters) {
 	}
 
 	/** @param uncovered parts of the route for which there is no data, so nobody knows whether there are places */

@@ -2,6 +2,7 @@ package de.wegelust.supply;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import de.wegelust.poi.PoiPreference;
 import de.wegelust.poi.PoiService.Poi;
 import org.jspecify.annotations.Nullable;
 
@@ -46,7 +47,7 @@ public final class WantedStops {
 				.filter(poi -> stop.types().contains(poi.type()) && !used.contains(poi.id())
 					&& poi.distanceToRoute() <= MAX_DISTANCE_METERS && Math.abs(poi.distanceFromStart() - stop.meters()) <= tolerance)
 				.min(Comparator.comparingDouble(poi -> Math.abs(poi.distanceFromStart() - stop.meters()) / tolerance
-					+ poi.distanceToRoute() / MAX_DISTANCE_METERS
+					+ PoiPreference.ratedMeters(poi, poi.distanceToRoute()) / MAX_DISTANCE_METERS
 					+ (findAlternative(pois, poi, stop, Set.of()) == null ? NO_ALTERNATIVE_COST : 0)));
 			best.ifPresentOrElse(poi -> {
 				used.add(poi.id());
@@ -58,7 +59,7 @@ public final class WantedStops {
 		return new Choice(chosen, missing);
 	}
 
-	/** The closest other place for each stop, sorted by their distance from the start. Stops without one nearby have none. */
+	/** The best other place close to each stop, sorted by their distance from the start. Stops without one nearby have none. */
 	public static List<Poi> findAlternatives(List<Poi> pois, Collection<Chosen> stops) {
 		Set<String> used = new HashSet<>();
 		stops.forEach(stop -> used.add(stop.poi().id()));
@@ -80,7 +81,7 @@ public final class WantedStops {
 				&& distance(poi, stop) <= ALTERNATIVE_METERS)
 			// those who planned to eat something need another place for that
 			.min(Comparator.comparing((Poi poi) -> SupplyStops.hasOnlyWater(poi) && !SupplyStops.hasOnlyWater(stop))
-				.thenComparingDouble(poi -> distance(poi, stop)))
+				.thenComparingDouble(poi -> PoiPreference.ratedMeters(poi, distance(poi, stop))))
 			.orElse(null);
 	}
 

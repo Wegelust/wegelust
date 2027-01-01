@@ -43,6 +43,16 @@ public record PlaceTags(Map<String, String> tags) {
 		return address.matches("(?i)https?://\\S+") ? address : null;
 	}
 
+	/** Whether the place is certified to suit cyclists, in Germany by the ADFC. Hardly any other tags tell about that. */
+	public boolean bikeFriendly() {
+		return tag("bettundbike").equals("yes") || tag("bike_friend").equals("yes");
+	}
+
+	/** Whether it is a campsite that is known to have space for tents. Others may have some as well, even if the tags deny it. */
+	public boolean tents() {
+		return tag("tourism").equals("camp_site") && tag("tents").equals("yes");
+	}
+
 	/** The first value of the first of these tags that is present. Several values are separated by semicolons. */
 	private @Nullable String first(String... keys) {
 		return Arrays.stream(keys)

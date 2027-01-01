@@ -2,10 +2,12 @@ import { daysOf, describeDays, isNight } from "./days.js";
 import { element } from "./dom.js";
 import { formatAscent } from "./format.js";
 import { part } from "./line.js";
-import { MIN_DAY, excess } from "./trip-days.js";
+import { excess } from "./trip-days.js";
 
 /** A section that ends this close to a night ends there, because it can not be selected more precisely on a long trip. */
 const SAME_NIGHT = 1000;
+/** A day is not made shorter than this. */
+const MIN_DAY = 5000;
 /** A waypoint without a name this close to a new night becomes that, as on the server. */
 const SAME_PLACE = 200;
 const MAX_NIGHTS = 30;

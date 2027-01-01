@@ -1,5 +1,6 @@
 package de.wegelust.trip;
 
+import de.wegelust.poi.PoiPreference;
 import de.wegelust.poi.PoiService.Poi;
 import de.wegelust.routing.DayLimits;
 import org.jspecify.annotations.Nullable;
@@ -163,7 +164,7 @@ class DayPlanner {
 	}
 
 	private static double nightCost(Poi lodging) {
-		return DETOUR_WEIGHT * lodging.distanceToRoute();
+		return DETOUR_WEIGHT * PoiPreference.ratedMeters(lodging, lodging.distanceToRoute());
 	}
 
 	/** Between two lodgings, null is the start or the destination. */

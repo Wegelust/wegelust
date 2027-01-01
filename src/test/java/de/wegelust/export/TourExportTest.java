@@ -30,7 +30,7 @@ class TourExportTest {
 		List.of());
 
 	private static RememberedPoi place(String id, PoiType type) {
-		return new RememberedPoi(id, type, id, null, null, 8.1, 49);
+		return new RememberedPoi(id, type, id, null, null, false, false, 8.1, 49);
 	}
 
 	@Test

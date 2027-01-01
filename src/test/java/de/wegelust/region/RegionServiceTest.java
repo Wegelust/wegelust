@@ -40,6 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 /** Imports from a server and with an osmium that only pretend to be the real ones. */
 @SpringBootTest
@@ -218,6 +219,32 @@ class RegionServiceTest {
 		assertThat(places.findIn(area, Set.of(PoiType.BAKERY), new Coordinate(8.13, 49.15), 1)).extracting(Place::name)
 			.containsExactly("Mühle");
 		assertThat(places.findIn(area, Set.of(PoiType.CAFE), new Coordinate(8.2, 49.15), 10)).isEmpty();
+	}
+
+	@Test
+	void importsWhatSuitsCyclists() throws Exception {
+		String lodging = """
+			{"geometry":{"type":"Point","coordinates":[8.1,49.1]},"properties":{"@type":"node","@id":%d,"tourism":"%s","%s":"%s"}}""";
+		extract("north", lodging.formatted(1, "hotel", "bettundbike", "yes"), lodging.formatted(2, "camp_site", "tents", "yes"),
+			lodging.formatted(3, "camp_site", "tents", "no"));
+		request("north");
+
+		List<Place> along = places.findNear(LINE, Set.of(PoiType.Category.LODGING), 5000);
+		assertThat(along).extracting(Place::id, Place::bikeFriendly, Place::tents)
+			.containsExactly(tuple("node/1", true, false), tuple("node/2", false, true), tuple("node/3", false, false));
+		assertThat(places.findIn(new Area(8, 49, 8.2, 49.2), Set.of(PoiType.HOTEL, PoiType.CAMP_SITE), LINE.getFirst(), 10))
+			.containsExactlyInAnyOrderElementsOf(along);
+	}
+
+	@Test
+	void placesThatSuitCyclistsAreNotCutOffInAnArea() throws Exception {
+		String lodging = """
+			{"geometry":{"type":"Point","coordinates":[%s,49.1]},"properties":{"@type":"node","@id":%d,"tourism":"hotel","bettundbike":"%s"}}""";
+		extract("north", lodging.formatted("8.11", 1, "no"), lodging.formatted("8.12", 2, "no"), lodging.formatted("8.19", 3, "yes"));
+		request("north");
+
+		assertThat(places.findIn(new Area(8, 49, 8.2, 49.2), Set.of(PoiType.HOTEL), new Coordinate(8.1, 49.1), 2))
+			.extracting(Place::id).containsExactly("node/3", "node/1");
 	}
 
 	@Test

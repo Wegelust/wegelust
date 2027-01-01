@@ -1,18 +1,9 @@
-import { findPois } from "./api.js";
+import { findNightMoves } from "./api.js";
 import { cumulativeAscents } from "./days.js";
-import { distance, indexAt } from "./line.js";
+import { indexAt } from "./line.js";
 
-/** An alternative is at most this far away from the lodging, as on the server. */
-const ALTERNATIVE_METERS = 5000;
-/** The next lodging is at least this far away, otherwise a step would hardly change the day. */
-const MIN_STEP = 5000;
-/** Of the lodgings this close behind each other the one closest to the route is offered. */
-const SAME_TOWN = 2000;
-/** The same lodging is sometimes mapped twice, as a building and as its entrance. */
-const SAME_PLACE = 300;
 /** The user may change something else right away. */
 const WAIT_MILLIS = 600;
-const DEFAULT_OPTIONS = { types: ["HOTEL", "GUEST_HOUSE", "HOSTEL", "CAMP_SITE"], maxDistanceMeters: 2000 };
 
 /**
  * Ascent from the start for every coordinate. BRouter filters elevations in another way, so what is measured on the line
@@ -34,44 +25,32 @@ function ascentsOf({ coordinates, distances, waypointDistances, legAscents }) {
 	return result;
 }
 
-/** Knows the lodgings along the planned trip, to move its nights. `onChange` is called when that has changed. */
+/** Knows where the nights of the planned trip can be moved to. `onChange` is called when that has changed. */
 export function createTripLodgings(onChange) {
-	let options = DEFAULT_OPTIONS;
+	/** What the user wants, or null for the usual. */
+	let options = null;
 	let route = null;
+	let nights = [];
 	let ascents = [];
-	let lodgings = [];
-	/** Parts of the route without any data about places. */
-	let uncovered = [];
+	/** For each of the nights. */
+	let moves = [];
 	let state = "unknown";
 	let search = null;
 	let timer = null;
-
-	const place = ({ lon, lat }) => [lon, lat];
-	const isSame = (a, b) => a.id === b.id
-		|| (a.name && a.name.toLowerCase() === b.name?.toLowerCase() && distance(place(a), place(b)) < SAME_PLACE);
-
-	function nearby(lodging) {
-		return lodgings.filter((other) => !isSame(other, lodging))
-			.map((poi) => ({ poi, meters: distance(place(poi), place(lodging)) }))
-			.filter(({ meters }) => meters <= ALTERNATIVE_METERS)
-			.sort((a, b) => a.meters - b.meters);
-	}
-
-	/** Those where a night may be moved to: close to the route, and with an alternative. */
-	const suitable = (from, to) => lodgings.filter((poi) => poi.distanceToRoute <= options.maxDistanceMeters
-		&& poi.distanceFromStart >= from && poi.distanceFromStart <= to && nearby(poi).length > 0);
-
-	const closestToRoute = (pois) => pois.reduce((a, b) => (b.distanceToRoute < a.distanceToRoute ? b : a));
 
 	async function load() {
 		const current = new AbortController();
 		search = current;
 		try {
-			const { pois, uncovered: parts } = await findPois({
-				coordinates: route.coordinates, types: options.types, maxDistanceMeters: ALTERNATIVE_METERS,
-			}, current.signal);
-			lodgings = pois.toSorted((a, b) => a.distanceFromStart - b.distanceFromStart);
-			uncovered = parts;
+			const result = await findNightMoves({ coordinates: route.coordinates, lodging: options, nights }, current.signal);
+			const byId = new Map(result.lodgings.map((poi) => [poi.id, poi]));
+			moves = result.nights.map((night) => ({
+				...night,
+				earlier: byId.get(night.earlier),
+				later: byId.get(night.later),
+				alternative: byId.get(night.alternative),
+				targets: night.targets.map(({ fromMeters, id }) => ({ fromMeters, poi: byId.get(id) })),
+			}));
 			state = "ready";
 		} catch (error) {
 			if (error.name === "AbortError") {
@@ -84,21 +63,30 @@ export function createTripLodgings(onChange) {
 		}
 	}
 
+	/**
+	 * Where the night at the waypoint can be moved to: the lodgings `earlier` and `later` and the `alternative` nearby, as far
+	 * as there are any. Undefined if that is not known.
+	 */
+	const movesOf = ({ lon, lat }) => moves[nights.findIndex((night) => night.lon === lon && night.lat === lat)];
+
 	return {
 		/** The kinds of lodgings and how far they may be away from the route. Null for the usual ones. */
 		setOptions(newOptions) {
-			options = newOptions ?? DEFAULT_OPTIONS;
+			options = newOptions;
 		},
-		/** Null if there is none, or none that belongs to a trip. */
-		setRoute(newRoute) {
-			if (newRoute?.coordinates === route?.coordinates) {
+		/**
+		 * Null if there is no route, or none that belongs to a trip. The nights are in the order of the route, each with its
+		 * position and `distanceFromStart`, and the `poiId` and `name` of its lodging.
+		 */
+		setRoute(newRoute, newNights) {
+			if (newRoute?.coordinates === route?.coordinates && JSON.stringify(newNights) === JSON.stringify(nights)) {
 				return;
 			}
 			route = newRoute;
+			nights = newNights;
 			clearTimeout(timer);
 			search?.abort();
-			lodgings = [];
-			uncovered = [];
+			moves = [];
 			state = route ? "loading" : "unknown";
 			ascents = route ? ascentsOf(route) : [];
 			if (route) {
@@ -106,21 +94,12 @@ export function createTripLodgings(onChange) {
 			}
 		},
 		state: () => state,
-		/** Whether data about places is missing somewhere between two distances from the start. */
-		isIncomplete: (from, to) => uncovered.some((part) => part.from <= to && part.to >= from),
-		/** The closest other lodging as `poi`, with the distance in `meters`. Undefined if there is none. */
-		alternative: (lodging) => nearby(lodging)[0],
-		/** The next lodging in the direction, 1 or -1, between two distances from the start. Undefined if there is none. */
-		next(position, direction, from, to) {
-			const candidates = direction > 0 ? suitable(Math.max(from, position + MIN_STEP), to)
-				: suitable(from, Math.min(to, position - MIN_STEP)).reverse();
-			const [first] = candidates;
-			return first && closestToRoute(candidates.filter((poi) =>
-				Math.abs(poi.distanceFromStart - first.distanceFromStart) < SAME_TOWN));
+		movesOf,
+		/** The lodging for the night at the waypoint if it is dragged to this distance from the start. Undefined if there is none. */
+		target(waypoint, meters) {
+			const targets = movesOf(waypoint)?.targets ?? [];
+			return (targets.findLast(({ fromMeters }) => fromMeters <= meters) ?? targets[0])?.poi;
 		},
-		/** The lodging closest to the position, between two distances from the start. Undefined if there is none. */
-		nearest: (position, from, to) => suitable(from, to)
-			.toSorted((a, b) => Math.abs(a.distanceFromStart - position) - Math.abs(b.distanceFromStart - position))[0],
 		ascentBetween: (from, to) => ascents[indexAt(route.distances, to)] - ascents[indexAt(route.distances, from)],
 	};
 }

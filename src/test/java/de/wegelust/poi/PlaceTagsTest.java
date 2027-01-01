@@ -20,6 +20,23 @@ class PlaceTagsTest {
 	}
 
 	@Test
+	void campsitesWithoutSpaceForTentsAreLodgingsAsWell() {
+		assertThat(lodgings("tourism=camp_site, tents=no", "tourism=camp_site, tents=yes", "tourism=camp_site"))
+			.hasSize(3).containsOnly(PoiType.CAMP_SITE);
+		assertThat(tags("tourism=camp_site, tents=no").tents()).isFalse();
+		assertThat(tags("tourism=camp_site, tents=yes").tents()).isTrue();
+		assertThat(tags("tourism=camp_site").tents()).isFalse();
+	}
+
+	@Test
+	void knowsWhatIsCertifiedForCyclists() {
+		assertThat(tags("tourism=hotel, bettundbike=yes").bikeFriendly()).isTrue();
+		assertThat(tags("tourism=camp_site, bike_friend=yes").bikeFriendly()).isTrue();
+		assertThat(tags("tourism=hotel, bettundbike=no").bikeFriendly()).isFalse();
+		assertThat(tags("tourism=hotel").bikeFriendly()).isFalse();
+	}
+
+	@Test
 	void aPlaceMayBelongToTwoCategories() {
 		assertThat(supplies("amenity=fuel, tourism=hotel")).containsExactly(PoiType.FUEL);
 		assertThat(lodgings("amenity=fuel, tourism=hotel")).containsExactly(PoiType.HOTEL);

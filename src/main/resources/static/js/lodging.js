@@ -1,35 +1,14 @@
 import { element } from "./dom.js";
-import { iconOf } from "./pois.js";
+import { formatReach, iconOf } from "./pois.js";
 import { createSidePanel } from "./side-panel.js";
 import { makeMovable } from "./stop-handle.js";
 
-/** So many lodgings are offered for the night, the closest ones to it along the route. */
-const MAX_OFFERED = 8;
-/** Further before or after the night there are only some if there are no closer ones, in meters. */
-const NEAR_METERS = 10_000;
 const ANY_ICON = "🛏️";
-
-/**
- * The closest lodgings to the night, in the order of the route. If there is none near it, the last one before and the first one
- * after it. `found` has to be in the order of the route.
- */
-function offersFor(found, meters) {
-	const away = ({ distanceFromStart }) => Math.abs(distanceFromStart - meters);
-	const near = found.filter((poi) => away(poi) <= NEAR_METERS);
-	if (near.length === 0) {
-		return {
-			isNear: false,
-			offers: [found.findLast((poi) => poi.distanceFromStart < meters), found.find((poi) => poi.distanceFromStart > meters)].filter(Boolean),
-		};
-	}
-	const closest = new Set(near.toSorted((a, b) => away(a) - away(b)).slice(0, MAX_OFFERED));
-	return { isNear: true, offers: near.filter((poi) => closest.has(poi)) };
-}
 
 /**
  * The lodgings for a night on the planned route. A switch looks for them, and the night can be moved along a line that is as long
  * as the route. `onChange` receives the types to look for, or null if none are wanted, and a function that has to be called with
- * all that were found along the route. `onShow` receives those that are offered, and `onDrop` the same after the night was dragged.
+ * what was found along the route. `onShow` receives those that are offered, and `onDrop` the same after the night was dragged.
  */
 export function createLodging({ onChange, onShow, onDrop }) {
 	const block = document.querySelector("#lodging-block");
@@ -55,6 +34,10 @@ export function createLodging({ onChange, onShow, onDrop }) {
 	let night = null;
 	/** All lodgings along the route. */
 	let found = [];
+	/** What is offered for a night from a kilometer on, in the order of the route. */
+	let offers = [];
+	/** How far away from the route was searched, or null if it was not. */
+	let reach = null;
 	let offered = [];
 
 	const chosenTypes = () => typeInputs.filter(({ checked }) => checked).map(({ value }) => value);
@@ -91,27 +74,27 @@ export function createLodging({ onChange, onShow, onDrop }) {
 
 	function renderNight() {
 		const position = km();
-		const { isNear, offers } = offersFor(found, position * 1000);
+		const { near: isNear, pois: current } = offers.findLast(({ fromKilometer }) => fromKilometer <= position) ?? { near: false, pois: [] };
 		handle.style.setProperty("--position", share(position));
 		handle.dataset.km = `km ${position}`;
 		handle.setAttribute("aria-valuenow", position);
 		handle.setAttribute("aria-valuetext", `Kilometer ${position}`);
-		const ends = [position, ...offers.map(({ distanceFromStart }) => distanceFromStart / 1000)];
+		const ends = [position, ...current.map(({ distanceFromStart }) => distanceFromStart / 1000)];
 		range.style.setProperty("--from", share(Math.min(...ends)));
 		range.style.setProperty("--to", share(Math.max(...ends)));
 
 		openLabel.textContent = `Um km ${position}`;
 		title.textContent = `Übernachtung um km ${position}`;
-		count.textContent = offers.length;
-		const isFar = offers.length > 0 && !isNear;
+		count.textContent = current.length;
+		const isFar = current.length > 0 && !isNear;
 		far.hidden = !isFar;
-		far.textContent = `Um km ${position} gibt es nichts. ${offers.length > 1 ? "Das sind die nächsten davor und danach." : "Am nächsten ist diese Unterkunft."}`;
-		hint.textContent = isFar ? far.textContent : "Verschiebe die Nacht. Jeder Punkt ist eine Unterkunft bis 2 km neben der Route.";
-		sidePanel.setAvailable(offers.length > 0);
+		far.textContent = `Um km ${position} gibt es nichts. ${current.length > 1 ? "Das sind die nächsten davor und danach." : "Am nächsten ist diese Unterkunft."}`;
+		hint.textContent = isFar ? far.textContent : `Verschiebe die Nacht.${reach === null ? "" : ` Jeder Punkt ist eine Unterkunft bis ${formatReach(reach)} neben der Route.`}`;
+		sidePanel.setAvailable(current.length > 0);
 		// the map and the lists only change if the night has reached other lodgings
-		if (offers.length !== offered.length || offers.some((poi, index) => poi !== offered[index])) {
-			offered = offers;
-			onShow(offers);
+		if (current.length !== offered.length || current.some((poi, index) => poi !== offered[index])) {
+			offered = current;
+			onShow(current);
 		}
 	}
 
@@ -120,8 +103,11 @@ export function createLodging({ onChange, onShow, onDrop }) {
 		renderNight();
 	}
 
-	function setFound(pois) {
-		found = pois;
+	function setFound(result) {
+		const byId = new Map(result.pois.map((poi) => [poi.id, poi]));
+		found = result.pois;
+		offers = (result.offers ?? []).map((offer) => ({ ...offer, pois: offer.ids.map((id) => byId.get(id)) }));
+		reach = result.maxDistanceMeters ?? null;
 		render();
 	}
 
