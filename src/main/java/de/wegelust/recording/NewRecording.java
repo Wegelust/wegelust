@@ -13,8 +13,8 @@ import java.util.Objects;
 /**
  * @param times  one for each coordinate, null where it is not known
  * @param moving without stops, null if there are no times
- * @param gpx    the uploaded file, null if it contains other tracks as well or is a FIT file
- * @param fit    the uploaded file, null if it is a GPX file
+ * @param gpx    the uploaded file without data about the body, null if it contains other tracks as well or is a FIT file
+ * @param fit    the uploaded file without data about the body, null if it is a GPX file
  * @param hash   the same for the same ride
  */
 public record NewRecording(String name, Bike bike, @Nullable Instant startedAt, List<Coordinate> coordinates,

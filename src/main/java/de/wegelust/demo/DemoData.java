@@ -2,6 +2,7 @@ package de.wegelust.demo;
 
 import de.wegelust.geo.Coordinate;
 import de.wegelust.importing.ImportService;
+import de.wegelust.poi.PoiRepository;
 import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.RecordingsChanged;
 import de.wegelust.routing.Bike;
@@ -13,6 +14,7 @@ import de.wegelust.routing.SurfaceSection;
 import de.wegelust.routing.Waypoint;
 import de.wegelust.tour.PlannedTour;
 import de.wegelust.tour.TourRepository;
+import de.wegelust.tour.ToursChanged;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.Resource;
@@ -35,15 +37,17 @@ class DemoData {
 
 	private final JdbcClient jdbc;
 	private final TourRepository tours;
+	private final PoiRepository pois;
 	private final ImportService importService;
 	private final ResourcePatternResolver resources;
 	private final JsonMapper mapper;
 	private final ApplicationEventPublisher events;
 
-	DemoData(JdbcClient jdbc, TourRepository tours, ImportService importService, ResourcePatternResolver resources,
+	DemoData(JdbcClient jdbc, TourRepository tours, PoiRepository pois, ImportService importService, ResourcePatternResolver resources,
 			 JsonMapper mapper, ApplicationEventPublisher events) {
 		this.jdbc = jdbc;
 		this.tours = tours;
+		this.pois = pois;
 		this.importService = importService;
 		this.resources = resources;
 		this.mapper = mapper;
@@ -53,11 +57,10 @@ class DemoData {
 	/** Replaces everything the user has stored, including the settings. Until this is complete others see what was there before. */
 	@Transactional
 	void reset(long userId) {
-		for (String table : List.of("tour", "recording", "poi", "settings", "trip_form")) {
+		for (String table : List.of("tour", "recording", "poi")) {
 			jdbc.sql("delete from " + table + " where user_id = :userId").param("userId", userId).update();
 		}
-		jdbc.sql("insert into settings (user_id) values (:userId)").param("userId", userId).update();
-		jdbc.sql("insert into trip_form (user_id) values (:userId)").param("userId", userId).update();
+		resetSettings(userId);
 		try {
 			// the newest one is on top of the list
 			for (Resource file : files("tours/*.json").reversed()) {
@@ -65,6 +68,7 @@ class DemoData {
 				tours.insert(userId, new PlannedTour(plan.name, plan.mode, plan.profile, plan.waypoints, plan.pois, plan.waypointPois,
 					plan.limits, plan.speed, plan.route.toRoute()));
 			}
+			jdbc.sql("update tour set prepared = true where user_id = :userId").param("userId", userId).update();
 			for (Bike bike : List.of(Bike.ROAD, Bike.GRAVEL)) {
 				for (Resource file : files("rides/" + bike.name().toLowerCase() + "/*.gpx")) {
 					importService.importRide(userId, bike, file.getContentAsByteArray());
@@ -74,6 +78,23 @@ class DemoData {
 			throw new UncheckedIOException(e);
 		}
 		events.publishEvent(new RecordingsChanged(userId));
+	}
+
+	/** Removes what visitors have added or chosen. Everything else stays, so that nobody loses the page they are looking at. */
+	@Transactional
+	void clean(long userId) {
+		pois.lock(userId);
+		jdbc.sql("delete from tour where user_id = :userId and not prepared").param("userId", userId).update();
+		pois.deleteUnused(userId);
+		resetSettings(userId);
+		events.publishEvent(new ToursChanged(userId));
+	}
+
+	private void resetSettings(long userId) {
+		for (String table : List.of("settings", "trip_form")) {
+			jdbc.sql("delete from " + table + " where user_id = :userId").param("userId", userId).update();
+			jdbc.sql("insert into " + table + " (user_id) values (:userId)").param("userId", userId).update();
+		}
 	}
 
 	private List<Resource> files(String pattern) throws IOException {

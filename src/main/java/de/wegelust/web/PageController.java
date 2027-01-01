@@ -73,6 +73,7 @@ class PageController {
 	private final RoutingData routingData;
 	private final Geocoder places;
 	private final MapPage page;
+	private final LandingPage landing;
 	private final PictureService pictures;
 	private final AchievementService achievements;
 	private final ShareRepository shares;
@@ -80,7 +81,7 @@ class PageController {
 
 	PageController(WegelustProperties properties, TourRepository tours, RecordingRepository recordings,
 				   OwnLines own, TourOverviewService overview, ImportService importService, SettingsRepository settings,
-				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page,
+				   RegionService regions, RoutingData routingData, Geocoder places, MapPage page, LandingPage landing,
 				   PictureService pictures, AchievementService achievements, ShareRepository shares, JsonMapper mapper) {
 		this.properties = properties;
 		this.tours = tours;
@@ -93,6 +94,7 @@ class PageController {
 		this.routingData = routingData;
 		this.places = places;
 		this.page = page;
+		this.landing = landing;
 		this.pictures = pictures;
 		this.achievements = achievements;
 		this.shares = shares;
@@ -106,14 +108,19 @@ class PageController {
 	}
 
 	@GetMapping("/")
-	String planner(@AuthenticationPrincipal SignedInUser user, Model model) {
+	String start(@AuthenticationPrincipal @Nullable SignedInUser user, Model model, HttpServletResponse response) {
+		return user == null ? landing.show(model, response) : planner(user, model);
+	}
+
+	private String planner(SignedInUser user, Model model) {
 		return page.show("planner", user, model);
 	}
 
 	@GetMapping("/touren/{id}/bearbeiten")
 	String planner(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
-		// an imported route has no waypoints that could be changed
-		return own.tour(user, id).mode() == RouteMode.IMPORTED ? "redirect:/touren/" + id : planner(user, model);
+		RouteMode mode = own.tour(user, id).mode();
+		// an imported route has no waypoints that could be changed, and the demo can not plan trips
+		return mode == RouteMode.IMPORTED || mode == RouteMode.MULTI_DAY && user.isDemo() ? "redirect:/touren/" + id : planner(user, model);
 	}
 
 	/** A new route along an imported one. */
@@ -207,6 +214,7 @@ class PageController {
 	String tour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, Model model) {
 		Tour tour = own.tour(user, id);
 		model.addAttribute("tour", tour);
+		model.addAttribute("changeable", !tours.isPrepared(user.id(), id));
 		ShareController.addShare(shares, user, Share.Target.tour(id), tour.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.tour(id), tour.coordinates()));
 		model.addAttribute("nights", TourExport.lodgingNames(tour));
@@ -237,6 +245,7 @@ class PageController {
 		Recording recording = own.recording(user, id);
 		Settings rules = settings.get(user.id());
 		model.addAttribute("recording", recording);
+		model.addAttribute("changeable", !user.isDemo());
 		ShareController.addShare(shares, user, Share.Target.recording(id), recording.coordinates(), model);
 		model.addAttribute("pictures", pictures.find(user.id(), PictureOwner.recording(id), recording.coordinates()));
 		model.addAttribute("ride", RideTimes.of(recording.coordinates(), recording.times())
@@ -350,7 +359,7 @@ class PageController {
 	@PostMapping("/touren/{id}/details")
 	String changeTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 					  @RequestParam(required = false) @Nullable Bike bike) {
-		Tour tour = own.tour(user, id);
+		Tour tour = own.changeableTour(user, id);
 		String newName = validName(name);
 		if (bike != null && tour.mode() != RouteMode.IMPORTED) {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
@@ -365,7 +374,7 @@ class PageController {
 	@PostMapping("/aufzeichnungen/{id}/details")
 	String changeRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id, @RequestParam String name,
 						   @RequestParam Bike bike) {
-		Recording recording = own.recording(user, id);
+		Recording recording = own.changeableRecording(user, id);
 		recordings.rename(user.id(), id, validName(name));
 		// the heatmap has to be drawn again
 		if (bike != recording.bike()) {
@@ -383,13 +392,13 @@ class PageController {
 
 	@PostMapping("/touren/{id}/delete")
 	String deleteTour(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		tours.delete(user.id(), own.tour(user, id).id());
+		tours.delete(user.id(), own.changeableTour(user, id).id());
 		return "redirect:/touren";
 	}
 
 	@PostMapping("/aufzeichnungen/{id}/delete")
 	String deleteRecording(@AuthenticationPrincipal SignedInUser user, @PathVariable long id) {
-		recordings.delete(user.id(), own.recording(user, id).id());
+		recordings.delete(user.id(), own.changeableRecording(user, id).id());
 		return "redirect:/aufzeichnungen";
 	}
 }

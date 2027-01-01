@@ -35,12 +35,8 @@ public final class Gpx {
 
 	/** Reads all places, and all tracks and routes that have at least two points. The segments of a track are joined. */
 	public static GpxFile read(InputStream input) {
-		XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
-		// uploaded files must not be able to load other files or URLs
-		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
 		try {
-			XMLStreamReader reader = factory.createXMLStreamReader(input);
+			XMLStreamReader reader = inputFactory().createXMLStreamReader(input);
 			List<Track> tracks = new ArrayList<>();
 			List<TrackPlace> places = new ArrayList<>();
 			String komootId = null;
@@ -67,6 +63,14 @@ public final class Gpx {
 		} catch (XMLStreamException | IllegalArgumentException e) {
 			throw new UnreadableFileException("Not a readable GPX file", e);
 		}
+	}
+
+	/** Uploaded files must not be able to load other files or URLs. */
+	static XMLInputFactory inputFactory() {
+		XMLInputFactory factory = XMLInputFactory.newDefaultFactory();
+		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+		return factory;
 	}
 
 	private static void addIfUsable(List<Track> tracks, Track track) {

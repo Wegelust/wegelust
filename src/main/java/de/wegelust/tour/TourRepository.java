@@ -88,6 +88,15 @@ public class TourRepository {
 			.map(row -> withPlaces(userId, row));
 	}
 
+	/** Whether it is part of the application, for the demo account. Its visitors share it, so they must not change it. */
+	public boolean isPrepared(long userId, long id) {
+		return jdbc.sql("select exists(select from tour where user_id = :userId and id = :id and prepared)")
+			.param("userId", userId)
+			.param("id", id)
+			.query(Boolean.class)
+			.single();
+	}
+
 	private Tour withPlaces(long userId, Row row) {
 		Tour tour = row.tour();
 		List<String> passed = tour.waypoints().stream().map(Waypoint::poiId).filter(Objects::nonNull).distinct().toList();

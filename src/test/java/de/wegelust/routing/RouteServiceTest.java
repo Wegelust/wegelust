@@ -120,6 +120,37 @@ class RouteServiceTest {
 		slow.close();
 	}
 
+	/** Also if the visitors stop their calculations, because BRouter goes on with the legs. */
+	@Test
+	@Timeout(20)
+	void theDemoLeavesThreadsToOthers() {
+		CompletableFuture<Void> finish = new CompletableFuture<>();
+		AtomicInteger demoLegs = new AtomicInteger();
+		RouteService busy = new RouteService((from, to, _) -> {
+			if (from.lat() > 50) {
+				demoLegs.incrementAndGet();
+				finish.join();
+			}
+			return new RoutingProvider.Leg(List.of(from, to), 10);
+		}, 4);
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			for (int i = 0; i < 6; i++) {
+				List<Waypoint> waypoints = List.of(new Waypoint(8, 51 + i * 0.1, null, null), new Waypoint(8.1, 51 + i * 0.1, null, null));
+				CompletableFuture<Void> stopped = new CompletableFuture<>();
+				threads.submit(() -> busy.calculateForDemo(waypoints, RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST, stopped));
+				sleep(30);
+				stopped.complete(null);
+			}
+
+			assertThat(busy.calculate(List.of(A, B, C), RouteMode.A_TO_B, BikeProfile.GRAVEL_FAST).legAscents()).hasSize(2);
+			assertThat(demoLegs).hasValue(2);
+			finish.complete(null);
+		} finally {
+			finish.complete(null);
+			busy.close();
+		}
+	}
+
 	private static void sleep(int millis) {
 		try {
 			Thread.sleep(millis);

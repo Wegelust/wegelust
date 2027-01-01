@@ -84,19 +84,23 @@ Wird ein Account gelöscht, verschwinden alle seine Zeilen. Logs sind höchstens
 
 ## Testnutzer
 
-Wer die Zugangsdaten kennt, kann sich anmelden und Wegelust mit fertigen Touren ausprobieren. Eine Einladung ist dafür nicht nötig.
+Jeder kann Wegelust mit fertigen Touren ausprobieren, über den Knopf „Demo ausprobieren“ auf der Startseite. Passwort und Einladung sind dafür nicht nötig. Der Knopf erscheint nur, wenn es den Testnutzer gibt und er nicht gesperrt ist. Ihn zu sperren ist also der Notausschalter.
 
 - `WEGELUST_DEMO_USERNAME` und `WEGELUST_DEMO_PASSWORD` legen den Nutzer beim Start an. Ohne Passwort gibt es ihn nicht. Auf dem Server steht es in der geschützten Konfiguration, ein geändertes Passwort gilt ab dem nächsten Start. Das Profil `dev` bringt eines mit.
 - Er ist nie Admin. Der Admin kann ihn sperren wie jeden anderen.
 
 ### Ein Konto für mehrere Leute
 
-- **Gesperrt:** Passwort ändern, Account löschen, GPX hochladen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
-- **Erlaubt:** alles andere, auch Touren planen, ändern und löschen. Jede Nacht werden alle Daten auf den Ausgangszustand zurückgesetzt.
-- Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und nachts wird es gelöscht.
+- **Gesperrt:** Passwort ändern, Account löschen, GPX und Bilder hochladen, Touren öffentlich teilen. Hochgeladene Fahrten könnten Wohnorte verraten, und alle anderen würden sie sehen.
+- **Erlaubt:** alles andere, auch eigene Touren planen, ändern und löschen. Jede Stunde werden sie gelöscht und die Einstellungen zurückgesetzt.
+- **Mehrtagestouren** kann der Testnutzer nicht planen, speichern oder bearbeiten, nur die fertige ansehen. Der Modus ist ausgegraut, damit zu sehen ist, dass es ihn gibt.
+- **Die fertigen Touren und Fahrten** kann niemand umbenennen oder löschen. Wer eine solche Tour bearbeitet, speichert eine neue. Bei jedem Start der Anwendung werden sie neu angelegt.
+- Ein Hinweis auf jeder Seite sagt: Andere sehen, was hier gespeichert wird, und jede Stunde wird es gelöscht.
 - Suchen werden pro Sitzung verwaltet, nicht pro Nutzer. Sonst würden sich Leute mit demselben Konto die Suche abbrechen.
 - Fehlversuche bremsen hier nur die IP, damit niemand das Konto für alle blockiert.
 - Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
+- Rechnet gerade eine Suche des Testnutzers, bricht sie ab, sobald jemand mit eigenem Konto sucht. Eine Meldung erklärt das.
+- Beim Planen gelten die zwei gleichzeitigen Berechnungen pro Sitzung. Alle Sitzungen zusammen belegen höchstens die Hälfte der Threads für BRouter und haben höchstens 30 offene Berechnungen.
 
 ### Demodaten
 
@@ -249,13 +253,13 @@ Ist die Datenbank älter als zwei Monate, sieht der Admin einen Hinweis.
 
 ### Einbruch
 
-- Ohne Anmeldung erreichbar sind nur Anmeldung, Einmal-Links, geteilte Touren und Fahrten (`/geteilt/…`), Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
+- Ohne Anmeldung erreichbar sind nur Startseite, Demo, Anmeldung, Einmal-Links, geteilte Touren und Fahrten (`/geteilt/…`), Rechtliches und statische Dateien. Alles andere ist standardmäßig gesperrt, ein Test prüft das für jeden Endpunkt.
 - Der Admin meldet sich mit Passwort und Passkey an. Er richtet mindestens zwei ein, z. B. Laptop und Handy. Sind alle verloren, setzt ein Befehl auf dem Server sie zurück. Der Testnutzer kann keine Passkeys einrichten.
 - SSH nur mit Schlüssel, kein Login als root. Datenbank, BRouter und Photon haben keine Ports auf dem Host.
 - Container laufen ohne root und ohne zusätzliche Rechte, soweit die Images das zulassen.
 - Sicherheitsupdates: Debian und Docker automatisch (nachts, mit kurzem Neustart), Abhängigkeiten und Images über Dependabot. Sie wirken erst nach einem Deployment.
 - Eine Content Security Policy erlaubt nur eigene Skripte und die Kartendienste.
-- `robots.txt` und `noindex` halten Suchmaschinen fern. Geteilte Touren (`/geteilt/…`) dürfen sie lesen, weil sie nur so deren `noindex` sehen. Das ist kein Schutz, bringt aber weniger Besuch.
+- Suchmaschinen dürfen nur die Startseite aufnehmen. Von allem anderen halten `robots.txt` und `noindex` sie fern. Anmeldung, Rechtliches und geteilte Touren (`/geteilt/…`) dürfen sie lesen, weil sie nur so deren `noindex` sehen. Das ist kein Schutz, bringt aber weniger Besuch.
 
 ### Überlastung
 
@@ -278,7 +282,8 @@ Bis Phase F abgeschlossen ist, verlangt Caddy ein gemeinsames Passwort (Basic Au
 | `.github/workflows/ci.yml` | `./mvnw verify` bei jedem Push und Pull Request |
 | `.github/workflows/deploy.yml` | Deployment, von Hand gestartet |
 | `deploy/compose.yaml` | Dienste auf dem Server |
-| `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt |
+| `deploy/Caddyfile` | HTTPS, Sicherheits-Header, `/actuator` gesperrt, gespeicherte Seiten, wenn die Anwendung nicht läuft |
+| `deploy/save-offline-pages.sh` | Speichert diese Seiten nach jedem Start, aufgerufen von `deploy.sh` |
 | `deploy/journald.conf` | Logs aller Container im Journal, nach spätestens 14 Tagen gelöscht |
 | `deploy/setup-server.sh` | Einrichtung des Servers |
 
@@ -293,7 +298,12 @@ Gestartet über „Run workflow“, optional mit einem früheren Commit:
 5. `docker compose pull` und `docker compose up -d --wait`.
 6. Prüfen, dass die Anmeldeseite über HTTPS antwortet. Sonst schlägt die Action fehl.
 
-Wegelust ist beim Wechsel kurz nicht erreichbar, laufende Suchen brechen ab.
+Beim Wechsel läuft die Anwendung kurz nicht, laufende Suchen brechen ab. Caddy läuft weiter und überbrückt das:
+
+- **Startseite ohne Anmeldung, Impressum und Datenschutz** kommen sofort aus einer gespeicherten Kopie in `/opt/wegelust/offline`. Auf der Startseite fehlt dann der Knopf für die Demo.
+- **Alles andere** wartet bis zu 30 Sekunden auf die Anwendung. Danach erscheint „Gleich wieder da“, und die Seite versucht es alle 10 Sekunden noch einmal. Skripte bekommen 502, das meldet der Planer selbst.
+
+Das gilt auch, wenn die Anwendung abstürzt oder eine neue Version nicht startet. Ist der ganze Server weg, hilft es nicht.
 
 **Zurück zur alten Version:** Action mit dem früheren Commit starten. Das klappt nur, wenn das Schema noch passt. Spalten werden deshalb erst eine Version später gelöscht, als sie überflüssig werden.
 
@@ -386,19 +396,28 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 ### Phase F: Vor der ersten Einladung
 
 - [x] Impressum: Name, E-Mail-Adresse und ein Text über Wegelust. Eine Datenschutzerklärung gibt es vorerst nicht, denn die ersten Nutzer sind bekannt (Entscheidung von Benjamin).
-- [ ] Datenschutzerklärung, sobald der Kreis größer wird. Der Entwurf steht in der Historie (siehe [Anleitung](#anleitung-was-vor-der-ersten-einladung-von-benjamin-kommen-muss)). Der Browser lädt Karten von OpenFreeMap, Waymarked Trails und Mapterhorn, sie sehen die IP-Adresse.
+- [x] Startseite mit Anmeldung und Demo, Datenschutzerklärung unter `/datenschutz`
+- [ ] Datenschutzerklärung rechtlich prüfen. Offen sind:
+  - Anschrift auf dem Server eintragen: `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`, nie im Repository
+  - Rechtsgrundlagen: Vertrag für ein kostenloses privates Angebot, berechtigtes Interesse für Karten von fremden Servern
+  - ob der gemerkte Kartenausschnitt im Browser „unbedingt erforderlich“ ist
+  - Sitz der Kartendienste und Übertragung in Länder außerhalb der EU
+  - Auftragsverarbeitung durch netcup ergänzen, sobald der Vertrag geschlossen ist
+  - zuständige Aufsichtsbehörde
+- [x] Startseite für Suchmaschinen freigeben (`robots.txt` und `X-Robots-Tag`) (01.01.2027, auf Wunsch von Benjamin vor Lasttest und Sicherheitsprüfung)
 - [ ] Vertrag zur Auftragsverarbeitung mit netcup
 - [x] Schalter für die Ebene „Radrouten“ (siehe [Kartendienste](#kartendienste))
 - [ ] Nutzungsbedingungen von Esri prüfen, falls Satellitenbilder eingeschaltet werden. Esri gehört dann auch in eine spätere Datenschutzerklärung.
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [x] Basic Auth abschalten (29.12.2026, auf Wunsch von Benjamin vor den übrigen Prüfungen)
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
+- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: Aufrufe der Startseite, aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen
 - [x] Metriken der Anwendung auf Port 8081, nur im Docker-Netz `wegelust-metrics` für das private Repository `wegelust-ops`
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
 
-1. **Datenschutz, später:** Sobald Leute außerhalb des bekannten Kreises dazukommen, den Entwurf zurückholen: Commit `c784ce4` enthält `privacy.html`, `fragments/legal.html` und die Variablen `WEGELUST_LEGAL_*`. Er zählt auf, was gespeichert wird, und markiert, was rechtlich zu prüfen ist. Klären, ob das Impressum dann eine Anschrift braucht.
-2. **Puls in GPX-Dateien:** entscheiden, ob solche Werte beim Import entfernt werden. Sie können Gesundheitsdaten sein.
+1. **Datenschutz:** Die offenen Punkte oben klären, bevor die Startseite beworben wird.
+2. ~~**Puls in GPX-Dateien**~~ erledigt: Der Import entfernt Puls, Gewicht, Alter, Kalorien und andere Körperdaten aus GPX- und FIT-Dateien, eine Migration aus den schon gespeicherten. Bei FIT bleibt nur, was Garmin dokumentiert, siehe `FitBodyData`. Was ein neues Profil von Garmin ergänzt, fehlt also, bis es dort eingetragen ist.
 3. **netcup:** Vertrag zur Auftragsverarbeitung in der Verwaltung des Kontos abschließen.
 4. **Esri**, nur falls Satellitenbilder gewünscht sind: Bedingungen und Wortlaut der Quellenangabe prüfen, Key auf `https://wegelust.de` und Basiskarten beschränken, unter „Verwaltung → Karten“ eintragen. Dabei testen, ob er angenommen wird und Bilder erscheinen.
 5. **Von außen prüfen:** `nmap -Pn wegelust.de` (nur 22, 80, 443), TLS mit einem Test wie SSL Labs, Header mit `curl -I`.
@@ -443,21 +462,21 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Rechenzeit für „Auf gut Glück“ (29.12.2026):** Auf dem Server wurde in 20 Sekunden keine Gravel-Runde von 300 km fertig. Die Zeit wächst jetzt mit der Länge, und ohne passende Runde rechnet die Suche bis zu 110 Sekunden.
 - **Eigene Daten je Migration:** `V13` bricht ab, wenn es Touren oder Aufzeichnungen gibt, und lässt dann alles unverändert.
 - **Einstellungen zurückgesetzt:** Gemerkte Auswahl und Einstellungen aus der Zeit ohne Nutzer gehören niemandem und werden verworfen.
-- **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie den Puls. Höchstens 500 Strecken und 1000 Orte pro Datei.
+- **GPX-Dateien mit mehreren Strecken** werden nicht im Original aufbewahrt, sonst läge die ganze Datei bei jeder Strecke. Der Export enthält dann Punkte, Höhen und Zeiten, aber keine weiteren Daten wie die Leistung. Höchstens 500 Strecken und 1000 Orte pro Datei.
 - **Offene Seite eines anderen Nutzers:** Die Skripte schicken mit, wem die Seite gehört. Ist inzwischen jemand anderes angemeldet, lehnt der Server mit 412 ab, und die Seite lässt sich nur noch neu laden.
 - **Passkeys** laufen über eigene Adressen statt über den Filter von Spring Security, denn der meldet jemanden allein mit dem Passkey an. Hier kommt er erst nach dem Passwort. Einen Passkey hinzuzufügen verlangt das Passwort, außer beim ersten eines Admins direkt nach der Anmeldung.
 - **Befehle auf dem Server:** `passwort-link NAME` für ein vergessenes Passwort und `passkeys-entfernen NAME` für ein verlorenes Gerät.
 - **Key von Esri:** Der Dienst für die Kacheln liefert auch bei erfundenen Keys Bilder. Deshalb prüft Wegelust einen neuen Key zusätzlich bei einem anderen Dienst von Esri. Mit einem gültigen Key ist das noch nicht getestet, dafür braucht es einen von Benjamin.
 - **Demodaten:** `scripts/create-demo-data.py` erzeugt sie mit einer laufenden Anwendung. Beim Ansehen fielen Stichwege auf, weil einige Wegpunkte neben der Strecke lagen, und die Silvretta-Tour fuhr nicht über die Hochalpenstraße. Die Wegpunkte sind verlegt, die Tabelle oben nennt die neuen Werte. Emmental und Kraichgau sind jetzt echte Runden. Ob Straßen gerade gesperrt sind, z. B. Pässe im Winter, ist nicht geprüft.
 - **Bilder der Demo-Strecken** liegen in `data/demo-bilder` (nicht in Git).
-- **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird um 3:30 Uhr.
+- **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird jede Stunde.
 - **Prüfung von Phase D:** Behoben sind unter anderem: ein Passkey, der sich aus einer alten Sitzung einem Admin zuordnen ließ, ein unvollständiger Export ohne Fehlermeldung und Anmeldungen, die eine gleichzeitige Sperre überlebten. Bei jeder Anfrage wird jetzt geprüft, ob der Account noch gilt.
 - **Begrenzung der Anfragen** macht die Anwendung, denn Caddy kann es nur mit einer Erweiterung und einem eigenen Image: 600 pro Minute und Adresse, 30 bei Anmeldung und Links. Skripte und Ähnliches zählen nicht.
 - **Content Security Policy** kommt aus der Anwendung, damit sie auch beim Entwickeln gilt. `style-src-attr 'unsafe-inline'` ist für Breiten und Farben nötig, die von Daten abhängen.
 - **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
-- **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Es nennt Name und E-Mail-Adresse, direkt in `legal-notice.html`. Anschrift und Datenschutzerklärung hat Benjamin vorerst entfernen lassen.
+- **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Name und E-Mail-Adresse stehen in `fragments/legal.html`, auch für die Datenschutzerklärung. Die Anschrift kommt aus `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`. Nach einer Änderung dort `docker compose up -d --wait app` und `./save-offline-pages.sh` ausführen, sonst zeigt die gespeicherte Kopie die alte.
 - **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
 - **Vorgemerkte Orte**, die keine Tour mehr verwendet, werden gelöscht. Nicht benutzte Einladungen verschwinden 30 Tage nach ihrem Ablauf.
 - **Suche nach Geheimnissen** in der ganzen Historie mit `gitleaks`: ein Treffer, ein erfundener Key in `SatelliteImagesTest`.

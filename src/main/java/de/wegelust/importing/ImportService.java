@@ -275,9 +275,9 @@ public class ImportService {
 
 	/** A ride that comes with the application instead of from the user. */
 	public void importRide(long userId, Bike bike, byte[] content) {
-		GpxFile gpx = UploadedFile.read(content).gpx();
-		Track track = gpx.tracks().getFirst();
-		storeRecording(userId, name(gpx, track, "GPX"), bike, track, content, false);
+		UploadedFile file = UploadedFile.read(content);
+		Track track = file.gpx().tracks().getFirst();
+		storeRecording(userId, name(file.gpx(), track, "GPX"), bike, track, file.content(), false);
 	}
 
 	/** What an import of the file would store, without doing so. */

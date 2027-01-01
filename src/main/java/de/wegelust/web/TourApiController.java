@@ -18,7 +18,9 @@ import de.wegelust.tour.Tour;
 import de.wegelust.tour.TourOverviewService;
 import de.wegelust.tour.TourRepository;
 import de.wegelust.tour.TourSummary;
+import de.wegelust.usage.Usage;
 import de.wegelust.user.SignedInUser;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
@@ -38,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -60,10 +63,11 @@ class TourApiController {
 	private final SurfaceQueue surfaces;
 	private final StorageUsage storage;
 	private final RouteLimit limit;
+	private final Usage usage;
 	private final LineAnalysis analyses;
 
 	TourApiController(TourRepository tours, OwnLines own, TourOverviewService overview, RouteService routes,
-					  SurfaceQueue surfaces, StorageUsage storage, RouteLimit limit, LineAnalysis analyses) {
+					  SurfaceQueue surfaces, StorageUsage storage, RouteLimit limit, LineAnalysis analyses, Usage usage) {
 		this.tours = tours;
 		this.own = own;
 		this.overview = overview;
@@ -72,6 +76,7 @@ class TourApiController {
 		this.storage = storage;
 		this.limit = limit;
 		this.analyses = analyses;
+		this.usage = usage;
 	}
 
 	@GetMapping("/tours/{id}")
@@ -114,22 +119,28 @@ class TourApiController {
 	}
 
 	@PostMapping("/tours")
-	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody TourRequest request) {
+	Map<String, Long> create(@AuthenticationPrincipal SignedInUser user, HttpSession session, @Valid @RequestBody TourRequest request) {
 		checkPlaces(request);
 		storage.check(user.id());
-		return Map.of("id", tours.insert(user.id(), plan(user, request)));
+		long id = tours.insert(user.id(), plan(user, session, request));
+		usage.tourSaved(user.isDemo());
+		return Map.of("id", id);
 	}
 
+	/** A prepared tour of the demo account stays as it is, the result is another one. */
 	@PutMapping("/tours/{id}")
-	Map<String, Long> update(@AuthenticationPrincipal SignedInUser user, @PathVariable long id,
+	Map<String, Long> update(@AuthenticationPrincipal SignedInUser user, HttpSession session, @PathVariable long id,
 							 @Valid @RequestBody TourRequest request) {
 		Tour tour = own.tour(user, id);
 		if (tour.mode() == RouteMode.IMPORTED) {
 			throw new IllegalArgumentException("An imported route can not be changed");
 		}
 		checkPlaces(request);
+		if (tours.isPrepared(user.id(), id)) {
+			return create(user, session, request);
+		}
 		storage.check(user.id());
-		tours.update(user.id(), id, plan(user, request));
+		tours.update(user.id(), id, plan(user, session, request));
 		return Map.of("id", id);
 	}
 
@@ -141,8 +152,13 @@ class TourApiController {
 		}
 	}
 
-	private PlannedTour plan(SignedInUser user, TourRequest request) {
-		Route route = limit.calculate(user, () -> routes.calculate(request.waypoints(), request.mode(), request.profile()));
+	private PlannedTour plan(SignedInUser user, HttpSession session, TourRequest request) {
+		if (request.mode() == RouteMode.MULTI_DAY) {
+			SearchApiController.checkMayPlanTrips(user);
+		}
+		Route route = limit.calculate(user, session.getId(), () -> user.isDemo()
+			? routes.calculateForDemo(request.waypoints(), request.mode(), request.profile(), new CompletableFuture<>())
+			: routes.calculate(request.waypoints(), request.mode(), request.profile()));
 		return new PlannedTour(request.name().strip(), request.mode(), request.profile(), request.waypoints(), request.pois(),
 			request.waypointPois(), request.limits(), request.speed(), route);
 	}

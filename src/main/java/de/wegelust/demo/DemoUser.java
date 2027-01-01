@@ -26,7 +26,10 @@ class DemoUser {
 		this.properties = properties.demo();
 	}
 
-	/** Applies the configuration. All at once, so that there never is an account without data. */
+	/**
+	 * Applies the configuration. All at once, so that there never is an account without data. Another version may come with other
+	 * tours and rides, so they are always replaced.
+	 */
 	@EventListener(ApplicationReadyEvent.class)
 	@Transactional
 	void start() {
@@ -34,15 +37,14 @@ class DemoUser {
 			account.remove();
 			return;
 		}
-		account.create(properties.username(), properties.password()).ifPresent(id -> {
-			data.reset(id);
-			LOG.info("Created the demo user {}", properties.username());
-		});
+		account.create(properties.username(), properties.password())
+			.ifPresent(_ -> LOG.info("Created the demo user {}", properties.username()));
+		account.find().ifPresent(data::reset);
 	}
 
-	/** What others have stored since yesterday disappears. */
+	/** What others have stored disappears. */
 	@Scheduled(cron = "${wegelust.demo.reset-cron}", zone = "${wegelust.time-zone}")
-	void reset() {
-		account.find().ifPresent(data::reset);
+	void clean() {
+		account.find().ifPresent(data::clean);
 	}
 }

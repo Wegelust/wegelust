@@ -28,8 +28,8 @@ class RequestLimit extends OncePerRequestFilter {
 
 	private static final Duration WINDOW = Duration.ofMinutes(1);
 	/** Cheap, and a single page needs many of them. */
-	static final Pattern STATIC = Pattern.compile("/(css|js|vendor|webjars)/.*");
-	private static final Pattern SIGN_IN = Pattern.compile("/(anmelden|einladung|passwort)(/.*)?");
+	static final Pattern STATIC = Pattern.compile("/(css|js|vendor|webjars|images)/.*");
+	private static final Pattern SIGN_IN = Pattern.compile("/(anmelden|einladung|passwort|demo)(/.*)?");
 
 	private final Cache<String, AtomicInteger> requests = Caffeine.newBuilder().expireAfterWrite(WINDOW)
 		.scheduler(Scheduler.systemScheduler()).maximumSize(100_000).build();

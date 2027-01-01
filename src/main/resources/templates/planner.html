@@ -15,7 +15,7 @@
 </div>
 
 <!--/* what others see is told where something is saved */-->
-<p class="demo-note" role="note" th:if="${user.isDemo()}">Ein gemeinsames Testkonto, jede Nacht gelöscht</p>
+<p class="demo-note" role="note" th:if="${user.isDemo()}">Ein gemeinsames Testkonto, jede Stunde gelöscht</p>
 
 <section class="search-status" id="search-status" role="status" hidden>
 	<div class="search-status__text">
@@ -609,8 +609,9 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<input type="radio" name="mode" value="ROUND_TRIP">
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.2 15.8A6.6 6.6 0 0 0 10 3a6.6 6.6 0 0 0-5.9 9.5M1.6 10.6l2.5 2.1 2-2.6"/><circle cx="9" cy="16.2" r="2" fill="currentColor"/></svg>Rundkurs</span>
 				</label>
-				<label class="switch__option">
-					<input type="radio" name="mode" value="MULTI_DAY" aria-label="Mehrtagestour">
+				<!--/* the demo shows that there is more with an own account */-->
+				<label class="switch__option" th:title="${user.isDemo() ? 'Mehrtagestouren gibt es nur mit einem eigenen Konto' : null}">
+					<input type="radio" name="mode" value="MULTI_DAY" th:disabled="${user.isDemo()}" th:aria-label="${user.isDemo() ? 'Mehrtagestour, nur mit einem eigenen Konto' : 'Mehrtagestour'}">
 					<span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1.75 17 8.5 6l6.75 11zM6.5 17l2-3.6 2 3.6"/><path d="M18 5.6A3.1 3.1 0 1 1 14.4 2a2.5 2.5 0 0 0 3.6 3.6z" fill="currentColor"/></svg>Mehrtägig</span>
 				</label>
 			</div>
@@ -973,7 +974,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</label>
 		<p class="message message--error" id="leave-error" role="alert" hidden></p>
 		<p class="hint" id="save-shared" hidden>Diese Tour ist geteilt. Wer den Link kennt, sieht deine Änderungen sofort, auch einen neuen Start oder ein neues Ziel, wenn sie nicht verborgen sind.</p>
-		<p class="hint" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst.</p>
+		<p class="hint" th:if="${user.isDemo()}">Andere sehen, was du im Testkonto speicherst. Nach spätestens einer Stunde wird es gelöscht.</p>
 		<div class="dialog__actions">
 			<button class="button" type="submit">Speichern</button>
 			<button class="button button--quiet" type="button" id="leave-discard">Verwerfen</button>

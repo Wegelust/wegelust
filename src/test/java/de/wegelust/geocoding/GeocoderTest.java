@@ -41,7 +41,7 @@ class GeocoderTest {
 		server.start();
 		search = new Geocoder(new PhotonClient(new WegelustProperties(null, null, null, null,
 			new WegelustProperties.Geocoding(URI.create("http://localhost:" + server.getAddress().getPort()), Path.of("none")),
-			null, null, null, null, null, null), JsonMapper.shared()));
+			null, null, null, null, null, null, null), JsonMapper.shared()));
 	}
 
 	@AfterEach

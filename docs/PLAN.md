@@ -1,6 +1,6 @@
 # Umsetzungsplan
 
-Stand: 2026-12-30. Grundlage ist die [README](../README.md).
+Arbeitsdokument aus der Entwicklung, Stand: 2026-12-30. Es hält Entscheidungen und ihre Gründe fest. Einen Überblick über Wegelust gibt die [README](../README.md).
 
 ## Umfang der ersten Lieferung
 

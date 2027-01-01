@@ -54,6 +54,9 @@ public class RouteService implements MeterBinder {
 	/** Leaves one of the threads above to those who are planning, so that they do not have to wait for a search. */
 	private final ExecutorService searches;
 
+	/** Only these threads plan for the shared account, so there are always some of the above without its legs, which may take long. */
+	private final ExecutorService demo;
+
 	/** Calculations that somebody is waiting for. Guarded by this object, like the waiting for none of them. */
 	private int urgent;
 
@@ -89,6 +92,7 @@ public class RouteService implements MeterBinder {
 		this.parallelLegs = Math.max(1, parallelism - 1);
 		this.executor = Executors.newFixedThreadPool(parallelism);
 		this.searches = Executors.newFixedThreadPool(Math.max(1, parallelism - 1));
+		this.demo = Executors.newFixedThreadPool(Math.max(1, parallelism / 2));
 	}
 
 	/**
@@ -104,7 +108,18 @@ public class RouteService implements MeterBinder {
 	 *                that BRouter is already looking for are finished.
 	 */
 	public Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile, CompletableFuture<Void> stopped) {
-		return urgently(() -> calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile, stopped)));
+		return calculate(waypoints, mode, profile, stopped, executor);
+	}
+
+	/** The same for the shared account, whose visitors only get a part of the threads altogether. */
+	public Route calculateForDemo(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile, CompletableFuture<Void> stopped) {
+		return calculate(waypoints, mode, profile, stopped,
+			task -> demo.execute(() -> CompletableFuture.runAsync(task, executor).join()));
+	}
+
+	private Route calculate(List<Waypoint> waypoints, RouteMode mode, BikeProfile profile, CompletableFuture<Void> stopped,
+							Executor threads) {
+		return urgently(() -> calculate(waypoints, mode, profile, stops -> calculateFairly(stops, profile, stopped, threads)));
 	}
 
 	/** The same as {@link #calculate}, as a part of a search. */
@@ -287,7 +302,8 @@ public class RouteService implements MeterBinder {
 	 * A route with many waypoints must not keep others waiting. After each leg it queues up again, and it stops at the first
 	 * error or if it takes too long.
 	 */
-	private List<RoutingProvider.Leg> calculateFairly(List<Coordinate> stops, BikeProfile profile, CompletableFuture<Void> stopped) {
+	private List<RoutingProvider.Leg> calculateFairly(List<Coordinate> stops, BikeProfile profile, CompletableFuture<Void> stopped,
+													 Executor threads) {
 		RoutingProvider.Leg[] legs = new RoutingProvider.Leg[stops.size() - 1];
 		AtomicInteger next = new AtomicInteger();
 		AtomicInteger missing = new AtomicInteger(legs.length);
@@ -324,14 +340,14 @@ public class RouteService implements MeterBinder {
 					return;
 				}
 				try {
-					executor.execute(this);
+					threads.execute(this);
 				} catch (RejectedExecutionException e) {
 					done.completeExceptionally(e);
 				}
 			}
 		};
 		for (int i = 0; i < Math.min(parallelLegs, legs.length); i++) {
-			executor.execute(worker);
+			threads.execute(worker);
 		}
 		join(done);
 		return List.of(legs);
@@ -399,6 +415,7 @@ public class RouteService implements MeterBinder {
 	@PreDestroy
 	public void close() {
 		searches.shutdownNow();
+		demo.shutdownNow();
 		executor.shutdownNow();
 	}
 }

@@ -1,5 +1,6 @@
 package de.wegelust.user;
 
+import de.wegelust.usage.Usage;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,6 +17,7 @@ import org.springframework.security.config.annotation.web.configurers.CsrfConfig
 import org.springframework.security.config.annotation.web.configurers.LogoutConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -100,7 +102,7 @@ class SecurityConfiguration {
 	}
 
 	@Bean
-	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested) {
+	SecurityFilterChain security(HttpSecurity http, UserRepository users, CookieRequestCache requested, Usage usage) {
 		SavedRequestAwareAuthenticationSuccessHandler toRequested = new SavedRequestAwareAuthenticationSuccessHandler();
 		toRequested.setRequestCache(requested);
 		String[] invited = {Role.ADMIN.name(), Role.USER.name()};
@@ -108,10 +110,11 @@ class SecurityConfiguration {
 		return http
 			.authorizeHttpRequests(requests -> requests
 				.dispatcherTypeMatchers(DispatcherType.ERROR, DispatcherType.FORWARD).permitAll()
-				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/robots.txt").permitAll()
+				.requestMatchers("/css/**", "/js/**", "/vendor/**", "/webjars/**", "/images/**", "/robots.txt").permitAll()
 				// The pages link to them with a hash of the content in the name.
 				.requestMatchers("/favicon*.svg", "/favicon*.ico", "/apple-touch-icon*.png", "/social-preview*.png").permitAll()
-				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/error", "/actuator/health").permitAll()
+				.requestMatchers("/anmelden", "/einladung/*", "/passwort/*", "/impressum", "/datenschutz", "/demo", "/offline/*", "/error", "/actuator/health").permitAll()
+				.requestMatchers(SecurityConfiguration::isLandingPage).permitAll()
 				.requestMatchers("/actuator/**").denyAll()
 				.requestMatchers("/anmelden/passkey", "/anmelden/passkey/**").hasAuthority(SignInStep.PASSKEY.authority())
 				.requestMatchers("/anmelden/einrichten").hasAuthority(SignInStep.PASSKEY_SETUP.authority())
@@ -141,12 +144,14 @@ class SecurityConfiguration {
 							return;
 						}
 					}
-					users.loggedIn(((SignedInUser) authentication.getPrincipal()).id());
+					SignedInUser user = (SignedInUser) authentication.getPrincipal();
+					users.loggedIn(user.id());
+					usage.signedIn(user.isDemo());
 					toRequested.onAuthenticationSuccess(request, response, authentication);
 				})
 				.failureHandler((request, response, e) -> response.sendRedirect(request.getContextPath() + "/anmelden?"
 					+ (e instanceof LoginProvider.TooManyAttemptsException ? "gebremst" : "fehler"))))
-			.logout(logout -> logout.logoutUrl("/abmelden").logoutSuccessUrl("/anmelden?abgemeldet"))
+			.logout(logout -> logout.logoutUrl("/abmelden").logoutSuccessUrl("/"))
 			.exceptionHandling(errors -> errors
 				.authenticationEntryPoint(new DelegatingAuthenticationEntryPoint(new LoginUrlAuthenticationEntryPoint("/anmelden"),
 					new RequestMatcherEntry<>(FROM_SCRIPT, new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))))
@@ -178,6 +183,13 @@ class SecurityConfiguration {
 		CookieRequestCache requested = new CookieRequestCache();
 		requested.setRequestMatcher(SecurityConfiguration::isPage);
 		return requested;
+	}
+
+	/** The planner has the same address. Only who is not signed in at all gets the landing page instead. */
+	private static boolean isLandingPage(HttpServletRequest request) {
+		return HttpMethod.GET.matches(request.getMethod()) && request.getRequestURI().equals(request.getContextPath() + "/")
+			&& !FROM_SCRIPT.matches(request)
+			&& SecurityContextHolder.getContext().getAuthentication() instanceof AnonymousAuthenticationToken;
 	}
 
 	private static boolean isPage(HttpServletRequest request) {

@@ -2,6 +2,7 @@ package de.wegelust.importing;
 
 import de.wegelust.TestcontainersConfiguration;
 import de.wegelust.fit.FitFiles;
+import de.wegelust.fit.FitBodyData;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.gpx.Gpx;
 import de.wegelust.importing.ImportService.ImportResult;
@@ -11,6 +12,7 @@ import de.wegelust.recording.RecordingSummary;
 import de.wegelust.routing.Bike;
 import de.wegelust.user.Role;
 import de.wegelust.user.UserRepository;
+import org.flywaydb.core.api.migration.Context;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +21,11 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import javax.sql.DataSource;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
 import java.time.Instant;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -28,6 +33,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** The same ride may come from several devices and services. */
 @SpringBootTest
@@ -44,6 +51,8 @@ class SameRideImportTest {
 	private UserRepository users;
 	@Autowired
 	private JdbcClient jdbc;
+	@Autowired
+	private DataSource dataSource;
 
 	private long anna;
 
@@ -97,6 +106,34 @@ class SameRideImportTest {
 		assertThat(ride.startedAt().toInstant()).isEqualTo(START);
 		assertThat(recordings.findFit(anna, ride.id())).hasValue(fit);
 		assertThat(recordings.findGpx(anna, ride.id())).isEmpty();
+	}
+
+	@Test
+	void neverStoresDataAboutTheBody() {
+		importRide("Albtal.fit", FitFiles.withBodyData(142));
+		assertThat(recordings.findFit(anna, onlyRide().id())).hasValue(FitBodyData.remove(FitFiles.withBodyData(142)));
+	}
+
+	@Test
+	void theMigrationRemovesItFromStoredFiles() throws Exception {
+		importRide("Albtal.fit", fit(START, 60, 8));
+		importRide("Murgtal.gpx", gpx(START.plusSeconds(86_400), 60, 8));
+		String gpx = new String(gpx(START, 2, 8), StandardCharsets.UTF_8);
+		jdbc.sql("update recording set fit = :fit where fit is not null").param("fit", FitFiles.withBodyData(142)).update();
+		jdbc.sql("update recording set gpx = :gpx where gpx is not null")
+			.param("gpx", gpx.replaceFirst("</trkpt>", "<extensions><hr>142</hr></extensions></trkpt>").getBytes(StandardCharsets.UTF_8)).update();
+
+		try (Connection connection = dataSource.getConnection()) {
+			Context context = mock();
+			when(context.getConnection()).thenReturn(connection);
+			new V37__Remove_body_data().migrate(context);
+		}
+
+		assertThat(jdbc.sql("select fit from recording where fit is not null").query((rs, _) -> rs.getBytes(1)).single())
+			.isEqualTo(FitBodyData.remove(FitFiles.withBodyData(142)));
+		assertThat(new String(jdbc.sql("select gpx from recording where gpx is not null").query((rs, _) -> rs.getBytes(1)).single(),
+			StandardCharsets.UTF_8)).contains("<trkpt").doesNotContain("142");
+		assertThat(jdbc.sql("select count(*) from flyway_schema_history where version = '37' and success").query(Long.class).single()).isOne();
 	}
 
 	@Test

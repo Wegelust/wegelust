@@ -1,7 +1,9 @@
 package de.wegelust.user;
 
+import de.wegelust.usage.Usage;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -11,6 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.savedrequest.CookieRequestCache;
 import org.springframework.security.web.savedrequest.SavedRequest;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.stereotype.Component;
 
 import java.util.Collection;
@@ -20,11 +23,13 @@ import java.util.Collection;
 public class SignIn {
 
 	private final UserRepository users;
+	private final Usage usage;
 	private final CookieRequestCache requested;
 	private final HttpSessionSecurityContextRepository contexts = new HttpSessionSecurityContextRepository();
 
-	SignIn(UserRepository users, CookieRequestCache requested) {
+	SignIn(UserRepository users, CookieRequestCache requested, Usage usage) {
 		this.users = users;
+		this.usage = usage;
 		this.requested = requested;
 	}
 
@@ -34,7 +39,7 @@ public class SignIn {
 		return result;
 	}
 
-	/** After the passkey has been checked. The user now has their role. */
+	/** After everything has been checked. The user now has their role. */
 	void complete(HttpServletRequest request, HttpServletResponse response, Authentication authentication) {
 		SignedInUser user = (SignedInUser) authentication.getPrincipal();
 		// whoever knew the session before must not get more rights with it
@@ -44,6 +49,24 @@ public class SignIn {
 		SecurityContextHolder.setContext(context);
 		contexts.saveContext(context, request, response);
 		users.loggedIn(user.id());
+		usage.signedIn(user.isDemo());
+	}
+
+	/** Everybody may use the shared account, without its password. Returns false if there is none, or if it is locked. */
+	public boolean toDemo(HttpServletRequest request, HttpServletResponse response) {
+		SignedInUser demo = users.findDemo().flatMap(user -> users.findForLogin(user.username())).orElse(null);
+		if (demo == null || !demo.isAccountNonLocked()) {
+			return false;
+		}
+		demo.eraseCredentials();
+		// maybe of somebody who has not finished signing in
+		HttpSession previous = request.getSession(false);
+		if (previous != null) {
+			previous.invalidate();
+		}
+		request.getSession();
+		complete(request, response, withAuthorities(demo, demo.getAuthorities(), new WebAuthenticationDetails(request)));
+		return true;
 	}
 
 	/** The session goes on with the new password, which the user has just chosen. */

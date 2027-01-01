@@ -79,8 +79,8 @@ class AccessTest {
 	private static final RememberedPoi BAKERY = new RememberedPoi("node/1", PoiType.BAKERY, "Annas Bäcker", null, null, false, false, 8, 49);
 
 	/** Everything else needs a login. */
-	private static final Set<String> PUBLIC = Set.of("GET /anmelden", "/error", "GET /einladung/{token}", "POST /einladung/{token}",
-		"GET /passwort/{token}", "POST /passwort/{token}", "GET /impressum", "GET /geteilt/{token}", "GET /geteilt/{token}/daten",
+	private static final Set<String> PUBLIC = Set.of("GET /", "POST /demo", "GET /datenschutz", "GET /anmelden", "/error", "GET /einladung/{token}", "POST /einladung/{token}",
+		"GET /passwort/{token}", "POST /passwort/{token}", "GET /impressum", "GET /offline/startseite", "GET /offline/hinweis", "GET /geteilt/{token}", "GET /geteilt/{token}/daten",
 		"GET /geteilt/{token}/gpx", "GET /geteilt/{token}/bilder/{picture}", "GET /geteilt/{token}/bilder/{picture}/klein");
 
 	private static final String TOUR = """
@@ -170,6 +170,7 @@ class AccessTest {
 		mvc.perform(get("/actuator/env")).andExpect(status().is3xxRedirection());
 		mvc.perform(get("/actuator/env").with(user(anna))).andExpect(status().isForbidden());
 		mvc.perform(get("/touren").header("X-Requested-With", "fetch")).andExpect(status().isUnauthorized());
+		mvc.perform(get("/").header("X-Requested-With", "fetch")).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -392,7 +393,7 @@ class AccessTest {
 		assertThat(jdbc.sql("select encode(attribute_bytes, 'escape') from spring_session_attributes").query(String.class).list())
 			.isNotEmpty().noneMatch(attribute -> attribute.contains("$2a$"));
 
-		mvc.perform(post("/abmelden").cookie(session).with(csrf())).andExpect(redirectedUrl("/anmelden?abgemeldet"));
+		mvc.perform(post("/abmelden").cookie(session).with(csrf())).andExpect(redirectedUrl("/"));
 		mvc.perform(get("/api/session").cookie(session)).andExpect(status().isUnauthorized());
 	}
 

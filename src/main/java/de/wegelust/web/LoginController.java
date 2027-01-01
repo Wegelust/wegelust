@@ -3,11 +3,17 @@ package de.wegelust.web;
 import de.wegelust.user.AccountException;
 import de.wegelust.user.AccountService;
 import de.wegelust.user.DevAccounts;
+import de.wegelust.user.SignedInUser;
+import de.wegelust.user.SignIn;
 import de.wegelust.user.User;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,11 +31,13 @@ class LoginController {
 	private final AccountService accounts;
 	private final ImportMap importMap;
 	private final List<DevAccounts.Account> devAccounts;
+	private final SignIn signIn;
 
-	LoginController(AccountService accounts, ImportMap importMap, ObjectProvider<DevAccounts> devAccounts) {
+	LoginController(AccountService accounts, ImportMap importMap, ObjectProvider<DevAccounts> devAccounts, SignIn signIn) {
 		this.accounts = accounts;
 		this.importMap = importMap;
 		this.devAccounts = devAccounts.stream().flatMap(dev -> dev.all().stream()).toList();
+		this.signIn = signIn;
 	}
 
 	@ModelAttribute
@@ -41,6 +49,14 @@ class LoginController {
 	String login(Model model) {
 		model.addAttribute("devAccounts", devAccounts);
 		return "login";
+	}
+
+	/** Somebody who already is signed in stays that, the button may be in another tab. */
+	@PostMapping("/demo")
+	String demo(@AuthenticationPrincipal @Nullable SignedInUser user, Authentication authentication,
+				HttpServletRequest request, HttpServletResponse response) {
+		boolean signedIn = user != null && authentication.getAuthorities().containsAll(user.getAuthorities());
+		return signedIn || signIn.toDemo(request, response) ? "redirect:/" : "redirect:/anmelden?demo";
 	}
 
 	/** Opened by a page whose session has ended. The route that is planned there must not get lost. */

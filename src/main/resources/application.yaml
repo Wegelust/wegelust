@@ -140,5 +140,9 @@ wegelust:
     # An account for everybody who wants to try Wegelust, with tours and rides. There is none without a password.
     username: demo
     password: ""
-    # What others have stored there is deleted every night.
-    reset-cron: "0 30 3 * * *"
+    # What others have stored there is deleted every hour.
+    reset-cron: "0 0 * * * *"
+  legal:
+    # For the legal notice and the privacy policy. Never put a real address into this file, it would stay in the history.
+    street: ""
+    city: ""
