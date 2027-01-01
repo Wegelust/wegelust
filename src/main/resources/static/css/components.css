@@ -982,10 +982,10 @@ a.switch__option {
 	background: var(--color-surface);
 }
 
-/* Next to the panel it would cover the box for the map. It covers the panel instead, whose title and icons stay visible. */
-@media (48rem < width <= 68.25rem) {
+/* Next to the panel it would leave too little of the map. It covers the panel instead, whose title and icons stay visible. */
+@media (48rem < width <= 90rem) {
 	.subpanel {
-		--subpanel-top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--subpanel-head-height));
+		--subpanel-top: calc(var(--gap) + var(--nav-height) + var(--space-2) + var(--panel-offset) + var(--subpanel-head-height));
 
 		top: var(--subpanel-top);
 		/* up to the text next to the icons */
@@ -1909,6 +1909,13 @@ a.switch__option {
 	.planner:has(.profile:not([hidden])) .side-panel {
 		min-height: 0;
 		max-height: calc(100dvh - 2 * var(--gap) - var(--nav-height) - 2 * var(--space-2) - var(--panel-offset) - var(--profile-height));
+	}
+}
+
+/* it begins further down there */
+@media (48rem < width <= 90rem) {
+	.planner:has(.profile:not([hidden])) .side-panel {
+		max-height: calc(100dvh - var(--subpanel-top) - var(--gap) - var(--space-2) - var(--profile-height));
 	}
 }
 
@@ -4691,7 +4698,7 @@ button.line-label {
 	min-height: 0;
 }
 
-@media (48rem < width <= 68.25rem) {
+@media (48rem < width <= 90rem) {
 	/* the list covers the panel there */
 	.track-map {
 		--track-map-left: calc(var(--gap) + 3.5rem + var(--panel-width) + var(--space-2));
