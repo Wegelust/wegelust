@@ -655,7 +655,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 					<label class="check"><input type="checkbox" name="types" value="CEMETERY"> Friedhof</label>
 					<label class="check"><input type="checkbox" name="types" value="HUT"> Hütte</label>
 				</fieldset>
-				<p class="hint">Bis 500 m neben der Route.</p>
+				<p class="hint">Bis 500 m neben der Route. Für mehr klicke rechts auf die Karte.</p>
 				<button class="forward side-panel__open" type="button" id="supply-open" aria-expanded="false" aria-controls="supply-panel" hidden>An der Route<span class="hint" id="supply-count"></span></button>
 			</div>
 		</details>
@@ -807,6 +807,16 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			</fieldset>
 		</details>
 	</div>
+
+	<!--/* one kind of place on the visible part of the map */-->
+	<section class="group" data-pois="area" aria-labelledby="area-title" hidden>
+		<div class="group__head">
+			<h2 class="group__title" id="area-title"></h2>
+			<button class="icon-button pois__close" type="button" title="Schließen" aria-label="Schließen"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button>
+		</div>
+		<p class="message pois__status" role="status" hidden></p>
+		<ol class="pois__list"></ol>
+	</section>
 
 	<section class="group" id="trip" hidden aria-label="Mehrtagestour planen">
 		<button class="button button--quiet trip__return" type="button" id="trip-return" hidden>‹ Zurück zur Planung</button>

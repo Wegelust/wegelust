@@ -5,7 +5,7 @@ Von der schnellen Rennrad Feierabend Runde, oder kurze gemütliche Gravel Feiera
 
 - Eine Heatmap welche bereits gefahrene Routen kennzeichnet, hilft beim Entdecken der Umgebung.
 - Bilder zu Orten sind schnell auf der Landkarte zu sehen und Touren zugeordnet
-- Supermärkte, Bäckereien, Cafés, Eisdielen, Friedhöfe, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen
+- Supermärkte, Bäckereien, Cafés, Eisdielen, Friedhöfe, Hütten, Trinkwasser - Verpflegungsstellen nahe der Route schnell erkennen und zur Route hinzufügen, oder mit einem Rechtsklick im sichtbaren Teil der Karte suchen
 - Mit dem MTB lässt sich wählen, wie schwer die Trails sein dürfen, und Karte und Route zeigen ihre Schwierigkeit
 - „Deine Erfolge“ zeigt die eigenen Fahrten als Bergpanorama, mit dem höchsten Punkt, dem längsten Anstieg und einem Titel, der zur Fahrweise passt
 - Touren und Fahrten lassen sich mit einem öffentlichen Link teilen. Start und Ziel bleiben verborgen, solange du sie nicht zeigst. Der Link lässt sich jederzeit beenden

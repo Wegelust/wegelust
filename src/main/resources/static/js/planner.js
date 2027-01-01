@@ -173,6 +173,7 @@ const preview = createRoutePreview(routeMap, (stops, signal) =>
 // a click on one of the alternatives selects it
 const routeHandle = createRouteHandle(routeMap, () => (otherWays.isHolding() ? null : editableRoute()), {
 	onClick: () => poiSearch.deselect(),
+	onMenu: openMapMenu,
 	onHover: (distanceFromStart) => profile.show(distanceFromStart),
 	onInsert: (position, distanceFromStart) => insertWaypoint(unnamedWaypoint(position), distanceFromStart),
 	onDrag(position, distanceFromStart) {
@@ -439,7 +440,9 @@ function showOtherWays(isReady = false) {
 
 /** Either the form for a trip or the current route is visible. */
 function modeChanged() {
-	if (!searching()) {
+	if (searching()) {
+		poiSearch.endAreaSearch();
+	} else {
 		routeMode = mode();
 	}
 	trips.setActive(mode() === "MULTI_DAY" && choosingTrip, {
@@ -1597,6 +1600,7 @@ saveForm.addEventListener("submit", async (event) => {
 async function open(id, source = null) {
 	const opening = ++openings;
 	calculation?.abort();
+	poiSearch.endAreaSearch();
 	held = null;
 	preview.remove();
 	suggestions.clear();
@@ -1694,6 +1698,7 @@ window.addEventListener("pagehide", (event) => !event.persisted && calculation?.
 /** Removes everything that belongs to planning from the map. Whatever has not been saved is discarded. */
 function close() {
 	openings++;
+	poiSearch.endAreaSearch();
 	panel.inert = false;
 	tourId = null;
 	original = [];
@@ -1783,6 +1788,16 @@ routeMap.map.on("zoomend", () => {
 		drawSlopes();
 	}
 });
+
+/** What can be searched on the visible part of the map. While results of the dice are compared they are in the way. */
+function openMapMenu(lngLat) {
+	if (canChangePois() && !searching() && !suggestions.isHolding() && !otherWays.isHolding()) {
+		poiSearch.openAreaMenu(lngLat);
+	}
+}
+
+// the handle on the route tells about a click itself
+routeMap.map.on("contextmenu", ({ lngLat }) => openMapMenu(lngLat.wrap()));
 
 routeMap.map.on("click", (event) => {
 	const supply = views.plannerVisible() ? suggestions.selectSupply(event.point) : null;

@@ -1029,6 +1029,22 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			const { clientWidth, clientHeight } = map.getContainer();
 			return x > left && x < clientWidth - right && y > top && y < clientHeight - bottom;
 		},
+		/** The part of the map that is not covered. */
+		visibleArea() {
+			const { top, right, bottom, left } = insets();
+			const { clientWidth, clientHeight } = map.getContainer();
+			const bounds = new maplibregl.LngLatBounds();
+			for (const x of [left, clientWidth - right]) {
+				for (const y of [top, clientHeight - bottom]) {
+					bounds.extend(map.unproject([x, y]));
+				}
+			}
+			const limit = (value, max) => Math.min(Math.max(value, -max), max);
+			return {
+				west: limit(bounds.getWest(), 180), south: limit(bounds.getSouth(), 90),
+				east: limit(bounds.getEast(), 180), north: limit(bounds.getNorth(), 90),
+			};
+		},
 		/** Moves each label to the side of its pin where it covers no other pin or label, and as little of the lines as possible. */
 		placeBesidePins(labels, pins, lines) {
 			const sections = lines.map((coordinates) => coordinates.map(([lon, lat]) => map.project([lon, lat])));

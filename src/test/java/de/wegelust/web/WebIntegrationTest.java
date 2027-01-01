@@ -980,6 +980,23 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void findsPlacesInAnArea() throws Exception {
+		when(poiCoverage.covers(any())).thenReturn(true);
+		when(poiProvider.findIn(any(), any(), any(), anyInt())).thenReturn(List.of(
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, new Coordinate(8.001, 49.05), 0)));
+		String request = """
+			{"west": 8, "south": %s, "east": 8.1, "north": 49.1, "center": [8, 49], "types": ["BAKERY"]}""";
+
+		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("49")))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.more").value(false))
+			.andExpect(jsonPath("$.coverage").value("ALL"));
+		mvc.perform(post("/api/pois/area").contentType(MediaType.APPLICATION_JSON).content(request.formatted("50")))
+			.andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void suggestsRoundTrips() throws Exception {
 		mvc.perform(post("/api/suggestions").contentType(MediaType.APPLICATION_JSON)
 				.content(SUGGESTION_REQUEST.formatted(40_000)))

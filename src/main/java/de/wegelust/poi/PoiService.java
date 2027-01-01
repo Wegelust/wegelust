@@ -1,5 +1,6 @@
 package de.wegelust.poi;
 
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import org.jspecify.annotations.Nullable;
@@ -16,6 +17,10 @@ public class PoiService {
 
 	/** Distance between the positions for which is checked whether there is any data. */
 	private static final double COVERAGE_STEP = 500;
+	/** The same for an area, in each direction. */
+	private static final int COVERAGE_POINTS = 5;
+	/** More places in an area would only slow down the map. */
+	private static final int MAX_IN_AREA = 1000;
 
 	private final PoiProvider provider;
 	private final PoiCoverage coverage;
@@ -52,6 +57,30 @@ public class PoiService {
 			.map(located -> located.toPoi(offset))
 			.sorted(Comparator.comparingDouble(Poi::distanceFromStart))
 			.toList();
+	}
+
+	/** Places in an area. If there are too many, only those closest to the center. */
+	public AreaResult findIn(Area area, Set<PoiType> types, Coordinate center) {
+		List<PoiProvider.Place> places = provider.findIn(area, types, center, MAX_IN_AREA + 1);
+		List<AreaPoi> pois = places.stream().limit(MAX_IN_AREA)
+			.map(place -> new AreaPoi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+				place.position().lon(), place.position().lat(), place.radius() > 0))
+			.toList();
+		return new AreaResult(pois, places.size() > MAX_IN_AREA, coverage(area));
+	}
+
+	private Coverage coverage(Area area) {
+		int covered = 0;
+		for (int x = 0; x < COVERAGE_POINTS; x++) {
+			for (int y = 0; y < COVERAGE_POINTS; y++) {
+				double lon = area.west() + (area.east() - area.west()) * (x + 0.5) / COVERAGE_POINTS;
+				double lat = area.south() + (area.north() - area.south()) * (y + 0.5) / COVERAGE_POINTS;
+				if (coverage.covers(new Coordinate(lon, lat))) {
+					covered++;
+				}
+			}
+		}
+		return covered == 0 ? Coverage.NONE : covered == COVERAGE_POINTS * COVERAGE_POINTS ? Coverage.ALL : Coverage.PART;
 	}
 
 	/** Whether there is data about places everywhere along the line. */
@@ -131,6 +160,20 @@ public class PoiService {
 		public Poi at(double newDistanceFromStart) {
 			return new Poi(id, type, name, openingHours, website, lon, lat, area, 0, newDistanceFromStart);
 		}
+	}
+
+	/** A place that was found without a route. */
+	public record AreaPoi(String id, PoiType type, @Nullable String name, @Nullable String openingHours,
+						  @Nullable String website, double lon, double lat, boolean area) {
+	}
+
+	/** For how much of an area there is data. */
+	public enum Coverage {
+		ALL, PART, NONE
+	}
+
+	/** @param more whether there are more places than these */
+	public record AreaResult(List<AreaPoi> pois, boolean more, Coverage coverage) {
 	}
 
 	/** A part of the route, in meters from the start. */

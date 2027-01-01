@@ -1,5 +1,6 @@
 package de.wegelust.web;
 
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import de.wegelust.poi.PoiService;
@@ -18,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Set;
 
-/** Places along a line. */
+/** Places along a line or in an area. */
 @RestController
 @RequestMapping("/api")
 class PoiApiController {
@@ -37,6 +38,17 @@ class PoiApiController {
 		}
 		return pois.findAlong(line, request.types(), request.maxDistanceMeters(),
 			request.maxGapMeters() == null ? Integer.MAX_VALUE : request.maxGapMeters());
+	}
+
+	@PostMapping("/pois/area")
+	PoiService.AreaResult poisInArea(@Valid @RequestBody AreaRequest request) {
+		return pois.findIn(new Area(request.west(), request.south(), request.east(), request.north()), request.types(),
+			Coordinate.fromArray(request.center()));
+	}
+
+	/** @param center the places closest to it come first */
+	record AreaRequest(double west, double south, double east, double north, @NotNull double[] center,
+					   @NotNull @Size(min = 1) Set<PoiType> types) {
 	}
 
 	/** @param maxGapMeters null if gaps do not matter */

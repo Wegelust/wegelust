@@ -2874,6 +2874,22 @@ button.day__lodging-name[aria-pressed="true"] {
 	content: none;
 }
 
+/* stands for several places, their number is below the badge */
+.marker--bundle::before {
+	content: attr(data-count);
+	position: absolute;
+	right: -0.625rem;
+	bottom: -0.5rem;
+	min-width: 1.125rem;
+	padding: 0 0.25rem;
+	border-radius: 0.5625rem;
+	background: var(--color-sign);
+	color: var(--color-on-sign);
+	font-size: 0.6875rem;
+	line-height: 1.125rem;
+	text-align: center;
+}
+
 /* only leads the route of a trip somewhere */
 .marker--via {
 	width: 0.875rem;
@@ -3001,6 +3017,32 @@ button.line-label {
 	width: 0.875em;
 	height: 0.875em;
 	vertical-align: -0.1em;
+}
+
+/* area-menu: what can be looked for on the visible part of the map */
+.area-menu {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	width: 100%;
+	margin-top: var(--space-1);
+}
+
+.area-menu__choice {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
+	padding: var(--space-1);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.area-menu__choice:hover {
+	background: var(--color-ground);
 }
 
 /* popups lift off the map like the other controls */

@@ -1,5 +1,6 @@
 package de.wegelust.poi;
 
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Tile;
 import de.wegelust.poi.PoiProvider.Place;
@@ -7,6 +8,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,13 +41,44 @@ public class PlaceRepository {
 			.param("x", tiles.stream().map(Tile::x).toArray(Integer[]::new))
 			.param("y", tiles.stream().map(Tile::y).toArray(Integer[]::new))
 			.param("categories", categories.stream().map(PoiType.Category::name).toArray(String[]::new))
-			.query((rs, _) -> new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
-				rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
-				rs.getDouble("radius")))
+			.query(PlaceRepository::toPlace)
 			.list();
 		Map<String, Place> places = new LinkedHashMap<>();
 		found.forEach(place -> places.putIfAbsent(place.id(), place));
 		return List.copyOf(places.values());
+	}
+
+	/** Each place once, those closest to the center come first. */
+	List<Place> find(Area area, Set<PoiType> types, Coordinate center, int limit) {
+		Tile min = Tile.of(new Coordinate(area.west(), area.south()));
+		Tile max = Tile.of(new Coordinate(area.east(), area.north()));
+		return jdbc.sql("""
+				select * from (
+					select distinct on (place.id) place.id, type, place.name, opening_hours, website, lon, lat, radius
+					from place
+					join region on region.id = region_id
+					where tile_x between :minX and :maxX and tile_y between :minY and :maxY
+						and lon between :west and :east and lat between :south and :north
+						and type = any (:types::text[])
+					order by place.id, data_from desc nulls last
+				) as found
+				order by power((lon - :lon) * cos(radians(:lat)), 2) + power(lat - :lat, 2), id
+				limit :limit""")
+			.param("minX", min.x()).param("maxX", max.x())
+			.param("minY", min.y()).param("maxY", max.y())
+			.param("west", area.west()).param("east", area.east())
+			.param("south", area.south()).param("north", area.north())
+			.param("types", types.stream().map(PoiType::name).toArray(String[]::new))
+			.param("lon", center.lon()).param("lat", center.lat())
+			.param("limit", limit)
+			.query(PlaceRepository::toPlace)
+			.list();
+	}
+
+	private static Place toPlace(ResultSet rs, int row) throws SQLException {
+		return new Place(rs.getString("id"), PoiType.valueOf(rs.getString("type")), rs.getString("name"),
+			rs.getString("opening_hours"), rs.getString("website"), new Coordinate(rs.getDouble("lon"), rs.getDouble("lat")),
+			rs.getDouble("radius"));
 	}
 
 	/** Forgets what has been collected for a region. */

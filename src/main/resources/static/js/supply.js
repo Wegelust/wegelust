@@ -1,10 +1,9 @@
-import { iconOf, labelOf } from "./pois.js";
+import { ANY_SUPPLY_ICON, iconOf, labelOf } from "./pois.js";
 import { remember, remembered } from "./remembered.js";
 import { createSidePanel } from "./side-panel.js";
 
 /** What a stop leads to if any place is fine, but the user has not chosen any along the route. */
 const USUAL_TYPES = ["SUPERMARKET", "BAKERY", "DRINKING_WATER"];
-const ANY_ICON = "🍴";
 const MAX_STOPS = 6;
 
 const list = new Intl.ListFormat("de-DE", { type: "disjunction" });
@@ -84,7 +83,7 @@ export function createSupply(onChange) {
 		const handle = document.createElement("button");
 		handle.type = "button";
 		handle.className = "stop-line__stop";
-		handle.textContent = stop.type ? iconOf(stop) : ANY_ICON;
+		handle.textContent = stop.type ? iconOf(stop) : ANY_SUPPLY_ICON;
 		handle.setAttribute("role", "slider");
 		handle.setAttribute("aria-label", "Stopp");
 		handle.setAttribute("aria-valuemin", 1);

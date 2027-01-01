@@ -1,13 +1,17 @@
 package de.wegelust.poi;
 
+import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,6 +20,8 @@ class PoiServiceTest {
 	/** 50 points to the north, about 1.1 km apart. */
 	private static final List<Coordinate> ROUTE =
 		IntStream.rangeClosed(0, 50).mapToObj(i -> new Coordinate(8, 49 + i * 0.01)).toList();
+
+	private static final Area AREA = new Area(8, 49, 9, 50);
 
 	private final List<Coordinate> searched = new ArrayList<>();
 	private final List<PoiType.Category> searchedCategories = new ArrayList<>();
@@ -89,11 +95,45 @@ class PoiServiceTest {
 		assertThat(searched).isEqualTo(ROUTE);
 	}
 
+	@Test
+	void limitsThePlacesInAnArea() {
+		PoiProvider.Place[] places = IntStream.range(0, 1001)
+			.mapToObj(i -> place("node/" + i, PoiType.BAKERY, 8, 49, 0)).toArray(PoiProvider.Place[]::new);
+
+		PoiService.AreaResult all = service(Arrays.copyOf(places, 1000)).findIn(AREA, Set.of(PoiType.BAKERY), new Coordinate(8, 49));
+		assertThat(all.pois()).hasSize(1000);
+		assertThat(all.more()).isFalse();
+
+		PoiService.AreaResult some = service(places).findIn(AREA, Set.of(PoiType.BAKERY), new Coordinate(8, 49));
+		assertThat(some.pois()).hasSize(1000);
+		assertThat(some.more()).isTrue();
+	}
+
+	@Test
+	void tellsWhetherThereIsDataForAnArea() {
+		assertThat(coverage(90)).isEqualTo(PoiService.Coverage.ALL);
+		assertThat(coverage(49.5)).isEqualTo(PoiService.Coverage.PART);
+		assertThat(coverage(48)).isEqualTo(PoiService.Coverage.NONE);
+	}
+
+	private PoiService.Coverage coverage(double northernmost) {
+		this.northernmost = northernmost;
+		return service().findIn(AREA, Set.of(PoiType.BAKERY), new Coordinate(8, 49)).coverage();
+	}
+
 	private PoiService service(PoiProvider.Place... places) {
-		return new PoiService((line, categories, _) -> {
-			searched.addAll(line);
-			searchedCategories.addAll(categories);
-			return List.of(places);
+		return new PoiService(new PoiProvider() {
+			@Override
+			public List<Place> findNear(List<Coordinate> line, Set<PoiType.Category> categories, int maxDistanceMeters) {
+				searched.addAll(line);
+				searchedCategories.addAll(categories);
+				return List.of(places);
+			}
+
+			@Override
+			public List<Place> findIn(Area area, Set<PoiType> types, Coordinate center, int limit) {
+				return Stream.of(places).limit(limit).toList();
+			}
 		}, point -> point.lat() < northernmost);
 	}
 
