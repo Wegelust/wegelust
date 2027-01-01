@@ -3825,12 +3825,23 @@ button.line-label {
 	fill-opacity: 0.15;
 }
 
+.profile__chart--selectable .profile__selection--movable {
+	cursor: grab;
+}
+
+/* the chart holds the pointer */
+.profile__chart--moving,
+.profile__chart--moving .profile__selection--movable {
+	cursor: grabbing;
+}
+
 .profile__selection-end {
 	stroke: var(--color-sign);
 	stroke-width: 2;
 }
 
 .profile__selection-length {
+	pointer-events: none;
 	fill: var(--color-sign-dark);
 	font-size: var(--font-size-s);
 	font-weight: 600;
@@ -3852,6 +3863,7 @@ button.line-label {
 }
 
 .profile__crosshair {
+	pointer-events: none;
 	stroke: var(--color-text);
 }
 

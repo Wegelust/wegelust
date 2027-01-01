@@ -50,7 +50,7 @@ function niceStep(range, count) {
  * `distanceFromStart` with a `text`, or null. `onMoveNight` receives the id when it is dropped there, or the direction of an
  * arrow key.
  * `onHoverPoi` receives the id of the place whose pin is below the pointer, or null, and `onSelectPoi` that of a clicked one.
- * A part can be selected by dragging as long as `canSelect` returns true. `onSelect` receives its distances `from` and `to`,
+ * A part can be selected by dragging as long as `canSelect` returns true, and then be dragged itself. `onSelect` receives its distances `from` and `to`,
  * or null, and whether that is final or it is still being dragged. `onPlaceSelection` receives where its center is, in pixels from
  * the left.
  */
@@ -282,8 +282,20 @@ export function createElevationProfile(container, {
 		onSelect(selection, isFinal);
 	}
 
-	/** Selects from the distance to the pointer, until that is released. Escape brings back the previous selection. */
-	function dragSelection(event, element, anchor, toMeters) {
+	/** There is nowhere to move the whole route to, a new part is selected within it instead. */
+	const canMoveSelection = () => selection !== null && (selection.from > 0 || selection.to < distances.at(-1));
+
+	/** With the same length, but not beyond the ends of the route. */
+	function moved({ from, to }, meters) {
+		const shift = Math.min(Math.max(meters, -from), distances.at(-1) - to);
+		return { from: from + shift, to: to + shift };
+	}
+
+	/**
+	 * Selects from the distance to the pointer, until that is released. With `isMove` the selection follows the pointer instead.
+	 * Escape brings back the previous selection.
+	 */
+	function dragSelection(event, element, anchor, toMeters, isMove = false) {
 		if (event.button !== 0 || !event.isPrimary || !canSelectPart()) {
 			return;
 		}
@@ -307,12 +319,15 @@ export function createElevationProfile(container, {
 			stopSelecting = null;
 			isOutdated = false;
 		};
+		signal.addEventListener("abort", () => element.classList.remove("profile__chart--moving"));
 		element.setPointerCapture(event.pointerId);
 		element.addEventListener("pointermove", (move) => {
 			if (dragging || Math.abs(move.clientX - event.clientX) >= DRAG_THRESHOLD) {
 				dragging = true;
+				element.classList.toggle("profile__chart--moving", isMove);
 				const meters = toMeters(move.clientX);
-				changeSelection({ from: Math.min(anchor, meters), to: Math.max(anchor, meters) }, false);
+				changeSelection(isMove ? moved(previous, meters - anchor)
+					: { from: Math.min(anchor, meters), to: Math.max(anchor, meters) }, false);
 			}
 		}, { signal });
 		element.addEventListener("pointerup", () => {
@@ -374,6 +389,7 @@ export function createElevationProfile(container, {
 			if (!selection) {
 				return;
 			}
+			area.classList.toggle("profile__selection--movable", canMoveSelection());
 			const ends = [x(selection.from), x(selection.to)];
 			area.setAttribute("x", ends[0]);
 			area.setAttribute("width", ends[1] - ends[0]);
@@ -519,7 +535,11 @@ export function createElevationProfile(container, {
 			show(indexAt(distances, toMeters(event.clientX)));
 		});
 		chart.addEventListener("pointerenter", () => chart.classList.toggle("profile__chart--selectable", canSelectPart()));
-		chart.addEventListener("pointerdown", (event) => dragSelection(event, chart, toMeters(event.clientX), toMeters));
+		chart.addEventListener("pointerdown", (event) => {
+			const meters = toMeters(event.clientX);
+			const isInside = selection !== null && meters >= selection.from && meters <= selection.to;
+			dragSelection(event, chart, meters, toMeters, isInside && canMoveSelection());
+		});
 		chart.addEventListener("pointerleave", () => show(null));
 		chart.addEventListener("blur", () => show(null));
 		chart.addEventListener("keydown", (event) => {
