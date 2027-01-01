@@ -23,6 +23,7 @@ import { createMissingPlace, createPlace, editName } from "./place-rows.js";
 import { setupOptions } from "./options.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
 import { setupHome } from "./home.js";
+import { panelMessage, watchConnection, watchReachability } from "./reachability.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -91,6 +92,8 @@ let tourStops = new Map();
 /** The waypoint that stays emphasized on the map. */
 let marked = null;
 let calculation = null;
+/** Does again what has failed because Wegelust could not be reached. Null if there is nothing. */
+let retry = null;
 /** Looks for the detours of the saved tour that is looked at. */
 let tourDetours = null;
 /** What the preview shows while a waypoint is held, otherwise null. */
@@ -1392,6 +1395,7 @@ function restoreStep() {
 /** Shows the route of the current step, which is only calculated if that has not been done before. */
 async function updateRoute() {
 	calculation?.abort();
+	retry = null;
 	held = null;
 	if (selectedDay !== null && (!planningTrip() || selectedDay >= daysOf(waypoints).length)) {
 		selectedDay = null;
@@ -1440,7 +1444,10 @@ async function updateRoute() {
 			return;
 		}
 		showRoute(null);
-		showError(error.message);
+		showError(panelMessage(error));
+		if (error.isTold) {
+			retry = updateRoute;
+		}
 	}
 	delete panel.dataset.loading;
 	showDetours();
@@ -1635,6 +1642,7 @@ function save(name) {
 async function open(id, source = null) {
 	const opening = ++openings;
 	calculation?.abort();
+	retry = null;
 	poiSearch.endAreaSearch();
 	held = null;
 	preview.remove();
@@ -1657,7 +1665,7 @@ async function open(id, source = null) {
 	showOriginal();
 	steps.start(routeState());
 	let tour = null;
-	let problem = "";
+	let problem = null;
 	if (id || source) {
 		setInert(true);
 		if (source) {
@@ -1670,7 +1678,7 @@ async function open(id, source = null) {
 		try {
 			tour = await (source ? createDraft(source) : loadTour(id));
 		} catch (error) {
-			problem = error.message;
+			problem = error;
 		}
 		if (opening !== openings) {
 			return;
@@ -1725,7 +1733,10 @@ async function open(id, source = null) {
 		showDistances();
 		routeMap.fit(tour.coordinates);
 	}
-	showError(problem);
+	showError(problem ? panelMessage(problem) : "");
+	if (problem?.isTold) {
+		retry = () => open(id, source);
+	}
 	if (!id && !source) {
 		findStart();
 	}
@@ -1758,6 +1769,13 @@ function close() {
 	trips.setActive(false);
 	waypointsChanged();
 }
+
+watchReachability((problem) => {
+	if (!problem) {
+		retry?.();
+	}
+});
+watchConnection();
 
 /** Less than two waypoints are not a route yet, so there is nothing to lose. */
 function hasUnsavedChanges() {

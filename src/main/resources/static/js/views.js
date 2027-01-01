@@ -10,6 +10,7 @@ import { setupKomootImport } from "./komoot-import.js";
 import { setupMapSettings } from "./map-settings.js";
 import "./passkeys.js";
 import { setupPreferences } from "./preferences.js";
+import { panelMessage } from "./reachability.js";
 import { setupShare } from "./share.js";
 import { isEnded } from "./sign-in.js";
 import { setupTourEdit } from "./tour-edit.js";
@@ -242,7 +243,8 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 				satelliteUrl: page.body.dataset.satelliteUrl,
 			};
 		} catch (error) {
-			showError(errorElement, error.message);
+			// a dialog covers what is told next to the navigation
+			showError(errorElement, errorElement === errorMessage ? panelMessage(error) : error.message);
 			return null;
 		}
 	}
@@ -401,7 +403,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		} catch (error) {
 			if (navigation === navigations) {
 				showTour(null);
-				showError(errorMessage, error.message);
+				showError(errorMessage, panelMessage(error));
 			}
 		}
 	}
@@ -694,7 +696,7 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		try {
 			await lines.show(current.kind);
 		} catch (error) {
-			showError(errorMessage, error.message);
+			showError(errorMessage, panelMessage(error));
 		}
 	}
 

@@ -4,6 +4,7 @@ import { formatKilometers, formatMeters } from "./format.js";
 import { ADD_TO_ROUTE_ICON, REMOVE_ICON } from "./icons.js";
 import { project } from "./line.js";
 import { clusterPlaces, clusterZoom, SEPARATE_ZOOM } from "./place-clusters.js";
+import { panelMessage } from "./reachability.js";
 
 const TYPES = {
 	SUPERMARKET: { label: "Supermarkt", icon: "🛒" },
@@ -499,7 +500,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			} catch (error) {
 				if (error.name !== "AbortError") {
 					clearSearch(group);
-					showStatus(group, error.message, true);
+					showStatus(group, panelMessage(error), true);
 				}
 			}
 		}, SEARCH_DELAY_MILLIS);
@@ -528,7 +529,7 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 			showPlaces();
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showStatus(inArea, error.message, true);
+				showStatus(inArea, panelMessage(error), true);
 			}
 		}
 	}

@@ -6,6 +6,7 @@ import { formatAscent, formatKilometers } from "./format.js";
 import { cumulativeDistances } from "./line.js";
 import { createNovelty } from "./novelty.js";
 import { INCOMPLETE_PLACES, iconOf, labelOf, nameOf, titleOf } from "./pois.js";
+import { panelMessage } from "./reachability.js";
 import { remember, remembered } from "./remembered.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -349,7 +350,7 @@ export function createSuggestions(routeMap, bikeProfile, searchStatus, {
 			}
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showStatus(error.message, true);
+				showStatus(panelMessage(error), true);
 			}
 		} finally {
 			if (search === current) {

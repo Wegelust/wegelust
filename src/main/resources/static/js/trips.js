@@ -6,6 +6,7 @@ import { createLineLabels } from "./line-labels.js";
 import { INCOMPLETE_PLACES, iconOf, isLodging, labelOf, titleOf } from "./pois.js";
 import { createMissingPlace, createPlace } from "./place-rows.js";
 import { showPlaces } from "./place-search.js";
+import { panelMessage } from "./reachability.js";
 import { remember, remembered } from "./remembered.js";
 import { createResultList } from "./result-list.js";
 import { createSearchAnimation } from "./search-animation.js";
@@ -417,7 +418,7 @@ export function createTrips(routeMap, bikeProfile, location, searchStatus, creat
 			renderProblem();
 		} catch (error) {
 			if (error.name !== "AbortError") {
-				showMessage(error.message, true);
+				showMessage(panelMessage(error), true);
 			}
 		} finally {
 			if (search === current) {

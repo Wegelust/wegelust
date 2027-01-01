@@ -5296,7 +5296,7 @@ button.line-label {
 	}
 }
 
-/* search-status: next to the navigation and as high, up to the box for the map */
+/* search-status: a search that has to wait, or that Wegelust can not be reached or the browser is offline. Next to the navigation and as high, up to the box for the map */
 .search-status {
 	position: absolute;
 	top: var(--gap);
@@ -5334,6 +5334,10 @@ button.line-label {
 			opacity: 0;
 		}
 	}
+}
+
+.search-status--unreachable {
+	border-left-color: var(--color-error);
 }
 
 .search-status__text {
