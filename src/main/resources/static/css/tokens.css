@@ -77,6 +77,11 @@
 	--color-light-dusk: #f6c9b8;
 	--color-light-dark: #c3cbe6;
 	--color-night: #1f2a4d;
+	/* stations of the ride on the landing page */
+	--color-station-rain: #dbe9f9;
+	--color-station-wind: #d3ebdf;
+	--color-station-night: #dfe2f3;
+	--color-station-night-text: #43508c;
 
 	/* ridden ways, lighter than the route. Blue would look like water */
 	--color-heat-1: #f5a9d3;

@@ -5794,9 +5794,9 @@ button.line-label {
 	margin-inline: auto;
 }
 
-/* the green ends behind the screenshot */
+/* the green ends behind the screenshot, on a narrow window behind the middle of it */
 .landing__hero {
-	background: linear-gradient(var(--color-sign), var(--color-sign)) top / 100% calc(100% - 20rem) no-repeat;
+	background: linear-gradient(var(--color-sign), var(--color-sign)) top / 100% calc(100% - min(20rem, 29vw)) no-repeat;
 	color: var(--color-on-sign);
 }
 
@@ -5828,7 +5828,7 @@ button.line-label {
 	flex-wrap: wrap;
 	align-items: end;
 	justify-content: space-between;
-	gap: var(--space-6);
+	gap: var(--space-8) var(--space-6);
 	padding-block: var(--space-6) var(--space-8);
 }
 
@@ -5879,8 +5879,8 @@ button.line-label {
 .landing__features {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-	gap: var(--space-6) 3rem;
-	padding-block: 3rem 3.5rem;
+	gap: 3rem;
+	padding-block: 7rem;
 }
 
 .landing__features h2 {
@@ -5888,8 +5888,214 @@ button.line-label {
 	font-size: 1.625rem;
 }
 
+/* on its own and with much space, the picture is wide enough to be read */
+.landing__weather {
+	display: grid;
+	gap: 3.5rem;
+	padding-block: 0 7rem;
+}
+
+/* everything is below each other, so less separates the sections */
+@media (max-width: 47.99rem) {
+	.landing__features {
+		padding-block: 5rem;
+	}
+
+	.landing__weather {
+		gap: var(--space-8);
+		padding-bottom: 5rem;
+	}
+}
+
+.landing__weather-intro {
+	display: grid;
+	gap: var(--space-4);
+}
+
+/* journey: the picture of a ride, and its stations below */
+.journey__stage {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 3.5rem;
+}
+
+/*
+ * On a narrow window the script lets both stay where they are while the page is scrolled. Meanwhile the heart rides from one
+ * station to the next, which appear one after the other. What follows the stage is the length of the ride.
+ */
+.journey.is-pinned .journey__stage {
+	position: sticky;
+	top: max(0px, (100svh - var(--stage-height)) / 2);
+	gap: 0;
+}
+
+.journey.is-pinned::after {
+	content: "";
+	display: block;
+	height: max(260svh, 130rem);
+}
+
+.journey.is-pinned .stations {
+	margin-top: 0;
+	padding-block: 4.5rem 0;
+	overflow: clip visible;
+}
+
+.journey.is-pinned .stations__track {
+	width: 320vw;
+}
+
+/* only as far as the heart has come */
+.journey.is-pinned .stations__line {
+	clip-path: inset(-1rem calc(100% - var(--ridden)) -1rem -1rem);
+}
+
+.journey.is-pinned .stations__sign, .journey.is-pinned .stations__text {
+	transition: opacity 0.35s, scale 0.45s cubic-bezier(0.3, 1.6, 0.6, 1), translate 0.35s;
+}
+
+.journey.is-pinned .stations__item:not(.is-reached) .stations__sign {
+	opacity: 0;
+	scale: 0.4;
+}
+
+.journey.is-pinned .stations__item:not(.is-reached) .stations__text {
+	opacity: 0;
+	translate: 0 0.75rem;
+}
+
+/* otherwise a part of it would stay at the edge */
+.journey.is-pinned .stations__item.is-passed .stations__text {
+	opacity: 0;
+}
+
+/* stations: a ride as a winding way. The line and the stations have the same places, each has a quarter of the width */
+.stations {
+	margin-top: var(--space-4);
+}
+
+.stations__track {
+	position: relative;
+}
+
+.stations__way {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0;
+	padding: var(--space-4) 0 0;
+	list-style: none;
+}
+
+.stations__line {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100%;
+	height: 9rem;
+	overflow: visible;
+	fill: none;
+	stroke: var(--color-route);
+	stroke-width: 5;
+	stroke-linecap: round;
+}
+
+.stations .rider {
+	position: absolute;
+	top: 0;
+	left: 0;
+	z-index: 1;
+	width: 2.75rem;
+	transform-origin: 50% 100%;
+	pointer-events: none;
+}
+
+.stations__item {
+	position: relative;
+	display: grid;
+	justify-items: center;
+	align-content: start;
+	gap: var(--space-4);
+	padding-inline: var(--space-4);
+	text-align: center;
+	text-wrap: balance;
+}
+
+.stations__sign {
+	display: grid;
+	place-items: center;
+	width: 5rem;
+	height: 5rem;
+	margin-bottom: 3rem;
+	border: 4px solid var(--color-surface);
+	border-radius: 50%;
+	background: var(--station-color);
+	box-shadow: 0 0 0 3px var(--color-route);
+	color: var(--station-text);
+}
+
+.stations__item:nth-child(even) .stations__sign {
+	margin-block: 3rem 0;
+}
+
+.stations__sign .section-icon {
+	width: 2.5rem;
+	height: 2.5rem;
+	margin: 0;
+}
+
+.stations__item--rain {
+	--station-color: var(--color-station-rain);
+	--station-text: var(--color-rain-text);
+}
+
+.stations__item--wind {
+	--station-color: var(--color-station-wind);
+	--station-text: var(--color-sign);
+}
+
+.stations__item--opening-hours {
+	--station-color: var(--color-sky);
+	--station-text: var(--color-notice-text);
+}
+
+.stations__item--daylight {
+	--station-color: var(--color-station-night);
+	--station-text: var(--color-station-night-text);
+}
+
+.stations__time {
+	color: var(--color-route);
+	font-weight: 600;
+}
+
+.stations h3 {
+	margin-bottom: var(--space-1);
+	font-size: var(--font-size-l);
+	line-height: 1.2;
+}
+
+/* too narrow for all of them, so the way is swiped, unless it is pinned. It reaches to the edges of the window and has space for the heart above */
+@media (max-width: 47.99rem) {
+	.stations {
+		margin: -3rem calc(-1 * var(--space-6)) 0;
+		padding-block: 4rem var(--space-4);
+		overflow-x: auto;
+		overscroll-behavior-x: contain;
+		scroll-snap-type: x proximity;
+		scrollbar-width: none;
+	}
+
+	.stations__track {
+		width: 60rem;
+	}
+
+	.stations__item {
+		scroll-snap-align: center;
+	}
+}
+
 .landing__values {
-	padding-block: 3.5rem;
+	padding-block: 6rem;
 	background: var(--color-ground);
 }
 
@@ -5906,7 +6112,17 @@ button.line-label {
 }
 
 .landing__open {
-	padding-block: 3.5rem;
+	padding-block: 6rem 3.5rem;
+}
+
+@media (max-width: 47.99rem) {
+	.landing__values {
+		padding-block: 3.5rem;
+	}
+
+	.landing__open {
+		padding-top: 3.5rem;
+	}
 }
 
 .landing__columns {
@@ -6327,7 +6543,7 @@ button.line-label {
 	overflow: visible;
 }
 
-.achievements-scene__rider {
+.achievements-scene .rider {
 	position: absolute;
 	top: 0;
 	left: 0;
@@ -6335,7 +6551,8 @@ button.line-label {
 	transform-origin: 50% 100%;
 }
 
-.achievements-scene__rider svg {
+/* rider: the heart of the logo with a crown, scripts let it ride */
+.rider svg {
 	display: block;
 	width: 100%;
 	overflow: visible;
