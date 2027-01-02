@@ -135,11 +135,11 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	}
 
 	/**
-	 * The address of who is responsible, shown to everybody. Lines that are empty are left out.
+	 * Who is responsible for this server, shown to everybody. Lines that are empty are left out.
 	 *
 	 * @param city with the postcode
 	 */
-	public record Legal(String street, String city) {
+	public record Legal(String name, String street, String city, String email) {
 	}
 
 	/**

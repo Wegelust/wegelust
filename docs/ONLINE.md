@@ -399,7 +399,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 - [x] Impressum: Name, E-Mail-Adresse und ein Text über Wegelust. Eine Datenschutzerklärung gibt es vorerst nicht, denn die ersten Nutzer sind bekannt (Entscheidung von Benjamin).
 - [x] Startseite mit Anmeldung und Demo, Datenschutzerklärung unter `/datenschutz`
 - [ ] Datenschutzerklärung rechtlich prüfen. Offen sind:
-  - Anschrift auf dem Server eintragen: `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`, nie im Repository
+  - Name, E-Mail-Adresse und Anschrift auf dem Server eintragen: `WEGELUST_LEGAL_NAME`, `WEGELUST_LEGAL_EMAIL`, `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`, nie im Repository
   - Rechtsgrundlagen: Vertrag für ein kostenloses privates Angebot, berechtigtes Interesse für Karten von fremden Servern
   - ob der gemerkte Kartenausschnitt im Browser „unbedingt erforderlich“ ist
   - Sitz der Kartendienste und Übertragung in Länder außerhalb der EU
@@ -477,7 +477,7 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
-- **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Name und E-Mail-Adresse stehen in `fragments/legal.html`, auch für die Datenschutzerklärung. Die Anschrift kommt aus `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`. Nach einer Änderung dort `docker compose up -d --wait app` und `./save-offline-pages.sh` ausführen, sonst zeigt die gespeicherte Kopie die alte.
+- **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Name, E-Mail-Adresse und Anschrift kommen aus `WEGELUST_LEGAL_…` in `.env`, auch für die Datenschutzerklärung. Ohne Name und E-Mail-Adresse startet dort nichts. Nach einer Änderung dort `docker compose up -d --wait app` und `./save-offline-pages.sh` ausführen, sonst zeigt die gespeicherte Kopie die alte.
 - **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Anfragen an `/api` sind höchstens 6 MB groß (außer beim Import), und ihre Prüfung endet beim ersten Fehler. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Dasselbe gilt für die Suche nach POIs, Übernachtungen und Adressen (`WorkLimit`). Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
 - **Vorgemerkte Orte**, die keine Tour mehr verwendet, werden gelöscht. Nicht benutzte Einladungen verschwinden 30 Tage nach ihrem Ablauf.
 - **Suche nach Geheimnissen** in der ganzen Historie mit `gitleaks`: ein Treffer, ein erfundener Key in `SatelliteImagesTest`.

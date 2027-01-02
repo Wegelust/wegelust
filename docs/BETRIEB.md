@@ -28,6 +28,7 @@ Alle Einstellungen stehen mit ihren Standardwerten in [`application.yaml`](../sr
 | `WEGELUST_PLACES_…` | | [Verpflegung und Übernachtungen](#verpflegung-und-übernachtungen) |
 | `WEGELUST_GEOCODING_…` | | [Suche nach Adressen und Orten](#suche-nach-adressen-und-orten) |
 | `WEGELUST_WEATHER_…` | | [Wetter](#wetter) |
+| `WEGELUST_LEGAL_…` | | Angaben für [Impressum und Datenschutzerklärung](#auf-einem-server) |
 | `WEGELUST_SUGGESTIONS_…`, `WEGELUST_TRIPS_…`, `WEGELUST_BROUTER_PARALLELISM` | | Rechenzeit, siehe [VORSCHLAEGE.md](VORSCHLAEGE.md) |
 
 Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
@@ -154,9 +155,12 @@ Unter „Verfügbare Gebiete“ zeigt die Hilfe auf der Karte, für welche Regio
 
 Alles dafür liegt in `deploy/`. Die Einrichtung und was vor der ersten Einladung zu tun ist, steht in [ONLINE.md](ONLINE.md#phase-e-deployment).
 
-Startseite, Impressum (`/impressum`) und Datenschutzerklärung (`/datenschutz`) sind ohne Anmeldung erreichbar. Wer Wegelust selbst betreibt, ändert vorher in `src/main/resources/templates`:
+Startseite, Impressum (`/impressum`) und Datenschutzerklärung (`/datenschutz`) sind ohne Anmeldung erreichbar. Wer Wegelust selbst betreibt, trägt dafür die eigenen Angaben ein. Sie gehören nicht ins Repository, auf dem Server stehen sie in `.env`:
 
-- `fragments/legal.html`: Name und E-Mail-Adresse
-- `privacy.html`: Anbieter des Servers, und ob der übrige Text zutrifft
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `WEGELUST_LEGAL_NAME` | leer | Wer verantwortlich ist. Mit `deploy/compose.yaml` Pflicht |
+| `WEGELUST_LEGAL_EMAIL` | leer | E-Mail-Adresse. Mit `deploy/compose.yaml` Pflicht |
+| `WEGELUST_LEGAL_STREET`, `WEGELUST_LEGAL_CITY` | leer | Anschrift, der Ort mit Postleitzahl |
 
-Die Anschrift gehört nicht ins Repository. Sie kommt auf dem Server aus `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY`.
+Prüfe außerdem den Text in `src/main/resources/templates/privacy.html`. Dort steht auch der Anbieter des Servers.

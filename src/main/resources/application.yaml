@@ -150,6 +150,9 @@ wegelust:
     # What others have stored there is deleted every hour.
     reset-cron: "0 0 * * * *"
   legal:
-    # For the legal notice and the privacy policy. Never put a real address into this file, it would stay in the history.
+    # Who runs this server, for the legal notice and the privacy policy. Never put real ones into this file, they would stay in
+    # the history.
+    name: ""
     street: ""
     city: ""
+    email: ""
