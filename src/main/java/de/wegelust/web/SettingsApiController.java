@@ -7,6 +7,7 @@ import de.wegelust.settings.Settings;
 import de.wegelust.settings.SettingsRepository;
 import de.wegelust.user.SignedInUser;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -38,6 +39,12 @@ class SettingsApiController {
 	@PutMapping("/settings/map")
 	MapSettings updateMapSettings(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody MapSettings request) {
 		settings.updateMap(user.id(), request);
+		return request;
+	}
+
+	@PutMapping("/settings/weather")
+	WeatherSettings updateWeatherSettings(@AuthenticationPrincipal SignedInUser user, @Valid @RequestBody WeatherSettings request) {
+		settings.updateWeather(user.id(), request.enabled());
 		return request;
 	}
 
@@ -77,5 +84,9 @@ class SettingsApiController {
 	@GetMapping("/session")
 	Map<String, Long> session(@AuthenticationPrincipal SignedInUser user) {
 		return Map.of("user", user.id());
+	}
+
+	/** Also for the export. */
+	record WeatherSettings(@NotNull Boolean enabled) {
 	}
 }

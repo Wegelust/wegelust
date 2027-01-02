@@ -16,7 +16,7 @@ import java.util.concurrent.CancellationException;
 
 /** The detail of the response is shown to the user. */
 @RestControllerAdvice(assignableTypes = {RouteApiController.class, TourApiController.class, RecordingApiController.class,
-	SearchApiController.class, PoiApiController.class, PlaceApiController.class, SettingsApiController.class, ImportApiController.class, RidesController.class,
+	SearchApiController.class, PoiApiController.class, PlaceApiController.class, SettingsApiController.class, RideAdviceController.class, ImportApiController.class, RidesController.class,
 	KomootController.class})
 class ApiExceptionHandler {
 

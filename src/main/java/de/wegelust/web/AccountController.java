@@ -146,6 +146,7 @@ class AccountController {
 		write(zip, "gemerkt.json", mapper.writeValueAsBytes(remembered.get(user.id())));
 		write(zip, "einstellungen.json", mapper.writeValueAsBytes(settings.get(user.id())));
 		write(zip, "einstellungen-karte.json", mapper.writeValueAsBytes(settings.getMap(user.id())));
+		write(zip, "einstellungen-wetter.json", mapper.writeValueAsBytes(new SettingsApiController.WeatherSettings(settings.isWeatherWanted(user.id()))));
 		for (TourSummary summary : tours.findAll(user.id())) {
 			Tour tour = tours.findById(user.id(), summary.id()).orElse(null);
 			if (tour == null) {
