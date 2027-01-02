@@ -3,7 +3,15 @@
 	  th:with="previewTitle='Wegelust: Kostenloser Fahrrad-Routenplaner, Open Source',
 		description='Plane Rundtouren und Bikepacking-Reisen mit Rennrad, Gravelbike oder MTB. Kostenlos, ohne Werbung und Open Source, mit Verpflegung ' + (weather ? 'und Wetter ' : '') + 'an der Strecke.',
 		path=@{/}, canonical=${@site.address(path)}">
-<head th:replace="~{fragments/layout :: head(${previewTitle})}"></head>
+<head>
+<th:block th:replace="~{fragments/layout :: meta(${previewTitle})}"></th:block>
+	<!--/* without the styles of the app, see landing.css */-->
+	<link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/webjars/fontsource__barlow/files/barlow-latin-400-normal.woff2}">
+	<link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/webjars/fontsource__barlow/files/barlow-latin-600-normal.woff2}">
+	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-400.css}">
+	<link rel="stylesheet" th:href="@{/webjars/fontsource__barlow/latin-600.css}">
+	<link rel="stylesheet" th:href="@{/css/landing.css}">
+</head>
 <body class="landing">
 <header class="landing__hero">
 	<div class="landing__width landing__top">
@@ -25,7 +33,9 @@
 		</div>
 	</div>
 	<div class="landing__width">
-		<img class="landing__image" th:src="@{/images/planen.webp}" width="1600" height="1000"
+		<!--/* The smaller pictures come from the large ones: cwebp -q 82 -m 6 -sharp_yuv -resize 800 0 planen.webp -o planen-800.webp */-->
+		<img class="landing__image" th:src="@{/images/planen.webp}" width="1600" height="1000" fetchpriority="high"
+			 th:srcset="@{/images/planen-800.webp} + ' 800w, ' + @{/images/planen-1200.webp} + ' 1200w, ' + @{/images/planen.webp} + ' 1600w'" sizes="min(100vw - 3rem, 72rem)"
 			 alt="Geplante Rundtour mit Verpflegung an der Strecke, Ankunftszeiten und Hinweisen für unterwegs, darunter das Höhenprofil">
 	</div>
 </header>
@@ -56,6 +66,7 @@
 		<div class="journey" id="journey">
 			<div class="journey__stage">
 				<img class="landing__image" th:src="@{/images/wetter.webp}" width="1200" height="780" loading="lazy"
+					 th:srcset="@{/images/wetter-800.webp} + ' 800w, ' + @{/images/wetter-1200.webp} + ' 1200w, ' + @{/images/wetter.webp} + ' 2400w'" sizes="min(100vw - 3rem, 72rem)"
 					 alt="Karte mit Regen und Windpfeilen an der Strecke, darunter der Verlauf von Licht, Wind und Regen während der Fahrt">
 				<!--/* The times are those of the ride in the picture. A script lets the heart ride along the line. */-->
 				<div class="stations">
@@ -150,6 +161,8 @@
 </footer>
 <th:block th:if="${weather and !offline}">
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
+<!--/* at once, instead of only after landing.js has been read. Has to follow the import map */-->
+<link rel="modulepreload" th:each="address : ${importMap.values()}" th:href="${address}">
 <script type="module" th:src="@{/js/landing.js}"></script>
 </th:block>
 </body>

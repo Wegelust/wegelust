@@ -7,9 +7,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 
+import java.util.List;
+
 /** What everybody sees who is not signed in: what Wegelust is, and the ways into it. */
 @Component
 class LandingPage {
+
+	/** All that landing.js imports. With the other scripts in the map, the page would be twice as large. */
+	private static final List<String> SCRIPTS = List.of("/js/cloud.js", "/js/crown.js", "/js/rider.js");
 
 	private final DemoAccount demo;
 	private final Usage usage;
@@ -30,7 +35,7 @@ class LandingPage {
 		response.setHeader("X-Robots-Tag", "all");
 		model.addAttribute("weather", weather);
 		model.addAttribute("offline", false);
-		model.addAttribute("importMap", importMap.imports());
+		model.addAttribute("importMap", importMap.imports(SCRIPTS));
 		model.addAttribute("demoAvailable", demo.isAvailable());
 		return "landing";
 	}
