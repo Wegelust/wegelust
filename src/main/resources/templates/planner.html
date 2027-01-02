@@ -537,6 +537,22 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</ol>
 		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
 	</details>
+	<details class="group disclosure" id="help-ride">
+		<summary class="group__title group__bar" th:text="${weatherAvailable ? 'Abfahrt und Wetter' : 'Abfahrt und Ankunft'}"></summary>
+		<p>Aus Abfahrt und Tempo berechnet Wegelust, wann du wo bist. Danach richten sich <th:block th:if="${weatherAvailable}">Wetter, </th:block>Öffnungszeiten und Tageslicht.</p>
+		<h3 class="field__label">Ankunftszeiten</h3>
+		<p>Pausen zählen nicht mit, auch Gegenwind ändert nichts. Bei Mehrtagestouren startest du jeden Tag zur selben Uhrzeit. Die Abfahrt wird nicht gespeichert.</p>
+		<h3 class="field__label">Gut zu wissen</h3>
+		<p>Hinweise gibt es, wenn ein Ort bei deiner Ankunft geschlossen ist, du spät an der Übernachtung bist oder Licht brauchst.<th:block th:if="${weatherAvailable}"> Beim Wetter gibt es sie bei Gewitter, ab 1 mm Regen pro Stunde, ab 50 km/h in Böen und ab UV-Index 6.</th:block></p>
+		<h3 class="field__label">Öffnungszeiten</h3>
+		<p>Sie stammen aus OpenStreetMap und können veraltet sein. Fehlt ein Hinweis, heißt das nicht, dass offen ist. Ist es nicht bekannt, steht das am Ort auf der Karte.</p>
+		<th:block th:if="${weatherAvailable}">
+			<h3 class="field__label">Vorhersage</h3>
+			<p>Sie reicht etwa 7 Tage. Ab dem vierten Tag im Voraus steht „Tendenz“ dabei. Im Gebirge kann das Wetter örtlich stark abweichen.</p>
+			<h3 class="field__label">Wind</h3>
+			<p>Die Werte gelten für freies Gelände, im Wald und im Tal ist er meist schwächer. Im Windsymbol bist du die Spitze, der Pfeil ist der Wind.</p>
+		</th:block>
+	</details>
 	<details class="group disclosure" id="coverage">
 		<summary class="group__title group__bar">Verfügbare Gebiete</summary>
 		<p>In den hellen Gebieten auf der Karte planst du Touren und findest Verpflegung und Unterkünfte. Außerhalb davon gibt es höchstens Routen.</p>

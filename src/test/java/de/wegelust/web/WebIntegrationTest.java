@@ -980,6 +980,13 @@ class WebIntegrationTest {
 	}
 
 	@Test
+	void helpExplainsTheDepartureAndTheWeather() throws Exception {
+		mvc.perform(get("/einstellungen/hilfe")).andExpect(status().isOk())
+			.andExpect(content().string(containsString("Abfahrt und Wetter</summary>")))
+			.andExpect(content().string(containsString("Pausen zählen nicht mit")));
+	}
+
+	@Test
 	void sharesPlacesBetweenTours() throws Exception {
 		String tour = TOUR.formatted("Erste", "A_TO_B");
 		mvc.perform(post("/api/tours").contentType(MediaType.APPLICATION_JSON).content(tour)).andExpect(status().isOk());
