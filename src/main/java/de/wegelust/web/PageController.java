@@ -321,6 +321,15 @@ class PageController {
 		return page.show("equipment", user, model);
 	}
 
+	/** Only if this server has a page for it. */
+	@GetMapping("/einstellungen/unterstuetzen")
+	String support(@AuthenticationPrincipal SignedInUser user, Model model) {
+		if (!properties.support().isAvailable()) {
+			throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+		}
+		return page.show("support", user, model);
+	}
+
 	@GetMapping("/einstellungen/hilfe")
 	String help(@AuthenticationPrincipal SignedInUser user, Model model) {
 		// without those that wait for their first import

@@ -290,7 +290,7 @@ class ForecastsTest {
 	private Forecasts forecasts(boolean enabled, int dailyLimit) {
 		WegelustProperties properties = new WegelustProperties(null, null, null, null, null,
 			new WegelustProperties.Weather(enabled, URI.create("http://localhost:" + server.getAddress().getPort()), dailyLimit),
-			null, null, null, null, null, null, null);
+			null, null, null, null, null, null, null, null);
 		return new Forecasts(new OpenMeteoClient(properties, JsonMapper.shared()), properties, new SimpleMeterRegistry(), () -> now);
 	}
 

@@ -20,20 +20,21 @@ import { createTourLines } from "./tour-lines.js";
 const TITLES = {
 	planner: "Route planen", tours: "Touren", import: "Dateien importieren", "komoot-export": "Touren aus Komoot exportieren",
 	"komoot-tours": "Touren aus Komoot importieren", settings: "Einstellungen",
-	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe",
+	"map-settings": "Karte", "tour-settings": "Touren", equipment: "Fahrrad und Zubehör", help: "Hilfe", support: "Unterstützen",
 	services: "Verbundene Dienste", account: "Konto", administration: "Verwaltung",
 };
 const VIEWS = {
 	"/": "planner", "/import": "import", "/import/komoot": "komoot-export", "/import/komoot/touren": "komoot-tours",
 	"/einstellungen": "settings", "/einstellungen/karte": "map-settings",
 	"/einstellungen/touren": "tour-settings", "/einstellungen/fahrrad": "equipment", "/einstellungen/hilfe": "help",
+	"/einstellungen/unterstuetzen": "support",
 	"/einstellungen/dienste": "services", "/konto": "account",
 	"/verwaltung/nutzer": "administration", "/verwaltung/regionen": "administration", "/verwaltung/karten": "administration",
 };
 /** Pages of a view. They are shown next to it and have no own link in the navigation. */
 const PARENTS = {
 	"komoot-export": "import", "komoot-tours": "import",
-	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings",
+	"map-settings": "settings", "tour-settings": "settings", equipment: "settings", help: "settings", support: "settings",
 	services: "settings", account: "settings", administration: "settings",
 };
 /** What pages contain is loaded when they are opened, because it may have changed and does not belong into every page. */
@@ -102,6 +103,11 @@ export function setupViews({ routeMap, planner, showTour, showImport, deselectPl
 		account: document.querySelector("#account"),
 		administration: document.querySelector("#administration"),
 	};
+	// only if this server has a page for it
+	const support = document.querySelector("#support");
+	if (support) {
+		panels.support = support;
+	}
 	const pageLinks = [...document.querySelectorAll(".planner__panel a.forward")].filter(({ pathname }) => parse(pathname));
 	const errorMessage = document.querySelector("#tours-error");
 	const importError = document.querySelector("#import-error");

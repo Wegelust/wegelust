@@ -20,12 +20,14 @@ class LandingPage {
 	private final Usage usage;
 	private final ImportMap importMap;
 	private final boolean weather;
+	private final WegelustProperties.Support support;
 
 	LandingPage(DemoAccount demo, Usage usage, ImportMap importMap, WegelustProperties properties) {
 		this.demo = demo;
 		this.usage = usage;
 		this.importMap = importMap;
 		this.weather = properties.weather().enabled();
+		this.support = properties.support();
 	}
 
 	/** Returns the name of the template. */
@@ -34,6 +36,7 @@ class LandingPage {
 		// the only page that search engines may list, see ContentSecurityPolicy
 		response.setHeader("X-Robots-Tag", "all");
 		model.addAttribute("weather", weather);
+		model.addAttribute("support", support);
 		model.addAttribute("offline", false);
 		model.addAttribute("importMap", importMap.imports(SCRIPTS));
 		model.addAttribute("demoAvailable", demo.isAvailable());
@@ -43,6 +46,7 @@ class LandingPage {
 	/** For the time when Wegelust is not running: without the demo, and nobody is counted. */
 	String showOffline(Model model) {
 		model.addAttribute("weather", weather);
+		model.addAttribute("support", support);
 		model.addAttribute("offline", true);
 		return "landing";
 	}

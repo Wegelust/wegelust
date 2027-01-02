@@ -27,13 +27,14 @@ class LegalTest {
 	}
 
 	@Test
-	void theNoticeTellsWhomToContact() throws Exception {
-		assertThat(page("/impressum")).contains("Benjamin Seber", "mailto:wegelust@mailbox.org", "Über Wegelust");
+	void nobodyIsNamedByDefault() throws Exception {
+		assertThat(page("/impressum")).contains("noch nichts eingetragen", "Über Wegelust").doesNotContain("mailto:");
+		assertThat(page("/datenschutz")).contains("noch nichts eingetragen").doesNotContain("mailto:");
 	}
 
 	@Test
 	void thePrivacyPolicyOnlyTellsAboutWhatIsAvailable() throws Exception {
-		assertThat(page("/datenschutz")).contains("Benjamin Seber", "OpenFreeMap", "Waymarked Trails").doesNotContain("Esri", "Demo:", "Garmin Connect");
+		assertThat(page("/datenschutz")).contains("OpenFreeMap", "Waymarked Trails").doesNotContain("Esri", "Demo:", "Garmin Connect");
 	}
 
 	@Test
@@ -42,13 +43,16 @@ class LegalTest {
 	}
 
 	@Nested
-	@TestPropertySource(properties = {"wegelust.legal.street=Musterweg 1", "wegelust.legal.city=12345 Musterstadt"})
+	@TestPropertySource(properties = {"wegelust.legal.name=Erika Mustermann", "wegelust.legal.street=Musterweg 1",
+		"wegelust.legal.city=12345 Musterstadt", "wegelust.legal.email=erika@example.org"})
 	class WithAnAddress {
 
 		@Test
 		void bothPagesShowIt() throws Exception {
-			assertThat(page("/impressum")).contains("Musterweg 1", "12345 Musterstadt");
-			assertThat(page("/datenschutz")).contains("Musterweg 1", "12345 Musterstadt");
+			for (String path : new String[] {"/impressum", "/datenschutz"}) {
+				assertThat(page(path)).contains("Erika Mustermann", "Musterweg 1", "12345 Musterstadt", "href=\"mailto:erika@example.org\"")
+					.doesNotContain("noch nichts eingetragen");
+			}
 		}
 	}
 

@@ -25,5 +25,26 @@
 	<!--/* only on the landing page */-->
 	<th:block th:case="'ice-cream'"><path d="M5.5 8.75a4.5 4.5 0 0 1 9 0M4.5 8.75h11M6 8.75l4 8.75 4-8.75M8 13.1l4.7-1.6"/></th:block>
 </svg>
+<!--/* The heart with a crown on two wheels, standing still. rider.js draws the same one where it rides. Each needs its own mask */-->
+<div class="rider" th:fragment="rider(id)">
+	<svg viewBox="0 -24 64 82" aria-hidden="true">
+		<defs><mask th:id="${id}" maskUnits="userSpaceOnUse" x="-10" y="-40" width="90" height="110">
+			<path d="M-10-40H80V70H-10z" fill="#fff"/><circle cx="12" cy="47.5" r="13.5"/><circle cx="52" cy="47.5" r="13.5"/>
+		</mask></defs>
+		<g th:attr="mask=|url(#${id})|"><g transform="rotate(12 32 40)">
+			<path d="M32 55C16 43 9 35 9 23 9 8 27 5 32 17 37 5 55 8 55 23 55 35 48 43 32 55z" fill="var(--color-route)"/>
+			<g fill="var(--color-logo-heart)">
+				<path d="M18 5 14-13 25-5 32-19 39-5 50-13 46 5z" stroke="var(--color-logo-heart)" stroke-width="2.5" stroke-linejoin="round"/>
+				<circle cx="13" cy="-15" r="3.2"/><circle cx="32" cy="-20" r="3.2"/><circle cx="51" cy="-15" r="3.2"/>
+			</g>
+		</g></g>
+		<g fill="none" stroke="var(--color-sign-dark)" stroke-width="5"><circle cx="12" cy="47.5" r="8"/><circle cx="52" cy="47.5" r="8"/></g>
+	</svg>
+</div>
+<!--/* The cup of Ko-fi, which allows it for links to an own page there. Shapes from Simple Icons (CC0) */-->
+<svg class="kofi" viewBox="0 0 24 24" aria-hidden="true" th:fragment="kofi">
+	<path fill="currentColor" fill-rule="evenodd" d="M11.351 2.715c-2.7 0-4.986.025-6.83.26C2.078 3.285 0 5.154 0 8.61c0 3.506.182 6.13 1.585 8.493 1.584 2.701 4.233 4.182 7.662 4.182h.83c4.209 0 6.494-2.234 7.637-4a9.5 9.5 0 0 0 1.091-2.338C21.792 14.688 24 12.22 24 9.208v-.415c0-3.247-2.13-5.507-5.792-5.87-1.558-.156-2.65-.208-6.857-.208m6.547 4.234c-.416 0-.65.234-.65.546v2.935c0 .311.234.545.65.545 1.324 0 2.051-.754 2.051-2s-.727-2.026-2.052-2.026"/>
+	<path fill="#ff5e5b" d="M7.508 7.131c-1.818 0-3.013 1.48-3.013 3.142 0 1.533.858 2.857 1.949 3.897.727.701 1.87 1.429 2.649 1.896a1.47 1.47 0 0 0 1.507 0c.78-.467 1.922-1.195 2.623-1.896 1.117-1.039 1.974-2.364 1.974-3.897 0-1.662-1.247-3.142-3.039-3.142-1.065 0-1.792.545-2.338 1.298-.493-.753-1.246-1.298-2.312-1.298"/>
+</svg>
 </body>
 </html>

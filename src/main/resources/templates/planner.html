@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head(${achievements != null ? 'Deine Erfolge' : view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
+<head th:replace="~{fragments/layout :: head(${achievements != null ? 'Deine Erfolge' : view == 'tours' ? 'Touren' : view == 'import' ? 'Dateien importieren' : view == 'komoot-export' ? 'Touren aus Komoot exportieren' : view == 'settings' ? 'Einstellungen' : view == 'map-settings' ? 'Karte' : view == 'tour-settings' ? 'Touren' : view == 'equipment' ? 'Fahrrad und Zubehör' : view == 'help' ? 'Hilfe' : view == 'support' ? 'Unterstützen' : view == 'services' ? 'Verbundene Dienste' : view == 'account' ? 'Konto' : view == 'administration' ? 'Verwaltung' : 'Route planen'})}"></head>
 <body class="planner" th:data-view="${view}" th:data-style-url="${map.styleUrl}"
 	  th:data-satellite-url="${satelliteUrl}"
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
@@ -265,7 +265,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 </section>
 
 <main class="planner__panel" id="preferences" tabindex="-1"
-	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'services' && view != 'account' && view != 'administration'}">
+	  th:hidden="${view != 'settings' && view != 'map-settings' && view != 'tour-settings' && view != 'equipment' && view != 'help' && view != 'support' && view != 'services' && view != 'account' && view != 'administration'}">
 	<div class="group">
 		<h1 class="group__title">Einstellungen</h1>
 	</div>
@@ -312,6 +312,11 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<span class="group__title">Verwaltung</span>
 		<span class="hint">Nutzer, Regionen, Karten</span>
 		<span class="forward__state is-changed" id="administration-state"><span th:if="${warning != null || searchNotice != null}" th:title="${warning ?: searchNotice}">Hinweis</span></span>
+	</a>
+	<a class="forward" th:href="@{/einstellungen/unterstuetzen}" th:if="${support.isAvailable()}" th:attrappend="aria-current=${view == 'support' ? 'page' : null}">
+		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 16.5C5.5 13.2 3 10.7 3 7.6c0-4 5.3-4.9 7-1.4 1.7-3.5 7-2.6 7 1.4 0 3.1-2.5 5.6-7 8.9z"/></svg>
+		<span class="group__title">Unterstützen</span>
+		<span class="hint">Hilf mit, den Server zu bezahlen</span>
 	</a>
 	<form class="group" method="post" th:action="@{/abmelden}">
 		<p class="hint">Angemeldet als <strong th:text="${user.username}"></strong></p>
@@ -579,6 +584,22 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		<div id="help-data" th:if="${view != 'help'}"></div>
 		<th:block th:if="${view == 'help'}"><div th:replace="~{fragments/help :: data}"></div></th:block>
 	</details>
+</section>
+
+<section class="planner__panel subpanel" id="support" tabindex="-1" aria-labelledby="support-title" th:if="${support.isAvailable()}" th:hidden="${view != 'support'}">
+	<header class="subpanel__head">
+		<h2 class="group__title" id="support-title">Unterstützen</h2>
+		<a class="icon-button" th:href="@{/einstellungen}" aria-label="Schließen" title="Schließen (Esc)">
+			<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>
+		</a>
+	</header>
+	<!--/* others run Wegelust as well, so this only tells what is true for each of them */-->
+	<div class="group support">
+		<div th:replace="~{fragments/icons :: rider('support-rider')}"></div>
+		<p>Wegelust ist hier kostenlos und ohne Werbung. Der Server kostet trotzdem Geld. Wenn du magst, beteilige dich daran.</p>
+		<a class="button support__link" th:href="${support.url}" target="_blank" rel="noopener"><th:block th:if="${support.isKofi()}"><svg th:replace="~{fragments/icons :: kofi}"></svg></th:block><span>Auf <th:block th:text="${support.site()}"></th:block> unterstützen</span></a>
+		<p class="hint">Dein Beitrag geht an den Betreiber dieser Seite, siehe <a th:href="@{/impressum}">Impressum</a>. Am Umfang deines Kontos ändert er nichts.</p>
+	</div>
 </section>
 
 <section class="planner__panel subpanel" id="services" tabindex="-1" aria-labelledby="services-title" th:hidden="${view != 'services'}">

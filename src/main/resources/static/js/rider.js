@@ -1,4 +1,4 @@
-/** The heart of the logo with a crown, on two wheels. Each needs its own mask, a hidden one would hide the others. */
+/** The heart of the logo with a crown, on two wheels, the same as in fragments/icons.html. Each needs its own mask, a hidden one would hide the others. */
 export function createRider(id) {
 	const rider = document.createElement("div");
 	rider.className = "rider";

@@ -153,11 +153,22 @@
 			</dl>
 		</div>
 	</section>
+	<section class="landing__support" th:if="${support.isAvailable()}" aria-labelledby="support-title">
+		<div class="landing__width landing__support-content">
+			<div th:replace="~{fragments/icons :: rider('support-rider')}"></div>
+			<div class="landing__support-text">
+				<h2 class="landing__heading" id="support-title">Schieb Wegelust an</h2>
+				<p>Wegelust ist kostenlos und bleibt es. Mit deinem Beitrag hilfst du, den Server zu bezahlen und mehr Konten zu ermöglichen.</p>
+			</div>
+			<a class="landing__support-link" th:href="${support.url}"><th:block th:if="${support.isKofi()}"><svg th:replace="~{fragments/icons :: kofi}"></svg></th:block><span>Auf <th:block th:text="${support.site()}"></th:block> unterstützen</span></a>
+		</div>
+	</section>
 </main>
 <footer class="landing__width landing__footer">
 	<nav th:replace="~{fragments/layout :: legal-links}"></nav>
 	<!--/* rel="me" lets Mastodon confirm that the account belongs to this site */-->
 	<a href="https://mastodon.social/@wegelust" rel="me">Mastodon</a>
+	<a th:if="${support.isAvailable()}" th:href="${support.url}">Unterstützen</a>
 </footer>
 <th:block th:if="${weather and !offline}">
 <script type="importmap" th:attr="nonce=${nonce}" th:inline="javascript">{"imports": [[${importMap}]]}</script>
