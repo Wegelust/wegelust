@@ -27,6 +27,7 @@ Alle Einstellungen stehen mit ihren Standardwerten in [`application.yaml`](../sr
 | `WEGELUST_BROUTER_SEGMENTS_DIRECTORY` | `data/brouter/segments4` | Verzeichnis der Routingdaten, nur um ihr Alter zu zeigen |
 | `WEGELUST_PLACES_…` | | [Verpflegung und Übernachtungen](#verpflegung-und-übernachtungen) |
 | `WEGELUST_GEOCODING_…` | | [Suche nach Adressen und Orten](#suche-nach-adressen-und-orten) |
+| `WEGELUST_WEATHER_…` | | [Wetter](#wetter) |
 | `WEGELUST_SUGGESTIONS_…`, `WEGELUST_TRIPS_…`, `WEGELUST_BROUTER_PARALLELISM` | | Rechenzeit, siehe [VORSCHLAEGE.md](VORSCHLAEGE.md) |
 
 Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
@@ -115,6 +116,18 @@ Die Daten werden nicht von selbst neuer, das Skript soll einmal im Monat laufen.
 |---|---|---|
 | `WEGELUST_GEOCODING_URL` | `http://localhost:2322` | Adresse von Photon |
 | `WEGELUST_GEOCODING_DIRECTORY` | `data/photon` | Verzeichnis mit seinen Daten, nur um zu zeigen, für welche Regionen sie gelten |
+
+## Wetter
+
+Die Vorhersage kommt von [Open-Meteo](https://open-meteo.com). Der kostenlose Zugang braucht keine Anmeldung, ist aber nur für **nicht kommerzielle** Nutzung erlaubt. Wer mit Wegelust Geld verdient, braucht einen bezahlten Zugang oder einen eigenen Server von Open-Meteo, siehe [Bedingungen](https://open-meteo.com/en/terms).
+
+| Variable | Standard | Bedeutung |
+|---|---|---|
+| `WEGELUST_WEATHER_ENABLED` | `true` | `false` blendet das Wetter für alle aus und verhindert jede Abfrage. Abfahrt, Öffnungszeiten und Tageslicht funktionieren weiter |
+| `WEGELUST_WEATHER_URL` | `https://api.open-meteo.com` | Für einen eigenen Server von Open-Meteo |
+| `WEGELUST_WEATHER_DAILY_LIMIT` | `8000` | Höchstzahl abgefragter Orte am Tag. Open-Meteo erlaubt 10.000, jeder Ort zählt einzeln |
+
+Ist das Limit erreicht, fehlt zuerst das Wetter auf der Karte, dann auch das in „Gut zu wissen“. Die Metrik `wegelust.weather.cells` zählt geladene (`loaded`), fehlgeschlagene (`failed`) und wegen des Limits abgelehnte (`refused`) Orte.
 
 ## Satellitenbilder
 

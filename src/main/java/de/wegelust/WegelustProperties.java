@@ -14,7 +14,7 @@ import java.util.List;
  * @param timeZone GPX files contain times in UTC, they are shown in this zone
  */
 @ConfigurationProperties("wegelust")
-public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Geocoding geocoding, Places places,
+public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Geocoding geocoding, Weather weather, Places places,
 								Suggestions suggestions, Trips trips, Users users, Garmin garmin, Demo demo, Legal legal) {
 
 	/**
@@ -54,6 +54,14 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	 * @param directory where its data is, only to tell for which regions that is
 	 */
 	public record Geocoding(URI url, Path directory) {
+	}
+
+	/**
+	 * @param enabled    otherwise nobody gets any weather, and nothing is ever requested
+	 * @param url        of Open-Meteo, or of an own server with its software
+	 * @param dailyLimit how many cells of the grid may be requested per day, some of them are kept for the routes themselves
+	 */
+	public record Weather(boolean enabled, URI url, int dailyLimit) {
 	}
 
 	/**

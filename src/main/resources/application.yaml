@@ -92,6 +92,13 @@ wegelust:
     url: http://localhost:2322
     # Only to tell for which regions the search is.
     directory: data/photon
+  weather:
+    # Without it nobody gets any weather, and no position ever leaves the server.
+    enabled: true
+    # The free access of Open-Meteo is only allowed for non-commercial use.
+    url: https://api.open-meteo.com
+    # Cells of about 11 x 7 km. Open-Meteo allows 10000 a day.
+    daily-limit: 8000
   places:
     # Supplies and lodgings come from extracts of OpenStreetMap, which are imported into the database.
     geofabrik-url: https://download.geofabrik.de
