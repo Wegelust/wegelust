@@ -132,6 +132,25 @@ function heatPoints({ features }) {
 /** The size of the icons for the supplies of suggested round trips, in pixels. */
 const SUPPLY_ICON = 26;
 
+/** White on the route, it points to where the route leads. */
+function directionImage() {
+	const size = 20;
+	const canvas = document.createElement("canvas");
+	canvas.width = size;
+	canvas.height = size;
+	const context = canvas.getContext("2d");
+	context.strokeStyle = "#ffffff";
+	context.lineWidth = 4;
+	context.lineCap = "round";
+	context.lineJoin = "round";
+	context.beginPath();
+	context.moveTo(7, 4.5);
+	context.lineTo(13, 10);
+	context.lineTo(7, 15.5);
+	context.stroke();
+	return context.getImageData(0, 0, size, size);
+}
+
 /** An icon in a circle with a colored edge, which looks like the marker of a place. */
 function supplyImage(icon, color) {
 	const scale = 2;
@@ -679,6 +698,15 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			id: "route", type: "line", source: "route", layout: routeLayout,
 			paint: { "line-color": routeColor(token("--color-route")), "line-width": routeWidth(PLANNED_WIDTH.line, [2.5, 4]), "line-opacity": routeOpacity },
 		});
+		map.addImage("direction", directionImage(), { pixelRatio: 2 });
+		map.addLayer({
+			id: "route-direction", type: "symbol", source: "route",
+			layout: {
+				visibility: "none", "symbol-placement": "line", "symbol-spacing": 46, "icon-image": "direction", "icon-padding": 0,
+				"icon-allow-overlap": true, "icon-ignore-placement": true,
+			},
+			paint: { "icon-opacity": routeOpacity },
+		});
 		map.addLayer({
 			id: "preview-outline", type: "line", source: "preview", layout,
 			paint: { "line-color": "#ffffff", "line-width": lineWidth(...PLANNED_WIDTH.outline), "line-opacity": PREVIEW_OPACITY },
@@ -736,6 +764,10 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		}
 	}
 
+	/** The markers of places, also those that have been removed since they were last asked for. */
+	const pins = new Set();
+	/** Of the lines of the route, as long as they are wider. */
+	const usualWidths = {};
 	const setData = (source, data) => ready.then(() => map.getSource(source).setData(data));
 
 	/** The rendered lines next to the point. On a shared road there are several, the one with the highest order comes first. */
@@ -918,6 +950,14 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			}
 		}),
 		setRoute: (coordinates) => setData("route", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
+		/** Whether the route shows where it leads to. It is wider then, to have enough room for that. */
+		setDirection: (visible) => ready.then(() => {
+			map.setLayoutProperty("route-direction", "visibility", visible ? "visible" : "none");
+			for (const [layer, width] of [["route-outline", 13], ["route", 9]]) {
+				usualWidths[layer] ??= map.getPaintProperty(layer, "line-width");
+				map.setPaintProperty(layer, "line-width", visible ? width : usualWidths[layer]);
+			}
+		}),
 		/**
 		 * Shows the route in parts, each with its coordinates, whether it is faded and the level of its slope, which may be in
 		 * between two. A part may have a color of its own instead of a slope, and an outline in another color than white.
@@ -937,6 +977,32 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 			setData("original", collection(coordinates.length > 1 ? [line(coordinates)] : []));
 			pulseOriginal(pulsing && coordinates.length > 1);
 		},
+		/** A picture of the rain between these four corners, clockwise from the northwest, below all lines and names. Null removes it. */
+		setRain: (canvas, corners) => ready.then(() => {
+			const source = map.getSource("rain");
+			if (!canvas) {
+				if (source) {
+					map.removeLayer("rain");
+					map.removeSource("rain");
+				}
+				return;
+			}
+			if (!source) {
+				// not a canvas as source: with the 3D terrain the map would keep showing the old picture until it is moved
+				map.addSource("rain", { type: "image", coordinates: corners });
+				// with the 3D terrain only the beginning of a transition would be visible
+				map.addLayer({
+					id: "rain", type: "raster", source: "rain", paint: { "raster-fade-duration": 0, "raster-opacity-transition": { duration: 0 } },
+				}, "heatmap");
+			}
+			map.getSource("rain").updateImage({ image: canvas, coordinates: corners });
+		}),
+		/** From 0 to 1, as long as there is a picture of the rain. */
+		setRainOpacity: (opacity) => ready.then(() => {
+			if (map.getLayer("rain")) {
+				map.setPaintProperty("rain", "raster-opacity", opacity);
+			}
+		}),
 		setPreview: (coordinates) => setData("preview", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
 		/** The straight lines from a new waypoint to those before and after it, or only to the one before. */
 		setInsertion: (coordinates) => setData("insertion", collection(coordinates.length > 1 ? [line(coordinates)] : [])),
@@ -1091,8 +1157,20 @@ export function createMap(container, insets, { styleUrl, satelliteUrl, cycleRout
 		},
 		/** Whether a marker is held with the pointer. */
 		isMarkerHeld: () => hold.active,
+		/** Where waypoints and places are marked, without what only follows the pointer or the rider. */
+		pins() {
+			for (const marker of pins) {
+				if (!marker.getElement().isConnected) {
+					pins.delete(marker);
+				}
+			}
+			return [...pins].filter((marker) => !marker.getElement().matches(".marker--handle, .marker--position")).map((marker) => marker.getLngLat());
+		},
 		addMarker(element, lngLat, options = {}) {
 			const marker = new maplibregl.Marker({ element, ...options }).setLngLat(lngLat).addTo(map);
+			if (element.classList.contains("marker")) {
+				pins.add(marker);
+			}
 			if (options.draggable) {
 				makeHoldable(map, marker, insets, hold);
 			}
