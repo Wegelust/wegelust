@@ -25,6 +25,7 @@ Start, Tests, Aufbau und Pakete stehen in der [README](README.md#entwickeln), Ei
 
 - Kein Node.js und kein Build. Skripte sind ES-Module in `static/js`, die Import Map entsteht in `ImportMap.java`. Bibliotheken kommen als WebJar.
 - CSS nach BEM in `components.css`, Farben und Abstände als Tokens in `tokens.css`.
+- Die Startseite ohne Anmeldung ist von der Anwendung unabhängig, damit sie schnell lädt und ihre Dateien im Cache bleiben. Ihr CSS steht samt Tokens allein in `landing.css`, Änderungen an gemeinsamen Farben oder dem Logo dort nachziehen. Importiert `landing.js` ein weiteres Skript, gehört es in die Liste in `LandingPage.java`.
 - Die Content Security Policy erlaubt Skripte nur aus eigenen Dateien oder mit Nonce. Ein neuer fremder Dienst muss in `ContentSecurityPolicy.java`, in die Datenschutzerklärung und in `docs/DIENSTE.md`.
 - Die Oberfläche ist für den Desktop gemacht, kleine Bildschirme kommen später.
 

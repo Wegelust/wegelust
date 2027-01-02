@@ -100,6 +100,11 @@ export const loadRecording = (id) => request(`/api/recordings/${id}`);
 export const createTour = (tour) => send("POST", "/api/tours", tour);
 export const updateTour = (id, tour) => send("PUT", `/api/tours/${id}`, tour);
 export const updateSettings = (settings) => send("PUT", "/api/settings", settings);
+export const updateWeatherSettings = (enabled) => send("PUT", "/api/settings/weather", { enabled });
+/** When the rider is where, and what matters there. */
+export const loadRideAdvice = (body, signal) => send("POST", "/api/ride-advice", body, signal);
+/** The weather around a route, hour by hour. */
+export const loadWeatherArea = (body, signal) => send("POST", "/api/weather-area", body, signal);
 export const updateMapSettings = (settings) => send("PUT", "/api/settings/map", settings);
 /** Also arrives if the page is left right afterwards. */
 export const saveRemembered = (part, values) => request(`/api/remembered/${part}`, {

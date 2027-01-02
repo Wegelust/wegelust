@@ -85,7 +85,7 @@ function iconButton(icon, title, onClick) {
  * `onEmphasize` receives the remembered place that is hovered or else selected, or null when there is none any longer.
  * The elevation profile shows them as well, except those that were only found.
  */
-export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget, onEmphasize }) {
+export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget, onEmphasize, arrivalAt = () => null }) {
 	const groups = [...document.querySelectorAll("[data-pois]")].map((section) => ({
 		section,
 		name: section.dataset.pois,
@@ -202,6 +202,10 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		}
 		if (poi.openingHours) {
 			content.append(element("span", "", poi.openingHours));
+		}
+		const arrival = arrivalAt(poi.id);
+		if (arrival) {
+			content.append(element("span", "", arrival));
 		}
 		if (poi.website) {
 			const link = element("a", "poi-popup__link", poi.website.replace(/^https?:\/\/(www\.)?/i, "").split(/[/?#]/)[0]);

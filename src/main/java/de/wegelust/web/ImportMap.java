@@ -39,6 +39,13 @@ class ImportMap {
 		return imports;
 	}
 
+	/** Only for some scripts, for a page that needs no others. */
+	Map<String, String> imports(List<String> paths) {
+		Map<String, String> imports = new TreeMap<>();
+		paths.forEach(path -> imports.put(path, url(path)));
+		return imports;
+	}
+
 	private String url(String path) {
 		return Objects.requireNonNullElse(urls.getForLookupPath(path), path);
 	}

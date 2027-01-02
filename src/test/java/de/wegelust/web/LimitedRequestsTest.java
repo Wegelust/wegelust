@@ -51,6 +51,8 @@ class LimitedRequestsTest {
 		POST | /api/pois/area        | {"west": 8, "south": 49, "east": 9, "north": 50, "center": [8, 49], "types": ["HOTEL"]}
 		POST | /api/places           | {"text": "Karlsruhe", "lon": 8, "lat": 49, "zoom": 10}
 		GET  | /api/places/frequent  | {}
+		POST | /api/ride-advice      | {"ride": {"coordinates": [[8, 49], [8, 49.1]], "speed": 20, "days": []}, "stops": [], "places": []}
+		POST | /api/weather-area     | {"coordinates": [[8, 49], [8, 49.1]], "speed": 20, "days": []}
 		""")
 	void tellWhenThereIsTooMuchToDo(String method, String path, String body) throws Exception {
 		when(limit.run(any(), any(), any())).thenThrow(new TooBusyException("Gerade nicht."));

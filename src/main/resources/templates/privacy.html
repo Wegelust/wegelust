@@ -91,7 +91,13 @@
 			<li th:if="${satellite}"><a href="https://www.esri.com/en-us/privacy/privacy-statements/privacy-statement">Esri</a> (Environmental Systems Research Institute, Inc., USA): nur wenn du „Satellit“ auswählst. Esri gibt an, nach dem EU-U.S. Data Privacy Framework zertifiziert zu sein.</li>
 		</ul>
 		<p>Rechtsgrundlage ist das berechtigte Interesse, eine Karte zu zeigen, ohne die Wegelust nicht benutzbar wäre (Art. 6 Abs. 1 Buchst. f DSGVO). Die Dienste sind für ihre Verarbeitung selbst verantwortlich. Dabei können Daten in Länder außerhalb der EU gelangen, vor allem in die USA, wo zum Beispiel Cloudflare seinen Sitz hat.</p>
-		<p>Routen, Adressen und Orte entlang der Strecke sucht Wegelust auf dem eigenen Server. Dafür verlässt keine Position den Server.</p>
+		<p>Routen, Adressen und Orte entlang der Strecke sucht Wegelust auf dem eigenen Server. Dafür verlässt keine Position den Server.<th:block th:if="${weather}"> Die einzige Ausnahme ist das Wetter.</th:block></p>
+	</section>
+	<section class="prose" th:if="${weather}">
+		<h2>Wetter entlang der Strecke</h2>
+		<p>Planst du eine Route oder siehst du eine geplante Tour an, fragt der Server von Wegelust die Vorhersage bei <a href="https://open-meteo.com/en/terms">Open-Meteo</a> (Schweiz) ab. Dafür überträgt er grobe Orte entlang der Strecke, in einem Raster von etwa 11 × 7 km. Öffnest du die Wetteransicht, kommen die Felder ringsum dazu. Deine IP-Adresse, dein Name, die genaue Strecke und deine Abfahrt gehen nicht mit. Open-Meteo sieht nur den Server von Wegelust und löscht seine Protokolle nach 90 Tagen.</p>
+		<p>Wegelust behält die Vorhersagen eine Stunde im Arbeitsspeicher, ohne zu vermerken, wer sie gebraucht hat. Die Abfahrt wird nicht gespeichert.</p>
+		<p>Unter „Einstellungen“ kannst du das Wetter ausschalten. Dann wird für dich nichts mehr abgefragt. Rechtsgrundlage ist die Bereitstellung der Funktionen, die du benutzt (Art. 6 Abs. 1 Buchst. b DSGVO).</p>
 	</section>
 	<section class="prose">
 		<h2>Wo die Daten liegen</h2>

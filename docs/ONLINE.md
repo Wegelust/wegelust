@@ -101,7 +101,7 @@ Jeder kann Wegelust mit fertigen Touren ausprobieren, über den Knopf „Demo au
 - Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
 - Rechnet gerade eine Suche des Testnutzers, bricht sie ab, sobald jemand mit eigenem Konto sucht. Eine Meldung erklärt das.
 - Beim Planen gelten die zwei gleichzeitigen Berechnungen pro Sitzung. Alle Sitzungen zusammen belegen höchstens die Hälfte der Threads für BRouter, auch wenn sie eine Fahrt oder einen Import nachplanen, und haben höchstens 30 offene Berechnungen.
-- Die Suche nach POIs, Übernachtungen und Adressen teilen sich alle Sitzungen des Testnutzers: Zwei solche Anfragen laufen gleichzeitig, höchstens 14 warten. Dazu kommen höchstens 300 Suchen nach Adressen pro Minute.
+- Die Suche nach POIs, Übernachtungen und Adressen sowie Hinweise und Wetter zur Fahrt teilen sich alle Sitzungen des Testnutzers: Zwei solche Anfragen laufen gleichzeitig, höchstens 14 warten. Dazu kommen höchstens 300 Suchen nach Adressen pro Minute.
 
 ### Demodaten
 

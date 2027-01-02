@@ -51,4 +51,13 @@ public class SettingsRepository {
 			.param("mapStyle", settings.mapStyle().name())
 			.update();
 	}
+
+	/** Whether rough places along the routes of the user may be sent to the provider of the weather. */
+	public boolean isWeatherWanted(long userId) {
+		return jdbc.sql("select weather from settings where user_id = :userId").param("userId", userId).query(Boolean.class).single();
+	}
+
+	public void updateWeather(long userId, boolean wanted) {
+		jdbc.sql("update settings set weather = :weather where user_id = :userId").param("userId", userId).param("weather", wanted).update();
+	}
 }

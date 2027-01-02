@@ -8,13 +8,18 @@ Wegelust ist ein Routenplaner fürs Fahrrad, von der Feierabendrunde mit dem Ren
 
 | „Neues entdecken“ sucht passende Runden ab dem Startpunkt | Route planen, mit Verpflegung entlang der Strecke |
 |---|---|
-| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/neues-entdecken.webp) | ![Geplanter Rundkurs auf der Karte, mit Bäckereien, Hütten und Trinkwasser an der Route und dem Höhenprofil](docs/images/planen.webp) |
+| ![Karte mit bunten Linien, die sich vom Startpunkt aus zeichnen, während Runden berechnet werden](docs/images/neues-entdecken.webp) | ![Geplanter Rundkurs auf der Karte, mit Verpflegung an der Route, Hinweisen für unterwegs und dem Höhenprofil](docs/images/planen.webp) |
+
+**Wetter entlang der Strecke, für die Zeit, zu der du dort bist**
+
+![Karte mit Regen und Windpfeilen an der Route, darunter der Verlauf von Licht, Wind und Regen](src/main/resources/static/images/wetter.webp)
 
 ## Was Wegelust kann
 
 - **Route planen:** von A nach B oder als Rundkurs, für Rennrad, Gravelbike und MTB. Beim MTB lässt sich wählen, wie schwer die Trails sein dürfen.
 - **Neues entdecken:** Du gibst Länge und Höhenmeter vor und wie viel neu sein soll, Wegelust schlägt passende Runden vor. Auch für eine fertige Route oder einen Abschnitt davon gibt es andere Wege.
 - **Verpflegung finden:** Bäckereien, Supermärkte, Cafés, Trinkwasser, Hütten und mehr entlang der Route, mit einem Klick Teil der Strecke.
+- **Wetter und Ankunft:** Du sagst, wann du losfährst. Wegelust zeigt Regen, Wind und Tageslicht für jeden Ort zu der Zeit, zu der du dort bist, und warnt, wenn die Bäckerei dann schon zu hat.
 - **Mehrere Tage unterwegs:** Etappen nach Länge und Höhenmetern pro Tag, mit Übernachtungen und Ruhetagen.
 - **Fahrten sammeln:** Die Heatmap zeigt, wo du schon warst, Bilder erscheinen an ihrem Ort auf der Karte. „Deine Erfolge“ macht aus deinen Fahrten ein Bergpanorama.
 - **Teilen:** Touren und Fahrten per öffentlichem Link, der sich jederzeit beenden lässt. Start und Ziel bleiben verborgen, solange du sie nicht zeigst.
@@ -83,6 +88,7 @@ Der Code liegt in `src/main/java/de/wegelust`, ein Paket pro Thema:
 |---|---|
 | `routing`, `surface`, `trail` | Routen über BRouter, Untergrund, MTB-Trails |
 | `suggestion`, `trip`, `supply`, `search` | Runden und andere Wege, Mehrtagestouren, Verpflegungsstopps, Warteschlange für lange Berechnungen |
+| `departure`, `holiday`, `weather`, `advice` | Ankunftszeiten und Tageslicht, Feiertage, Vorhersage, Hinweise für unterwegs |
 | `poi`, `region`, `geocoding`, `habit` | Verpflegung und Übernachtungen, Import der Regionen, Ortssuche, Zuhause und häufige Orte |
 | `tour`, `recording`, `track`, `picture`, `share` | Geplante Touren, gefahrene Strecken, ihre Linien, Bilder, öffentliche Links |
 | `importing`, `export`, `gpx`, `fit`, `garmin` | Import und Export, Dateiformate, Garmin Connect |
@@ -107,7 +113,7 @@ Templates, Skripte, Styles und Migrationen liegen in `src/main/resources`, die A
 
 ## Daten und Datenschutz
 
-Routen berechnet und Orte sucht Wegelust selbst, dafür verlässt keine Position und kein Suchtext den Rechner, auf dem es läuft. Nur die Karte lädt der Browser von fremden Diensten. Diese sehen die IP-Adresse und den Kartenausschnitt.
+Routen berechnet und Orte sucht Wegelust selbst, dafür verlässt keine Position und kein Suchtext den Rechner, auf dem es läuft. Die Karte lädt der Browser von fremden Diensten. Diese sehen die IP-Adresse und den Kartenausschnitt. Für das Wetter fragt der Server Open-Meteo nach groben Orten entlang der Route, das lässt sich ausschalten.
 
 Karte, Wege und Orte stammen aus [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Alle Dienste und ihre Bedingungen stehen in [docs/DIENSTE.md](docs/DIENSTE.md).
 

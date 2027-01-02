@@ -208,6 +208,8 @@
 		<a class="button tour-head__edit" th:if="${tour.mode.name() != 'IMPORTED' and !(tour.mode.name() == 'MULTI_DAY' and user.isDemo())}" th:href="@{/touren/{id}/bearbeiten(id=${tour.id})}">Bearbeiten</a>
 		<p class="hint" th:if="${tour.mode.name() == 'MULTI_DAY' and user.isDemo()}">Mehrtagestouren planst und bearbeitest du mit einem eigenen Konto.</p>
 	</header>
+	<!--/* the script moves the departure and what is good to know from the planner to here */-->
+	<div class="tour-ride" id="tour-ride" th:data-speed="${speed}"></div>
 	<section class="group" th:if="${#lists.size(tour.days) > 1}" aria-labelledby="days-title">
 		<h3 class="group__title" id="days-title" th:with="total=${tour.days[tour.days.size() - 1].number}, rest=${total - tour.days.size()}"><svg th:replace="~{fragments/icons :: section('days')}"></svg><span th:text="${total + ' Tage' + (rest == 0 ? '' : ', davon ' + rest + (rest == 1 ? ' Ruhetag' : ' Ruhetage'))}"></span></h3>
 		<ol class="places">
@@ -218,6 +220,8 @@
 					<span class="place__name" th:text="${'Tag ' + day.number}"></span>
 					<span class="place__detail" th:text="${@format.ascent(day.ascentMeters)}"></span>
 					<span class="place__position" th:text="${@format.kilometers(day.distanceMeters())}"></span>
+					<!--/* filled by the script */-->
+					<span class="place__time" data-day-time></span>
 				</button>
 				<p class="places__night" th:if="${day.nights > 0}"
 				   th:text="${nights[position.index] + (day.nights > 1 ? ', ' + day.nights + ' Nächte' : '')}"></p>

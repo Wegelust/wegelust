@@ -40,6 +40,7 @@ class LegalController {
 	String privacy(Model model) {
 		model.addAttribute("cycleRoutes", properties.map().cycleRoutesEnabled());
 		model.addAttribute("satellite", satellite.url().isPresent());
+		model.addAttribute("weather", properties.weather().enabled());
 		model.addAttribute("demo", demo.isAvailable());
 		model.addAttribute("garmin", garmin.isAvailable());
 		return "privacy";

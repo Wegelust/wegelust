@@ -3,6 +3,7 @@ import { createCrown } from "./crown.js";
 import { formatAscent, formatGradient, formatMeters } from "./format.js";
 import { layOutMountains, SCENE } from "./mountains.js";
 import { remember, remembered } from "./remembered.js";
+import { createRider } from "./rider.js";
 
 const integer = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const kilometers = (meters) => `${integer.format(meters / 1000)} km`;
@@ -46,26 +47,6 @@ function ease(time) {
 		}
 	}
 	return 3 * low * low * (1 - low) + low ** 3;
-}
-
-/** The heart of the logo with a crown, on two wheels. Each needs its own mask, a hidden one would hide the others. */
-function createRider(id) {
-	const rider = document.createElement("div");
-	rider.className = "achievements-scene__rider";
-	rider.innerHTML = `<svg viewBox="0 -24 64 82" aria-hidden="true">
-		<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="-10" y="-40" width="90" height="110">
-			<path d="M-10-40H80V70H-10z" fill="#fff"/><circle cx="12" cy="47.5" r="13.5"/><circle cx="52" cy="47.5" r="13.5"/>
-		</mask></defs>
-		<g mask="url(#${id})"><g transform="rotate(12 32 40)">
-			<path d="M32 55C16 43 9 35 9 23 9 8 27 5 32 17 37 5 55 8 55 23 55 35 48 43 32 55z" fill="var(--color-route)"/>
-			<g class="achievements-scene__crown" fill="var(--color-logo-heart)">
-				<path d="M18 5 14-13 25-5 32-19 39-5 50-13 46 5z" stroke="var(--color-logo-heart)" stroke-width="2.5" stroke-linejoin="round"/>
-				<circle cx="13" cy="-15" r="3.2"/><circle cx="32" cy="-20" r="3.2"/><circle cx="51" cy="-15" r="3.2"/>
-			</g>
-		</g></g>
-		<g fill="none" stroke="var(--color-sign-dark)" stroke-width="5"><circle cx="12" cy="47.5" r="8"/><circle cx="52" cy="47.5" r="8"/></g>
-	</svg>`;
-	return rider;
 }
 
 function drawMountains(scene, mountains, riderId) {
@@ -214,7 +195,7 @@ export function setupAchievements(tours, background) {
 	}
 
 	function placeIn(scene) {
-		const rider = scene.querySelector(".achievements-scene__rider");
+		const rider = scene.querySelector(".rider");
 		if (!rider) {
 			return 0;
 		}
@@ -230,7 +211,7 @@ export function setupAchievements(tours, background) {
 		const right = toY(x + wheel);
 		const angle = Math.atan2(right - left, 2 * wheel);
 		rider.style.transform = `translate(${x - width / 2}px, ${(left + right) / 2 - width * 82 / 64}px) rotate(${angle}rad) scaleX(${way})`;
-		rider.querySelector(".achievements-scene__crown").setAttribute("transform", crown.transform());
+		rider.querySelector(".rider__crown").setAttribute("transform", crown.transform());
 		return angle * way;
 	}
 
@@ -267,7 +248,7 @@ export function setupAchievements(tours, background) {
 		speed += (goal - speed) * Math.min(seconds * 2.5, 1);
 		position += way * Math.max(speed, 25) * seconds;
 		const scene = shown > 0 ? pageScene : box.querySelector(".achievements-scene");
-		const riderWidth = scene.querySelector(".achievements-scene__rider").offsetWidth / scene.clientWidth * SCENE.width;
+		const riderWidth = scene.querySelector(".rider").offsetWidth / scene.clientWidth * SCENE.width;
 		crown.move(seconds, -angle, speed / riderWidth);
 		const [start, end] = mountains[on].range;
 		if (way > 0 ? position > end : position < start) {
@@ -389,7 +370,7 @@ export function setupAchievements(tours, background) {
 				page.querySelector(selector).style.opacity = section(shown, from, to);
 			});
 		labels.style.opacity = section(shown, 0.8, 1);
-		const boxRider = box?.querySelector(".achievements-scene__rider");
+		const boxRider = box?.querySelector(".rider");
 		if (boxRider) {
 			boxRider.style.opacity = 1 - section(shown, 0, 0.1);
 		}

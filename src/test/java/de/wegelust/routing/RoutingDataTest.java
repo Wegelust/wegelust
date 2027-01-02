@@ -43,6 +43,6 @@ class RoutingDataTest {
 
 	private static RoutingData data(Path directory) {
 		return new RoutingData(new WegelustProperties(null, null, null,
-			new WegelustProperties.Brouter(null, directory, 1), null, null, null, null, null, null, null, null));
+			new WegelustProperties.Brouter(null, directory, 1), null, null, null, null, null, null, null, null, null));
 	}
 }

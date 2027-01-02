@@ -22,6 +22,8 @@ fetch /impressum impressum.html
 fetch /datenschutz datenschutz.html
 
 files="$(cat "$next"/*.html | grep -oE '(href|src)="/[^"]+\.(css|svg|ico|png|webp|jpg)"' | cut -d'"' -f2 | sort -u)"
+# the same pictures in other sizes
+files="$files $(cat "$next"/*.html | { grep -oE 'srcset="[^"]+"' || true; } | { grep -oE '/[^" ,]+\.(png|webp|jpg)' || true; } | sort -u)"
 for file in $files; do
   fetch "$file" "${file#/}"
 done

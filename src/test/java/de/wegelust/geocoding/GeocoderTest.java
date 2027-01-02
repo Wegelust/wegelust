@@ -41,7 +41,7 @@ class GeocoderTest {
 		server.start();
 		search = new Geocoder(new PhotonClient(new WegelustProperties(null, null, null, null,
 			new WegelustProperties.Geocoding(URI.create("http://localhost:" + server.getAddress().getPort()), Path.of("none")),
-			null, null, null, null, null, null, null), JsonMapper.shared()));
+			null, null, null, null, null, null, null, null), JsonMapper.shared()));
 	}
 
 	@AfterEach
@@ -141,6 +141,14 @@ class GeocoderTest {
 
 		assertThat(search.findAddress(new Coordinate(8.4201, 49.0001))).get().extracting(Address::text).isEqualTo("Waldweg, Karlsruhe");
 		assertThat(queries).hasSize(2).last().asString().contains("layer=street");
+	}
+
+	@Test
+	void tellsTheRegionOfAPlace() {
+		respond(hit(7.75, 48.58, "\"type\": \"street\", \"name\": \"Quai\", \"city\": \"Straßburg\", \"county\": \"Unterelsass\", \"state\": \"Groß-Osten\", \"countrycode\": \"FR\""));
+
+		assertThat(search.findRegion(new Coordinate(7.7501, 48.5801)))
+			.contains(new AdministrativeRegion("FR", "Groß-Osten", "Unterelsass", "Straßburg"));
 	}
 
 	@Test

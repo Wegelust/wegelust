@@ -6,7 +6,7 @@
 	  th:data-cycle-routes-url="${map.cycleRoutesEnabled ? map.cycleRoutesUrl : null}" th:data-terrain-url="${map.terrainUrl}"
 	  th:data-longitude="${map.longitude}"
 	  th:data-latitude="${map.latitude}" th:data-zoom="${map.zoom}"
-	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}" th:data-shares="${hasShares}"
+	  th:data-scrolling="${mapSettings.scrolling}" th:data-map-style="${mapSettings.mapStyle}" th:data-remembered="${remembered}" th:data-user="${user.id}" th:data-demo="${user.isDemo()}" th:data-shares="${hasShares}" th:data-weather="${weatherAvailable and weatherWanted}"
 	  th:data-search-area="${searchNames}">
 <div class="planner__map" id="map"></div>
 
@@ -32,6 +32,7 @@
 </ul>
 
 <p class="map-loading" id="tours-loading" role="status" hidden>Strecken werden geladen …</p>
+<p class="map-loading map-loading--top" id="weather-loading" role="status" hidden></p>
 
 <div class="route-history" id="history" role="group" aria-label="Änderungen an der Route" hidden>
 	<button class="route-history__button" type="button" id="undo" disabled>
@@ -285,7 +286,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	<a class="forward" th:href="@{/einstellungen/touren}" th:attrappend="aria-current=${view == 'tour-settings' ? 'page' : null}">
 		<svg class="forward__icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 6h7M14 6h3M3 14h3M10 14h7"/><circle cx="12" cy="6" r="2"/><circle cx="8" cy="14" r="2"/></svg>
 		<span class="group__title">Touren</span>
-		<span class="hint">Zuhause, Pausen, Tempo</span>
+		<span class="hint">Zuhause, Pausen, Tempo, Wetter</span>
 		<span class="forward__state" id="preferences-state" th:classappend="${settings.equals(defaults) ? '' : 'is-changed'}"
 			  th:text="${settings.equals(defaults) ? 'Standard' : 'Angepasst'}"></span>
 	</a>
@@ -403,6 +404,14 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 		</details>
 	</div>
 	<div id="preferences-groups" th:classappend="${user.isDemo() ? '' : 'preferences--below'}">
+		<details class="group disclosure" th:if="${weatherAvailable}">
+			<summary class="group__title group__bar">Wetter <span class="hint disclosure__value" id="weather-value" th:text="${weatherWanted ? 'An' : 'Aus'}"></span></summary>
+			<div class="preferences">
+				<label class="measure"><span class="measure__label">Vorhersage für deine Routen</span><input class="toggle__input" type="checkbox" role="switch" id="weather-switch" autocomplete="off" th:checked="${weatherWanted}" aria-describedby="weather-hint"></label>
+				<p class="hint" id="weather-hint">Dafür fragt Wegelust bei <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> das Wetter an deinen Routen ab. Übertragen werden nur grobe Orte, auf etwa 11 × 7 km genau. Deinen Namen, deine IP-Adresse und deine Abfahrt erfährt Open-Meteo nicht. Ankunftszeiten, Öffnungszeiten und Tageslicht gibt es auch ohne.</p>
+				<p class="message message--error" id="weather-error" role="alert" hidden></p>
+			</div>
+		</details>
 		<details class="group disclosure">
 			<summary class="group__title group__bar">Pausen <span class="hint disclosure__value"></span></summary>
 			<form class="preferences" data-summary="ab {pauseMinutes} min">
@@ -527,6 +536,22 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<li>Laufwerk auswerfen und Kabel abziehen. Die Tour steht danach auf dem Gerät unter Navigation → Strecken.</li>
 		</ol>
 		<p class="hint">Der Browser muss auf das Laufwerk schreiben können, zum Beispiel Chrome. Andere laden die Datei herunter, sie gehört auf dem Gerät in den Ordner Garmin/NewFiles.</p>
+	</details>
+	<details class="group disclosure" id="help-ride">
+		<summary class="group__title group__bar" th:text="${weatherAvailable ? 'Abfahrt und Wetter' : 'Abfahrt und Ankunft'}"></summary>
+		<p>Aus Abfahrt und Tempo berechnet Wegelust, wann du wo bist. Danach richten sich <th:block th:if="${weatherAvailable}">Wetter, </th:block>Öffnungszeiten und Tageslicht.</p>
+		<h3 class="field__label">Ankunftszeiten</h3>
+		<p>Pausen zählen nicht mit, auch Gegenwind ändert nichts. Bei Mehrtagestouren startest du jeden Tag zur selben Uhrzeit. Die Abfahrt wird nicht gespeichert.</p>
+		<h3 class="field__label">Gut zu wissen</h3>
+		<p>Hinweise gibt es, wenn ein Ort bei deiner Ankunft geschlossen ist, du spät an der Übernachtung bist oder Licht brauchst.<th:block th:if="${weatherAvailable}"> Beim Wetter gibt es sie bei Gewitter, ab 1 mm Regen pro Stunde, ab 50 km/h in Böen und ab UV-Index 6.</th:block></p>
+		<h3 class="field__label">Öffnungszeiten</h3>
+		<p>Sie stammen aus OpenStreetMap und können veraltet sein. Fehlt ein Hinweis, heißt das nicht, dass offen ist. Ist es nicht bekannt, steht das am Ort auf der Karte.</p>
+		<th:block th:if="${weatherAvailable}">
+			<h3 class="field__label">Vorhersage</h3>
+			<p>Sie reicht etwa 7 Tage. Ab dem vierten Tag im Voraus steht „Tendenz“ dabei. Im Gebirge kann das Wetter örtlich stark abweichen.</p>
+			<h3 class="field__label">Wind</h3>
+			<p>Die Werte gelten für freies Gelände, im Wald und im Tal ist er meist schwächer. Im Windsymbol bist du die Spitze, der Pfeil ist der Wind.</p>
+		</th:block>
 	</details>
 	<details class="group disclosure" id="coverage">
 		<summary class="group__title group__bar">Verfügbare Gebiete</summary>
@@ -655,6 +680,17 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 	</form>
 
 	<div class="options">
+		<!--/* Both are moved to the tour that is looked at. Without a route the departure already can be entered. */-->
+		<div id="planner-departure">
+			<div class="departure" id="departure" role="group" aria-labelledby="departure-title" th:data-departure="${departure}">
+				<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.8v3M13 2.8v3"/></svg>
+				<span id="departure-title" title="Für die Ankunftszeiten, Pausen zählen nicht">Abfahrt</span>
+				<span class="departure__weekday" id="departure-weekday" aria-hidden="true"></span>
+				<input class="field__input departure__input" id="departure-date" type="date" th:min="${departureDays.first}" th:max="${departureDays.last}" required autocomplete="off" aria-label="Tag der Abfahrt" aria-describedby="departure-hint">
+				<input class="field__input departure__input" id="departure-time" type="time" required autocomplete="off" aria-label="Uhrzeit der Abfahrt" aria-describedby="departure-hint">
+				<span class="visually-hidden" id="departure-hint">Für die Ankunftszeiten, Pausen zählen nicht. Die Abfahrt wird nicht gespeichert.</span>
+			</div>
+		</div>
 		<details class="option" id="supply" name="option">
 			<summary class="option__head"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3v14M3.8 3v4.2a2.2 2.2 0 0 0 4.4 0V3M14 17v-6M14 11c-2 0-2.6-2-2.6-4S12.5 3 14 3z"/></svg>Verpflegung<input class="toggle__input" type="checkbox" role="switch" id="supply-switch" aria-label="Verpflegung"></summary>
 			<!--/* the button appears when something was found, so it is last and the choices do not move */-->
@@ -822,6 +858,19 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 				<p class="hint">Für jede Nacht gibt es mindestens eine Alternative im Umkreis von 5 km.</p>
 			</fieldset>
 		</details>
+	</div>
+
+	<div id="planner-advice">
+		<!--/* filled by the script */-->
+		<section class="group ride-advice" id="ride-advice" aria-labelledby="ride-advice-title" hidden>
+			<h2 class="group__title" id="ride-advice-title">Gut zu wissen</h2>
+			<ul class="ride-advice__list" id="ride-advice-list"></ul>
+			<button class="button button--quiet ride-advice__more" type="button" id="ride-advice-more" aria-controls="ride-advice-list" aria-expanded="false" hidden></button>
+			<p class="ride-advice__note" id="ride-advice-note" role="status" hidden></p>
+			<p class="ride-advice__status" id="ride-advice-status" role="status"></p>
+			<button class="button button--quiet ride-advice__more" type="button" id="ride-advice-retry" hidden>Nochmal versuchen</button>
+			<p class="weather-source" id="ride-advice-source" hidden></p>
+		</section>
 	</div>
 
 	<!--/* one kind of place on the visible part of the map */-->
@@ -1073,7 +1122,7 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 <section class="profile" id="profile" aria-label="Strecke" hidden>
 	<!--/* only while a route is planned */-->
 	<header class="profile__head" id="route-figures" hidden>
-		<dl class="route-figures" aria-live="polite">
+		<dl class="route-figures" id="route-numbers" aria-live="polite">
 			<div class="route-figures__item" title="Länge"><dt><svg th:replace="~{fragments/icons :: section('distance')}"></svg><span class="visually-hidden">Länge</span></dt><dd id="distance"></dd></div>
 			<div class="route-figures__item" title="Höhenmeter bergauf"><dt><svg th:replace="~{fragments/icons :: section('ascent')}"></svg><span class="visually-hidden">Höhenmeter</span></dt><dd id="ascent"></dd></div>
 			<div class="route-figures__item" title="Dauer">
@@ -1093,8 +1142,28 @@ uvx komootgpx@1.6.2 -l | tee komoot/touren.txt</code></pre>
 			<li>ab 6 %</li>
 			<li>ab 10 %</li>
 		</ul>
+		<div class="profile__views" id="profile-views" hidden>
+			<button class="button button--outline profile__play" type="button" id="weather-play" aria-label="Fahrt abspielen" hidden></button>
+			<fieldset class="switch" id="profile-view">
+				<legend class="visually-hidden">Ansicht von Karte und Profil</legend>
+				<div class="switch__options">
+					<label class="switch__option"><input type="radio" name="profile-view" value="slope" checked autocomplete="off"><span>Steigung</span></label>
+					<label class="switch__option"><input type="radio" name="profile-view" value="weather" autocomplete="off"><span>Wetter</span></label>
+				</div>
+			</fieldset>
+		</div>
 	</header>
 	<div class="profile__content"></div>
+	<!--/* filled by the script, covers the chart and everything below it */-->
+	<div class="weather-profile" id="weather-profile" hidden>
+		<div class="weather-profile__chart" id="weather-chart"></div>
+		<div class="weather-profile__foot">
+			<p class="weather-profile__legend">Zahlen beim Wind: Böen in km/h</p>
+			<p class="weather-profile__note" id="weather-note" role="status"></p>
+			<button class="weather-profile__retry" type="button" id="weather-retry" hidden>Nochmal versuchen</button>
+			<p class="weather-source" id="weather-source"></p>
+		</div>
+	</div>
 	<footer class="profile__foot" id="route-ways" hidden>
 		<!--/* filled by the script */-->
 		<section class="surfaces surfaces--line" id="surfaces" aria-labelledby="surfaces-title" hidden>

@@ -1,6 +1,8 @@
 package de.wegelust.web;
 
 import de.wegelust.WegelustProperties;
+import de.wegelust.advice.RideAdvice;
+import de.wegelust.departure.DepartureTime;
 import de.wegelust.garmin.GarminService;
 import de.wegelust.geocoding.Geocoder;
 import de.wegelust.map.SatelliteImages;
@@ -16,6 +18,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.ui.Model;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,10 +39,12 @@ class MapPage {
 	private final Geocoder places;
 	private final SearchRegions searchRegions;
 	private final ShareRepository shares;
+	private final RideAdvice advice;
 
 	MapPage(WegelustProperties properties, SettingsRepository settings, RememberedRepository remembered, JsonMapper mapper,
 			ImportMap importMap, Version version, SatelliteImages satellite, GarminService garmin,
-			ServiceNotices serviceNotices, Geocoder places, SearchRegions searchRegions, ShareRepository shares) {
+			ServiceNotices serviceNotices, Geocoder places, SearchRegions searchRegions, ShareRepository shares,
+			RideAdvice advice) {
 		this.properties = properties;
 		this.settings = settings;
 		this.remembered = remembered;
@@ -52,6 +57,7 @@ class MapPage {
 		this.places = places;
 		this.searchRegions = searchRegions;
 		this.shares = shares;
+		this.advice = advice;
 	}
 
 	/** Returns the name of the template. */
@@ -74,6 +80,12 @@ class MapPage {
 		model.addAttribute("defaults", Settings.DEFAULTS);
 		model.addAttribute("mapSettings", settings.getMap(user.id()));
 		model.addAttribute("mapDefaults", MapSettings.DEFAULTS);
+		model.addAttribute("weatherAvailable", properties.weather().enabled());
+		boolean weatherWanted = settings.isWeatherWanted(user.id());
+		model.addAttribute("weatherWanted", weatherWanted);
+		ZonedDateTime now = ZonedDateTime.now(properties.timeZone());
+		model.addAttribute("departure", DepartureTime.of(null, now.toLocalDateTime()));
+		model.addAttribute("departureDays", advice.departureDays(now, weatherWanted));
 		model.addAttribute("remembered", mapper.writeValueAsString(remembered.get(user.id())));
 		model.addAttribute("version", version);
 		model.addAttribute("importMap", importMap.imports());

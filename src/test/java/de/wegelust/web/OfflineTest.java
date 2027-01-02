@@ -31,10 +31,10 @@ class OfflineTest {
 	@Test
 	void theLandingPageOffersNothingThatNeedsTheApp() throws Exception {
 		double visits = metrics.counter("wegelust.usage.visits").count();
-		assertThat(page("/offline/startseite")).contains("Die Wege gehören allen", "gerade nicht erreichbar")
-			.doesNotContain("<form", "_csrf", "Demo ausprobieren");
+		assertThat(page("/offline/startseite")).contains("Die Wege gehören allen", "gerade nicht erreichbar", "Wissen, was unterwegs kommt")
+			.doesNotContain("<form", "_csrf", "Demo ausprobieren", "<script");
 		assertThat(metrics.counter("wegelust.usage.visits").count()).isEqualTo(visits);
-		assertThat(page("/")).contains("Demo ausprobieren").doesNotContain("gerade nicht erreichbar");
+		assertThat(page("/")).contains("Demo ausprobieren", "Wissen, was unterwegs kommt", "/js/landing").doesNotContain("gerade nicht erreichbar");
 	}
 
 	@Test
