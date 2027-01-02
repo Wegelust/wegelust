@@ -107,7 +107,7 @@ scripts/build-search-data.sh
 docker compose up -d photon
 ```
 
-Die Datenbank von Wegelust muss dabei laufen, denn dort stehen die Regionen. Wie lange es dauert, hängt von ihnen ab: Für Deutschland, Österreich, die Schweiz und das Elsass sind es etwa eine Stunde und vorübergehend bis zu 25 GB, danach bleiben 11 GB in `data/photon`. Geladen werden immer ganze Länder, auch für eine kleine Region. Ohne diese Daten sagt das Suchfeld, dass die Suche nicht erreichbar ist. Alles andere funktioniert.
+Die Datenbank von Wegelust muss dabei laufen, denn dort stehen die Regionen. Wie lange es dauert, hängt von ihnen ab: Für Deutschland, Österreich, die Schweiz und das Elsass sind es etwa eine Stunde und vorübergehend bis zu 25 GB, danach bleiben 11 GB in `data/photon`. Geladen werden immer ganze Länder, auch für eine kleine Region. Ohne diese Daten sagt das Suchfeld, dass die Suche nicht erreichbar ist. Außerdem weiß Wegelust dann nicht, in welchem Land oder Bundesland ein Ort liegt und wann dort Feiertag ist. Viele Öffnungszeiten bei der Ankunft sind dann unbekannt. Alles andere funktioniert.
 
 Die Daten werden nicht von selbst neuer, das Skript soll einmal im Monat laufen. Läuft Photon auf diesem Rechner, startet das Skript es danach neu. Die vorige Datenbank löscht es. Wie sie auf den Server kommen, steht in [ONLINE.md](ONLINE.md#daten-für-die-suche-nach-orten). Sind sie älter als zwei Monate oder fehlt ihnen eine Region, erscheint in der Verwaltung ein Hinweis.
 

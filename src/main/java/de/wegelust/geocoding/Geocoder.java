@@ -41,6 +41,8 @@ public class Geocoder {
 
 	private static final double HOUSE_KILOMETERS = 0.1;
 	private static final double STREET_KILOMETERS = 0.3;
+	/** Camp sites can be far away from the next street. */
+	private static final double REGION_KILOMETERS = 5;
 
 	/** Nobody rides to the middle of a whole state. */
 	private static final Set<String> TOO_LARGE = Set.of("county", "state", "country");
@@ -109,6 +111,16 @@ public class Geocoder {
 		return photon.findNear(position.lon(), position.lat(), "street", STREET_KILOMETERS, 1).stream()
 			.map(hit -> toPlace(hit, Set.of())).filter(Objects::nonNull).findFirst()
 			.map(street -> new Address(street.label(), street));
+	}
+
+	/**
+	 * The state and the country of this position, empty if there is no street around.
+	 *
+	 * @throws GeocodingException if that is not possible at the moment
+	 */
+	public Optional<AdministrativeRegion> findRegion(Coordinate position) {
+		return photon.findNear(position.lon(), position.lat(), "street", REGION_KILOMETERS, 1).stream().findFirst()
+			.map(hit -> new AdministrativeRegion(hit.countryCode(), hit.state(), hit.county(), hit.city()));
 	}
 
 	/** When the data was taken from OpenStreetMap, empty if that is not known. */

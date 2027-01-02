@@ -144,6 +144,14 @@ class GeocoderTest {
 	}
 
 	@Test
+	void tellsTheRegionOfAPlace() {
+		respond(hit(7.75, 48.58, "\"type\": \"street\", \"name\": \"Quai\", \"city\": \"Straßburg\", \"county\": \"Unterelsass\", \"state\": \"Groß-Osten\", \"countrycode\": \"FR\""));
+
+		assertThat(search.findRegion(new Coordinate(7.7501, 48.5801)))
+			.contains(new AdministrativeRegion("FR", "Groß-Osten", "Unterelsass", "Straßburg"));
+	}
+
+	@Test
 	void readsCoordinates() {
 		for (String text : List.of("49.4797, 8.4699", "49.4797 8.4699", "49,4797; 8,4699", "49,4797, 8,4699", " 49.4797° N, 8.4699° E ", "49.4797,8.4699")) {
 			assertThat(search.search(text, KARLSRUHE)).as(text)
