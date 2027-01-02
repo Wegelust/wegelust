@@ -6053,7 +6053,7 @@ button.line-label {
 	--station-text: var(--color-sign);
 }
 
-.stations__item--opening-hours {
+.stations__item--ice-cream {
 	--station-color: var(--color-sky);
 	--station-text: var(--color-notice-text);
 }
