@@ -29,6 +29,7 @@ Alle Einstellungen stehen mit ihren Standardwerten in [`application.yaml`](../sr
 | `WEGELUST_GEOCODING_…` | | [Suche nach Adressen und Orten](#suche-nach-adressen-und-orten) |
 | `WEGELUST_WEATHER_…` | | [Wetter](#wetter) |
 | `WEGELUST_LEGAL_…` | | Angaben für [Impressum und Datenschutzerklärung](#auf-einem-server) |
+| `WEGELUST_SUPPORT_URL` | leer | Seite, auf der Besucher den Server [unterstützen](#unterstützung) können |
 | `WEGELUST_SUGGESTIONS_…`, `WEGELUST_TRIPS_…`, `WEGELUST_BROUTER_PARALLELISM` | | Rechenzeit, siehe [VORSCHLAEGE.md](VORSCHLAEGE.md) |
 
 Wegelust hieß früher Radtour. Umgebungsvariablen mit `RADTOUR_` am Anfang wirken nicht mehr. Auch die Datenbank und die Docker-Volumes heißen jetzt `wegelust`, vorhandene Daten ziehen nicht von selbst um.
@@ -164,3 +165,13 @@ Startseite, Impressum (`/impressum`) und Datenschutzerklärung (`/datenschutz`) 
 | `WEGELUST_LEGAL_STREET`, `WEGELUST_LEGAL_CITY` | leer | Anschrift, der Ort mit Postleitzahl |
 
 Prüfe außerdem den Text in `src/main/resources/templates/privacy.html`. Dort steht auch der Anbieter des Servers.
+
+### Unterstützung
+
+Kostet dich der Server Geld, kannst du Besucher um einen Beitrag bitten. Trage dafür die Adresse deiner Seite ein, zum Beispiel bei Ko-fi:
+
+| Umgebungsvariable | Standard | Bedeutung |
+|---|---|---|
+| `WEGELUST_SUPPORT_URL` | leer | Vollständige Adresse mit `https://`. Sie erscheint auf der Startseite und unter „Einstellungen → Unterstützen“. Ohne Adresse steht davon nirgends etwas |
+
+Das Geld geht an dich, nicht an das Projekt Wegelust.

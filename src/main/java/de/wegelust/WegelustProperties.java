@@ -1,6 +1,8 @@
 package de.wegelust;
 
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
 
 import java.net.URI;
@@ -8,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * @param baseUrl  the address in the browser, for links and passkeys
@@ -15,7 +18,7 @@ import java.util.List;
  */
 @ConfigurationProperties("wegelust")
 public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter brouter, Geocoding geocoding, Weather weather, Places places,
-								Suggestions suggestions, Trips trips, Users users, Garmin garmin, Demo demo, Legal legal) {
+								Suggestions suggestions, Trips trips, Users users, Garmin garmin, Demo demo, Legal legal, @DefaultValue Support support) {
 
 	/**
 	 * The URLs of raster tiles contain the placeholders {z}, {x} and {y}, so they are no valid URIs.
@@ -140,6 +143,42 @@ public record WegelustProperties(URI baseUrl, ZoneId timeZone, Map map, Brouter 
 	 * @param city with the postcode
 	 */
 	public record Legal(String name, String street, String city, String email) {
+	}
+
+	/**
+	 * Where visitors can give money for running this server.
+	 *
+	 * @param url null if nobody is asked for it
+	 */
+	public record Support(@Nullable URI url) {
+
+		public Support {
+			if (url != null && url.toString().isBlank()) {
+				url = null;
+			}
+			// without it, browsers would look for the page on this server
+			if (url != null && (url.getHost() == null || !List.of("https", "http").contains(url.getScheme()))) {
+				throw new IllegalArgumentException("wegelust.support.url has to be a complete address like https://example.org/support, but is " + url);
+			}
+		}
+
+		public boolean isAvailable() {
+			return url != null;
+		}
+
+		/** To tell visitors where the link leads to. */
+		public String site() {
+			return isKofi() ? "Ko-fi" : host();
+		}
+
+		/** Many know its logo, so it is shown on the link. */
+		public boolean isKofi() {
+			return host().equals("ko-fi.com");
+		}
+
+		private String host() {
+			return url == null ? "" : url.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+		}
 	}
 
 	/**

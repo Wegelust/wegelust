@@ -161,6 +161,8 @@ WEGELUST_LEGAL_NAME=""
 WEGELUST_LEGAL_EMAIL=""
 WEGELUST_LEGAL_STREET=""
 WEGELUST_LEGAL_CITY=""
+# A page where visitors can give money for the server, for example at Ko-fi. Empty: nobody is asked
+WEGELUST_SUPPORT_URL=
 CONF
   )
 fi

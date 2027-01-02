@@ -156,3 +156,6 @@ wegelust:
     street: ""
     city: ""
     email: ""
+  support:
+    # A page where visitors can give money for running this server, for example at Ko-fi. Nobody is asked as long as it is empty.
+    url: ""

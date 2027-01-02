@@ -6159,6 +6159,24 @@ button.line-label {
 	pointer-events: none;
 }
 
+/* support: the page that asks for money to run the server */
+.support .rider {
+	width: 4.5rem;
+	margin: var(--space-2) auto;
+}
+
+.support__link {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+}
+
+.support__link .kofi {
+	width: 1.5rem;
+	height: 1.5rem;
+}
+
 /* rider: the heart of the logo with a crown, scripts let it ride */
 .rider svg {
 	display: block;

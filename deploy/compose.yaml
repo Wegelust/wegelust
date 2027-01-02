@@ -61,6 +61,8 @@ services:
       WEGELUST_LEGAL_EMAIL: ${WEGELUST_LEGAL_EMAIL:?set it in .env, it is for the legal notice}
       WEGELUST_LEGAL_STREET: ${WEGELUST_LEGAL_STREET:-}
       WEGELUST_LEGAL_CITY: ${WEGELUST_LEGAL_CITY:-}
+      # Empty: nobody is asked for money
+      WEGELUST_SUPPORT_URL: ${WEGELUST_SUPPORT_URL:-}
       WEGELUST_MAP_CYCLE_ROUTES_ENABLED: ${WEGELUST_MAP_CYCLE_ROUTES_ENABLED:-true}
       WEGELUST_PLACES_DEFAULT_REGIONS: ${WEGELUST_PLACES_DEFAULT_REGIONS:-dach,alsace,lorraine,franche-comte}
     volumes:

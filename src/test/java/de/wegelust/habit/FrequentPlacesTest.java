@@ -34,7 +34,7 @@ class FrequentPlacesTest {
 	private final HomeRepository homes = mock(HomeRepository.class);
 	private final Geocoder geocoder = mock(Geocoder.class);
 	private final FrequentPlaces places = new FrequentPlaces(recordings, homes, geocoder,
-		new WegelustProperties(null, ZoneOffset.UTC, null, null, null, null, null, null, null, null, null, null, null));
+		new WegelustProperties(null, ZoneOffset.UTC, null, null, null, null, null, null, null, null, null, null, null, null));
 
 	@BeforeEach
 	void ridesFromTheNewHome() {

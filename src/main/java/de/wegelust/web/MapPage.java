@@ -80,6 +80,7 @@ class MapPage {
 		model.addAttribute("defaults", Settings.DEFAULTS);
 		model.addAttribute("mapSettings", settings.getMap(user.id()));
 		model.addAttribute("mapDefaults", MapSettings.DEFAULTS);
+		model.addAttribute("support", properties.support());
 		model.addAttribute("weatherAvailable", properties.weather().enabled());
 		boolean weatherWanted = settings.isWeatherWanted(user.id());
 		model.addAttribute("weatherWanted", weatherWanted);
