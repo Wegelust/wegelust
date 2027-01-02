@@ -72,8 +72,8 @@ export function createWeatherMap(routeMap) {
 	const label = element("div", "weather-label");
 	label.innerHTML = '<svg viewBox="0 0 10 15"><path d="M5 0.5C8 5 10 7.3 10 10A5 5 0 0 1 0 10C0 7.3 2 5 5 0.5Z"/></svg>Regenjacke nötig';
 	label.setAttribute("aria-hidden", "true");
-	const rider = element("div", "rider");
-	rider.append(element("span", "rider__dot"));
+	const rider = element("div", "ride-position");
+	rider.append(element("span", "ride-position__dot"));
 	const lessMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
 	let grid = null;
