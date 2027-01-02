@@ -349,6 +349,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 ### Später
 
 - Im Suchfeld auch beliebte Orte unterwegs vorschlagen, z. B. ein Café, in dem oft Pause ist. Zuhause, häufige Starts und Ziele gibt es schon.
+- Abfahrt, Öffnungszeiten bei der Ankunft und Wetter entlang der Route sind gebaut, aber noch nicht auf echten Fahrten geprüft. Was noch fehlt, steht in [WETTER.md](WETTER.md).
 - Eigenen Orten einen Namen geben, z. B. „Büro“.
 - Betrieb im Internet für eingeladene Nutzer und eigene Daten für Orte. Der Plan steht in [ONLINE.md](ONLINE.md).
 - Touren vom Handy aus auf den Garmin übertragen. Mögliche Wege und der verworfene Versuch mit Bluetooth stehen in [GARMIN-SYNC.md](GARMIN-SYNC.md).
@@ -382,5 +383,7 @@ Tests: Jede Stufe hält ihre Grenze ein, wo es einen leichteren Weg gibt, und be
 ## Datenschutz
 
 Orte, Routen und die Suche nach Adressen kommen vom eigenen Server, dafür geht keine Position und kein Suchtext an andere. Von Geofabrik lädt er nur ganze Regionen.
+
+Die Ausnahme ist das Wetter: Dafür gehen grobe Orte entlang der Route an Open-Meteo, in einem Raster von etwa 11 × 7 km und ohne Abfahrt oder Nutzer. Jeder kann es in den Einstellungen ausschalten.
 
 Karten lädt der Browser direkt bei ihren Anbietern. Sie sehen die IP-Adresse und den Kartenausschnitt.
