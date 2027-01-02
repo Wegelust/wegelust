@@ -3,6 +3,7 @@ package de.wegelust.poi;
 import ch.poole.openinghoursparser.DateRange;
 import ch.poole.openinghoursparser.DateWithOffset;
 import ch.poole.openinghoursparser.Holiday;
+import ch.poole.openinghoursparser.Month;
 import ch.poole.openinghoursparser.OpeningHoursParseException;
 import ch.poole.openinghoursparser.OpeningHoursParser;
 import ch.poole.openinghoursparser.Rule;
@@ -15,11 +16,15 @@ import org.jspecify.annotations.Nullable;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.MonthDay;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.IntStream;
 
@@ -32,6 +37,7 @@ public final class OpeningHours {
 	private static final int DAY = 24 * 60;
 	/** No change is searched later than that. */
 	private static final int DAYS_AHEAD = 7;
+	static final int DAYS_OF_YEAR = 366;
 
 	/** Empty if nothing can be told at all. */
 	private final List<Rule> rules;
@@ -78,6 +84,53 @@ public final class OpeningHours {
 			IntStream.of(changes).filter(change -> change > minute).min().stream().mapToObj(midnight::plusMinutes).findFirst().orElse(null));
 	}
 
+	/**
+	 * The parts of a year with the same times, without gaps and beginning on January 1. Only one if the text tells no dates.
+	 *
+	 * @param holiday as if each day was a public holiday
+	 */
+	List<Part> year(boolean holiday) {
+		List<Part> parts = new ArrayList<>();
+		List<Match> previous = null;
+		for (int day = 0; day < DAYS_OF_YEAR; day++) {
+			MonthDay date = monthDay(day);
+			List<Match> dates = rules.stream().map(rule -> matchDates(rule.getDates(), date)).toList();
+			if (!dates.equals(previous)) {
+				Map<DayOfWeek, List<Span>> week = new EnumMap<>(DayOfWeek.class);
+				for (DayOfWeek weekday : DayOfWeek.values()) {
+					week.put(weekday, on(date, weekday, holiday));
+				}
+				parts.add(new Part(day, week));
+				previous = dates;
+			}
+		}
+		return parts;
+	}
+
+	/** In a leap year, so that there is every day. */
+	static MonthDay monthDay(int dayOfYear) {
+		return MonthDay.from(LocalDate.ofYearDay(2028, dayOfYear + 1));
+	}
+
+	/** Without what only applies on days that are different each year, such as Easter. */
+	OpeningHours withoutMovableDays() {
+		return new OpeningHours(rules.stream().filter(rule -> rule.getDates() == null || rule.getDates().stream().noneMatch(range ->
+			range.getStartDate().getVarDate() != null || range.getEndDate() != null && range.getEndDate().getVarDate() != null)).toList());
+	}
+
+	int numberOfRules() {
+		return rules.size();
+	}
+
+	/** Whether there is any time of day. Many places only tell their season. */
+	boolean mentionsTimes() {
+		return rules.stream().anyMatch(rule -> rule.getTimes() != null || rule.isTwentyfourseven());
+	}
+
+	boolean mentionsHolidays() {
+		return rules.stream().anyMatch(rule -> rule.getHolidays() != null);
+	}
+
 	private static State stateAt(List<Span> spans, int minute) {
 		State state = State.CLOSED;
 		for (Span span : spans) {
@@ -93,13 +146,13 @@ public final class OpeningHours {
 
 	/** When it is open on a day, in minutes from its beginning. It may last until the next day. */
 	private List<Span> on(LocalDate date, Function<LocalDate, PublicHoliday> holidays) {
-		List<Span> usual = on(date, false);
+		List<Span> usual = on(MonthDay.from(date), date.getDayOfWeek(), false);
 		PublicHoliday holiday = holidays.apply(date);
 		if (holiday == PublicHoliday.NO) {
 			return usual;
 		}
-		if (rules.stream().anyMatch(rule -> rule.getHolidays() != null)) {
-			List<Span> special = on(date, true);
+		if (mentionsHolidays()) {
+			List<Span> special = on(MonthDay.from(date), date.getDayOfWeek(), true);
 			return holiday == PublicHoliday.YES || special.equals(usual) ? special : List.of(Span.unknown());
 		}
 		// most are closed, but nobody has written that down
@@ -108,14 +161,14 @@ public final class OpeningHours {
 	}
 
 	/** A rule replaces those before it, unless it is an addition. */
-	private List<Span> on(LocalDate date, boolean holiday) {
+	private List<Span> on(MonthDay date, DayOfWeek weekday, boolean holiday) {
 		List<Span> spans = new ArrayList<>();
 		boolean matched = false;
 		for (Rule rule : rules) {
 			if (rule.isFallBack() && matched) {
 				continue;
 			}
-			Match match = match(rule, date, holiday);
+			Match match = match(rule, date, weekday, holiday);
 			if (match == Match.NO) {
 				continue;
 			}
@@ -138,7 +191,8 @@ public final class OpeningHours {
 					? State.OPEN : State.UNKNOWN));
 			}
 		}
-		return spans;
+		// "Nov-Jan off" does not tell anything about the other months
+		return !matched && rules.stream().allMatch(rule -> isOff(rule.getModifier())) ? List.of(Span.unknown()) : spans;
 	}
 
 	private static boolean isOff(@Nullable RuleModifier modifier) {
@@ -196,7 +250,7 @@ public final class OpeningHours {
 		return spans;
 	}
 
-	private static Match match(Rule rule, LocalDate date, boolean holiday) {
+	private static Match match(Rule rule, MonthDay date, DayOfWeek weekday, boolean holiday) {
 		if (rule.getYears() != null || rule.getWeeks() != null) {
 			return Match.UNKNOWN;
 		}
@@ -204,11 +258,11 @@ public final class OpeningHours {
 		if (dates == Match.NO) {
 			return Match.NO;
 		}
-		Match days = matchDays(rule, date, holiday);
+		Match days = matchDays(rule, weekday, holiday);
 		return days == Match.YES ? dates : days;
 	}
 
-	private static Match matchDates(@Nullable List<DateRange> ranges, LocalDate date) {
+	private static Match matchDates(@Nullable List<DateRange> ranges, MonthDay date) {
 		if (ranges == null) {
 			return Match.YES;
 		}
@@ -216,13 +270,15 @@ public final class OpeningHours {
 		for (DateRange range : ranges) {
 			DateWithOffset start = range.getStartDate();
 			DateWithOffset end = range.getEndDate() == null ? start : range.getEndDate();
-			if (range.getInterval() != 0 || !isSimple(start) || !isSimple(end)) {
+			// "Dec 24-26"
+			Month endMonth = end.getMonth() == null ? start.getMonth() : end.getMonth();
+			if (range.getInterval() != 0 || start.getMonth() == null || !isSimple(start) || !isSimple(end)) {
 				result = Match.UNKNOWN;
 				continue;
 			}
 			int day = date.getMonthValue() * 100 + date.getDayOfMonth();
 			int from = (start.getMonth().ordinal() + 1) * 100 + (start.getDay() > 0 ? start.getDay() : 1);
-			int to = (end.getMonth().ordinal() + 1) * 100 + (end.getDay() > 0 ? end.getDay() : 31);
+			int to = (endMonth.ordinal() + 1) * 100 + (end.getDay() > 0 ? end.getDay() : 31);
 			if (from <= to ? from <= day && day <= to : day >= from || day <= to) {
 				return Match.YES;
 			}
@@ -231,11 +287,11 @@ public final class OpeningHours {
 	}
 
 	private static boolean isSimple(DateWithOffset date) {
-		return date.getMonth() != null && date.getYear() < 0 && date.getVarDate() == null && date.getNthWeekDay() == null
+		return date.getYear() < 0 && date.getVarDate() == null && date.getNthWeekDay() == null
 			&& date.getWeekDayOffset() == null && date.getDayOffset() == 0 && !date.isOpenEnded();
 	}
 
-	private static Match matchDays(Rule rule, LocalDate date, boolean holiday) {
+	private static Match matchDays(Rule rule, DayOfWeek weekday, boolean holiday) {
 		if (rule.getDays() == null && rule.getHolidays() == null) {
 			return Match.YES;
 		}
@@ -251,7 +307,7 @@ public final class OpeningHours {
 			}
 		}
 		if (rule.getDays() != null) {
-			int day = date.getDayOfWeek().ordinal();
+			int day = weekday.ordinal();
 			for (WeekDayRange range : rule.getDays()) {
 				int from = range.getStartDay().ordinal();
 				int to = range.getEndDay() == null ? from : range.getEndDay().ordinal();
@@ -287,7 +343,12 @@ public final class OpeningHours {
 		}
 	}
 
-	private record Span(int from, int to, State state) {
+	/** @param from the first day of the year, counted from 0 */
+	record Part(int from, Map<DayOfWeek, List<Span>> week) {
+	}
+
+	/** In minutes from the beginning of the day, over midnight it ends after more than 24 hours. */
+	record Span(int from, int to, State state) {
 
 		static Span unknown() {
 			return new Span(0, DAY, State.UNKNOWN);

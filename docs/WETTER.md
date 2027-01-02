@@ -76,6 +76,11 @@ Sie sind als Text aus OpenStreetMap gespeichert (`opening_hours`). [OpeningHours
 - Alles andere ergibt „unbekannt“.
 - „Unbekannt“ sieht nie aus wie „offen“. Außer bei Übernachtungen erzeugt es keinen Hinweis, steht aber am Ort selbst.
 - Viele Campingplätze nennen nur ihre Saison. Dann prüft Wegelust die Saison, die Uhrzeit bleibt unbekannt.
+- Die Liste der Verpflegung an der Route hängt nicht von der Abfahrt ab, denn beim Planen steht der Tag oft noch nicht fest. Sie zeigt die übliche Woche in wenigen Worten, zum Beispiel „7–20 Uhr, sonntags zu“. Das Popover nennt alle Tage.
+- Üblich ist, was an mehr als der Hälfte der offenen Tage gilt, sonst steht dort „wechselnde Zeiten“. Genannt werden höchstens zwei Abweichungen: zuerst Ruhetage, dann Tage, an denen ein Ort mindestens zwei Stunden früher oder später öffnet oder schließt. Alles Kleinere macht daraus nur ein „meist“.
+- Eine Saison steht da wie ein Ruhetag: „10–22 Uhr, Nov–Jan zu“, in der Winterpause „Nov–Jan zu, sonst 10–22 Uhr“. Das Popover hat für jeden Zeitraum einen Abschnitt. Pausen unter vier Wochen stehen nur dort.
+- „Nov-Jan off“ allein sagt nichts über die übrigen Monate, sie sind „unbekannt“ und nicht geschlossen.
+- Ist der Text nicht eindeutig, steht er unverändert da. Sagt das Popover nicht alles, zum Beispiel an Ostern, steht er dort zusätzlich. Ohne Text heißt es bei Läden, Cafés und Tankstellen „Zeiten unbekannt“.
 
 ### Tageslicht
 

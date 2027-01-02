@@ -3352,7 +3352,7 @@ button.day__lodging-name[aria-pressed="true"] {
 	background: var(--color-line);
 }
 
-.pois__item.is-selected :is(.pois__detail, .icon-button:not(:hover)) {
+.pois__item.is-selected :is(.pois__detail, .pois__detour, .icon-button:not(:hover)) {
 	color: var(--color-text);
 }
 
@@ -3391,6 +3391,7 @@ button.day__lodging-name[aria-pressed="true"] {
 
 .pois__km {
 	font-weight: 600;
+	text-align: right;
 	font-variant-numeric: tabular-nums;
 }
 
@@ -3398,6 +3399,14 @@ button.day__lodging-name[aria-pressed="true"] {
 	grid-column: 2;
 	overflow-wrap: anywhere;
 	font-size: var(--font-size-s);
+	color: var(--color-text-muted);
+}
+
+.pois__detour {
+	align-self: start;
+	text-align: right;
+	font-size: var(--font-size-s);
+	font-variant-numeric: tabular-nums;
 	color: var(--color-text-muted);
 }
 
@@ -3661,6 +3670,34 @@ button.line-label {
 
 .poi-popup__name {
 	font-size: var(--font-size-m);
+}
+
+/* many seasons must not push the buttons out of the visible map, half a line shows that there is more */
+.opening-times {
+	overflow-y: auto;
+	width: 100%;
+	max-height: 8.25rem;
+	display: grid;
+	grid-template-columns: auto 1fr;
+	gap: 0 var(--space-3);
+}
+
+.opening-times dd {
+	margin: 0;
+	font-variant-numeric: tabular-nums;
+}
+
+.opening-times__period {
+	grid-column: 1 / -1;
+	font-weight: 600;
+}
+
+.opening-times__period:not(:first-child) {
+	margin-top: var(--space-1);
+}
+
+.poi-popup__source {
+	overflow-wrap: anywhere;
 }
 
 .poi-popup__link {
