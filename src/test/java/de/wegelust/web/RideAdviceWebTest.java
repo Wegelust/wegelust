@@ -42,11 +42,14 @@ import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThan;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -135,10 +138,12 @@ class RideAdviceWebTest {
 	void onlyDaysWithAForecastCanBeChosen() throws Exception {
 		send("/api/ride-advice", ADVICE.formatted(tomorrow())).andExpect(jsonPath("$.departureDays.first").exists())
 			.andExpect(jsonPath("$.departureDays.last").exists());
+		mvc.perform(get("/").with(user(anna))).andExpect(content().string(matchesPattern("(?s).*id=\"departure-date\" type=\"date\" min=\"[-0-9]{10}\" max=\"[-0-9]{10}\".*")));
 
 		setWeather(false);
 
 		send("/api/ride-advice", ADVICE.formatted(tomorrow())).andExpect(jsonPath("$.departureDays.last").isEmpty());
+		mvc.perform(get("/").with(user(anna))).andExpect(content().string(matchesPattern("(?s).*id=\"departure-date\" type=\"date\" min=\"[-0-9]{10}\" required.*")));
 	}
 
 	@Test
@@ -160,8 +165,10 @@ class RideAdviceWebTest {
 			.andExpect(jsonPath("$.hints[*].kind", hasItem("CLOSED")));
 		send("/api/weather-area", tomorrow().replace("49.", "51.")).andExpect(status().isOk()).andExpect(jsonPath("$.grid").isEmpty());
 		assertThat(QUERIES).isEmpty();
+		mvc.perform(get("/").with(user(anna))).andExpect(content().string(containsString("data-weather=\"false\"")));
 
 		setWeather(true);
+		mvc.perform(get("/").with(user(anna))).andExpect(content().string(containsString("data-weather=\"true\"")));
 	}
 
 	@Test

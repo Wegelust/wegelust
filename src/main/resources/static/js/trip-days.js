@@ -1,4 +1,5 @@
 import { describeDays, isNight } from "./days.js";
+import { formatClock, formatDate } from "./departure.js";
 import { element } from "./dom.js";
 import { formatAscent, formatDuration, formatKilometers, formatMeters } from "./format.js";
 import { REMOVE_ICON, SWAP_ICON, UP_ICON, DOWN_ICON } from "./icons.js";
@@ -36,7 +37,7 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 	const title = section.querySelector("#trip-days-title");
 	const list = section.querySelector("#day-list");
 
-	function figures(day, { limits, speed }) {
+	function figures(day, { limits, speed, times }) {
 		const result = element("span", "day__detail");
 		if (day.distanceMeters === undefined) {
 			return result;
@@ -44,6 +45,10 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		const tooHilly = limits ? excess(day.ascentMeters, limits.ascentMeters, 1) : "";
 		result.append(element("span", tooHilly && "day__excess", formatAscent(day.ascentMeters) + tooHilly),
 			speed > 0 ? `, ${formatDuration(day.distanceMeters / 1000 / speed)}` : "");
+		const time = times.find(({ number }) => number === day.number);
+		if (time) {
+			result.append(`, Ankunft ${formatClock(time.end)} Uhr`);
+		}
 		return result;
 	}
 
@@ -54,7 +59,12 @@ export function createTripDays(section, lodgings, { onSelect, onMoveNight, onNig
 		const tooLong = limits && day.distanceMeters !== undefined ? excess(day.distanceMeters, limits.distanceMeters, 1000) : "";
 		const number = element("span", "day__number", String(day.number));
 		number.setAttribute("aria-hidden", "true");
-		choose.append(number, element("span", "day__name", `Tag ${day.number}`),
+		const name = element("span", "day__name", `Tag ${day.number}`);
+		const time = model.times.find((other) => other.number === day.number);
+		if (time) {
+			name.append(" ", element("span", "day__date", formatDate(time.start)));
+		}
+		choose.append(number, name,
 			element("span", `day__distance${tooLong ? " day__excess" : ""}`,
 				day.distanceMeters === undefined ? "" : formatKilometers(day.distanceMeters) + tooLong),
 			figures(day, model));

@@ -60,6 +60,11 @@ export function dayParts(route, days, selected, metersPerPixel) {
 	});
 }
 
+/** The same with a single color, for the view of the weather. Without a selected day the days do not differ. */
+export const plainParts = (route, days, selected) => days.map(({ index, from, to }) => ({
+	coordinates: part(route, from, to), slope: 0, faded: selected !== null && index !== selected,
+}));
+
 /** Ascent from the start for every coordinate, calculated like on the server. */
 export function cumulativeAscents(coordinates) {
 	let ascent = 0;

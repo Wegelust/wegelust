@@ -1,9 +1,10 @@
 import { createAlternatives } from "./alternatives.js";
 import { calculateRoute, createDraft, createTour, isTourShared, loadRecording, loadSurfaces, loadTour, updateTour } from "./api.js";
 import { setupBaseMap, setupLayerList } from "./base-map.js";
-import { dayParts, daysOf, isNight } from "./days.js";
+import { dayParts, daysOf, isNight, plainParts } from "./days.js";
 import { createDetours, detoursOf } from "./detours.js";
 import { element } from "./dom.js";
+import { createArrival, formatArrival, formatClock, formatDate } from "./departure.js";
 import { createElevationProfile } from "./elevation-profile.js";
 import { formatAscent, formatDuration, formatGradient, formatKilometers, formatMeters } from "./format.js";
 import { setupGarminSync } from "./garmin-sync.js";
@@ -24,6 +25,7 @@ import { setupOptions } from "./options.js";
 import { createPlaceSearch, showPlaces } from "./place-search.js";
 import { setupHome } from "./home.js";
 import { panelMessage, watchConnection, watchReachability } from "./reachability.js";
+import { setupRide } from "./ride.js";
 import { createRouteHandle } from "./route-handle.js";
 import { createRouteHover } from "./route-hover.js";
 import { createMap } from "./route-map.js";
@@ -122,6 +124,8 @@ let selectedDay = null;
 let section = null;
 /** The new lodging while a night is dragged in the elevation profile. */
 let nightTarget = null;
+/** The saved tour that is looked at, null while planning and for rides, which are over. */
+let shownTour = null;
 
 setupTooltips();
 moveMarks();
@@ -180,6 +184,7 @@ const profile = createElevationProfile($("#profile"), {
 });
 const poiSearch = createPoiSearch(routeMap, profile, {
 	onAdd: insertPoi, onRemember: rememberPoi, onForget: forgetPoi, onEmphasize: (poi) => detours.highlight(poi?.id ?? null),
+	arrivalAt: (id) => ride.describePlace(id),
 });
 const supply = createSupply((types, onFound) => poiSearch.setSupplies(types, onFound));
 const lodging = createLodging({
@@ -223,7 +228,19 @@ setupLayerList();
 const myLocation = setupLocation(routeMap);
 const { createField: createPlaceField, reload: reloadFrequentPlaces, home: findHome } = createPlaceSearch(routeMap);
 const home = setupHome(createPlaceField, reloadFrequentPlaces);
-const detail = createTourDetail(routeMap, profile, $("#tours"));
+const detail = createTourDetail(routeMap, profile, $("#tours"), { isPlain: () => ride.isWeather(), onSelect: () => ride.dayChanged() });
+const ride = setupRide(routeMap, {
+	describe: describeRide,
+	isHeld: () => held !== null || routeMap.isMarkerHeld(),
+	onAdvice: showArrivals,
+	onView() {
+		if (isPlanning()) {
+			drawSlopes();
+		} else {
+			detail.redraw();
+		}
+	},
+});
 
 const mode = () => settings.elements.mode.value;
 const editedTour = (name) => ({
@@ -246,7 +263,10 @@ const routeState = () => ({
 });
 
 const speed = setupSpeed(() => settings.elements.bike.value, {
-	onInput: showDuration,
+	onInput() {
+		showDuration();
+		rideChanged();
+	},
 	onChange(entered) {
 		ownSpeed = entered;
 	},
@@ -797,7 +817,7 @@ function renderWaypoints() {
 	if (returnsToStart(mode())) {
 		const back = element("li", "stop stop--return");
 		back.append(element("span", "stop__symbol", "S"), element("span", "stop__name", "Zurück am Start"),
-			element("span", "stop__distance"));
+			createArrival(), element("span", "stop__distance"));
 		items.push(back);
 	}
 	waypointList.replaceChildren(...items);
@@ -983,7 +1003,7 @@ function createStop(index) {
 	const poi = day && waypointPois.get(waypoints[index].poiId);
 	const symbol = element("span", `stop__symbol${poi ? " stop__symbol--poi" : ""}`, poi ? iconOf(poi) : waypointSymbol(index));
 	symbol.classList.toggle("stop__symbol--via", !symbol.textContent);
-	item.append(handle, symbol, label,
+	item.append(handle, symbol, label, createArrival(),
 		element("span", "stop__distance"), remove);
 	return item;
 }
@@ -994,6 +1014,89 @@ function showDistances() {
 		const meters = route?.waypointDistances?.[index];
 		distance.textContent = meters === undefined ? "" : formatKilometers(meters);
 	});
+	showWaypointArrivals();
+}
+
+/** What is planned or looked at, as far as it matters when and where somebody rides. Null if there is nothing. */
+function describeRide() {
+	if (!route || previewingImport) {
+		return null;
+	}
+	if (shownTour) {
+		return describeTour();
+	}
+	if (!isPlanning() || searching() || !route.waypointDistances || !(speed.value() >= 5 && speed.value() <= 60)) {
+		return null;
+	}
+	const days = shownDays();
+	return {
+		route, speed: speed.value(), days: days.map(({ number, from, to }) => ({ number, from, to })),
+		selectedDay: days[selectedDay ?? -1]?.number ?? null, places: pois,
+		stops: route.waypointDistances.map((meters, index) => ({
+			meters, place: waypointPois.get(waypoints[index]?.poiId) ?? null, symbol: waypoints[index] ? waypointSymbol(index) : "",
+		})),
+	};
+}
+
+/** The same for a saved tour. It does not tell where its waypoints are, only where its days end. */
+function describeTour() {
+	const { waypoints: saved = [], waypointPois: places, pois: remembered = [], mode: savedMode } = shownTour;
+	const isTrip = savedMode === "MULTI_DAY";
+	const days = detail.days();
+	const nights = saved.map((_, index) => index).filter((index) => isNight(saved, index));
+	const known = poisById(places);
+	const total = route.distances.at(-1);
+	const distanceOf = ({ lon, lat }, index) => {
+		if (index === 0) {
+			return 0;
+		}
+		if (index === saved.length - 1 && !returnsToStart(savedMode)) {
+			return total;
+		}
+		return days[nights.indexOf(index)]?.to ?? project([lon, lat], route).distanceFromStart;
+	};
+	return {
+		route, speed: Number($("#tour-ride").dataset.speed), days, selectedDay: detail.selectedDay(), places: remembered,
+		stops: saved.map((stop, index) => ({
+			meters: Math.min(distanceOf(stop, index), total), place: known.get(stop.poiId) ?? null, symbol: waypointSymbol(index, saved, isTrip),
+		})),
+	};
+}
+
+/** Not while a route is calculated, because then the waypoints do not belong to the visible one. It tells when it has arrived. */
+function rideChanged() {
+	if (!("loading" in panel.dataset)) {
+		ride.changed();
+	}
+}
+
+/** When the rider is at each waypoint, and on which day. Until the answer for a new route has arrived there are none. */
+function showArrivals() {
+	if (isPlanning()) {
+		showWaypointArrivals();
+		renderDays();
+	} else if (shownTour) {
+		detail.showTimes(ride.adviceFor(route)?.days ?? []);
+	}
+}
+
+function showArrival(item, index) {
+	const advice = ride.adviceFor(route);
+	const arrival = advice?.arrivals[index];
+	const time = item.querySelector(".stop__arrival");
+	if (!arrival) {
+		time.textContent = "";
+		time.removeAttribute("title");
+		return;
+	}
+	// the day of a trip already tells its date
+	const start = planningTrip() ? advice.days.find(({ number }) => number === arrival.day).start : advice.departure;
+	time.textContent = formatArrival(arrival.time, start);
+	time.title = `${index === 0 ? "Abfahrt" : "Ankunft"}: ${formatDate(arrival.time)}, ${formatClock(arrival.time)} Uhr`;
+}
+
+function showWaypointArrivals() {
+	waypointList.querySelectorAll(".stop:has(.stop__arrival)").forEach(showArrival);
 }
 
 /** The waypoints between the start and the end of the selected day. */
@@ -1003,6 +1106,7 @@ function createDayStops({ first, last }) {
 		const item = createStop(index);
 		const meters = route?.waypointDistances?.[index] - route?.waypointDistances?.[first];
 		item.querySelector(".stop__distance").textContent = Number.isNaN(meters) ? "" : formatKilometers(meters);
+		showArrival(item, index);
 		list.append(item);
 	}
 	// the figures may have arrived while a waypoint was dragged
@@ -1019,6 +1123,7 @@ function renderDays() {
 	$("#trip-days-hint").hidden = hasNights();
 	tripDays.render({
 		days: daysOf(waypoints, route), waypoints, selected: selectedDay, limits, speed: speed.value(), marked,
+		times: ride.adviceFor(route)?.days ?? [],
 		nameAt: waypointName, poiAt: (index) => waypointPois.get(waypoints[index].poiId),
 		iconAt: (index) => (waypointPois.has(waypoints[index].poiId) ? iconOf(waypointPois.get(waypoints[index].poiId)) : NIGHT_ICON),
 		createStops: createDayStops,
@@ -1032,6 +1137,7 @@ function selectDay(index) {
 	drawSlopes();
 	renderWaypoints();
 	markClimbs();
+	ride.dayChanged();
 	const day = shownDays()[index ?? -1];
 	routeMap.fit(day ? part(route, day.from, day.to) : route?.coordinates ?? [], { animate: true });
 }
@@ -1128,6 +1234,11 @@ function showNights() {
 /** Shows the route in the color of its slopes, or that of its days. */
 function drawSlopes() {
 	const days = shownDays();
+	// with the weather around it the route has a single color
+	if (ride.isWeather() && !section && !otherWays.isComparing()) {
+		routeMap.setRouteParts(days.length > 0 ? plainParts(route, days, selectedDay) : [{ coordinates: route?.coordinates ?? [], slope: 0 }]);
+		return;
+	}
 	if (days.length > 0 && section) {
 		$("#slopes").hidden = true;
 		routeMap.setRouteParts(sectionPartsOf(days));
@@ -1168,9 +1279,12 @@ function drawRoute(newRoute, mountainBike = false) {
 function showFigures() {
 	if (route || suggested) {
 		const hidden = Boolean(suggested) || !isPlanning();
-		figures.hidden = hidden;
+		$("#route-numbers").hidden = hidden;
 		$("#route-ways").hidden = hidden;
+		// of a saved tour only the weather can be chosen there
+		figures.hidden = hidden && (!shownTour || document.body.dataset.weather !== "true");
 	}
+	ride.setSuspended(Boolean(suggested) || !route);
 }
 
 function showProfile() {
@@ -1293,6 +1407,7 @@ function showRoute(newRoute) {
 	poiSearch.setRoute(route);
 	tripLodgings.setRoute(...(planningTrip() && route?.waypointDistances ? [route, nightsOf(route)] : [null, []]));
 	planActions.hidden = !route;
+	ride.changed();
 	if (!route) {
 		highlightSurface(null);
 		highlightTrail(null);
@@ -1675,6 +1790,7 @@ function changePois(changed) {
 		pois = changed;
 		steps.record(routeState(), steps.current().route);
 		showPois();
+		rideChanged();
 	}
 }
 
@@ -1798,6 +1914,9 @@ async function open(id, source = null) {
 	tripLodgings.setOptions(null);
 	lodging.reset();
 	tourId = null;
+	shownTour = null;
+	ride.reset();
+	ride.place();
 	$("#save-shared").hidden = true;
 	waypoints = [];
 	destination = null;
@@ -1962,6 +2081,11 @@ const views = setupViews({
 	showTour(tour, animate, path) {
 		clearTimeout(surfacesTimer);
 		detail.show(null);
+		// rides are over, so there is no place for it
+		const place = $("#tour-ride");
+		shownTour = tour && place ? tour : null;
+		ride.reset();
+		ride.place(shownTour && place);
 		// only there for mountain bikes
 		drawRoute(tour, Boolean($("#tour-trails")));
 		detail.show(route);
@@ -1970,6 +2094,9 @@ const views = setupViews({
 		showTourStops(tour);
 		showStops(tour?.waypoints ?? [], poisById(tour?.waypointPois), ({ lon, lat }) => project([lon, lat], route).distanceFromStart,
 			tour?.mode === "MULTI_DAY");
+		if (!isPlanning()) {
+			ride.changed();
+		}
 		if (tour) {
 			routeMap.fit(tour.coordinates, { animate });
 			if (tour.surfaces === null) {

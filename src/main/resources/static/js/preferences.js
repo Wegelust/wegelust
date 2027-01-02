@@ -7,7 +7,7 @@ import { panelMessage } from "./reachability.js";
  */
 export function setupPreferences() {
 	const page = document.querySelector("#tour-settings");
-	const forms = [...page.querySelectorAll(".preferences")];
+	const forms = [...page.querySelectorAll("form.preferences")];
 	const allInputs = forms.flatMap((form) => [...form.querySelectorAll("input")]);
 	const state = document.querySelector("#preferences-state");
 

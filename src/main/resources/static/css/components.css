@@ -725,6 +725,12 @@ a.switch__option {
 	pointer-events: none;
 }
 
+/* where the profile does not cover it */
+.map-loading--top {
+	top: var(--gap);
+	bottom: auto;
+}
+
 .map-loading[hidden] {
 	display: none;
 }
@@ -1919,6 +1925,502 @@ a.switch__option {
 	margin-block: var(--space-1) var(--space-3);
 }
 
+/* departure: day and time in one row with the other options */
+.departure {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	height: 2.75rem;
+}
+
+.departure svg {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin-right: var(--space-1);
+	fill: none;
+	stroke: var(--color-sign-dark);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.departure__weekday {
+	margin-left: auto;
+	color: var(--color-text-muted);
+}
+
+.departure__input {
+	width: auto;
+	height: 1.875rem;
+	padding: 0 var(--space-1) 0 var(--space-2);
+	font-variant-numeric: tabular-nums;
+}
+
+/* ride-advice: what matters during the ride. Its items look like signs that warn */
+.ride-advice {
+	gap: var(--space-2);
+	border-top: 1px solid var(--color-line);
+}
+
+.ride-advice__list {
+	display: grid;
+	gap: var(--space-1);
+	margin-inline: calc(-1 * var(--space-1));
+	list-style: none;
+}
+
+.ride-advice__list:empty {
+	display: none;
+}
+
+.ride-advice__day {
+	padding: var(--space-1) var(--space-1) 0;
+	font-size: var(--font-size-s);
+	font-weight: 600;
+}
+
+.ride-advice__hint {
+	display: grid;
+	grid-template-columns: 1.25rem minmax(0, 1fr) auto;
+	align-items: center;
+	gap: var(--space-3);
+	width: 100%;
+	padding: 0.1875rem var(--space-3);
+	border: 0;
+	border-radius: var(--radius-control);
+	background: var(--color-notice);
+	line-height: 1.2;
+	text-align: left;
+	cursor: pointer;
+}
+
+.ride-advice__hint:hover {
+	box-shadow: inset 0 0 0 1px var(--color-notice-text);
+}
+
+.ride-advice__icon {
+	width: 1.25rem;
+	height: 1.25rem;
+	fill: none;
+	stroke: var(--color-notice-text);
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.ride-advice__title, .ride-advice__detail {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.ride-advice__detail {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.ride-advice__value {
+	color: var(--color-notice-text);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.ride-advice__more {
+	justify-self: start;
+	margin-left: calc(-1 * var(--space-2));
+	padding-block: 0;
+}
+
+.ride-advice__hint--placeholder {
+	min-height: 2.75rem;
+	background: var(--color-ground);
+	cursor: default;
+}
+
+.ride-advice__hint--placeholder:hover {
+	box-shadow: none;
+}
+
+.ride-advice__hint--placeholder .ride-advice__icon {
+	height: 1.25rem;
+	margin: 0;
+	border-radius: 50%;
+}
+
+.ride-advice__hint--placeholder .ride-advice__text .skeleton__bar {
+	display: block;
+	margin: 0.25rem 0;
+}
+
+.ride-advice__status {
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.ride-advice__status:empty {
+	display: none;
+}
+
+.ride-advice.is-loading :is(.ride-advice__list, .ride-advice__note) {
+	opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.ride-advice__list, .weather-profile__drawing {
+		transition: opacity 0.2s;
+	}
+}
+
+/* weather-source: the license wants it next to all weather */
+.weather-source {
+	color: var(--color-text-muted);
+	font-size: 0.75rem;
+	line-height: 1.3;
+}
+
+/* tour-ride: the same while a saved tour is looked at */
+.tour-ride:empty {
+	display: none;
+}
+
+.tour-ride {
+	border-top: 1px solid var(--color-line);
+}
+
+.tour-ride > .departure {
+	padding-inline: var(--space-4);
+}
+
+/* Between the name and the distance. Without an arrival the other lists keep their columns. */
+.stop:has(> .stop__arrival), :is(#waypoints, #stop-search) .stop:has(> .stop__arrival) {
+	grid-template-columns: var(--space-2) 1.5rem minmax(0, 1fr) auto minmax(4rem, auto) 2rem;
+}
+
+.day .stop:has(> .stop__arrival) {
+	grid-template-columns: 1.25rem 1.5rem minmax(0, 1fr) auto minmax(4rem, auto) 2rem;
+}
+
+.stop__arrival {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+}
+
+.stop:has(> .stop__arrival) .stop__distance {
+	text-align: right;
+}
+
+.stop:has(.stop__search) .stop__arrival {
+	display: none;
+}
+
+[data-loading] .stop__arrival {
+	opacity: 0.4;
+}
+
+.day__date {
+	margin-left: var(--space-1);
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+	font-weight: 400;
+}
+
+.place--day .place__time {
+	grid-column: 2 / -1;
+	margin-top: calc(-1 * var(--space-2));
+	color: var(--color-text-muted);
+	font-size: var(--font-size-s);
+}
+
+.place__time:empty {
+	display: none;
+}
+
+/* profile__views: switches the map and the chart together, always at the same place */
+.profile__views {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: var(--space-3);
+	margin-left: auto;
+}
+
+.profile__views .switch__option {
+	width: 5.5rem;
+}
+
+.profile__views .switch__option span {
+	padding-block: 0.125rem;
+}
+
+.profile__play {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: var(--space-2);
+	width: 7.75rem;
+	height: 1.875rem;
+	padding: 0;
+}
+
+.profile__play svg {
+	width: 0.75rem;
+	height: 0.75rem;
+	fill: currentColor;
+}
+
+.route-figures[hidden] ~ .slopes, .profile--weather .slopes {
+	display: none;
+}
+
+/* the slopes need the room only as long as there is enough */
+@container (width < 58rem) {
+	.profile__head:has(.profile__views:not([hidden])) .slopes {
+		display: none;
+	}
+}
+
+@container (width < 48rem) {
+	.profile__play {
+		width: 1.875rem;
+	}
+
+	.profile__play span {
+		display: none;
+	}
+}
+
+/* weather-profile: in front of the chart and everything below it, so that the box keeps its height */
+.weather-profile {
+	position: absolute;
+	inset: 2.5rem 0 0;
+	display: flex;
+	flex-direction: column;
+	background: var(--color-surface);
+}
+
+.profile--weather :is(.profile__content, .profile__foot) {
+	visibility: hidden;
+}
+
+.weather-profile__chart {
+	position: relative;
+	flex: 1;
+	min-height: 0;
+}
+
+.weather-profile__drawing {
+	position: absolute;
+	inset: 0;
+	fill: var(--color-text);
+	font-size: 0.75rem;
+}
+
+.weather-profile__name {
+	font-size: 0.8125rem;
+}
+
+.weather-profile__light--day {
+	stop-color: var(--color-light-day);
+}
+
+.weather-profile__light--dusk {
+	stop-color: var(--color-light-dusk);
+}
+
+.weather-profile__light--dark {
+	stop-color: var(--color-light-dark);
+}
+
+.weather-profile__night {
+	fill: var(--color-night);
+	opacity: 0.06;
+}
+
+.weather-profile__sun {
+	font-weight: 600;
+}
+
+.weather-profile__wind {
+	fill: var(--color-ground);
+}
+
+.weather-profile__wind--strong {
+	fill: var(--color-notice);
+}
+
+.weather-profile__wind-name, .weather-profile__wind-name text {
+	fill: currentColor;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+.weather-profile__wind-name--strong {
+	color: var(--color-notice-text);
+}
+
+.weather-profile__wind-arrow {
+	fill: none;
+	stroke: currentColor;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.weather-profile__scale {
+	fill: var(--color-text);
+}
+
+.weather-profile__time {
+	fill: var(--color-text-muted);
+}
+
+.weather-profile__rain {
+	fill: var(--color-rain-bar);
+}
+
+.weather-profile__rain--jacket {
+	fill: var(--color-rain-bar-jacket);
+}
+
+.weather-profile__jacket {
+	stroke: var(--color-rain-2);
+	stroke-dasharray: 2 6;
+	stroke-linecap: round;
+	stroke-width: 1.5;
+	opacity: 0.5;
+}
+
+/* both may be above the bars */
+.weather-profile__jacket-name {
+	fill: var(--color-rain-3);
+}
+
+.weather-profile__grid, .weather-profile__axis {
+	fill: none;
+	stroke: var(--color-line);
+}
+
+.weather-profile__axis {
+	stroke: var(--color-text-muted);
+}
+
+.weather-profile__stop {
+	fill: var(--color-route);
+	stroke: var(--color-surface);
+	stroke-width: 1.5;
+}
+
+.weather-profile__stop-name {
+	fill: var(--color-surface);
+	font-weight: 600;
+}
+
+.weather-profile__cursor path {
+	stroke: var(--color-text);
+	stroke-width: 1.5;
+}
+
+.weather-profile__cursor circle {
+	fill: var(--color-surface);
+	stroke: var(--color-text);
+	stroke-width: 2;
+}
+
+/* the chart below it is what is visible. As wide as that, with half of the thumb on each side. */
+.weather-profile__slider {
+	position: absolute;
+	inset: 0 0.5rem 0 3rem;
+	width: calc(100% - 3.5rem);
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: ew-resize;
+}
+
+.weather-profile__chart:has(.weather-profile__slider:focus-visible) {
+	outline: 3px solid var(--color-route);
+	outline-offset: -3px;
+}
+
+.weather-profile__placeholders {
+	fill: var(--color-line);
+	opacity: 0.6;
+}
+
+.weather-profile.is-outdated .weather-profile__drawing {
+	opacity: 0.45;
+}
+
+/* a bar that runs along the upper edge */
+.weather-profile.is-waiting::before {
+	content: "";
+	position: absolute;
+	top: -3px;
+	right: 0;
+	left: 0;
+	height: 3px;
+	background: linear-gradient(var(--color-rain-2), var(--color-rain-2)) 0 0 / 35% 100% no-repeat var(--color-rain-bar);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.weather-profile__placeholders {
+		animation: skeleton-pulse 0.9s ease-in-out infinite alternate;
+	}
+
+	.weather-profile.is-waiting::before {
+		animation: weather-waiting 1.3s ease-in-out infinite;
+	}
+}
+
+@keyframes weather-waiting {
+	from {
+		background-position: -55% 0;
+	}
+
+	to {
+		background-position: 155% 0;
+	}
+}
+
+.weather-profile__foot {
+	display: flex;
+	align-items: center;
+	gap: var(--space-4);
+	height: 1.5rem;
+	padding-inline: var(--space-4);
+	white-space: nowrap;
+}
+
+.weather-profile__legend {
+	color: var(--color-text-muted);
+	font-size: 0.75rem;
+}
+
+.weather-profile__note {
+	overflow: hidden;
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-overflow: ellipsis;
+}
+
+.weather-profile__retry {
+	flex: none;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: var(--color-sign-dark);
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.weather-profile__foot .weather-source {
+	margin-left: auto;
+}
+
 /* weather-arrows: the wind above the map, in front of its lines but behind all markers */
 .weather-arrows {
 	position: absolute;
@@ -1966,6 +2468,12 @@ a.switch__option {
 	border-radius: 50%;
 	outline: 2px solid var(--color-text);
 	background: var(--color-text);
+}
+
+@media (width <= 48rem) {
+	.profile__views {
+		display: none;
+	}
 }
 
 /* side-panel: what has been found, next to the panel of the planner. A low sign opens it, which is white because the ground is

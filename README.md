@@ -83,6 +83,7 @@ Der Code liegt in `src/main/java/de/wegelust`, ein Paket pro Thema:
 |---|---|
 | `routing`, `surface`, `trail` | Routen über BRouter, Untergrund, MTB-Trails |
 | `suggestion`, `trip`, `supply`, `search` | Runden und andere Wege, Mehrtagestouren, Verpflegungsstopps, Warteschlange für lange Berechnungen |
+| `departure`, `holiday`, `weather`, `advice` | Ankunftszeiten und Tageslicht, Feiertage, Vorhersage, Hinweise für unterwegs |
 | `poi`, `region`, `geocoding`, `habit` | Verpflegung und Übernachtungen, Import der Regionen, Ortssuche, Zuhause und häufige Orte |
 | `tour`, `recording`, `track`, `picture`, `share` | Geplante Touren, gefahrene Strecken, ihre Linien, Bilder, öffentliche Links |
 | `importing`, `export`, `gpx`, `fit`, `garmin` | Import und Export, Dateiformate, Garmin Connect |
@@ -107,7 +108,7 @@ Templates, Skripte, Styles und Migrationen liegen in `src/main/resources`, die A
 
 ## Daten und Datenschutz
 
-Routen berechnet und Orte sucht Wegelust selbst, dafür verlässt keine Position und kein Suchtext den Rechner, auf dem es läuft. Nur die Karte lädt der Browser von fremden Diensten. Diese sehen die IP-Adresse und den Kartenausschnitt.
+Routen berechnet und Orte sucht Wegelust selbst, dafür verlässt keine Position und kein Suchtext den Rechner, auf dem es läuft. Die Karte lädt der Browser von fremden Diensten. Diese sehen die IP-Adresse und den Kartenausschnitt. Für das Wetter fragt der Server Open-Meteo nach groben Orten entlang der Route, das lässt sich ausschalten.
 
 Karte, Wege und Orte stammen aus [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL). Alle Dienste und ihre Bedingungen stehen in [docs/DIENSTE.md](docs/DIENSTE.md).
 

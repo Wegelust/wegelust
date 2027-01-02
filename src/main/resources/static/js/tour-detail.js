@@ -1,4 +1,5 @@
-import { dayColor, dayParts, dayTextColor } from "./days.js";
+import { dayColor, dayParts, dayTextColor, plainParts } from "./days.js";
+import { formatClock, formatDate } from "./departure.js";
 import { createLineLabels } from "./line-labels.js";
 import { indexAt, part } from "./line.js";
 import { sectionsWith, showSurfaces, showTrails, trailsWith } from "./surfaces.js";
@@ -12,9 +13,10 @@ const FIT_ICON = `<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke
 
 /**
  * Connects the surfaces, pauses and climbs of the selected tour in the panel with the map and the elevation profile.
- * Pauses and climbs are read from the panel, which has them as distances from the start.
+ * Pauses and climbs are read from the panel, which has them as distances from the start. `isPlain` tells whether the route has a
+ * single color, and `onSelect` is called after a day has been selected or deselected.
  */
-export function createTourDetail(routeMap, profile, panel) {
+export function createTourDetail(routeMap, profile, panel, { isPlain = () => false, onSelect = () => {} } = {}) {
 	let route = null;
 	let pauses = [];
 	/** Of a trip, otherwise empty. */
@@ -42,7 +44,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		}
 		const index = days.findIndex(({ item }) => item === pinned);
 		const selected = index === -1 ? null : index;
-		routeMap.setRouteParts(dayParts(route, days, selected, routeMap.metersPerPixel()));
+		routeMap.setRouteParts(isPlain() ? plainParts(route, days, selected) : dayParts(route, days, selected, routeMap.metersPerPixel()));
 		profile.setDays(days.map((day) => ({ ...day, faded: selected !== null && day.index !== selected })));
 		dayLabels.show(days.map(({ from, to, name, color, textColor, item }) => ({
 			coordinates: part(route, from, to), text: name, color, textColor, strong: item === pinned, onClick: () => pin(item),
@@ -96,6 +98,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		panel.querySelectorAll(".place[aria-pressed]").forEach((item) => item.setAttribute("aria-pressed", false));
 		showDays();
 		showEmphasis();
+		onSelect();
 		return true;
 	}
 
@@ -110,6 +113,7 @@ export function createTourDetail(routeMap, profile, panel) {
 		panel.querySelectorAll(".place").forEach((item) => item.setAttribute("aria-pressed", item === pinned));
 		showDays();
 		showEmphasis();
+		onSelect();
 		const coordinates = place.dataset.from ? section(place) : [coordinateAt(Number(place.dataset.at))];
 		routeMap.fit(coordinates, { animate: true, maxZoom: PLACE_ZOOM });
 	}
@@ -148,6 +152,20 @@ export function createTourDetail(routeMap, profile, panel) {
 
 	return {
 		deselect,
+		/** The days of a trip with their distances from the start. */
+		days: () => days.map(({ item, from, to }) => ({ number: Number(item.dataset.day), from, to })),
+		/** The number of the day that is looked at, or null. */
+		selectedDay: () => Number(days.find(({ item }) => item === pinned)?.item.dataset.day) || null,
+		/** Has to be called when the colors of the route have changed. */
+		redraw: showDays,
+		/** Tells when each day begins and ends. */
+		showTimes(times) {
+			for (const { item } of days) {
+				const time = times.find(({ number }) => number === Number(item.dataset.day));
+				item.querySelector("[data-day-time]").textContent = time
+					? `${formatDate(time.start)}, ${formatClock(time.start)} bis ${formatClock(time.end)} Uhr` : "";
+			}
+		},
 		/** Has to be called after the surfaces of the shown route have been found. */
 		surfacesFound: () => showSurfacesOf(route),
 		/** Has to be called after the panel has changed. Null removes everything from the map. */
