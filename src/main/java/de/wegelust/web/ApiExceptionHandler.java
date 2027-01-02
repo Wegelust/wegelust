@@ -51,6 +51,11 @@ class ApiExceptionHandler {
 	}
 
 	@ExceptionHandler
+	ProblemDetail handle(TooBusyException e) {
+		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
+	}
+
+	@ExceptionHandler
 	ProblemDetail handle(SearchQueueFullException e) {
 		return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
 			"Gerade warten schon andere Suchen. Versuche es in ein paar Minuten noch einmal.");

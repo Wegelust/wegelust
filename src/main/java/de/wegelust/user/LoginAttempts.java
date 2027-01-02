@@ -23,11 +23,14 @@ import java.util.Locale;
 public class LoginAttempts {
 
 	static final int MAX_PER_ADDRESS = 10;
+	/** Some customers get a whole network of IPv6 addresses. Others share one, so it has more. */
+	static final int MAX_PER_NETWORK = 50;
 	/** More than for an address, so that a single one can not keep somebody else from signing in. */
 	static final int MAX_PER_USER = 30;
 	static final Duration WINDOW = Duration.ofMinutes(15);
 
 	private final Cache<String, Window> addresses;
+	private final Cache<String, Window> networks;
 	private final Cache<String, Window> users;
 	private final InstantSource clock;
 
@@ -39,6 +42,7 @@ public class LoginAttempts {
 	LoginAttempts(InstantSource clock) {
 		this.clock = clock;
 		this.addresses = cache();
+		this.networks = cache();
 		this.users = cache();
 	}
 
@@ -51,7 +55,7 @@ public class LoginAttempts {
 
 	/** Whether another attempt is allowed, which counts from now on. */
 	public boolean start(String username, String address) {
-		if (!start(addresses, network(address), MAX_PER_ADDRESS)) {
+		if (!start(addresses, network(address), MAX_PER_ADDRESS) || !start(networks, largeNetwork(address), MAX_PER_NETWORK)) {
 			return false;
 		}
 		return start(users, key(username), MAX_PER_USER);
@@ -59,8 +63,13 @@ public class LoginAttempts {
 
 	/** Somebody who knows one password must not get new attempts for others, so only this one is taken back for the address. */
 	public void succeeded(String username, String address) {
-		addresses.asMap().computeIfPresent(network(address), (_, window) -> new Window(window.count - 1, window.end));
+		takeBack(addresses, network(address));
+		takeBack(networks, largeNetwork(address));
 		users.invalidate(key(username));
+	}
+
+	private static void takeBack(Cache<String, Window> windows, String key) {
+		windows.asMap().computeIfPresent(key, (_, window) -> new Window(window.count - 1, window.end));
 	}
 
 	/** For an account many people use, so that nobody can block it for all of them. */
@@ -88,10 +97,19 @@ public class LoginAttempts {
 
 	/** Every customer gets at least 64 bits of IPv6 addresses, they count as one. */
 	static String network(String address) {
+		return network(address, 8);
+	}
+
+	/** Some customers get up to 80 bits, so they have many of the networks above. For IPv4 it is only the address. */
+	static String largeNetwork(String address) {
+		return network(address, 6);
+	}
+
+	private static String network(String address, int bytes) {
 		try {
 			// an address, never a name, so nothing is looked up
 			return InetAddress.ofLiteral(address) instanceof Inet6Address ip
-				? HexFormat.of().formatHex(Arrays.copyOf(ip.getAddress(), 8)) : address;
+				? HexFormat.of().formatHex(Arrays.copyOf(ip.getAddress(), bytes)) : address;
 		} catch (IllegalArgumentException e) {
 			return address;
 		}

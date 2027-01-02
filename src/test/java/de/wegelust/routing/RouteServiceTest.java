@@ -18,6 +18,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -147,6 +148,38 @@ class RouteServiceTest {
 			finish.complete(null);
 		} finally {
 			finish.complete(null);
+			busy.close();
+		}
+	}
+
+	/** A new route along a ride needs many legs at the same time. */
+	@Test
+	@Timeout(20)
+	void followingALineInTheDemoLeavesThreadsToSearches() throws Exception {
+		CompletableFuture<Void> finish = new CompletableFuture<>();
+		AtomicInteger demoLegs = new AtomicInteger();
+		RouteService busy = new RouteService((from, to, _) -> {
+			if (from.lat() > 50) {
+				demoLegs.incrementAndGet();
+				finish.join();
+			}
+			return new RoutingProvider.Leg(List.of(from, to), 10);
+		}, 4);
+		List<Coordinate> line = IntStream.range(0, 1000).mapToObj(i -> new Coordinate(8, 51 + i * 0.001)).toList();
+		try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+			threads.submit(() -> new RouteFollower(busy).follow(line, BikeProfile.GRAVEL_FAST, true));
+			sleep(200);
+
+			List<Coordinate> stops = List.of(new Coordinate(8, 49), new Coordinate(8.1, 49), new Coordinate(8.2, 49));
+			Future<List<RoutingProvider.Leg>> search = threads.submit(() -> busy.calculateLegs(stops, BikeProfile.GRAVEL_FAST, () -> false));
+			try {
+				assertThat(search.get(5, TimeUnit.SECONDS)).hasSize(2);
+				assertThat(demoLegs).hasValue(2);
+			} finally {
+				// otherwise the threads would never end
+				finish.complete(null);
+			}
+		} finally {
 			busy.close();
 		}
 	}

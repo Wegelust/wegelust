@@ -3,6 +3,7 @@ package de.wegelust.poi;
 import de.wegelust.geo.Area;
 import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
+import de.wegelust.geo.LineIndex;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
@@ -61,13 +62,16 @@ public class PoiService {
 		}
 		List<Coordinate> line = part.route().subList(start, end);
 		double offset = part.distances()[start];
-		double[] distances = Geo.cumulativeDistances(line);
+		LineIndex index = new LineIndex(line, Geo.cumulativeDistances(line));
 		return provider.findNear(line, categories(types), maxDistanceMeters).stream()
 			.filter(place -> types.contains(place.type()))
-			.map(place -> new Located(place, Geo.project(place.position(), line, distances)))
-			// the edge of an area may be close enough even if its center is not
-			.filter(located -> located.projection().distance() - located.place().radius() <= maxDistanceMeters)
-			.map(located -> located.toPoi(offset))
+			.<Poi>mapMulti((place, found) -> {
+				// the edge of an area may be close enough even if its center is not
+				Geo.Projection projection = index.project(place.position(), maxDistanceMeters + place.radius());
+				if (projection != null) {
+					found.accept(toPoi(place, projection, offset));
+				}
+			})
 			.sorted(Comparator.comparingDouble(Poi::distanceFromStart))
 			.toList();
 	}
@@ -141,14 +145,11 @@ public class PoiService {
 		return types.stream().map(PoiType::category).collect(Collectors.toSet());
 	}
 
-	private record Located(PoiProvider.Place place, Geo.Projection projection) {
-
-		Poi toPoi(double offset) {
-			return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
-				place.bikeFriendly(), place.tents(),
-				place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(),
-				offset + projection.along());
-		}
+	private static Poi toPoi(PoiProvider.Place place, Geo.Projection projection, double offset) {
+		return new Poi(place.id(), place.type(), place.name(), place.openingHours(), place.website(),
+			place.bikeFriendly(), place.tents(),
+			place.position().lon(), place.position().lat(), place.radius() > 0, projection.distance(),
+			offset + projection.along());
 	}
 
 	/** @param distances from the start for every point of the route */

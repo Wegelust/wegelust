@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionOperations;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -80,6 +81,8 @@ class RegionServiceTest {
 	private PoiCoverage coverage;
 	@Autowired
 	private JdbcClient jdbc;
+	@Autowired
+	private TransactionOperations transactions;
 
 	@DynamicPropertySource
 	static void properties(DynamicPropertyRegistry registry) throws IOException {
@@ -219,6 +222,27 @@ class RegionServiceTest {
 		assertThat(places.findIn(area, Set.of(PoiType.BAKERY), new Coordinate(8.13, 49.15), 1)).extracting(Place::name)
 			.containsExactly("Mühle");
 		assertThat(places.findIn(area, Set.of(PoiType.CAFE), new Coordinate(8.2, 49.15), 10)).isEmpty();
+		// one of them is in both regions
+		assertThat(places.findIn(new Area(-180, -90, 180, 90), Set.of(PoiType.BAKERY), new Coordinate(8.2, 49.15), 2)).hasSize(2);
+	}
+
+	/** Somebody may look at the whole world. */
+	@Test
+	void doesNotSortAllPlacesOfALargeArea() throws Exception {
+		request("north");
+		jdbc.sql("""
+				insert into place (region_id, id, category, type, name, lon, lat, radius, tile_x, tile_y)
+				select 'north', 'node/many/' || i, 'SUPPLY', 'CAFE', repeat('Café ', 20), 10 + i / 100000.0, 50, 0, floor((10 + i / 100000.0) / 0.15), 500
+				from generate_series(1, 60000) i""").update();
+
+		List<Place> closest = transactions.execute(_ -> {
+			jdbc.sql("set local max_parallel_workers_per_gather = 0").update();
+			// what does not fit into the memory would need a file
+			jdbc.sql("set local temp_file_limit = 0").update();
+			return places.findIn(new Area(-180, -90, 180, 90), Set.of(PoiType.CAFE), new Coordinate(10, 50), 1001);
+		});
+
+		assertThat(closest).hasSize(1001).first().extracting(Place::id).isEqualTo("node/many/1");
 	}
 
 	@Test

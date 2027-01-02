@@ -100,7 +100,8 @@ Jeder kann Wegelust mit fertigen Touren ausprobieren, über den Knopf „Demo au
 - Fehlversuche bremsen hier nur die IP, damit niemand das Konto für alle blockiert.
 - Alle Sitzungen des Testnutzers zusammen haben höchstens eine große Suche in der Warteschlange, damit Eingeladene Vorrang haben.
 - Rechnet gerade eine Suche des Testnutzers, bricht sie ab, sobald jemand mit eigenem Konto sucht. Eine Meldung erklärt das.
-- Beim Planen gelten die zwei gleichzeitigen Berechnungen pro Sitzung. Alle Sitzungen zusammen belegen höchstens die Hälfte der Threads für BRouter und haben höchstens 30 offene Berechnungen.
+- Beim Planen gelten die zwei gleichzeitigen Berechnungen pro Sitzung. Alle Sitzungen zusammen belegen höchstens die Hälfte der Threads für BRouter, auch wenn sie eine Fahrt oder einen Import nachplanen, und haben höchstens 30 offene Berechnungen.
+- Die Suche nach POIs, Übernachtungen und Adressen teilen sich alle Sitzungen des Testnutzers: Zwei solche Anfragen laufen gleichzeitig, höchstens 14 warten. Dazu kommen höchstens 300 Suchen nach Adressen pro Minute.
 
 ### Demodaten
 
@@ -411,7 +412,7 @@ Braucht Benjamin, denn dafür sind Konten bei netcup, beim Domain-Anbieter und b
 - [ ] Sicherheitsprüfung des Codes und des Servers von außen (offene Ports, TLS, Header)
 - [x] Basic Auth abschalten (29.12.2026, auf Wunsch von Benjamin vor den übrigen Prüfungen)
 - [ ] Überwachung: Erreichbarkeit und freier Platz, über einen externen Dienst
-- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: Aufrufe der Startseite, aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen
+- [x] Metriken zur Nutzung (`wegelust.usage.*`), getrennt nach Testkonto und eigenen Konten: Aufrufe der Startseite, aktive Nutzer, Anmeldungen, berechnete Routen, gespeicherte Touren. Nur Zahlen, ohne Namen und IP-Adressen. Aktive Nutzer des Testkontos zählen nur, solange ihre Sitzung besteht, also höchstens 4 Stunden. Für längere Zeiträume eignen sich die Anmeldungen
 - [x] Metriken der Anwendung auf Port 8081, nur im Docker-Netz `wegelust-metrics` für das private Repository `wegelust-ops`
 
 #### Anleitung: Was vor der ersten Einladung von Benjamin kommen muss
@@ -455,8 +456,8 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Kleine Region mit dem Profil `dev`:** Regierungsbezirk Karlsruhe (`karlsruhe-regbez`).
 - **Die voreingestellten Regionen** werden nur beim allerersten Start angelegt. Vom Admin entfernte kommen so nicht zurück.
 - **Passwörter** werden mit bcrypt (Kosten 12) gespeichert, Argon2id bräuchte eine weitere Bibliothek.
-- **Fehlversuche:** In 15 Minuten höchstens 10 pro IP (bei IPv6 pro /64-Netz) und 30 pro Account. Die Zahl pro Account ist höher, damit nicht eine einzelne IP jemanden aussperren kann.
-- **Sitzungen** enden nach 14 Tagen ohne Nutzung.
+- **Fehlversuche:** In 15 Minuten höchstens 10 pro IP (bei IPv6 pro /64-Netz, dazu 50 pro /48-Netz) und 30 pro Account. Die Zahl pro Account ist höher, damit nicht eine einzelne IP jemanden aussperren kann.
+- **Sitzungen** enden nach 14 Tagen ohne Nutzung, die des Testnutzers nach 4 Stunden.
 - **CSRF-Token** steht in einem eigenen Cookie, das die Skripte lesen dürfen. So funktioniert eine offene Seite nach einer neuen Anmeldung in einem anderen Tab weiter. Das Cookie der Sitzung bleibt `HttpOnly`.
 - **Warteschlange:** Eine Suche rechnet, höchstens eine wartet, dazu eine des Testnutzers, die allen anderen den Vortritt lässt. Mehr würde länger dauern, als ein Browser wartet (5 Minuten), denn eine Suche braucht bis zu 140 Sekunden. Pro Nutzer, beim Testnutzer pro Sitzung, gibt es eine Suche, egal ob Runde oder Mehrtagestour, eine neue ersetzt die alte.
 - **Rechenzeit für „Auf gut Glück“ (29.12.2026):** Auf dem Server wurde in 20 Sekunden keine Gravel-Runde von 300 km fertig. Die Zeit wächst jetzt mit der Länge, und ohne passende Runde rechnet die Suche bis zu 110 Sekunden.
@@ -471,13 +472,13 @@ Phase A bis D sind fertig. E und F sind fertig, soweit es ohne Server und ohne B
 - **Bilder der Demo-Strecken** liegen in `data/demo-bilder` (nicht in Git).
 - **Testnutzer:** Ohne `WEGELUST_DEMO_PASSWORD` gibt es ihn nicht, ein vorhandener wird dann beim Start gelöscht. Gehört der Name schon jemandem, entsteht kein Testnutzer. Zurückgesetzt wird jede Stunde.
 - **Prüfung von Phase D:** Behoben sind unter anderem: ein Passkey, der sich aus einer alten Sitzung einem Admin zuordnen ließ, ein unvollständiger Export ohne Fehlermeldung und Anmeldungen, die eine gleichzeitige Sperre überlebten. Bei jeder Anfrage wird jetzt geprüft, ob der Account noch gilt.
-- **Begrenzung der Anfragen** macht die Anwendung, denn Caddy kann es nur mit einer Erweiterung und einem eigenen Image: 600 pro Minute und Adresse, 30 bei Anmeldung und Links. Skripte und Ähnliches zählen nicht.
+- **Begrenzung der Anfragen** macht die Anwendung, denn Caddy kann es nur mit einer Erweiterung und einem eigenen Image: 600 pro Minute und Adresse, 30 bei Anmeldung und Links. Bei IPv6 zählt das /64-Netz als eine Adresse, und für ein ganzes /48-Netz gilt das Fünffache. Skripte und Ähnliches zählen nicht.
 - **Content Security Policy** kommt aus der Anwendung, damit sie auch beim Entwickeln gilt. `style-src-attr 'unsafe-inline'` ist für Breiten und Farben nötig, die von Daten abhängen.
 - **Einstellungen auf dem Server** stehen in `/opt/wegelust/.env`, das Passwort für die ganze Seite als Hash in `site-password`. Die Versionen der Images schreibt `deploy.sh` in `compose.override.yaml`, deshalb funktioniert `docker compose` dort ohne weitere Angaben.
 - **`curl --retry`** meldet in Version 8.14 (Debian 13) auch bei Fehlern Erfolg. `download-segments.sh` wiederholt deshalb selbst.
 - **Kacheln:** brouter.de erzeugt sie laut Verzeichnis alle auf einmal neu. Die monatliche Aktualisierung lädt also meist alle 10 GB.
 - **Impressum** steht unter `/impressum`, ist auf jeder Seite ohne Karte und in den Einstellungen verlinkt. Name und E-Mail-Adresse stehen in `fragments/legal.html`, auch für die Datenschutzerklärung. Die Anschrift kommt aus `WEGELUST_LEGAL_STREET` und `WEGELUST_LEGAL_CITY` in `.env`. Nach einer Änderung dort `docker compose up -d --wait app` und `./save-offline-pages.sh` ausführen, sonst zeigt die gespeicherte Kopie die alte.
-- **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
+- **Schutz vor Überlastung durch Angemeldete**, auch durch das Testkonto: höchstens 200.000 Punkte und 10.000 km pro Strecke, 5.000 km zwischen den Wegpunkten einer Route, 200.000 km pro Nutzer insgesamt. Anfragen an `/api` sind höchstens 6 MB groß (außer beim Import), und ihre Prüfung endet beim ersten Fehler. Pro Nutzer laufen zwei Berechnungen von Routen zugleich. Dasselbe gilt für die Suche nach POIs, Übernachtungen und Adressen (`WorkLimit`). Eine Route mit vielen Wegpunkten lässt immer einen Platz für andere frei und endet nach zwei Minuten.
 - **Vorgemerkte Orte**, die keine Tour mehr verwendet, werden gelöscht. Nicht benutzte Einladungen verschwinden 30 Tage nach ihrem Ablauf.
 - **Suche nach Geheimnissen** in der ganzen Historie mit `gitleaks`: ein Treffer, ein erfundener Key in `SatelliteImagesTest`.
 - **Radrouten abschalten:** `WEGELUST_MAP_CYCLE_ROUTES_ENABLED=false`. Der Browser darf sich dann auch nicht mehr mit dem Dienst verbinden.

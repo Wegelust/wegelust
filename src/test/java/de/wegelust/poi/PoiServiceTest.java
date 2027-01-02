@@ -5,15 +5,22 @@ import de.wegelust.geo.Coordinate;
 import de.wegelust.geo.Geo;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 class PoiServiceTest {
 
@@ -47,6 +54,38 @@ class PoiServiceTest {
 			.findAlong(ROUTE, EnumSet.allOf(PoiType.class), 500);
 
 		assertThat(result.pois()).extracting(PoiService.Poi::id).containsExactly("cemetery");
+	}
+
+	@Test
+	void findsTheSameAsComparingEachPlaceWithTheWholeRoute() {
+		Random random = new Random(1);
+		List<Coordinate> route = IntStream.range(0, 3000)
+			.mapToObj(i -> new Coordinate(8 + 0.2 * Math.sin(i * 0.01), 49 + i * 0.0002 + 0.005 * Math.cos(i * 0.1))).toList();
+		PoiProvider.Place[] places = IntStream.range(0, 3000).mapToObj(i -> place("node/" + i, PoiType.BAKERY,
+			7.7 + 0.6 * random.nextDouble(), 48.9 + 0.8 * random.nextDouble(), i % 5 == 0 ? 400 : 0)).toArray(PoiProvider.Place[]::new);
+		double[] distances = Geo.cumulativeDistances(route);
+		Map<String, Geo.Projection> expected = new HashMap<>();
+		for (PoiProvider.Place place : places) {
+			Geo.Projection projection = Geo.project(place.position(), route, distances);
+			if (projection.distance() - place.radius() <= 500) {
+				expected.put(place.id(), projection);
+			}
+		}
+
+		List<PoiService.Poi> found = service(places).findAlong(route, EnumSet.of(PoiType.BAKERY), 500).pois();
+
+		assertThat(found).hasSizeGreaterThan(50).isSortedAccordingTo(Comparator.comparingDouble(PoiService.Poi::distanceFromStart));
+		assertThat(found.stream().collect(toMap(PoiService.Poi::id, poi -> new Geo.Projection(poi.distanceToRoute(), poi.distanceFromStart()))))
+			.isEqualTo(expected);
+	}
+
+	@Test
+	void longRoutesDoNotTakeLong() {
+		List<Coordinate> route = IntStream.range(0, 200_000).mapToObj(i -> new Coordinate(8 + 0.01 * Math.sin(i * 0.01), 40 + i * 0.0001)).toList();
+		PoiProvider.Place[] places = IntStream.range(0, 20_000)
+			.mapToObj(i -> place("node/" + i, PoiType.BAKERY, 8 + i % 100 * 0.001, 40 + i * 0.001, 0)).toArray(PoiProvider.Place[]::new);
+
+		assertTimeoutPreemptively(Duration.ofSeconds(10), () -> service(places).findAlong(route, EnumSet.of(PoiType.BAKERY), 500));
 	}
 
 	@Test

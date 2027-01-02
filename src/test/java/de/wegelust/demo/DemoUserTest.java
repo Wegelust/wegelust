@@ -1,8 +1,11 @@
 package de.wegelust.demo;
 
 import de.wegelust.TestcontainersConfiguration;
+import de.wegelust.poi.PoiType;
+import de.wegelust.poi.RememberedPoi;
 import de.wegelust.recording.RecordingRepository;
 import de.wegelust.routing.Route;
+import de.wegelust.routing.RouteFollower;
 import de.wegelust.routing.RouteMode;
 import de.wegelust.routing.RoutingProvider;
 import de.wegelust.settings.Settings;
@@ -27,7 +30,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -35,6 +40,7 @@ import org.springframework.test.web.servlet.request.AbstractMockHttpServletReque
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -42,6 +48,8 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -74,6 +82,8 @@ class DemoUserTest {
 	@Autowired
 	private UserRepository users;
 	@Autowired
+	private PasswordEncoder encoder;
+	@Autowired
 	private TourRepository tours;
 	@Autowired
 	private RecordingRepository recordings;
@@ -82,6 +92,8 @@ class DemoUserTest {
 
 	@MockitoBean
 	private RoutingProvider routing;
+	@MockitoSpyBean
+	private RouteFollower follower;
 
 	private long id;
 	private Cookie session;
@@ -127,6 +139,19 @@ class DemoUserTest {
 		perform(get("/")).andExpect(status().isOk()).andExpect(content().string(containsString("data-view=\"planner\"")));
 		perform(get("/api/session")).andExpect(status().isOk());
 		mvc.perform(get("/datenschutz")).andExpect(content().string(containsString("Alle Besucher teilen sich ein Konto")));
+	}
+
+	/** Scripts and search engines could start many of them. */
+	@Test
+	void sessionsEndAfterAFewHours() throws Exception {
+		mvc.perform(post("/demo").with(csrf())).andExpect(redirectedUrl("/"));
+		assertThat(jdbc.sql("select max_inactive_interval from spring_session where principal_name = 'demo'").query(Integer.class).list())
+			.containsExactly(4 * 60 * 60, 4 * 60 * 60);
+
+		users.insert("anna", encoder.encode(PASSWORD), Role.USER);
+		mvc.perform(post("/anmelden").with(csrf()).param("username", "anna").param("password", PASSWORD)).andExpect(redirectedUrl("/"));
+		assertThat(jdbc.sql("select max_inactive_interval from spring_session where principal_name = 'anna'").query(Integer.class).single())
+			.isNotEqualTo(4 * 60 * 60);
 	}
 
 	@Test
@@ -261,11 +286,47 @@ class DemoUserTest {
 		assertThat(tours.findById(id, created).orElseThrow().name()).isEqualTo("Andere");
 	}
 
+	@Test
+	void placesOfPreparedToursStayAsTheyAre() {
+		Tour remembers = prepared(tour -> !tour.pois().isEmpty());
+		Tour leadsTo = prepared(tour -> !tour.waypointPois().isEmpty());
+		RememberedPoi own = changed(new RememberedPoi("node/own", PoiType.BAKERY, null, null, null, false, false, 8, 49));
+
+		storeOwnTour(List.of(changed(remembers.pois().getFirst()), changed(leadsTo.waypointPois().getFirst()), own));
+		long id = storeOwnTour(List.of(changed(own)));
+
+		assertThat(tours.findById(this.id, remembers.id())).contains(remembers);
+		assertThat(tours.findById(this.id, leadsTo.id())).contains(leadsTo);
+		assertThat(tours.findById(this.id, id).orElseThrow().pois()).containsExactly(changed(own));
+		demo.clean();
+		assertThat(tours.findById(this.id, remembers.id())).contains(remembers);
+	}
+
+	private Tour prepared(Predicate<Tour> condition) {
+		return tours.findAll(id).stream().map(summary -> tours.findById(id, summary.id()).orElseThrow()).filter(condition).findFirst().orElseThrow();
+	}
+
+	private static RememberedPoi changed(RememberedPoi poi) {
+		return new RememberedPoi(poi.id(), PoiType.HOTEL, "Anders " + poi.name(), "24/7", "https://anders.example", true, true, 1, 2);
+	}
+
+	@Test
+	void newRoutesAlongARideUseTheShareOfTheDemo() throws Exception {
+		when(routing.route(any(), any(), any())).thenAnswer(call -> new RoutingProvider.Leg(List.of(call.getArgument(0), call.getArgument(1)), 10));
+
+		perform(post("/api/recordings/" + recordings.findAll(id).getFirst().id() + "/draft")).andExpect(status().isOk());
+
+		verify(follower).follow(any(), any(), eq(true));
+	}
+
 	/** As a visitor would do it, without calculating the route. */
 	private long storeOwnTour() {
-		Tour tour = tours.findAll(id).stream().map(summary -> tours.findById(id, summary.id()).orElseThrow())
-			.filter(other -> other.mode() == RouteMode.ROUND_TRIP).findFirst().orElseThrow();
-		return tours.insert(id, new PlannedTour("Eigene", tour.mode(), Objects.requireNonNull(tour.profile()), tour.waypoints(), tour.pois(),
+		return storeOwnTour(prepared(tour -> tour.mode() == RouteMode.ROUND_TRIP).pois());
+	}
+
+	private long storeOwnTour(List<RememberedPoi> pois) {
+		Tour tour = prepared(other -> other.mode() == RouteMode.ROUND_TRIP);
+		return tours.insert(id, new PlannedTour("Eigene", tour.mode(), Objects.requireNonNull(tour.profile()), tour.waypoints(), pois,
 			tour.waypointPois(), null, null, new Route(tour.coordinates(), tour.distanceMeters(), tour.ascentMeters(), List.of(), List.of(), List.of())));
 	}
 

@@ -35,15 +35,20 @@ public class PoiRepository {
 			.param("userId", userId).update();
 	}
 
-	/** Places that are already known are updated, for all tours of the user. */
+	/**
+	 * Places that are already known are updated, for all tours of the user. Only those of prepared tours stay as they are,
+	 * because all visitors of the demo account see them.
+	 */
 	public void save(long userId, Collection<RememberedPoi> pois) {
 		for (RememberedPoi poi : pois) {
 			jdbc.sql("""
-					insert into poi (user_id, id, type, name, opening_hours, website, bike_friendly, tents, lon, lat)
+					insert into poi as known (user_id, id, type, name, opening_hours, website, bike_friendly, tents, lon, lat)
 					values (:userId, :id, :type, :name, :openingHours, :website, :bikeFriendly, :tents, :lon, :lat)
 					on conflict (user_id, id) do update set type = excluded.type, name = excluded.name,
 					  opening_hours = excluded.opening_hours, website = excluded.website,
-					  bike_friendly = excluded.bike_friendly, tents = excluded.tents, lon = excluded.lon, lat = excluded.lat""")
+					  bike_friendly = excluded.bike_friendly, tents = excluded.tents, lon = excluded.lon, lat = excluded.lat
+					where not exists (select from tour where user_id = known.user_id and prepared and (jsonb_exists(pois, known.id)
+					  or waypoints @> jsonb_build_array(jsonb_build_object('poiId', known.id))))""")
 				.param("userId", userId)
 				.param("id", poi.id())
 				.param("type", poi.type().name())

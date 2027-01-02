@@ -47,4 +47,14 @@ class RequestLimitTest {
 		assertThat(request("/", "2001:db8::3")).isEqualTo(200);
 		assertThat(request("/anmelden", "2001:db8:0:1::1")).isEqualTo(200);
 	}
+
+	@Test
+	void networksOfTheSameCustomerCountTogetherAsWell() throws Exception {
+		for (int i = 0; i < 2 * RequestLimit.LARGE_NETWORK; i++) {
+			assertThat(request("/demo", "2001:db8:1:" + i + "::1")).isEqualTo(200);
+		}
+		assertThat(request("/demo", "2001:db8:1:ff::1")).isEqualTo(429);
+		assertThat(request("/", "2001:db8:1:ff::1")).isEqualTo(200);
+		assertThat(request("/demo", "2001:db8:2::1")).isEqualTo(200);
+	}
 }

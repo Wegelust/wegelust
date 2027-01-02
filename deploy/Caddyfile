@@ -53,7 +53,16 @@ www.{$DOMAIN} {
 	request_body @import {
 		max_size 500MB
 	}
-	@other not path /touren/import /api/import/* /api/rides
+	# Enough for a route with more than 100,000 points.
+	@json {
+		path /api/*
+		not path /api/import/* /api/rides
+	}
+	request_body @json {
+		max_size 6MB
+	}
+	# Pictures and forms.
+	@other not path /touren/import /api/*
 	request_body @other {
 		max_size 10MB
 	}

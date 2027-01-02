@@ -51,4 +51,15 @@ class LoginAttemptsTest {
 			.isNotEqualTo(LoginAttempts.network("2001:db8:1:3::1"));
 		assertThat(LoginAttempts.network("1.2.3.4")).isNotEqualTo(LoginAttempts.network("1.2.3.5"));
 	}
+
+	@Test
+	void slowsDownALargeNetworkWithManyAddresses() {
+		for (int i = 0; i < LoginAttempts.MAX_PER_NETWORK; i++) {
+			assertThat(attempts.start("user" + i, "2001:db8:1:" + i + "::1")).isTrue();
+		}
+		assertThat(attempts.start("anna", "2001:db8:1:ff::1")).isFalse();
+		assertThat(attempts.start("anna", "2001:db8:2::1")).isTrue();
+		attempts.succeeded("user1", "2001:db8:1:1::1");
+		assertThat(attempts.start("anna", "2001:db8:1:fe::1")).isTrue();
+	}
 }
