@@ -55,6 +55,12 @@ class OpeningHoursTest {
 		"Apr-Oct | 2027-06-16T12:00 | UNKNOWN",
 		"Apr-Oct | 2027-12-14T12:00 | CLOSED",
 		"Apr-Oct 24/7 | 2027-06-16T12:00 | OPEN",
+		// only tells when it is closed
+		"Nov-Jan off | 2027-01-12T12:00 | CLOSED",
+		"Nov-Jan off | 2027-06-16T12:00 | UNKNOWN",
+		"Mo-Su 08:00-18:00; Dec 24-26 off | 2027-12-25T12:00 | CLOSED",
+		"Mo-Su 08:00-18:00; Dec 24-26 off | 2027-12-27T12:00 | OPEN",
+		"Su off | 2027-06-16T12:00 | UNKNOWN",
 		"Mo-Su,PH 08:00-18:00 | 2027-06-16T12:00 | OPEN",
 		"Mo-Fr 17:00+ | 2027-06-16T16:00 | CLOSED",
 		"Mo-Fr 17:00+ | 2027-06-16T18:00 | UNKNOWN",

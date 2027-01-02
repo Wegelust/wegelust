@@ -63,6 +63,12 @@ export const titleOf = (poi) => (poi.name ? `${poi.name} (${TYPES[poi.type].labe
 /** `distance` tells how far away the place is, or how long the detour. */
 const detailOf = (poi, distance) => [TYPES[poi.type].label, poi.bikeFriendly && "fahrradfreundlich", poi.tents && "Zelte möglich", distance, poi.openingHours]
 	.filter(Boolean).join(", ");
+/** For supplies along the route. The icon tells what they are, except for cemeteries: a drop could be any water. */
+const supplyDetailOf = (poi) => [poi.type === "CEMETERY" && poi.name && !/friedhof/i.test(poi.name) && TYPES[poi.type].label, poi.bikeFriendly && "fahrradfreundlich", poi.hours]
+	.filter(Boolean).join(", ");
+/** Rounded, because the map shows where it is. */
+const formatDetour = ({ atRoute, area, distanceToRoute }) =>
+	(atRoute ? "am Weg" : `${area ? "etwa " : ""}${formatMeters(Math.round(distanceToRoute / 10) * 10)}`);
 export const formatDistanceToRoute = ({ distanceToRoute, area }) => `${area ? "etwa " : ""}${formatMeters(distanceToRoute)} entfernt`;
 
 function iconButton(icon, title, onClick) {
@@ -200,8 +206,20 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		if (poi.tents) {
 			content.append(element("span", "", "Zelte möglich"));
 		}
-		if (poi.openingHours) {
-			content.append(element("span", "", poi.openingHours));
+		// a remembered place does not have it itself
+		const times = poi.times ?? groupOf("supply")?.found.find(({ id }) => id === poi.id)?.times;
+		if (times) {
+			const list = element("dl", "opening-times");
+			times.periods.forEach(({ title, lines }) => {
+				if (title) {
+					list.append(element("dt", "opening-times__period", title));
+				}
+				lines.forEach((line) => list.append(element("dt", "", line.days), element("dd", "", line.times)));
+			});
+			content.append(list);
+		}
+		if (poi.openingHours && !times?.complete) {
+			content.append(element("span", "poi-popup__source", `Angabe in OpenStreetMap: ${poi.openingHours}`));
 		}
 		const arrival = arrivalAt(poi.id);
 		if (arrival) {
@@ -403,6 +421,21 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		return item;
 	}
 
+	/** When it is open is below the name, where it is on the right. */
+	function createSupplyItem(poi) {
+		const item = createItem(poi, null, poi.distanceFromStart);
+		if (poi.name) {
+			item.querySelector(".pois__name").append(element("span", "visually-hidden", ` (${labelOf(poi.type)})`));
+		}
+		item.querySelector(".pois__detail").textContent = supplyDetailOf(poi);
+		const detour = element("span", "pois__detour", formatDetour(poi));
+		if (!poi.atRoute) {
+			detour.append(element("span", "visually-hidden", " neben der Route"));
+		}
+		item.append(detour);
+		return item;
+	}
+
 	function createRememberedItem({ poi, distanceFromStart }) {
 		const name = nameOf(poi);
 		return createItem(poi, detours.get(poi.id), distanceFromStart, [
@@ -439,8 +472,8 @@ export function createPoiSearch(routeMap, profile, { onAdd, onRemember, onForget
 		groups.forEach((group) => {
 			const { list, found, onFound } = group;
 			const listed = group === inArea ? found.slice(0, group.listed).map(locate) : found;
-			list.replaceChildren(...listed.map((poi) =>
-				createItem(poi, poi.distanceToRoute === undefined ? null : formatDistanceToRoute(poi), poi.distanceFromStart)));
+			list.replaceChildren(...listed.map((poi) => group.name === "supply" ? createSupplyItem(poi)
+				: createItem(poi, poi.distanceToRoute === undefined ? null : formatDistanceToRoute(poi), poi.distanceFromStart)));
 			onFound?.(found.length);
 		});
 		const located = remembered.map((poi) =>

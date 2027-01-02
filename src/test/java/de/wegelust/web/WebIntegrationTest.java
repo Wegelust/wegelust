@@ -1020,12 +1020,15 @@ class WebIntegrationTest {
 	@Test
 	void findsPois() throws Exception {
 		when(poiProvider.findNear(any(), any(), anyInt())).thenReturn(List.of(
-			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", null, null, false, false, new Coordinate(8.001, 49.05), 0)));
+			new PoiProvider.Place("node/1", PoiType.BAKERY, "Backstube", "Mo-Sa 06:00-18:00", null, false, false, new Coordinate(8.001, 49.05), 0)));
 
 		mvc.perform(post("/api/pois/supplies").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.03], [8, 49.07], [8, 49.1]], "types": ["BAKERY"]}"""))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.pois[0].name").value("Backstube"))
+			.andExpect(jsonPath("$.pois[0].atRoute").value(false))
+			.andExpect(jsonPath("$.pois[0].hours").value("6–18 Uhr, sonntags zu"))
+			.andExpect(jsonPath("$.pois[0].times.periods[0].lines[1].days").value("So"))
 			.andExpect(jsonPath("$.maxDistanceMeters").value(500));
 		mvc.perform(post("/api/pois/supplies").contentType(MediaType.APPLICATION_JSON).content("""
 				{"coordinates": [[8, 49], [8, 49.1]], "types": ["HOTEL"]}"""))

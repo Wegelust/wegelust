@@ -22,6 +22,14 @@ public enum PoiType {
 		return category;
 	}
 
+	/** Whether somebody has to open it, so that it is worth telling if nobody knows when. A fountain or a cemetery hardly ever has times. */
+	public boolean hasOpeningHours() {
+		return switch (this) {
+			case SUPERMARKET, CONVENIENCE, BAKERY, CAFE, ICE_CREAM, FUEL -> true;
+			default -> false;
+		};
+	}
+
 	/** Types that are searched together, so that another selection of them can be answered from the cache. */
 	public enum Category {
 		SUPPLY, LODGING,
